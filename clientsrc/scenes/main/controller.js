@@ -6,6 +6,7 @@
 // подключим события
 import events from '../../events.js'
 import ui from './ui/ui'
+import {isUiTarget} from './touch.js'
 
 
 const keys = {
@@ -236,6 +237,9 @@ function onKeyup(e) {
  * @param e
  */
 function onClick(e) {
+    // Клик по панелям и кнопкам - не по карте
+    if (isUiTarget(e.target)) return;
+
 
     // Если есть по чем кликать отправим событие
     if(clickPad) {
@@ -249,6 +253,9 @@ function onClick(e) {
 
 //Мышь нажали
 function onMouseDown(e) {
+    // Клик по панелям и кнопкам - не по карте
+    if (isUiTarget(e.target)) return;
+
 
     // Если есть по чем кликать отправим событие
     if(clickPad) {

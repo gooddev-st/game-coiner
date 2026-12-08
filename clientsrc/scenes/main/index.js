@@ -14,6 +14,7 @@ import controller from "./controller";
 import touch from "./touch";
 import sounds from "../../sounds";
 import entities from "./entities";
+import floaters from "./floaters";
 import account from "../../account";
 
 /**
@@ -23,6 +24,9 @@ export default {start, stop}
 
 // Запустим по окончании игры
 let finalCallback = null;
+
+// Монет у героя по последним данным: рост показываем над ним как "+N"
+let heroCoins = null;
 
 let interval = null;
 
@@ -173,6 +177,9 @@ function stop() {
     clearInterval(interval);
 
     touch.stop();
+
+    floaters.reset();
+    heroCoins = null;
 
     window.removeEventListener('resize', onResize);
     document.removeEventListener('visibilitychange', sendVisibility, false);
@@ -567,6 +574,7 @@ function onHero(event, type, data) {
             units.add('['+info.ID+']', hero.unit);
 
             hero.speed = info.speed;
+            heroCoins = info.coins_count;
 
             ui.heroInfo.start();
             ui.heroInfo.update(info);
@@ -619,6 +627,11 @@ function onHero(event, type, data) {
             hero.unit.set(info);
 
             hero.speed = info.speed;
+
+            if (heroCoins !== null && info.coins_count > heroCoins) {
+                floaters.add(hero.unit, info.coins_count - heroCoins);
+            }
+            heroCoins = info.coins_count;
 
             ui.heroInfo.update(info, info.ID);
         }
@@ -703,6 +716,8 @@ function animate(){
         loots[i].animate(constants.STEP);
     }
 
+    floaters.update(constants.STEP);
+
     //Телепорты
     for (let i in teleports) {
         teleports[i].animate(constants.STEP);
@@ -772,6 +787,9 @@ function draw(camera){
     for(let i in renderArray){
         renderArray[i].item.draw(camera);
     }
+
+    // Надписи поверх всего
+    floaters.draw(camera);
 
 }
 

@@ -32,6 +32,10 @@ const STICK_SHOW_DELAY = 150; // мс до показа джойстика, чт
 // Касания по интерфейсу оставляем ему
 const UI_SELECTOR = '#skills-panel, #hero-panel, #top10-panel, #unit-panel, #chat-panel, .logs-wrapper, button, input, textarea, a';
 
+export function isUiTarget(target) {
+    return !!(target && target.closest && target.closest(UI_SELECTOR));
+}
+
 // Сектор направления (по 45°, от "вправо" по часовой) -> нажатые стрелки
 const SECTORS = [
     ['right'], ['right', 'down'], ['down'], ['down', 'left'],
@@ -99,7 +103,7 @@ function createJoystick() {
 
 
 function onStart(e) {
-    if (e.target.closest && e.target.closest(UI_SELECTOR)) return;
+    if (isUiTarget(e.target)) return;
 
     // Без этого браузер масштабирует, прокручивает и шлет следом события мыши
     e.preventDefault();
