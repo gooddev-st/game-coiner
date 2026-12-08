@@ -470,7 +470,6 @@ and (max-device-width: 320px) {
 /* Сенсорные экраны (класс touch на <html> ставит touch.js) */
 
 .touch-legend,
-.rotate-hint,
 .joystick,
 .fullscreen-button{
     display: none;
@@ -584,7 +583,7 @@ html.touch,
     width: 100%;
 }
 
-/* Герой: компактная полоса слева сверху */
+/* Герой: компактная полоса сверху, справа кнопки инструментов */
 .touch #hero-panel{
     left: calc(8px + env(safe-area-inset-left));
     right: auto;
@@ -592,6 +591,7 @@ html.touch,
     width: auto;
     max-width: none;
     padding: 0;
+    overflow: visible;
     background: rgba(0,0,0,0.55);
     border-radius: 0 0 8px 8px;
 }
@@ -600,8 +600,9 @@ html.touch,
     display: flex;
     -webkit-align-items: center;
     align-items: center;
-    padding: 5px 10px;
+    padding: 4px 6px 4px 10px;
     font-size: 14px;
+    overflow: visible;
     border-width: 0 1px 1px 1px;
     border-radius: 0 0 8px 8px;
 }
@@ -611,6 +612,7 @@ html.touch,
     white-space: nowrap;
 }
 .touch #hero-panel .row-name,
+.touch #hero-panel .row-signout,
 .touch #hero-panel .row-speed,
 .touch #hero-panel .row-levelup,
 .touch #hero-panel .hr,
@@ -629,29 +631,82 @@ html.touch,
 .touch #hero-panel .row-level .value:before{
     content: "ур. ";
 }
-.touch #hero-panel .row-signout{
-    -webkit-order: 10;
-    order: 10;
-    margin-right: 0;
+
+/* Кнопки инструментов: только на сенсорных экранах */
+.row-tools{
+    display: none;
 }
-.touch #hero-panel #signout_button{
-    float: none;
-    margin: 0;
-    padding: 5px 10px;
+.touch #hero-panel .row-tools{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    position: relative;
+    margin: 0 0 0 auto;
+}
+.touch #hero-panel .tool-button{
+    position: relative;
+    width: 34px;
+    height: 30px;
+    margin-left: 4px;
+    padding: 0;
+    background: none;
+    border: 1px solid rgba(255,184,0,0.6);
+    border-radius: 6px;
+    color: #ffb800;
+    font: bold 17px sans-serif;
+    line-height: 28px;
+    text-align: center;
+}
+.touch #hero-panel .fullscreen-button{
+    display: none;
 }
 .touch.can-fullscreen #hero-panel .fullscreen-button{
     display: inline-block;
-    margin: 0 8px 0 0;
-    padding: 2px 8px;
-    background: none;
-    border: 1px solid #ffb800;
-    border-radius: 3px;
-    color: #ffb800;
-    font: bold 16px sans-serif;
-    line-height: 20px;
+}
+.touch #hero-panel .tool-badge{
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: #ff4d4d;
+    color: #fff;
+    font: bold 11px/16px sans-serif;
+}
+.touch #hero-panel .tool-badge:empty{
+    display: none;
 }
 
-/* Чат: сверху справа, раскрывается вниз - внизу слева место под джойстик */
+/* Меню под кнопкой ☰: выход не на виду, чтобы не нажать случайно */
+.hero-menu{
+    display: none;
+}
+.touch #hero-panel .hero-menu.open{
+    display: block;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 6;
+    margin-top: 8px;
+    padding: 6px;
+    background: rgba(0,0,0,0.85);
+    border: 1px solid #ffb800;
+    border-radius: 8px;
+}
+.touch #hero-panel .hero-menu button{
+    display: block;
+    min-width: 120px;
+    padding: 10px 14px;
+    background: #ffb800;
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    font: bold 15px sans-serif;
+}
+
+/* Чат: сверху справа, раскрывается вниз - внизу место под управление */
 .touch .chat-panel{
     top: 0;
     bottom: auto;
@@ -670,25 +725,67 @@ html.touch,
     height: 45vh;
 }
 
-/* Играем лежа: в портретной ориентации просим повернуть телефон */
+/* Топ-10: сразу под полосой героя, компактнее - целиком влезает и в низкий экран */
+.touch #top10-panel{
+    top: calc(44px + env(safe-area-inset-top));
+}
+.touch #top10-panel>div{
+    min-height: 0;
+    padding: 8px 14px 9px 14px;
+    font-size: 13px;
+}
+
+/* Альбомная ориентация: свернутый чат и так виден справа сверху, кнопка не нужна */
+@media (orientation: landscape){
+    .touch #hero-panel .chat-tool{
+        display: none !important;
+    }
+}
+
+/* Книжная ориентация: полоса героя на всю ширину, чат - шторкой под ней по кнопке 💬 */
 @media (orientation: portrait){
-    .touch.playing .rotate-hint{
-        display: -webkit-flex;
-        display: flex;
-        -webkit-align-items: center;
-        align-items: center;
-        -webkit-justify-content: center;
-        justify-content: center;
-        position: fixed;
-        top: 0;
+    .touch #hero-panel{
         left: 0;
         right: 0;
-        bottom: 0;
-        z-index: 100;
-        padding: 24px;
-        background: rgba(0,0,0,0.9);
-        color: #ffb800;
-        font: bold 20px sans-serif;
-        text-align: center;
+        border-radius: 0;
+    }
+    .touch #hero-panel>div{
+        padding-top: calc(4px + env(safe-area-inset-top));
+        padding-left: calc(10px + env(safe-area-inset-left));
+        padding-right: calc(6px + env(safe-area-inset-right));
+        border-width: 0 0 1px 0;
+        border-radius: 0;
+    }
+    .touch #hero-panel .row{
+        margin-right: 10px;
+    }
+    .touch #hero-panel .row-tools{
+        margin-right: 0;
+    }
+
+    .touch .chat-panel.collapsed{
+        display: none !important;
+    }
+    .touch .chat-panel{
+        top: calc(40px + env(safe-area-inset-top));
+        left: 0;
+        right: 0;
+        width: auto;
+        max-width: none;
+    }
+    .touch .chat-messages{
+        height: 40vh;
+    }
+
+    .touch .game-title{
+        top: calc(48px + env(safe-area-inset-top));
+        border-radius: 10px;
+    }
+    .touch .game-title.hidden{
+        top: -200px;
+    }
+
+    .touch #top10-panel{
+        top: calc(56px + env(safe-area-inset-top));
     }
 }

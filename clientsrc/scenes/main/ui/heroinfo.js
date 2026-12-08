@@ -31,7 +31,7 @@ function onClick(e){
 
     let target = e.target || e.srcElement;
 
-    if(target.id && target.id==="signout_button"){
+    if(target.id && (target.id==="signout_button" || target.id==="menu_signout")){
         e.stopPropagation();
         e.preventDefault();
 

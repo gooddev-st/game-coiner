@@ -7,8 +7,8 @@ const MAX_DEADZONE_Y = 500;
 
 // Плотность пикселей выше 2 почти не видна, а рисовать в разы дороже
 const MAX_PIXEL_RATIO = 2;
-// Ниже этой высоты окна (CSS px) отдаляем камеру, чтобы видеть больше карты, но не мельче MIN_ZOOM
-const ZOOM_HEIGHT = 560;
+// Если меньшая сторона окна (CSS px) меньше этого, отдаляем камеру, чтобы видеть больше карты, но не мельче MIN_ZOOM
+const ZOOM_SIZE = 560;
 const MIN_ZOOM = 0.6;
 
 /**
@@ -47,7 +47,7 @@ export default class {
             screenHeight = window.innerHeight,
             pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
 
-        this.zoom = Math.max(MIN_ZOOM, Math.min(1, screenHeight / ZOOM_HEIGHT));
+        this.zoom = Math.max(MIN_ZOOM, Math.min(1, Math.min(screenWidth, screenHeight) / ZOOM_SIZE));
 
         let width = Math.round(screenWidth / this.zoom);
         let height = Math.round(screenHeight / this.zoom);
