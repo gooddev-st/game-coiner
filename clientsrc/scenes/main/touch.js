@@ -31,7 +31,7 @@ const STICK_SHOW_DELAY = 150; // мс до показа джойстика, чт
 const FOLLOW_INTERVAL = 100; // мс, как часто шлем точку под пальцем
 
 // Касания по интерфейсу оставляем ему
-const UI_SELECTOR = '#skills-panel, #hero-panel, #top10-panel, #unit-panel, #chat-panel, .logs-wrapper, button, input, textarea, a';
+const UI_SELECTOR = '.game-title, #skills-panel, #hero-panel, #top10-panel, #unit-panel, #chat-panel, .logs-wrapper, button, input, textarea, a';
 
 export function isUiTarget(target) {
     return !!(target && target.closest && target.closest(UI_SELECTOR));

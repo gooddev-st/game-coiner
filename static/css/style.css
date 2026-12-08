@@ -27,7 +27,12 @@ h1{
 
 .game-title{
     display: block;
-    background-color: rgba(0,0,0,0.6);
+    z-index: 7;
+    background-color: rgba(12,10,4,0.9);
+    border: 1px solid #ffb800;
+    border-top: none;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    font-family: sans-serif;
     position: absolute;
     top: 0;
     left: 50%;
@@ -38,7 +43,35 @@ h1{
     transition: all .6s ease-in-out;
 }
 .game-title.hidden{
-    top: -200px;
+    top: -400px;
+}
+.game-title h1{
+    color: #ffb800;
+    font-size: 26px;
+    text-shadow: 0 2px 0 #000;
+}
+.game-wrapper .game-title .legend{
+    color: #f3ead2;
+    font-weight: normal;
+    font-size: 15px;
+    line-height: 1.4;
+    padding: 0 16px;
+}
+.game-title .legend p{
+    margin: 8px 0;
+}
+.game-title .help-close{
+    margin: 0 0 12px;
+    padding: 6px 18px;
+    background: #ffb800;
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    font: bold 14px sans-serif;
+    cursor: pointer;
+}
+.game-title .help-close:hover{
+    background: #b38509;
 }
 
 .game-wrapper .legend{
@@ -85,7 +118,8 @@ h1{
     float: right;
 }
 
-#hero-panel #signout_button{
+#hero-panel #signout_button,
+#hero-panel #help_button{
     float: right;
     background: #ffb800;
     color: black;
@@ -98,11 +132,17 @@ h1{
     font: bold 12px sans-serif;
 }
 #hero-panel #signout_button:focus,
-#hero-panel #signout_button:active{
+#hero-panel #signout_button:active,
+#hero-panel #help_button:focus,
+#hero-panel #help_button:active{
     outline: none;
 }
-#hero-panel #signout_button:hover{
+#hero-panel #signout_button:hover,
+#hero-panel #help_button:hover{
     background: #b38509;
+}
+#hero-panel #help_button{
+    margin-right: 6px;
 }
 
 .login-panel{
@@ -499,13 +539,25 @@ html.touch,
     display: block;
 }
 .touch .game-title{
+    top: calc(44px + env(safe-area-inset-top));
     width: 320px;
     margin-left: -160px;
     font-size: 13px;
+    border-radius: 10px;
+    border-top: 1px solid #ffb800;
+}
+.touch .game-title.hidden{
+    top: -400px;
 }
 .touch .game-title h1{
     font-size: 22px;
     margin: 8px 0 0;
+}
+.touch .game-wrapper .game-title .legend{
+    font-size: 14px;
+}
+.touch .game-title .legend p{
+    margin: 6px 0;
 }
 
 /* Джойстик: появляется под пальцем */
@@ -697,6 +749,7 @@ html.touch,
 }
 .touch #hero-panel .hero-menu button{
     display: block;
+    width: 100%;
     min-width: 120px;
     padding: 10px 14px;
     background: #ffb800;
@@ -704,6 +757,9 @@ html.touch,
     border: none;
     border-radius: 4px;
     font: bold 15px sans-serif;
+}
+.touch #hero-panel .hero-menu button+button{
+    margin-top: 6px;
 }
 
 /* Чат: сверху справа, раскрывается вниз - внизу место под управление */
@@ -779,10 +835,9 @@ html.touch,
 
     .touch .game-title{
         top: calc(48px + env(safe-area-inset-top));
-        border-radius: 10px;
     }
     .touch .game-title.hidden{
-        top: -200px;
+        top: -400px;
     }
 
     .touch #top10-panel{

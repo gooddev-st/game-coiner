@@ -15,6 +15,7 @@ import touch from "./touch";
 import sounds from "../../sounds";
 import entities from "./entities";
 import floaters from "./floaters";
+import help from "./ui/help";
 import account from "../../account";
 
 /**
@@ -177,6 +178,7 @@ function stop() {
     clearInterval(interval);
 
     touch.stop();
+    help.stop();
 
     floaters.reset();
     heroCoins = null;
@@ -589,6 +591,7 @@ function onHero(event, type, data) {
             controller.setClickPad(camera);
             touch.start();
             touch.setClickPad(camera);
+            help.start();
 
             //Если ткущая комната отсутствует или не та - шлем на сервер запрос
             if(!room_id || room_id != info.room_id) {
