@@ -1,5 +1,5 @@
 /**
- * Контроллер - клавиши и мышь
+ * Контроллер - клавиши и мышь. Касания - в touch.js
  */
 
 
@@ -40,6 +40,10 @@ const keys = {
 
 let clickPad = null;
 
+// Точка экрана в координатах мира с учетом отдаления камеры
+const worldX = (x) => x / (clickPad.zoom || 1) + clickPad.x;
+const worldY = (y) => y / (clickPad.zoom || 1) + clickPad.y;
+
 // Клавиши в полях ввода (чат) героем не управляют
 const isTyping = (e) => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
 
@@ -70,9 +74,6 @@ function start() {
     window.addEventListener("mousedown", onMouseDown, false);
     window.addEventListener("mouseup", onMouseUp, false);
     window.addEventListener("mousemove", onMouseMove, false);
-    window.addEventListener("touchstart", onMouseDown, false);
-    window.addEventListener("touchend", onMouseUp, false);
-    window.addEventListener("touchmove", onMouseMove, false);
     window.addEventListener("contextmenu", e=>e.preventDefault(), false);
 
 }
@@ -91,9 +92,6 @@ function stop() {
     window.removeEventListener("mousedown", onMouseDown, false);
     window.removeEventListener("mouseup", onMouseUp, false);
     window.removeEventListener("mousemove", onMouseMove, false);
-    window.removeEventListener("touchstart", onMouseDown, false);
-    window.removeEventListener("touchend", onMouseUp, false);
-    window.removeEventListener("touchmove", onMouseMove, false);
 }
 
 
@@ -241,8 +239,8 @@ function onClick(e) {
 
     // Если есть по чем кликать отправим событие
     if(clickPad) {
-        let x = e.clientX + clickPad.x,
-            y = e.clientY + clickPad.y;
+        let x = worldX(e.clientX),
+            y = worldY(e.clientY);
         events.add('target', {x: x, y: y});
         events.add('click', {x: x, y: y});
 
@@ -255,16 +253,16 @@ function onMouseDown(e) {
     // Если есть по чем кликать отправим событие
     if(clickPad) {
         //targetTouches
-        let x = e.clientX + clickPad.x,
-            y = e.clientY + clickPad.y;
+        let x = worldX(e.clientX),
+            y = worldY(e.clientY);
 
         lastMousePos.x = e.clientX;
         lastMousePos.y = e.clientY;
 
         //Если касание и оно одно
         if(e.changedTouches && e.changedTouches.length>=1){
-            x = e.changedTouches[0].pageX + clickPad.x;
-            y = e.changedTouches[0].pageY + clickPad.y;
+            x = worldX(e.changedTouches[0].pageX);
+            y = worldY(e.changedTouches[0].pageY);
 
             lastMousePos.x = e.changedTouches[0].pageX;
             lastMousePos.y = e.changedTouches[0].pageY;
@@ -294,13 +292,13 @@ function onMouseUp(e) {
 
     // Если есть по чем кликать отправим событие
     if(clickPad) {
-        let x = e.clientX + clickPad.x,
-            y = e.clientY + clickPad.y;
+        let x = worldX(e.clientX),
+            y = worldY(e.clientY);
 
         //Если касание и оно одно
         if(e.changedTouches && e.changedTouches.length>=1){
-            x = e.changedTouches[0].pageX + clickPad.x;
-            y = e.changedTouches[0].pageY + clickPad.y;
+            x = worldX(e.changedTouches[0].pageX);
+            y = worldY(e.changedTouches[0].pageY);
             events.add('mouse-up-left', {x: x, y: y});
         }
         else if(e.button === 0 || e.button===1) {
@@ -356,7 +354,7 @@ function startMoveOnMouse() {
     if(!interval) {
 
         interval = setInterval(_ => {
-            events.add('hero-target', {x: lastMousePos.x + clickPad.x, y: lastMousePos.y + clickPad.y});
+            events.add('hero-target', {x: worldX(lastMousePos.x), y: worldY(lastMousePos.y)});
         }, 100);
     }
 }

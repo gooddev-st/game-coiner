@@ -68,9 +68,9 @@ export default class Tile{
         //Обрезка отрисовки вне канвы TODO: резать по камере
         if(
             x + tile.width > 0 &&
-            x < context.canvas.width &&
+            x < (context.viewWidth || context.canvas.width) &&
             y + tile.height > 0 &&
-            y < context.canvas.height
+            y < (context.viewHeight || context.canvas.height)
         ) {
 
 
@@ -117,13 +117,13 @@ export default class Tile{
                 sh = Math.floor(dh);
             }
 
-            if (dw > context.canvas.width - dx) {
-                dw = context.canvas.width - dx;
+            if (dw > (context.viewWidth || context.canvas.width) - dx) {
+                dw = (context.viewWidth || context.canvas.width) - dx;
                 sw = Math.floor(dw);
             }
 
-            if (dh > context.canvas.height - dy) {
-                dh = context.canvas.height - dy;
+            if (dh > (context.viewHeight || context.canvas.height) - dy) {
+                dh = (context.viewHeight || context.canvas.height) - dy;
                 sh = Math.floor(dh);
             }
 

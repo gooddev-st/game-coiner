@@ -24,6 +24,10 @@ const keys = {
 
 let clickPad = null;
 
+// Точка экрана в координатах мира с учетом отдаления камеры
+const worldX = (x) => x / (clickPad.zoom || 1) + clickPad.x;
+const worldY = (y) => y / (clickPad.zoom || 1) + clickPad.y;
+
 
 export default {start, stop, setClickPad}
 
@@ -140,8 +144,8 @@ function onClick(e) {
 
     // Если есть по чем кликать отправим событие
     if(clickPad) {
-        let x = e.clientX + clickPad.x,
-            y = e.clientY + clickPad.y;
+        let x = worldX(e.clientX),
+            y = worldY(e.clientY);
         events.add('click', {x: x, y: y});
 
     }
@@ -153,13 +157,13 @@ function onMouseDown(e) {
     // Если есть по чем кликать отправим событие
     if(clickPad) {
         //targetTouches
-        let x = e.clientX + clickPad.x,
-            y = e.clientY + clickPad.y;
+        let x = worldX(e.clientX),
+            y = worldY(e.clientY);
 
         //Если касание и оно одно
         if(e.changedTouches && e.changedTouches.length>=1){
-            x = e.changedTouches[0].pageX + clickPad.x;
-            y = e.changedTouches[0].pageY + clickPad.y;
+            x = worldX(e.changedTouches[0].pageX);
+            y = worldY(e.changedTouches[0].pageY);
             events.add('mouse-down-left', {x: x, y: y});
         }
 
@@ -178,13 +182,13 @@ function onMouseUp(e) {
 
     // Если есть по чем кликать отправим событие
     if(clickPad) {
-        let x = e.clientX + clickPad.x,
-            y = e.clientY + clickPad.y;
+        let x = worldX(e.clientX),
+            y = worldY(e.clientY);
 
         //Если касание и оно одно
         if(e.changedTouches && e.changedTouches.length>=1){
-            x = e.changedTouches[0].pageX + clickPad.x;
-            y = e.changedTouches[0].pageY + clickPad.y;
+            x = worldX(e.changedTouches[0].pageX);
+            y = worldY(e.changedTouches[0].pageY);
             events.add('mouse-up-left', {x: x, y: y});
         }
         else if(e.button === 0 || e.button===1) {

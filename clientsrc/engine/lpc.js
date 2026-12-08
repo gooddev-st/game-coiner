@@ -85,7 +85,7 @@ export default class {
         ) return;
 
         //Обрезка отрисовки вне канвы TODO: резать по камере
-        if(x + this.width > 0 && x < context.canvas.width && y + this.height > 0 && y < context.canvas.height) {
+        if(x + this.width > 0 && x < (context.viewWidth || context.canvas.width) && y + this.height > 0 && y < (context.viewHeight || context.canvas.height)) {
 
 
             // Рисуем кадр
@@ -135,13 +135,13 @@ export default class {
                 sh = Math.floor(dh * scaleY);
             }
 
-            if (dw > context.canvas.width - dx) {
-                dw = context.canvas.width - dx;
+            if (dw > (context.viewWidth || context.canvas.width) - dx) {
+                dw = (context.viewWidth || context.canvas.width) - dx;
                 sw = Math.floor(dw * scaleX);
             }
 
-            if (dh > context.canvas.height - dy) {
-                dh = context.canvas.height - dy;
+            if (dh > (context.viewHeight || context.canvas.height) - dy) {
+                dh = (context.viewHeight || context.canvas.height) - dy;
                 sh = Math.floor(dh * scaleY);
             }
 

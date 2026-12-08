@@ -5,6 +5,12 @@
 const MAX_DEADZONE_X = 500;
 const MAX_DEADZONE_Y = 500;
 
+// Плотность пикселей выше 2 почти не видна, а рисовать в разы дороже
+const MAX_PIXEL_RATIO = 2;
+// Ниже этой высоты окна (CSS px) отдаляем камеру, чтобы видеть больше карты, но не мельче MIN_ZOOM
+const ZOOM_HEIGHT = 560;
+const MIN_ZOOM = 0.6;
+
 /**
  * @class Camera
  */
@@ -32,13 +38,32 @@ export default class {
         this.follower = follower;
     }
 
+    /**
+     * Холст под окно: в физических пикселях экрана, рисуем в логических пикселях мира с учетом отдаления
+     */
     resize(){
 
-        let width = window.innerWidth;
-        let height = window.innerHeight;
+        const screenWidth = window.innerWidth,
+            screenHeight = window.innerHeight,
+            pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
 
-        this.canvas.width = width;
-        this.canvas.height = height;
+        this.zoom = Math.max(MIN_ZOOM, Math.min(1, screenHeight / ZOOM_HEIGHT));
+
+        let width = Math.round(screenWidth / this.zoom);
+        let height = Math.round(screenHeight / this.zoom);
+
+        this.canvas.style.width = screenWidth + 'px';
+        this.canvas.style.height = screenHeight + 'px';
+        this.canvas.width = Math.round(screenWidth * pixelRatio);
+        this.canvas.height = Math.round(screenHeight * pixelRatio);
+
+        // Смена размера холста сбрасывает масштаб контекста
+        const scale = this.canvas.width / width;
+        this.context.setTransform(scale, 0, 0, scale, 0, 0);
+
+        // Видимая область в пикселях мира - по ней отсекаем невидимое при отрисовке
+        this.context.viewWidth = width;
+        this.context.viewHeight = height;
 
         let x = this.x - Math.floor((width - this.width)/2);
         let y = this.y - Math.floor((height - this.height)/2);
@@ -49,6 +74,14 @@ export default class {
         this.width = width;
         this.height = height;
 
+    }
+
+    /**
+     * Точка экрана (CSS px) в координатах мира
+     */
+    toWorld(clientX, clientY){
+        const zoom = this.zoom || 1;
+        return {x: clientX / zoom + this.x, y: clientY / zoom + this.y};
     }
 
     update(room){
@@ -74,11 +107,11 @@ export default class {
 
 
         // Учтем, что комната может быть меньше камеры
-        if(room.width < this.canvas.width){
-            this.deadZone.x = Math.floor((room.width - this.canvas.width)/2);
+        if(room.width < this.width){
+            this.deadZone.x = Math.floor((room.width - this.width)/2);
         }
-        if(room.height < this.canvas.height){
-            this.deadZone.y = Math.floor((room.height - this.canvas.height)/2);
+        if(room.height < this.height){
+            this.deadZone.y = Math.floor((room.height - this.height)/2);
         }
 
         // Не делаем очень большие "мертвые зоны"

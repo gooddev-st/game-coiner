@@ -11,6 +11,7 @@ import LoadedRoom from "./rooms/loadedroom";
 import Loot from "./loot";
 import ui from "./ui/ui";
 import controller from "./controller";
+import touch from "./touch";
 import sounds from "../../sounds";
 import entities from "./entities";
 import account from "../../account";
@@ -170,6 +171,8 @@ function stop() {
     started = false;
 
     clearInterval(interval);
+
+    touch.stop();
 
     window.removeEventListener('resize', onResize);
     document.removeEventListener('visibilitychange', sendVisibility, false);
@@ -576,6 +579,8 @@ function onHero(event, type, data) {
 
             controller.start();
             controller.setClickPad(camera);
+            touch.start();
+            touch.setClickPad(camera);
 
             //Если ткущая комната отсутствует или не та - шлем на сервер запрос
             if(!room_id || room_id != info.room_id) {

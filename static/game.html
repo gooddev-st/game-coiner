@@ -2,10 +2,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport"
-          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, viewport-fit=cover">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <link rel="stylesheet" href="css/style.css?v=0.20">
-    <link rel="stylesheet" href="css/skills.css?v=0.20">
+    <meta name="theme-color" content="#000000">
+    <!-- Запуск с главного экрана: без адресной строки -->
+    <link rel="manifest" href="game-manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Монеты">
+    <link rel="apple-touch-icon" href="i/game-icon-192.png">
+    <link rel="stylesheet" href="css/style.css?v=0.22">
+    <link rel="stylesheet" href="css/skills.css?v=0.21">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
     <title>Игра в монеты</title>
@@ -36,37 +44,39 @@
     <div class="game-title">
         <h1>Игра в монеты</h1>
         <div class="legend">
-            <p>Жми "вверх", "влево", "вниз", "вправо"</p>
+            <p class="keys-legend">Жми "вверх", "влево", "вниз", "вправо"</p>
+            <p class="touch-legend">Слева — джойстик, справа — тапни, куда идти</p>
             <p>Собирай монеты!</p>
         </div>
     </div>
     <div id="hero-panel" style="display: none">
         <div>
-            <div class="row">
+            <div class="row row-name">
                 <div class="label">Игрок:</div>
                 <div id="hero-name" class="value"></div>
             </div>
-            <div class="row">
+            <div class="row row-signout">
+                <button id="fullscreen_button" class="fullscreen-button" type="button" title="На весь экран">⛶</button>
                 <button id="signout_button">выйти</button>
             </div>
             <div class="hr"></div>
-            <div class="row">
+            <div class="row row-coins">
                 <div class="label">Монет:</div>
                 <div id="coins_count" class="value">0</div>
             </div>
-            <div class="row">
+            <div class="row row-level">
                 <div class="label">Уровень героя:</div>
                 <div id="hero_level" class="value">0</div>
             </div>
-            <div class="row">
+            <div class="row row-health">
                 <div class="label">Здоровье героя:</div>
                 <div id="hero_health" class="value">0</div>
             </div>
-            <div class="row">
+            <div class="row row-speed">
                 <div class="label">Скорость героя:</div>
                 <div id="hero_speed" class="value">0</div>
             </div>
-            <div class="row">
+            <div class="row row-levelup">
                 <div class="label">До уровня:</div>
                 <div id="hero_levelupcounter" class="value">0</div>
             </div>
@@ -136,6 +146,8 @@
 <canvas id="canvas" width="1024" height="768">У вас староватый браузер</canvas>
 
 
+<div id="rotate-hint" class="rotate-hint"><div>Поверните телефон горизонтально</div></div>
+
 <div id="loading" style="display: none"><div class="title">Загрузка</div></div>
 
 
@@ -198,7 +210,7 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.30"></script>
+<script src="js/client.js?v=0.35"></script>
 <script src="js/jquery.min.js"></script>
 <script>
 
@@ -264,7 +276,7 @@
             $game_title.addClass('hidden');
             resetTimeout()
         });
-        $doc.on('touchmove', function (e) {
+        $doc.on('touchstart touchmove', function (e) {
             $game_title.addClass('hidden');
             resetTimeout()
         });
