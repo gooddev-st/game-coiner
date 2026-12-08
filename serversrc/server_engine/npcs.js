@@ -18,6 +18,7 @@ const Darka = require("./npcs/darka");
 const Ork = require("./npcs/ork");
 const Elf = require("./npcs/elf");
 const Pirat = require("./npcs/pirat");
+const findNearest = require('./lib/nearest.js');
 
 /**
  * Генерация имени моба
@@ -155,40 +156,5 @@ NpcsList.prototype.listInfo = function () {
  * @returns {*}
  */
 NpcsList.prototype.nearest = function(room_id, x, y, conditionFunc, self) {
-
-    let distances = [];
-
-    // Соберем в массив всех подходящих мобов в этой комнате
-    this.each((ID, npc)=>{
-        if(
-            npc.room_id===room_id &&
-            (!conditionFunc || conditionFunc(npc, self))
-        ) {
-            let
-                xdiff = Math.abs(npc.x - x),
-                ydiff = Math.abs(npc.y - y);
-
-            distances.push({
-                id: ID,
-                // Расстояние до
-                distance: Math.sqrt(xdiff * xdiff + ydiff * ydiff),
-                // Расположение
-                pos: {x: npc.x, y: npc.y}
-            });
-        }
-    });
-
-    if(distances.length>0){
-
-        // Найдем индекс минимального значения
-        let min_index = distances.reduce(
-            (prev, value, i, array) => {
-                return value.distance < array[prev].distance ? i : prev;
-            }, 0
-        );
-
-        return distances[min_index];
-    }
-
-    return null;
+    return findNearest(this.npcs, room_id, x, y, conditionFunc, self);
 }

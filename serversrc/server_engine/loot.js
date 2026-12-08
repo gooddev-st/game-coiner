@@ -7,11 +7,13 @@ module.exports = LootList;
 const Coin = require("./loot/coin");
 const Sack = require("./loot/sack");
 const Kaktoos = require("./loot/kaktoos");
+const findNearest = require('./lib/nearest.js');
 
 
 
 function LootList(namedPrefix){
     this.items = {};
+    this.count = 0;
 
     this.namedPrefix = namedPrefix;
     this.counter_for_naming = 0;
@@ -32,6 +34,7 @@ LootList.prototype.add = function (loot_id, room_id, x, y, content) {
 
 
     let ID = this.getName();
+    this.count++;
 
     switch(loot_id){
         case "coin":
@@ -53,6 +56,7 @@ LootList.prototype.add = function (loot_id, room_id, x, y, content) {
 LootList.prototype.remove = function (id) {
     if (id in this.items) {
         delete this.items[id];
+        this.count--;
     }
 };
 
@@ -90,6 +94,11 @@ LootList.prototype.size = function () {
 };
 
 
+LootList.prototype.isEmpty = function () {
+    return this.count === 0;
+};
+
+
 LootList.prototype.listInfo = function () {
     let itemsInfo = [];
     this.each((i, it)=>{
@@ -109,40 +118,5 @@ LootList.prototype.listInfo = function () {
  * @returns {*}
  */
 LootList.prototype.nearest = function(room_id, x, y, conditionFunc, self) {
-
-    let distances = [];
-
-    // Соберем в массив весь подходящий лут в этой комнате
-    this.each((ID, item)=>{
-        if(
-            item.room_id===room_id &&
-            (!conditionFunc || conditionFunc(item, self))
-        ) {
-            let
-                xdiff = Math.abs(item.x - x),
-                ydiff = Math.abs(item.y - y);
-
-            distances.push({
-                id: ID,
-                // Расстояние до
-                distance: Math.sqrt(xdiff * xdiff + ydiff * ydiff),
-                // Расположение
-                pos: {x: item.x, y: item.y}
-            });
-        }
-    });
-
-    if(distances.length>0){
-
-        // Найдем индекс минимального значения
-        let min_index = distances.reduce(
-            (prev, value, i, array) => {
-                return value.distance < array[prev].distance ? i : prev;
-            }, 0
-        );
-
-        return distances[min_index];
-    }
-
-    return null;
+    return findNearest(this.items, room_id, x, y, conditionFunc, self);
 };

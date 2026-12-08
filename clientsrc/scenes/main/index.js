@@ -70,6 +70,10 @@ function start(callback) {
     //Запросим аватара
     events.add('need-avatar');
 
+    // Сервер не будит комнату ради фоновой вкладки без управления
+    sendVisibility();
+    document.addEventListener('visibilitychange', sendVisibility, false);
+
     events.on("signout",()=>{
         account.signout();
         events.disconnect();
@@ -168,6 +172,7 @@ function stop() {
     clearInterval(interval);
 
     window.removeEventListener('resize', onResize);
+    document.removeEventListener('visibilitychange', sendVisibility, false);
 
     events.off("signout");
     events.off("disconnect");
@@ -201,6 +206,11 @@ function stop() {
 function onResize() {
     camera.resize();
 }
+
+function sendVisibility() {
+    events.add('visibility', !document.hidden);
+}
+
 
 function onReconnect(event, type, data) {
     log('от сервера поступил reconnect');

@@ -215,6 +215,17 @@ Player.prototype.init = function () {
 
 
     //Навесим обработчики
+
+    // Любое событие от клиента - игрок здесь; вкладку в фоне клиент сообщает сам
+    this.lastActivity = Date.now();
+    this.visible = true;
+    this.socket.onAny(() => {
+        this.lastActivity = Date.now();
+    });
+    this.socket.on('visibility', (visible) => {
+        this.visible = !!visible;
+    });
+
     this.socket.on('keydown', (key_name) => {
         switch(key_name){
 
@@ -327,6 +338,14 @@ Player.prototype.init = function () {
         }
     });
 };
+
+/**
+ * Будит ли игрок комнату: вкладка на экране или недавно было управление
+ */
+Player.prototype.isActive = function (now) {
+    return this.visible !== false || now - this.lastActivity < PLAYER_IDLE_TIME;
+};
+
 
 Player.prototype.fire = function (skillID) {
     let skill;

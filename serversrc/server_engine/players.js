@@ -10,6 +10,8 @@ module.exports.remove = remove;
 module.exports.count = count;
 module.exports.nearest = nearest;
 
+const findNearest = require('./lib/nearest.js');
+
 const players = {};
 
 
@@ -76,41 +78,5 @@ function count() {
  * @returns {*}
  */
 function nearest(room_id, x, y, conditionFunc, self) {
-
-    let distances = [];
-
-    // Соберем в массив всех игроков в этой комнате
-    each((ID, player)=>{
-        if(
-            player.room_id===room_id &&
-            (!conditionFunc || conditionFunc(player, self))
-        ) {
-            let
-                xdiff = Math.abs(player.x - x),
-                ydiff = Math.abs(player.y - y);
-
-            distances.push({
-                //Игрок
-                id: ID,
-                // Расстояние до игрока
-                distance: Math.sqrt(xdiff * xdiff + ydiff * ydiff),
-                // Его расположение
-                pos: {x: player.x, y: player.y}
-            });
-        }
-    });
-
-    if(distances.length>0){
-
-        // Найдем индекс минимального значения
-        let min_index = distances.reduce(
-            (prev, value, i, array) => {
-                return value.distance < array[prev].distance ? i : prev;
-            }, 0
-        );
-
-        return distances[min_index];
-    }
-
-    return null;
+    return findNearest(players, room_id, x, y, conditionFunc, self);
 }

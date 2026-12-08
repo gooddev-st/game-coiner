@@ -266,8 +266,11 @@ function start(){
         world.cleanUp();
         world.update();
 
-        //Комнаты "живут"
+        wakeRooms();
+
+        //Комнаты "живут", спящие стоят
         rooms.each((room_id, room)=>{
+            if (!room.awake) return;
             room.cleanUp();
             room.update();
         });
@@ -276,6 +279,7 @@ function start(){
         const targets = Object.assign( {}, players.list() );//игроки
 
         rooms.each((room_id, room)=>{
+            if (!room.awake) return;
             Object.assign( targets,
                 room.npcs.list() //мобы
             );
@@ -341,6 +345,25 @@ function start(){
 }
 
 
+/**
+ * Комната не спит, пока в ней есть активный игрок, и еще ROOM_SLEEP_DELAY после его ухода
+ */
+function wakeRooms() {
+    const now = Date.now();
+
+    players.each((playerID, player) => {
+        if (!player.isActive(now)) return;
+
+        const room = rooms.get(player.room_id);
+        if (room) room.lastActiveTime = now;
+    });
+
+    rooms.each((room_id, room) => {
+        room.awake = now - room.lastActiveTime < ROOM_SLEEP_DELAY;
+    });
+}
+
+
 function sendGameState(){
 
     //Шлем информацию о плеерах
@@ -363,6 +386,9 @@ function sendGameState(){
     players.each((playerID, player) => watchedRooms.add(player.room_id));
 
     rooms.each((room_id, room)=>{
+
+        // В спящей комнате ничего не меняется
+        if (!room.awake) return;
 
         const watched = watchedRooms.has(room.ID);
         let room_info = {room_id: room.ID, npcs: {}, loot: {}, teleports: {}},

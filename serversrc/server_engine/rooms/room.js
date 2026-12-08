@@ -29,6 +29,10 @@ function Room(settings) {
 
     this.npcs = new NpcsList();
 
+    // Когда в комнате последний раз был активный игрок; 0 - с запуска сервера не было, комната спит
+    this.lastActiveTime = 0;
+    this.awake = false;
+
     this.environment_id = settings.environment_id;
 }
 
@@ -107,10 +111,26 @@ Room.prototype.teleportsInfo = function(){
 
 Room.prototype.update = function () {
 
+    // Сколько мобов идет к каждому луту: считаем раз за тик, дальше мобы правят счетчик сами
+    this.claimedLoot = new Map();
+    this.npcs.each((ID, npc)=>{
+        if (npc.targetLootId) this.claimLoot(npc.targetLootId, 1);
+    });
+
     //Движем мобов
     this.npcs.each((ID, npc)=>{
         npc.update();
     });
+};
+
+
+Room.prototype.claimLoot = function (id, delta) {
+    if (!this.claimedLoot) return;
+
+    const count = (this.claimedLoot.get(id) || 0) + delta;
+
+    if (count > 0) this.claimedLoot.set(id, count);
+    else this.claimedLoot.delete(id);
 };
 
 

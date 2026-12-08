@@ -155,6 +155,8 @@ function Npc(ID, x, y, room_id, character_id, population_id) {
     this.unreachableLoot = new Set();
     this.targetLootId = null;
     this.claimedLoot = new Set();
+    // Разносим поиск лута разных мобов по разным тикам
+    this.lootSearchTicks = Math.floor(Math.random() * LOOT_SEARCH_TICKS);
 
     // Игроки и мобы, к которым не подойти: ID -> до какого момента (this.age) не выбирать
     this.age = 0;
@@ -358,6 +360,14 @@ Npc.prototype.runEffects = function () {
 Npc.prototype.calculateTarget = function() {
     let target;
 
+    const lootId = this.targetLootId;
+
+    // Свой лут снимаем с учета, иначе сам себе помешает его выбрать
+    if (this.targetLootId) {
+        const room = rooms.get(this.room_id);
+        if (room) room.claimLoot(this.targetLootId, -1);
+    }
+
     this.targetLootId = null;
     this.targetEntityId = null;
 
@@ -374,7 +384,7 @@ Npc.prototype.calculateTarget = function() {
     if(target) return target;
 
     // Иначе пойдем за ближайшей монетой
-    target = this.targetLoot();
+    target = this.targetLoot(lootId);
     if(target) return target;
 
     // Иначе - шляемся
@@ -406,19 +416,32 @@ Npc.prototype.targetLootCondition = function(target, self) {
     return self.needed(target) && !self.unreachableLoot.has(target.ID) && !self.claimedLoot.has(target.ID);
 };
 
-Npc.prototype.targetLoot = function() {
+Npc.prototype.targetLoot = function(lootId) {
 
     const room = rooms.get(this.room_id);
 
-    if(!room || !room.loot.size()) return false;
+    if(!room || room.loot.isEmpty()) return false;
+
+    // Ближайший лут ищем несколько раз в секунду, между поисками идем к выбранному, пока он цел
+    this.lootSearchTicks--;
+    if (this.lootSearchTicks > 0) {
+        const item = lootId && room.loot.get(lootId);
+
+        if (item && !item.isDie() && !this.unreachableLoot.has(lootId)) {
+            this.targetLootId = lootId;
+            room.claimLoot(lootId, 1);
+            return {x: item.x, y: item.y};
+        }
+
+        // Шли к луту, а его съели - ищем сразу
+        if (!lootId) return null;
+    }
+    this.lootSearchTicks = LOOT_SEARCH_TICKS;
 
     this.forgetEatenLoot(room);
 
     // Лут, к которому уже идут другие мобы комнаты
-    this.claimedLoot = new Set();
-    room.npcs.each((id, npc) => {
-        if (npc !== this && npc.targetLootId) this.claimedLoot.add(npc.targetLootId);
-    });
+    this.claimedLoot = room.claimedLoot || this.claimedLoot;
 
     let nearest = room.loot.nearest(this.room_id, this.x, this.y, this.targetLootCondition, this);
 
@@ -427,6 +450,7 @@ Npc.prototype.targetLoot = function() {
     // Если в поле зрения - идем к луту
     if(nearest.distance <= this.viewDistance){
         this.targetLootId = nearest.id;
+        room.claimLoot(nearest.id, 1);
         return nearest.pos;
     }
 
