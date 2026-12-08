@@ -1,12 +1,18 @@
 /**
- * Всплывающие надписи над юнитом, например "+5" при подборе монет
+ * Всплывающие надписи над юнитом: "+5" при подборе монет, "-12" / "+20" при уроне и лечении
  */
 
 export default {add, update, draw, reset};
 
 const LIFE = 1.2; // секунд на экране
 const RISE = 36; // px, на сколько поднимается за жизнь
-const MERGE_TIME = 0.4; // секунд: подборы чаще складываем в одну надпись
+const MERGE_TIME = 0.4; // секунд: частые изменения складываем в одну надпись
+
+const STYLES = {
+    coins: {font: 'bold 20px sans-serif', color: '#ffd23f', offset: 26},
+    damage: {font: 'bold 17px sans-serif', color: '#ff5040', offset: -16},
+    heal: {font: 'bold 17px sans-serif', color: '#6dea5c', offset: -16},
+};
 
 let items = [];
 
@@ -14,17 +20,23 @@ let items = [];
 /**
  * @param unit - над кем показать (надпись едет вместе с ним)
  * @param value - число, показывается со знаком
+ * @param kind - 'coins' или 'health' (по знаку - урон или лечение)
  */
-function add(unit, value) {
-    const last = items[items.length - 1];
+function add(unit, value, kind) {
+    if (!value) return;
 
-    if (last && last.unit === unit && last.age < MERGE_TIME) {
-        last.value += value;
-        last.age = 0;
-        return;
+    const style = kind === 'health' ? (value < 0 ? 'damage' : 'heal') : 'coins';
+
+    for (let i = items.length - 1; i >= 0; i--) {
+        const item = items[i];
+        if (item.unit === unit && item.style === style && item.age < MERGE_TIME) {
+            item.value += value;
+            item.age = 0;
+            return;
+        }
     }
 
-    items.push({unit, value, age: 0});
+    items.push({unit, value, style, age: 0});
 }
 
 
@@ -40,21 +52,25 @@ function draw(camera) {
     const context = camera.context;
 
     context.save();
-    context.font = 'bold 20px sans-serif';
     context.textAlign = 'center';
     context.textBaseline = 'bottom';
     context.lineWidth = 4;
     context.strokeStyle = 'rgba(0,0,0,0.75)';
-    context.fillStyle = '#ffd23f';
 
     items.forEach((item) => {
+        if (!Math.round(item.value)) return;
+
         const unit = item.unit,
+            style = STYLES[item.style],
             height = unit.character ? unit.character.height : 64,
             progress = item.age / LIFE,
             x = unit.x + unit.width / 2 - camera.x,
-            y = unit.y - height - 26 - RISE * progress - camera.y,
-            text = (item.value > 0 ? '+' : '') + item.value;
+            y = unit.y - height - style.offset - RISE * progress - camera.y,
+            value = Math.round(item.value),
+            text = (value > 0 ? '+' : '') + value;
 
+        context.font = style.font;
+        context.fillStyle = style.color;
         // Последнюю треть жизни гаснет
         context.globalAlpha = Math.min(1, (1 - progress) * 3);
         context.strokeText(text, x, y);

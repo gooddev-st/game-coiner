@@ -8,10 +8,15 @@ import charactersLpc from "../../characters_lpc";
 import entities from "./entities";
 import Entity from "./entity";
 import camera from "./camera";
+import floaters from "./floaters";
 
 const CHARACTER_DEFAULT = 'blond';
 
 const MAX_HEALTH = 100;
+
+// Смерть: падение (ряд hurt), потом исчезает
+const DEATH_FALL_TIME = 0.6;
+const DEATH_FADE_TIME = 0.6;
 
 export default class Unit{
     /**
@@ -67,6 +72,15 @@ export default class Unit{
      * @param data
      */
     set(data){
+        if(this.dying) return;
+
+        // Урон и лечение - всплывающим числом; смену комнаты (смерть героя, телепорт) не считаем
+        if(
+            this.health > 0 && typeof data.health === 'number' &&
+            data.health !== this.health && data.room_id === this.room_id
+        ) {
+            floaters.add(this, data.health - this.health, 'health');
+        }
 
         this.room_id = data.room_id;
         this.x = data.x;
@@ -151,6 +165,14 @@ export default class Unit{
     }
 
     animate(){
+        if(this.dying){
+            this.dyingTime += STEP;
+            this.faza += this.animateSpeed * STEP;
+            // Падение без повтора: остаемся на последнем кадре
+            this.currentSpriteNum = Math.min(Math.floor(this.faza), this.character.framesCount('hurt', 'south') - 1);
+            return;
+        }
+
         //Анимация
         this.faza += this.animateSpeed * STEP;
         this.currentSpriteNum = Math.floor(this.faza);
@@ -171,6 +193,19 @@ export default class Unit{
 
     draw(camera){
         if(!this.character) return false;
+
+        if(this.dying){
+            const context = camera.context,
+                x = this.x - camera.x,
+                y = this.y - camera.y;
+
+            context.save();
+            context.globalAlpha = Math.max(0, Math.min(1, 1 - (this.dyingTime - DEATH_FALL_TIME) / DEATH_FADE_TIME));
+            this.drawShadow(context, x, y);
+            this.drawCharacter(context, x, y - this.character.height);
+            context.restore();
+            return true;
+        }
 
         let x = this.x - camera.x,
             y = this.y - camera.y;
@@ -376,6 +411,32 @@ export default class Unit{
     }
 
 
+    /**
+     * Умирание: падает и гаснет, потом isGone() - можно убирать
+     */
+    die(){
+        this.destroy();
+        this.dying = true;
+        this.dyingTime = 0;
+
+        // Персонажу без кадров падения сразу исчезаем
+        if(!this.character || !this.character.framesCount('hurt', 'south')){
+            this.dyingTime = DEATH_FALL_TIME + DEATH_FADE_TIME;
+            return;
+        }
+
+        this.state = 'hurt';
+        this.direction = 'south';
+        this.faza = 0;
+        this.currentSpriteNum = 0;
+    }
+
+
+    isGone(){
+        return !!this.dying && this.dyingTime >= DEATH_FALL_TIME + DEATH_FADE_TIME;
+    }
+
+
     destroy(){
         for(let effectID in this.effects){
             this.effects[effectID].kill();
@@ -385,6 +446,7 @@ export default class Unit{
 
     //Координаты внутри юнита?
     inBox(camera, x, y){
+        if(this.dying) return false;
         let box = this.mouseBox();
         return x>=box.left&&
             x<box.right&&

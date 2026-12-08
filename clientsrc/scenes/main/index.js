@@ -531,8 +531,7 @@ function onRoom(event, type, data) {
             ) throw "Ошибка получения с сервера";
 
             let unit = units.item(info.ID);
-            unit.destroy();
-            units.remove(info.ID);
+            if (unit) unit.die();
 
         }
         catch (e){
@@ -711,6 +710,10 @@ function animate(){
     for (const unit of units.toArray()) {
         if(unit.room_id==room_id) {
             unit.animate();
+        }
+        if(unit.isGone()) {
+            units.remove(unit.ID);
+            if(currentUnit === unit) currentUnit = hero.unit;
         }
     }
 

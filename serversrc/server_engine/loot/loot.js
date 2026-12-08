@@ -43,6 +43,9 @@ Loot.prototype.info = function(){
 
 //Соприкосновение с "собирателями"
 Loot.prototype.touch = function(players){
+    // Уже подобран: в уснувшей комнате убирается не сразу
+    if(this.die) return;
+
     let touchers = [];
 
     for(let i in players){
