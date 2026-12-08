@@ -40,7 +40,7 @@ export default class Unit{
             // затем в обычных
             characters.get(data.character_id) ||
             // если нет - дефолтный
-            characters.get(CHARACTER_DEFAULT);
+            charactersLpc.get(CHARACTER_DEFAULT);
 
         this.state = data.state || 'default';
         this.direction = data.direction || 'south';
@@ -78,7 +78,7 @@ export default class Unit{
             // затем в обычных
             characters.get(data.character_id) ||
             // если нет - дефолтный
-            characters.get(CHARACTER_DEFAULT);
+            charactersLpc.get(CHARACTER_DEFAULT);
 
         this.name = data.name;
 

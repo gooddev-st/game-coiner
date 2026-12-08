@@ -3,13 +3,7 @@
  */
 
 //Картинки
-let s_doc = document.getElementById('s_doc'),
-    s_prof = document.getElementById('s_prof'),
-    s_gob = document.getElementById('s_gob'),
-    s_girl = document.getElementById('s_girl'),
-    s_blond = document.getElementById('s_blond'),
-    s_mag = document.getElementById('s_mag'),
-    s_teleport = document.getElementById('s_teleport'),
+let s_teleport = document.getElementById('s_teleport'),
     s_coins = document.getElementById('s_coins'),
     t_trees = document.getElementById('t_trees'),
     t_bushs = document.getElementById('t_bushs'),
@@ -22,24 +16,11 @@ let s_doc = document.getElementById('s_doc'),
     s_shield = document.getElementById('s_shield'),
     s_push = document.getElementById('s_push'),
     s_crystals = document.getElementById('s_crystals'),
-    s_skeleton = document.getElementById('s_skeleton'),
-    s_katy = document.getElementById('s_katy'),
-    s_levon = document.getElementById('s_levon'),
-    s_vitaly = document.getElementById('s_vitaly'),
     t_cool_plants = document.getElementById('t_cool_plants'),
     t_andstones = document.getElementById('t_andstones'),
     s_blackboom = document.getElementById('s_blackboom'),
     s_freeze = document.getElementById('s_freeze'),
-    s_kroko = document.getElementById('s_kroko'),
-    s_koil = document.getElementById('s_koil'),
-    s_dead = document.getElementById('s_dead'),
-    s_gunner = document.getElementById('s_gunner'),
-    s_juk = document.getElementById('s_juk'),
     s_gad = document.getElementById('s_gad'),
-    s_darka = document.getElementById('s_darka'),
-    s_ork = document.getElementById('s_ork'),
-    s_elf = document.getElementById('s_elf'),
-    s_pirat = document.getElementById('s_pirat'),
     t_coral = document.getElementById('t_coral'),
     s_sack = document.getElementById('s_sack');
 
@@ -47,166 +28,26 @@ let s_doc = document.getElementById('s_doc'),
 /**
  * Доктор
  */
-exports.doc = {
-    "image": s_doc,
-    "width": 64,
-    "height": 64,
-
-    "states": {
-        "default": [
-            {"name": "doc1", "x": 0, "y": 0, "width": 32, "height": 32},
-        ],
-
-        "run": [
-            {"name": "doc1", "x": 0, "y": 0, "width": 32, "height": 32},
-            {"name": "doc3", "x": 32, "y": 0, "width": 32, "height": 32},
-            {"name": "doc1", "x": 0, "y": 0, "width": 32, "height": 32},
-            {"name": "doc2", "x": 0, "y": 32, "width": 32, "height": 32}
-        ]
-    }
-
-};
-
 
 /**
  * Профессор
  */
-exports.prof = {
-    "image": s_prof,
-    "width": 100,
-    "height": 100,
-
-    "states": {
-        "default": [
-            {"name": "idle", "x": 0, "y": 128, "width": 64, "height": 64}
-        ],
-
-        "run": [
-            // {"name": "idle", "x": 0, "y": 128, "width": 64, "height": 64},
-            {"name": "run1", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "run2", "x": 128, "y": 128, "width": 64, "height": 64},
-            {"name": "run3", "x": 192, "y": 128, "width": 64, "height": 64},
-            {"name": "run4", "x": 256, "y": 128, "width": 64, "height": 64},
-            {"name": "run5", "x": 320, "y": 128, "width": 64, "height": 64},
-            {"name": "run6", "x": 384, "y": 128, "width": 64, "height": 64},
-            {"name": "run7", "x": 448, "y": 128, "width": 64, "height": 64},
-            {"name": "run8", "x": 512, "y": 128, "width": 64, "height": 64}
-        ]
-    }
-
-};
-
 
 /**
  * Гоблин
  */
-exports.gob = {
-    "image": s_gob,
-    "width": 100,
-    "height": 100,
-    "top": 9,
-
-    "states": {
-        "default": [
-            {"name": "gob1", "x": 130, "y": 0, "width": 65, "height": 65},
-        ],
-
-        "run": [
-            {"name": "gob2", "x": 0, "y": 0, "width": 65, "height": 65},
-            {"name": "gob3", "x": 0, "y": 65, "width": 65, "height": 65},
-            {"name": "gob4", "x": 65, "y": 0, "width": 65, "height": 65},
-            {"name": "gob5", "x": 65, "y": 65, "width": 65, "height": 65},
-            {"name": "gob6", "x": 0, "y": 130, "width": 65, "height": 65},
-            {"name": "gob7", "x": 65, "y": 130, "width": 65, "height": 65},
-        ]
-    }
-
-};
-
 
 /**
  * Девочка
  */
-exports.girl = {
-    "image": s_girl,
-    "width": 100,
-    "height": 100,
-
-    "states": {
-        "default": [
-            {"name": "girl1", "x": 0, "y": 0, "width": 64, "height": 64},
-        ],
-
-        "run": [
-            {"name": "girl1", "x": 0, "y": 0, "width": 64, "height": 64},
-            {"name": "girl2", "x": 0, "y": 64, "width": 64, "height": 64},
-            {"name": "girl3", "x": 64, "y": 0, "width": 64, "height": 64},
-            {"name": "girl4", "x": 64, "y": 64, "width": 64, "height": 64},
-            {"name": "girl5", "x": 0, "y": 128, "width": 64, "height": 64},
-            {"name": "girl6", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "girl7", "x": 128, "y": 0, "width": 64, "height": 64},
-            {"name": "girl8", "x": 128, "y": 64, "width": 64, "height": 64},
-            {"name": "girl9", "x": 128, "y": 128, "width": 64, "height": 64}
-        ]
-    }
-};
-
 
 /**
  * Блондин
  */
-exports.blond = {
-    "image": s_blond,
-    "width": 100,
-    "height": 100,
-
-    "states": {
-        "default": [
-            {"name": "blond1", "x": 0, "y": 0, "width": 64, "height": 64},
-        ],
-
-        "run": [
-            {"name": "blond1", "x": 0, "y": 0, "width": 64, "height": 64},
-            {"name": "blond2", "x": 0, "y": 64, "width": 64, "height": 64},
-            {"name": "blond3", "x": 64, "y": 0, "width": 64, "height": 64},
-            {"name": "blond4", "x": 64, "y": 64, "width": 64, "height": 64},
-            {"name": "blond5", "x": 0, "y": 128, "width": 64, "height": 64},
-            {"name": "blond6", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "blond7", "x": 128, "y": 0, "width": 64, "height": 64},
-            {"name": "blond8", "x": 128, "y": 64, "width": 64, "height": 64},
-            {"name": "blond9", "x": 128, "y": 128, "width": 64, "height": 64}
-        ]
-    }
-};
-
 
 /**
  * Маг
  */
-exports.mag = {
-    "image": s_mag,
-    "width": 100,
-    "height": 100,
-
-    "states": {
-        "default": [
-            {"name": "mag1", "x": 0, "y": 0, "width": 64, "height": 64},
-        ],
-
-        "run": [
-            {"name": "mag1", "x": 0, "y": 0, "width": 64, "height": 64},
-            {"name": "mag2", "x": 0, "y": 64, "width": 64, "height": 64},
-            {"name": "mag3", "x": 64, "y": 0, "width": 64, "height": 64},
-            {"name": "mag4", "x": 64, "y": 64, "width": 64, "height": 64},
-            {"name": "mag5", "x": 0, "y": 128, "width": 64, "height": 64},
-            {"name": "mag6", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "mag7", "x": 128, "y": 0, "width": 64, "height": 64},
-            {"name": "mag8", "x": 128, "y": 64, "width": 64, "height": 64},
-            {"name": "mag9", "x": 128, "y": 128, "width": 64, "height": 64}
-        ]
-    }
-};
-
 
 /**
  * Золотая монета
@@ -883,98 +724,6 @@ exports.yellow_crystal = {
     }
 };
 
-exports.skeleton = {
-    "image": s_skeleton,
-    "width": 100,
-    "height": 100,
-    "speed": 14,
-
-    "states": {
-        "default": [
-            {"name": "sprite79", "x": 0, "y": 640, "width": 64, "height": 64},
-        ],
-        "run": [
-            {"name": "sprite80", "x": 64, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite81", "x": 128, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite82", "x": 192, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite83", "x": 256, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite84", "x": 320, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite85", "x": 384, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite86", "x": 448, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite87", "x": 512, "y": 640, "width": 64, "height": 64},
-        ]
-    }
-};
-
-exports.katy = {
-    "image": s_katy,
-    "width": 100,
-    "height": 100,
-    "speed": 14,
-
-    "states": {
-        "default": [
-            {"name": "sprite79", "x": 0, "y": 0, "width": 64, "height": 64},
-        ],
-        "run": [
-            {"name": "sprite80", "x": 0, "y": 64, "width": 64, "height": 64},
-            {"name": "sprite81", "x": 64, "y": 0, "width": 64, "height": 64},
-            {"name": "sprite82", "x": 64, "y": 64, "width": 64, "height": 64},
-            {"name": "sprite83", "x": 0, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite84", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite85", "x": 128, "y": 0, "width": 64, "height": 64},
-            {"name": "sprite86", "x": 128, "y": 64, "width": 64, "height": 64},
-            {"name": "sprite87", "x": 128, "y": 128, "width": 64, "height": 64}
-        ]
-    }
-};
-
-exports.levon = {
-    "image": s_levon,
-    "width": 100,
-    "height": 100,
-    "speed": 14,
-
-    "states": {
-        "default": [
-            {"name": "sprite79", "x": 0, "y": 0, "width": 64, "height": 64},
-        ],
-        "run": [
-            {"name": "sprite80", "x": 0, "y": 64, "width": 64, "height": 64},
-            {"name": "sprite81", "x": 64, "y": 0, "width": 64, "height": 64},
-            {"name": "sprite82", "x": 64, "y": 64, "width": 64, "height": 64},
-            {"name": "sprite83", "x": 0, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite84", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite85", "x": 128, "y": 0, "width": 64, "height": 64},
-            {"name": "sprite86", "x": 128, "y": 64, "width": 64, "height": 64},
-            {"name": "sprite87", "x": 128, "y": 128, "width": 64, "height": 64}
-        ]
-    }
-};
-
-exports.vitaly = {
-    "image": s_vitaly,
-    "width": 100,
-    "height": 100,
-    "speed": 14,
-
-    "states": {
-        "default": [
-            {"name": "sprite19", "x": 0, "y": 128, "width": 64, "height": 64},
-        ],
-        "run": [
-            {"name": "sprite20", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite21", "x": 128, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite22", "x": 192, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite23", "x": 256, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite24", "x": 320, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite25", "x": 384, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite26", "x": 448, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite27", "x": 512, "y": 128, "width": 64, "height": 64},
-        ]
-    }
-};
-
 
 /**
  * Классные деревья
@@ -1277,232 +1026,30 @@ exports.freeze = {
 /**
  * Кроко - жен
  */
-exports.kroko = {
-    "image": s_kroko,
-    "width": 100,
-    "height": 100,
-
-    "states": {
-        "default": [
-            {"name": "sprite79", "x": 0, "y": 640, "width": 64, "height": 64},
-            ],
-        "run":[
-            {"name": "sprite80", "x": 64, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite81", "x": 128, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite82", "x": 192, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite83", "x": 256, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite84", "x": 320, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite85", "x": 384, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite86", "x": 448, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite87", "x": 512, "y": 640, "width": 64, "height": 64},
-        ]
-    }
-};
-
 /**
  * Кроко - муж
  */
-exports.koil = {
-    "image": s_koil,
-    "width": 100,
-    "height": 100,
-
-    "states": {
-        "default": [
-            {"name": "sprite79", "x": 0, "y": 640, "width": 64, "height": 64},
-            ],
-        "run":[
-            {"name": "sprite80", "x": 64, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite81", "x": 128, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite82", "x": 192, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite83", "x": 256, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite84", "x": 320, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite85", "x": 384, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite86", "x": 448, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite87", "x": 512, "y": 640, "width": 64, "height": 64},
-        ]
-    }
-};
-
 /**
  * Мертвый солдат
  */
-exports.dead = {
-    "image": s_dead,
-    "width": 100,
-    "height": 100,
-
-    "states": {
-        "default": [
-            {"name": "sprite19", "x": 0, "y": 128, "width": 64, "height": 64},
-            ],
-        "run":[
-            {"name": "sprite20", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite21", "x": 128, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite22", "x": 192, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite23", "x": 256, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite24", "x": 320, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite25", "x": 384, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite26", "x": 448, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite27", "x": 512, "y": 128, "width": 64, "height": 64},
-        ]
-    }
-};
-
 /**
  * Ганнер
  */
-exports.gunner = {
-    "image": s_gunner,
-    "width": 100,
-    "height": 100,
-
-    "states": {
-        "default": [
-            {"name": "sprite19", "x": 0, "y": 128, "width": 64, "height": 64},
-            ],
-        "run":[
-            {"name": "sprite20", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite21", "x": 128, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite22", "x": 192, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite23", "x": 256, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite24", "x": 320, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite25", "x": 384, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite26", "x": 448, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite27", "x": 512, "y": 128, "width": 64, "height": 64},
-        ]
-    }
-};
-
 /**
  * Ганнер
  */
-exports.juk = {
-    "image": s_juk,
-    "width": 100,
-    "height": 100,
-
-    "states": {
-        "default": [
-            {"name": "sprite19", "x": 0, "y": 128, "width": 64, "height": 64},
-            ],
-        "run":[
-            {"name": "sprite20", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite21", "x": 128, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite22", "x": 192, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite23", "x": 256, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite24", "x": 320, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite25", "x": 384, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite26", "x": 448, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite27", "x": 512, "y": 128, "width": 64, "height": 64},
-        ]
-    }
-};
-
 /**
  * Тёмная магичка
  */
-exports.darka = {
-    "image": s_darka,
-    "width": 100,
-    "height": 100,
-    "speed": 14,
-
-    "states": {
-        "default": [
-            {"name": "sprite79", "x": 0, "y": 640, "width": 64, "height": 64},
-        ],
-        "run": [
-            {"name": "sprite80", "x": 64, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite81", "x": 128, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite82", "x": 192, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite83", "x": 256, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite84", "x": 320, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite85", "x": 384, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite86", "x": 448, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite87", "x": 512, "y": 640, "width": 64, "height": 64},
-        ]
-    }
-};
-
 /**
  * Орк
  */
-exports.ork = {
-    "image": s_ork,
-    "width": 100,
-    "height": 100,
-    "speed": 14,
-
-    "states": {
-        "default": [
-            {"name": "sprite79", "x": 0, "y": 640, "width": 64, "height": 64},
-        ],
-        "run": [
-            {"name": "sprite80", "x": 64, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite81", "x": 128, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite82", "x": 192, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite83", "x": 256, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite84", "x": 320, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite85", "x": 384, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite86", "x": 448, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite87", "x": 512, "y": 640, "width": 64, "height": 64},
-        ]
-    }
-};
-
 /**
  * Эльф
  */
-exports.elf = {
-    "image": s_elf,
-    "width": 100,
-    "height": 100,
-    "speed": 14,
-
-    "states": {
-        "default": [
-            {"name": "sprite79", "x": 0, "y": 640, "width": 64, "height": 64},
-        ],
-        "run": [
-            {"name": "sprite80", "x": 64, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite81", "x": 128, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite82", "x": 192, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite83", "x": 256, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite84", "x": 320, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite85", "x": 384, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite86", "x": 448, "y": 640, "width": 64, "height": 64},
-            {"name": "sprite87", "x": 512, "y": 640, "width": 64, "height": 64},
-        ]
-    }
-};
-
 /**
  * Пират
  */
-exports.pirat = {
-    "image": s_pirat,
-    "width": 100,
-    "height": 100,
-    "speed": 14,
-
-    "states": {
-        "default": [
-            {"name": "sprite19", "x": 0, "y": 128, "width": 64, "height": 64},
-        ],
-        "run":[
-            {"name": "sprite20", "x": 64, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite21", "x": 128, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite22", "x": 192, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite23", "x": 256, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite24", "x": 320, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite25", "x": 384, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite26", "x": 448, "y": 128, "width": 64, "height": 64},
-            {"name": "sprite27", "x": 512, "y": 128, "width": 64, "height": 64},
-        ]
-    }
-};
-
 
 /**
  * Мешок

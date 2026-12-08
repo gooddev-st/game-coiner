@@ -820,7 +820,7 @@ Npc.prototype.setState = function() {
             this.state = 'thrust';
         }
         else if(weaponType==='magic'){
-            this.state = 'thrust';
+            this.state = 'spellcast';
         }
         else{
             this.state = 'slash';

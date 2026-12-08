@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>LPC-мобы: старые и новые</title>
+<style>
+    body{background:#2e5a27;color:#fff;font:14px sans-serif;margin:10px}
+    td{padding:2px 6px;text-align:center;vertical-align:middle}
+    th{font-weight:normal;color:#ffd23f}
+    canvas{image-rendering:pixelated}
+</style>
+<table id="t"><tr><th>моб</th><th>было</th><th colspan="4">ходьба (вниз, влево, вверх, вправо)</th><th>slash</th><th>thrust</th><th>shoot</th><th>spellcast</th><th>hurt</th></tr></table>
+<script>
+// Старые спрайты: лист ходьбы 9×4 (south - третий ряд) или одна картинка
+const MOBS = {
+    gunner: ['../../static/i/char/gunner.png', 'walk'], juk: ['../../static/i/char/juk.png', 'walk'],
+    pirat: ['../../static/i/npcs/pirat.png', 'walk'], dead: ['../../static/i/char/dead.png', 'walk'],
+    prof: ['../../static/i/prof.png', 'walk'], gob: ['../../static/i/gob.png', 'image'],
+    mag: ['../../static/i/mag.png', 'image'], doc: ['../../static/i/doc.png', 'image'],
+    darka: ['', 'none'], elf: ['', 'none'], ork: ['', 'none'], skeleton: ['', 'none'], kroko: ['', 'none'], koil: ['', 'none'],
+};
+const SHEETS = {elf: 'elfwhite', kroko: 'Drake_fem', koil: 'Drake_male'};
+// [ряд, кадр] стандартного LPC-листа
+const FRAMES = [[10, 1], [9, 1], [8, 1], [11, 1], [14, 3], [6, 5], [18, 8], [2, 5], [20, 5]];
+const SCALE = 2;
+const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+function cell(tr, draw) {
+    const c = document.createElement('canvas'); c.width = c.height = 64 * SCALE;
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.scale(SCALE, SCALE); draw(x);
+    const td = document.createElement('td'); td.appendChild(c); tr.appendChild(td);
+}
+(async () => {
+    for (const [name, [oldSrc, kind]] of Object.entries(MOBS)) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + name + '</td>';
+        const old = oldSrc ? await load(oldSrc) : null, sheet = await load('../../static/i/lpc/' + (SHEETS[name] || name) + '.png?' + Date.now());
+        cell(tr, (x) => {
+            if (!old) return;
+            if (kind === 'walk') x.drawImage(old, 0, 128, 64, 64, 0, 0, 64, 64);
+            else { const k = Math.min(64 / old.width, 64 / old.height); x.drawImage(old, 0, 0, old.width * k, old.height * k); }
+        });
+        FRAMES.forEach(([row, frame]) => cell(tr, (x) => sheet && x.drawImage(sheet, frame * 64, row * 64, 64, 64, 0, 0, 64, 64)));
+        document.getElementById('t').appendChild(tr);
+    }
+    document.title = 'ready';
+})();
+</script>

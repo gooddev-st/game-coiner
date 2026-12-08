@@ -1,0 +1,83 @@
+{
+    "gunner": {
+        "body": "Body Color light",
+        "head": "Human Male light",
+        "expression": "Neutral light",
+        "hair": "Messy1 blonde",
+        "clothes": "Longsleeve red",
+        "jacket": "Frock coat brown",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown",
+        "weapon": "Recurve medium",
+        "quiver": "Quiver quiver"
+    },
+    "juk": {
+        "body": "Body Color light",
+        "head": "Human Male light",
+        "expression": "Neutral light",
+        "armour": "Plate gold",
+        "arms": "Armour gold",
+        "legs": "Armour gold",
+        "shoes": "Armour gold",
+        "weapon": "Dagger dagger"
+    },
+    "pirat": {
+        "body": "Body Color green",
+        "head": "Orc male green",
+        "expression": "Neutral green",
+        "bandana": "Pirate Bandana red",
+        "clothes": "Longsleeve white",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown",
+        "weapon": "Dagger dagger"
+    },
+    "dead": {
+        "body": "Body Color zombie",
+        "head": "Zombie zombie",
+        "hair": "Spiked blue",
+        "armour": "Plate steel",
+        "legs": "Armour steel",
+        "shoes": "Armour steel"
+    },
+    "prof": {
+        "body": "Body Color light",
+        "head": "Human Male light",
+        "expression": "Neutral light",
+        "hair": "Parted dark_brown",
+        "facial_eyes": "Round Glasses base",
+        "clothes": "Longsleeve white",
+        "jacket": "Collared coat tan",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown",
+        "weapon": "Slingshot slingshot"
+    },
+    "gob": {
+        "body": "Body Color green",
+        "head": "Goblin green",
+        "clothes": "Longsleeve brown",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown"
+    },
+    "mag": {
+        "body": "Body Color light",
+        "head": "Human Male light",
+        "facial_mask": "Plain Mask white",
+        "hat": "Wizard Hat Base base_black",
+        "armour": "Plate gold",
+        "arms": "Armour gold",
+        "legs": "Armour gold",
+        "shoes": "Basic Boots black",
+        "weapon": "Simple staff simple"
+    },
+    "doc": {
+        "body": "Body Color light",
+        "head": "Human Male Elderly light",
+        "expression": "Neutral light",
+        "hair": "Balding gray",
+        "facial_eyes": "Round Glasses base",
+        "clothes": "Longsleeve white",
+        "legs": "Pants gray",
+        "shoes": "Basic Boots black",
+        "weapon": "Slingshot slingshot"
+    }
+}

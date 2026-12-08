@@ -5,6 +5,9 @@ import Lpc from "./engine/lpc";
 
 const lpcs = {};
 
+// Менять при пересборке листов, чтобы браузер не брал старые из кэша
+const VERSION = 3;
+
 const lpcs_src = {
     'blond': 'i/lpc/blond.png',
     'girl': 'i/lpc/girl.png',
@@ -17,6 +20,15 @@ const lpcs_src = {
     'darka': 'i/lpc/darka.png',
     'ork': 'i/lpc/ork.png',
     'skeleton': 'i/lpc/skeleton.png',
+    // Собраны tools/sprites/render.mjs
+    'gunner': 'i/lpc/gunner.png',
+    'juk': 'i/lpc/juk.png',
+    'pirat': 'i/lpc/pirat.png',
+    'dead': 'i/lpc/dead.png',
+    'prof': 'i/lpc/prof.png',
+    'gob': 'i/lpc/gob.png',
+    'mag': 'i/lpc/mag.png',
+    'doc': 'i/lpc/doc.png',
 };
 
 for(let id in lpcs_src){
@@ -30,5 +42,5 @@ function get(ID) {
 }
 
 function add(ID, filename) {
-    lpcs[ID] = new Lpc(filename);
+    lpcs[ID] = new Lpc(filename + '?v=' + VERSION);
 }
