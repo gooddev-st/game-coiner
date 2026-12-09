@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Монеты">
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
-    <link rel="stylesheet" href="css/style.css?v=0.35">
+    <link rel="stylesheet" href="css/style.css?v=0.38">
     <link rel="stylesheet" href="css/skills.css?v=0.21">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
@@ -38,6 +38,11 @@
             <div id="skill4" class="skill">
                 <div class="skill-icon shield"></div>
                 <div id="skill4-veko" class="veko value0"></div>
+            </div>
+            <div id="potion-button" class="potion-button empty" title="Зелье лечения (Q). Купить — в лавке у Профессора или Доктора">
+                <span class="potion-icon">🧪</span>
+                <span id="potion-count" class="potion-count"></span>
+                <div id="potion-veko" class="potion-veko"></div>
             </div>
         </div>
     </div>
@@ -69,6 +74,19 @@
         </div>
         <p id="class-hint" class="class-hint">Сменить класс можно у Профессора в стартовой комнате или в комнате, куда попадаешь после смерти</p>
         <button id="class_close" type="button" class="class-close">Закрыть</button>
+    </div>
+    <button id="shop_button" type="button" class="shop-button" style="display: none">🏪 Лавка</button>
+    <div id="shop-panel" class="inventory-panel shop-panel" style="display: none">
+        <h2>Лавка</h2>
+        <div class="shop-head">
+            <div class="shop-tabs">
+                <button type="button" data-tab="buy" class="active">Купить</button>
+                <button type="button" data-tab="sell">Продать</button>
+            </div>
+            <span id="shop-coins" class="shop-coins"></span>
+        </div>
+        <div id="shop-content" class="shop-content"></div>
+        <button id="shop_close" type="button" class="inventory-close">Закрыть</button>
     </div>
     <div id="inventory-panel" class="inventory-panel" style="display: none">
         <h2>Вещи</h2>
@@ -256,7 +274,7 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.65"></script>
+<script src="js/client.js?v=0.69"></script>
 <script src="js/jquery.min.js"></script>
 <script>
 

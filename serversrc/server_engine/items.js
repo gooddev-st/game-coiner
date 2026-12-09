@@ -44,6 +44,9 @@ const BONUSES = {
 const MAX_RECHARGE = 50,
     MAX_EXP = 50;
 
+// Урон за уровень заточки оружия (цены заточки - в shop.js)
+const SHARPEN_BONUS = 5;
+
 // Оружие героя по классу
 const CLASS_WEAPON = {warrior: 'sword', mage: 'staff', shooter: 'gun'};
 
@@ -119,6 +122,11 @@ function stats(item) {
         result[main.stat] = (result[main.stat] || 0) + value;
     }
 
+    // Заточка в лавке (этап 5б): только оружие, +5% урона за уровень
+    if (item.slot === 'weapon' && item.sharpen) {
+        result.damage = (result.damage || 0) + item.sharpen * SHARPEN_BONUS;
+    }
+
     return result;
 }
 
@@ -165,11 +173,11 @@ function info(item) {
         level: item.level,
         rarity: RARITIES[item.rarity].id,
         stats: stats(item),
-        sharpen: item.sharpen,
+        sharpen: item.sharpen || 0,
         equipped: !!item.equipped,
         cell: item.cell,
     };
 }
 
 
-module.exports = {SLOTS, INVENTORY_SIZE, rollDrop, generate, stats, fits, totals, info};
+module.exports = {SLOTS, INVENTORY_SIZE, SHARPEN_BONUS, rollDrop, generate, stats, fits, totals, info};

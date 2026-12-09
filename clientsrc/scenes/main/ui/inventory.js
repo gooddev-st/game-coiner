@@ -4,15 +4,15 @@ import events from "../../../events";
  * Окно инвентаря (этап 5а): 4 слота надетого и сетка ячеек. Все решает сервер:
  * клиент показывает присланный инвентарь и шлет запросы надеть / снять / выбросить
  */
-export default {start, stop, pickText};
+export default {start, stop, pickText, hide, subscribe, setOnShow};
 
 const SLOT_NAMES = {weapon: 'Оружие', armor: 'Броня', helmet: 'Шлем', amulet: 'Амулет'};
 
-const ICONS = {sword: '🗡️', staff: '🪄', gun: '🏹', armor: '🛡️', helmet: '⛑️', amulet: '📿'};
+export const ICONS = {sword: '🗡️', staff: '🪄', gun: '🏹', armor: '🛡️', helmet: '⛑️', amulet: '📿'};
 
 const NAMES = {sword: 'Меч', staff: 'Посох', gun: 'Лук', armor: 'Броня', helmet: 'Шлем', amulet: 'Амулет'};
 
-const RARITY_NAMES = {common: 'обычная', rare: 'редкая', epic: 'эпическая'};
+export const RARITY_NAMES = {common: 'обычная', rare: 'редкая', epic: 'эпическая'};
 
 export const RARITY_COLORS = {common: '#c9c9c9', rare: '#4da3ff', epic: '#c77dff'};
 
@@ -40,7 +40,11 @@ let inventory = {size: 12, items: [], totals: {}, heroClass: null},
     selectedId = null,
     confirmDiscard = false,
     started = false,
-    onPickCallback = null;
+    onPickCallback = null,
+    onShowCallback = null;
+
+// Кто еще слушает данные инвентаря (лавка, кнопка зелья)
+const listeners = [];
 
 
 ['inventory_button', 'menu_inventory'].forEach((id) => {
@@ -76,8 +80,26 @@ function stop() {
 }
 
 
+/**
+ * Подписка на данные канала inventory: fn(type, data) - 'update' (весь инвентарь), 'potion' и др.
+ */
+function subscribe(fn) {
+    listeners.push(fn);
+}
+
+
+/**
+ * Окно открылось (лавка закрывается, чтобы окна не лежали друг на друге)
+ */
+function setOnShow(fn) {
+    onShowCallback = fn;
+}
+
+
 function onInventory(eventName, type, data) {
     if (!data) return;
+
+    listeners.forEach((fn) => fn(type, data));
 
     if (type === 'pick') {
         onPickCallback && data.item && onPickCallback(data.item);
@@ -129,6 +151,7 @@ function isOpen() {
 
 function show() {
     if (!panel) return;
+    onShowCallback && onShowCallback();
     panel.style.display = 'block';
     render();
 }
@@ -141,13 +164,13 @@ function hide() {
 }
 
 
-function iconKey(item) {
+export function iconKey(item) {
     return item.slot === 'weapon' ? item.weapon : item.slot;
 }
 
 
-function itemName(item) {
-    return NAMES[iconKey(item)] + ' ' + item.level + ' ур.';
+export function itemName(item) {
+    return NAMES[iconKey(item)] + ' ' + item.level + ' ур.' + (item.sharpen ? ' +' + item.sharpen : '');
 }
 
 

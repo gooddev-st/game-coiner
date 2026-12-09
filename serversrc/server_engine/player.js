@@ -18,6 +18,7 @@ const db = require('./db.js');
 
 const classes = require('./classes.js');
 const items = require('./items.js');
+const shop = require('./shop.js');
 const balance = require('./balance.js');
 
 const sound_event = require('./sound_event.js');//звуковые события
@@ -138,6 +139,8 @@ function Player(id, name, socket, data) {
 
     this.className = classes.exists(data.class) ? data.class : null;
     this.canChangeClass = false;
+    // Рядом торговец - можно открыть лавку
+    this.canShop = false;
 
     this.score = data.score ? data.score : 0;
     this.exp = data.exp ? data.exp : 0;
@@ -148,6 +151,10 @@ function Player(id, name, socket, data) {
 
     // Вещи: надетые и в инвентаре (загружены из БД вместе с аватаром)
     this.items = loadItems(data.items || []);
+
+    // Зелья лечения из лавки и когда можно выпить следующее
+    this.potions = Math.max(0, Math.min(shop.POTION.max, data.potions || 0));
+    this.potionReadyAt = 0;
 
     // Скорость, здоровье, урон, броня - от класса, уровня и вещей
     this.recalcStats();
@@ -358,6 +365,10 @@ Player.prototype.init = function () {
     this.socket.on('item-equip', (id) => this.equipItem(id));
     this.socket.on('item-unequip', (id) => this.unequipItem(id));
     this.socket.on('item-discard', (id) => this.discardItem(id));
+
+    this.socket.on('shop-buy', (data) => this.shopBuy(data));
+    this.socket.on('shop-sell', (id) => this.shopSell(id));
+    this.socket.on('potion-use', () => this.usePotion());
 
     this.socket.on('skill-change',(skill_id)=>{
         if(this.skills[skill_id]){
@@ -767,10 +778,123 @@ Player.prototype.discardItem = function (id) {
 Player.prototype.sendInventory = function () {
     events.one(this.socket, "inventory", "update", {
         size: items.INVENTORY_SIZE,
-        items: this.items.filter((item) => item.id).map(items.info),
+        // Цены лавки - сразу на вещи: клиент их только показывает
+        items: this.items.filter((item) => item.id).map((item) => Object.assign(items.info(item), {
+            sellPrice: shop.sellPrice(item),
+            sharpenPrice: shop.sharpenPrice(item),
+        })),
         totals: items.totals(this.items, this.className),
         heroClass: this.className,
+        shop: {
+            potionPrice: shop.POTION.price,
+            potionMax: shop.POTION.max,
+            potionHeal: Math.round(shop.POTION.heal * 100),
+            potionCooldown: shop.POTION.cooldown,
+            sharpenBonus: shop.SHARPEN_BONUS,
+            sharpenMax: shop.SHARPEN_MAX,
+        },
     });
+};
+
+
+/**
+ * Рядом ли торговец (Профессор в start, Доктор в forest): тогда открывается лавка.
+ * Уже открытая держится до большего расстояния - торговец бродит
+ */
+Player.prototype.isNearVendor = function () {
+    const vendor = shop.VENDORS.find((v) => v.room === this.room_id);
+    if (!vendor) return false;
+
+    const room = rooms.get(this.room_id);
+    if (!room) return false;
+
+    const nearest = room.npcs.nearest(this.room_id, this.x, this.y, (npc) => npc.population_id === vendor.npc && !npc.isDie(), this);
+
+    return !!nearest && nearest.distance <= (this.canShop ? shop.VENDOR_KEEP_DISTANCE : shop.VENDOR_DISTANCE);
+};
+
+
+/**
+ * Списать монеты за покупку в лавке
+ */
+Player.prototype.pay = function (price) {
+    if (price == null || this.coins_count < price) return false;
+
+    this.coins_count -= price;
+    balance.addShopSpent(price);
+    this.changed = true;
+    return true;
+};
+
+
+/**
+ * Покупка в лавке: {what: 'potion'} или {what: 'sharpen', id} - заточка своего оружия
+ */
+Player.prototype.shopBuy = function (data) {
+    if (!data || !this.isNearVendor()) return;
+
+    if (data.what === 'potion') {
+        if (this.potions >= shop.POTION.max || !this.pay(shop.POTION.price)) return;
+
+        this.potions++;
+        db.updateAvatar(this.info());
+        sound_event.add('eat_coin0', this.room_id, this.x, this.y);
+        return;
+    }
+
+    if (data.what === 'sharpen') {
+        const item = this.findItem(data.id);
+        if (!item || !this.pay(shop.sharpenPrice(item))) return;
+
+        item.sharpen = (item.sharpen || 0) + 1;
+        db.updateItemSharpen(item);
+        db.updateAvatar(this.info());
+
+        if (item.equipped) this.recalcStats();
+        this.sendInventory();
+        sound_event.add('eat_coin0', this.room_id, this.x, this.y);
+    }
+};
+
+
+/**
+ * Продажа вещи из инвентаря (надетое не продается; заточка теряется вместе с вещью)
+ */
+Player.prototype.shopSell = function (id) {
+    if (!this.isNearVendor()) return;
+
+    const item = this.findItem(id);
+    if (!item || item.equipped) return;
+
+    const price = shop.sellPrice(item);
+
+    this.items = this.items.filter((it) => it !== item);
+    db.deleteItem(item.id);
+
+    this.coins_count += price;
+    balance.addShopSold(price);
+    db.updateAvatar(this.info());
+    this.changed = true;
+
+    this.sendInventory();
+    sound_event.add('eat_coin_gold', this.room_id, this.x, this.y);
+};
+
+
+/**
+ * Выпить зелье лечения: +40% максимального здоровья, раз в 10 с
+ */
+Player.prototype.usePotion = function () {
+    const now = Date.now();
+    if (this.potions <= 0 || now < this.potionReadyAt || this.die || this.health >= this.maxHealth) return;
+
+    this.potions--;
+    this.potionReadyAt = now + shop.POTION.cooldown;
+    this.health = Math.min(this.maxHealth, this.health + Math.round(this.maxHealth * shop.POTION.heal));
+
+    events.one(this.socket, "inventory", "potion", {potions: this.potions, cooldown: shop.POTION.cooldown});
+    db.updateAvatar(this.info());
+    this.changed = true;
 };
 
 
@@ -925,6 +1049,12 @@ Player.prototype.update = function () {
     const canChangeClass = this.isInSafeZone();
     if (canChangeClass !== this.canChangeClass) {
         this.canChangeClass = canChangeClass;
+        this.changed = true;
+    }
+
+    const canShop = this.isNearVendor();
+    if (canShop !== this.canShop) {
+        this.canShop = canShop;
         this.changed = true;
     }
 
@@ -1405,6 +1535,8 @@ Player.prototype.info = function(){
 
         maxHealth: this.maxHealth,
         health: this.health,
+
+        potions: this.potions,
     }
 };
 
@@ -1472,6 +1604,8 @@ Player.prototype.allInfo = function(){
         level: this.level,
         class: this.className,
         canChangeClass: this.canChangeClass,
+        canShop: this.canShop,
+        potions: this.potions,
         levelupValue: this.levelupValue,
         levelupCounter: this.levelupCounter,
 

@@ -194,6 +194,15 @@ module.exports.updateItemPlace = function (item) {
 };
 
 
+module.exports.updateItemSharpen = function (item) {
+    return query("UPDATE item SET sharpen=? WHERE id=?", [item.sharpen || 0, item.id])
+        .catch((err) => {
+            log("Ошибка записи заточки вещи " + item.id);
+            log(err);
+        });
+};
+
+
 module.exports.deleteItem = function (id) {
     return query("DELETE FROM item WHERE id=?", [id])
         .catch((err) => {

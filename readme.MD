@@ -202,6 +202,12 @@ ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/006-avatar-class
 for f in 007-item 008-item-index; do ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
 ```
 
+Лавка и зелья (этап 5б RPG):
+
+```bash
+ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/009-avatar-potions.sql
+```
+
 ### Пуши
 
 Уведомления о новых сообщениях (Web Push) включаются кнопкой 🔔 в шапке чата. Пуш получают подписанные пользователи, у которых чат сейчас не на экране. На iPhone пуши работают только для сайта, добавленного на экран «Домой».

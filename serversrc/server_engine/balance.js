@@ -10,6 +10,8 @@ const INTERVAL = 60 * 1000;
 let counters = {};
 let roomKills = {};
 let itemDrops = {};
+// Лавка: монеты, потраченные на покупки, и полученные за продажу вещей
+let shop = {spent: 0, sold: 0};
 let timer = null;
 
 
@@ -33,6 +35,16 @@ function addKill(player, room_id) {
 
 function addItemDrop(rarity) {
     itemDrops[rarity] = (itemDrops[rarity] || 0) + 1;
+}
+
+
+function addShopSpent(coins) {
+    shop.spent += coins;
+}
+
+
+function addShopSold(coins) {
+    shop.sold += coins;
 }
 
 
@@ -68,11 +80,13 @@ function report() {
 
     const drops = Object.keys(itemDrops).sort().map((rarity) => rarity + ' ' + itemDrops[rarity]);
     if (drops.length) parts.push('items dropped: ' + drops.join(', '));
+    if (shop.spent || shop.sold) parts.push('shop: spent ' + shop.spent + ', sold ' + shop.sold);
 
     log('[balance] ' + parts.join(' | '));
     counters = {};
     roomKills = {};
     itemDrops = {};
+    shop = {spent: 0, sold: 0};
 }
 
 
@@ -87,4 +101,4 @@ function stop() {
 }
 
 
-module.exports = {addExp, addKill, addDeath, addItemDrop, start, stop};
+module.exports = {addExp, addKill, addDeath, addItemDrop, addShopSpent, addShopSold, start, stop};

@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS `avatar` (
     `y` FLOAT NULL,
     `maxHealth` FLOAT NULL,
     `health` FLOAT NULL,
+    `potions` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

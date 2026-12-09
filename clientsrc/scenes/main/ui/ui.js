@@ -19,6 +19,8 @@ import chat from './chat'
 import classPanel from './classpanel'
 // Инвентарь
 import inventory from './inventory'
+import shop from './shop'
+import potion from './potion'
 
 
-export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory}
+export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, shop, potion}

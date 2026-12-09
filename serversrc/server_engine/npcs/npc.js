@@ -20,6 +20,7 @@ const findpath = require('../lib/findpath'),
 const Claws = require("../weapons").Claws;
 const balance = require("../balance.js");
 const items = require("../items.js");
+const shop = require("../shop.js");
 
 /**
  * Константы персонажей
@@ -294,9 +295,14 @@ Npc.prototype.update = function () {
 
     this.runEffects();
 
-    //Цель движения
-    let target = this.calculateTarget();
-    if(target) this.target = target;
+    //Цель движения; торговец лавки стоит, пока рядом покупатель
+    if (this.isVendorBusy()) {
+        this.target = null;
+    }
+    else {
+        let target = this.calculateTarget();
+        if(target) this.target = target;
+    }
 
     //Посчитаем цель атаки
     this.targetOfAttack = this.calculateTargetOfAttack();
@@ -389,6 +395,18 @@ Npc.prototype.runEffects = function () {
         }
 
     }
+};
+
+
+/**
+ * Торговец лавки (этап 5б) и рядом игрок: стоит на месте, иначе уйдет из-под носа покупателя
+ */
+Npc.prototype.isVendorBusy = function () {
+    if (!shop.VENDORS.some((v) => v.room === this.room_id && v.npc === this.population_id)) return false;
+
+    const nearest = players.nearest(this.room_id, this.x, this.y, (player) => !player.die, this);
+
+    return !!nearest && nearest.distance <= shop.VENDOR_KEEP_DISTANCE;
 };
 
 
