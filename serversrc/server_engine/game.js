@@ -11,6 +11,7 @@ require('./constants.js')();
 const User = require('./user');
 const events = require('./events.js');
 const sound_event = require('./sound_event.js');//звуковые события
+const balance = require('./balance.js');
 
 const world = require('./world.js');
 const rooms = require('./rooms.js');
@@ -48,7 +49,7 @@ function run(io) {
             loggingIn = false;
 
         //Отправим приветствие (уведомление об ожидании логина)
-        events.one(socket, "server", "hello", {version: 0.22, message: "Добро пожаловать на сервер игры в монеты"});
+        events.one(socket, "server", "hello", {version: 0.23, message: "Добро пожаловать на сервер игры в монеты"});
 
         //При получении логина. Повторные логины на том же сокете игнорируем: вход асинхронный и иначе создаст дубли
         socket.on('login', (account) => {
@@ -344,6 +345,8 @@ function start(){
         });
 
     }, 10000);
+
+    balance.start();
 }
 
 
@@ -450,7 +453,7 @@ function sendGameState(){
     const soundsByRoom = new Map();
     for (const ev of sound_event.list()) {
         if (!soundsByRoom.has(ev.room_id)) soundsByRoom.set(ev.room_id, []);
-        soundsByRoom.get(ev.room_id).push({ID: ev.ID, x: round1(ev.x), y: round1(ev.y)});
+        soundsByRoom.get(ev.room_id).push(Object.assign({ID: ev.ID, x: round1(ev.x), y: round1(ev.y)}, ev.shot));
     }
     soundsByRoom.forEach((list, room_id) => {
         events.room(room_id, "sound", "notice", {room_id: room_id, list: list});
@@ -463,4 +466,5 @@ function sendGameState(){
 function stop(){
     clearInterval(this.mainTimer);
     clearInterval(this.statisticTimer);
+    balance.stop();
 }

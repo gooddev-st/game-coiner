@@ -4,7 +4,7 @@ import Camera from "./camera";
 import units from "./units";
 import events from "../../events";
 import hero from './hero';
-import Unit from "./unit";
+import Unit, {setHeroLevel} from "./unit";
 import Teleport from "./teleport";
 import LightRoom from "./rooms/lightroom";
 import LoadedRoom from "./rooms/loadedroom";
@@ -15,6 +15,7 @@ import touch from "./touch";
 import sounds from "../../sounds";
 import entities from "./entities";
 import floaters from "./floaters";
+import projectiles from "./projectiles";
 import help from "./ui/help";
 import netclock from "./netclock";
 import account from "../../account";
@@ -199,6 +200,7 @@ function stop() {
     help.stop();
 
     floaters.reset();
+    projectiles.reset();
     heroCoins = null;
     heroExp = null;
 
@@ -598,6 +600,7 @@ function onHero(event, type, data) {
             ui.heroInfo.start();
             ui.heroInfo.update(info);
             ui.classPanel.update(info);
+            setHeroLevel(info.level);
 
             currentUnit = hero.unit;
             ui.unitInfo.start();
@@ -662,6 +665,7 @@ function onHero(event, type, data) {
 
             ui.heroInfo.update(info, info.ID);
             ui.classPanel.update(info);
+            setHeroLevel(info.level);
         }
         catch (e){
             log("Ошибка обновления Героя. "+e);
@@ -683,6 +687,7 @@ function onSound(event, type, data) {
                     //TODO: по info.x, info.y определять как далеко от hero и делать громкость
                     sounds[info.ID].play();
                 }
+                if (info.a) addShot(info);
             }
         }
         catch (e){
@@ -691,6 +696,17 @@ function onSound(event, type, data) {
         }
     }
 }
+
+/**
+ * Снаряд дальнего удара: юниты на экране отстают от сервера на задержку отрисовки - запускаем, когда они дойдут
+ * @param info - {a: атакующий, t: цель, k: вид}
+ */
+function addShot(info) {
+    const findUnit = (ID) => units.item(ID) || units.item('[' + ID + ']');
+
+    setTimeout(() => projectiles.add(findUnit(info.a), findUnit(info.t), info.k), netclock.delay());
+}
+
 
 /**
  * Каждый кадр: юниты между снимками с сервера и камера за героем
@@ -754,6 +770,7 @@ function animate(){
     }
 
     floaters.update(constants.STEP);
+    projectiles.update(constants.STEP);
 
     //Телепорты
     for (let i in teleports) {
@@ -824,6 +841,8 @@ function draw(camera){
     for(let i in renderArray){
         renderArray[i].item.draw(camera);
     }
+
+    projectiles.draw(camera);
 
     // Надписи поверх всего
     floaters.draw(camera);

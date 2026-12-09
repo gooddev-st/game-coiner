@@ -18,6 +18,7 @@ const findpath = require('../lib/findpath'),
     {round1} = require('../lib/delta');
 
 const Claws = require("../weapons").Claws;
+const balance = require("../balance.js");
 
 /**
  * Константы персонажей
@@ -121,6 +122,8 @@ function Npc(ID, x, y, room_id, character_id, population_id) {
     // Опыт за убийство, делится между игроками по нанесенному урону
     this.exp = 10;
     this.damageByPlayer = new Map();
+    // Уровень для подписи над мобом (мирным не показываем)
+    this.level = 1;
 
     //Есть ли изменения для отсылки
     this.changed = true;
@@ -755,6 +758,7 @@ Npc.prototype.info = function(){
         height: this.height,
 
         content: this.content,
+        level: this.level,
 
         maxHealth: this.maxHealth,
         health: Math.ceil(this.health),
@@ -795,8 +799,17 @@ Npc.prototype.onDie = function() {
  * Раздача опыта игрокам, бившим моба, пропорционально урону
  */
 Npc.prototype.giveExp = function() {
-    let total = 0;
-    this.damageByPlayer.forEach((damage) => total += damage);
+    let total = 0, killer = null, killerDamage = 0;
+    this.damageByPlayer.forEach((damage, player) => {
+        total += damage;
+        if (damage > killerDamage && players.get(player.ID) === player) {
+            killer = player;
+            killerDamage = damage;
+        }
+    });
+
+    // Убийство засчитываем тому, кто нанес больше всех урона
+    if (killer) balance.addKill(killer);
 
     this.damageByPlayer.forEach((damage, player) => {
         if (players.get(player.ID) !== player) return;

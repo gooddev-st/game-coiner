@@ -38,6 +38,8 @@ function Kroko(ID, x, y, room_id, population_id) {
     this.weapons['weapon1'] = new Weapon();
 
     this.exp = 12;
+
+    this.level = 2;
 }
 
 Kroko.prototype = Object.create(Npc.prototype);

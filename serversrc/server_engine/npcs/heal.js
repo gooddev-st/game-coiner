@@ -37,6 +37,7 @@ function Heal(ID, x, y, room_id, character_id, population_id) {
     this.viewDistance = VIEW_DISTANCE;
     this.attackDistance = ATTACK_DISTANCE;
 
+    this.level = null;
     this.health = 1000;
     this.maxHealth = 1000;
 

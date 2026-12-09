@@ -39,6 +39,8 @@ function Koil(ID, x, y, room_id, population_id) {
     this.weapons['weapon1'] = new Weapon();
 
     this.exp = 10;
+
+    this.level = 1;
 }
 
 Koil.prototype = Object.create(Npc.prototype);

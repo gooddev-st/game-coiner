@@ -25,6 +25,13 @@ const JUMP_DISTANCE = 100;
 // Пока вкладка в фоне, кадров нет, а снимки идут: старые выбрасываем
 const MAX_SNAPSHOTS = 60;
 
+// Уровень героя: от него цвет уровня мобов
+let heroLevel = 1;
+
+export function setHeroLevel(level) {
+    heroLevel = level;
+}
+
 export default class Unit{
     /**
      * Конструктор
@@ -307,10 +314,10 @@ export default class Unit{
             this.drawCollizoinBox(camera, x, y);
         }
 
-        // Рисуем имя
-        if(this.level!=undefined) {
-
-            this.drawName(camera.context, chx, chy, this.name, this.level, this.isHero);
+        // Имя игрока с уровнем или уровень моба
+        if(this.level != undefined) {
+            if (this.name) this.drawName(camera.context, chx, chy, this.name, this.level, this.isHero);
+            else this.drawMobLevel(camera.context, chx, chy, this.level);
         }
 
         // Если есть - рисуем индикатор
@@ -360,7 +367,7 @@ export default class Unit{
 
 
     /**
-     * Рисуем имя
+     * Имя игрока с уровнем: плашка над полосой здоровья
      * @param context
      * @param sx
      * @param sy
@@ -369,46 +376,81 @@ export default class Unit{
      * @param isHero
      */
     drawName(context, sx, sy, name, level, isHero){
-
-        let paddingColor = "rgba(0,0,0,0.3)";
-        if(isHero){
-            paddingColor = "rgba(0,200,40,0.4)";
-        }
+        const nameFont = "bold 13px sans-serif",
+            levelFont = "bold 11px sans-serif",
+            height = 17,
+            gap = 5;
 
         context.save();
 
-        //Имя
-        context.font = "14px sans-serif";
-        let textWidth = context.measureText(name).width;
+        context.font = nameFont;
+        const nameWidth = context.measureText(name).width;
+        context.font = levelFont;
+        const levelWidth = context.measureText(level).width;
 
-        //Уровень
-        context.font = "bold 12px Arial";
-        let textLevelWidth = context.measureText(level).width;
+        const width = levelWidth + gap + nameWidth,
+            left = sx + (this.width - width) / 2,
+            top = sy - height - 4,
+            baseline = top + height - 4.5;
 
-        //Считаем размеры
-        let padWidth = textWidth + textLevelWidth + 2;
-
-        let lx = sx+(this.width - padWidth)/2,
-            x = lx + textLevelWidth + 2,
-            ly = sy - 5,
-            y = sy - 5;
-
-
+        // Плашка со скругленными краями
         context.beginPath();
-        context.fillStyle = paddingColor;
-        context.arc(lx-2, y-12+18/2, 18/2, Math.PI/2, -Math.PI/2);
-        context.arc(lx-2+padWidth, y-12+18/2, 18/2, -Math.PI/2, Math.PI/2);
-        context.rect(lx-2, y-12, padWidth, 18);
+        context.fillStyle = isHero ? "rgba(0,110,30,0.75)" : "rgba(0,0,0,0.6)";
+        context.arc(left, top + height / 2, height / 2, Math.PI / 2, -Math.PI / 2);
+        context.arc(left + width, top + height / 2, height / 2, -Math.PI / 2, Math.PI / 2);
         context.fill();
+
+        context.lineJoin = "round";
+        context.lineWidth = 3;
+        context.strokeStyle = "rgba(0,0,0,0.8)";
+
+        context.font = levelFont;
+        context.fillStyle = "#7fd4ff";
+        context.strokeText(level, left, baseline);
+        context.fillText(level, left, baseline);
+
+        context.font = nameFont;
+        context.fillStyle = "#fff";
+        context.strokeText(name, left + levelWidth + gap, baseline);
+        context.fillText(name, left + levelWidth + gap, baseline);
+
+        context.restore();
+    }
+
+
+    /**
+     * Уровень моба: кружок слева от полосы здоровья, цвет - насколько он сильнее героя
+     * @param context
+     * @param sx
+     * @param sy
+     * @param level
+     */
+    drawMobLevel(context, sx, sy, level){
+        const radius = 8,
+            x = sx + this.width / 2 - 25 - radius - 3,
+            y = sy + 2,
+            diff = level - heroLevel;
+
+        let color = "#ffd23f";
+        if (diff >= 3) color = "#ff4a3d";
+        else if (diff >= 1) color = "#ff9a2e";
+        else if (diff <= -3) color = "#9a9a9a";
+
+        context.save();
+
         context.beginPath();
+        context.fillStyle = "rgba(0,0,0,0.7)";
+        context.strokeStyle = color;
+        context.lineWidth = 1.5;
+        context.arc(x, y, radius, 0, 2 * Math.PI);
+        context.fill();
+        context.stroke();
 
-        context.font = "14px sans-serif";
-        context.fillStyle = "yellow";
-        context.fillText(name,x,y);
-
-        context.font = "bold 12px Arial";
-        context.fillStyle = "white";
-        context.fillText(level,lx,ly);
+        context.font = "bold 11px sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillStyle = color;
+        context.fillText(level, x, y + 0.5);
 
         context.restore();
     }

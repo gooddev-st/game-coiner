@@ -4,11 +4,10 @@
  * @param room_id - комната события
  * @param x - расположение события
  * @param y - расположение события
+ * @param shot - дальний удар {a: кто, t: в кого, k: 'g' | 'm' | 'h'}: клиент рисует снаряд
  */
-exports.add = function(ID, room_id, x, y){
-    // if(ID in known){
-        events.push({ID: ID, room_id: room_id, x: x, y: y});
-    // }
+exports.add = function(ID, room_id, x, y, shot){
+    events.push({ID: ID, room_id: room_id, x: x, y: y, shot: shot});
 };
 
 /**

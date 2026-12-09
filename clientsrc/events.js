@@ -48,7 +48,7 @@ function init(callback, event) {
 
         if (type !== "hello" || logged) return;
 
-        if(!(data.version && data.version <= 0.22)) {
+        if(!(data.version && data.version <= 0.23)) {
             ui.waitScreen.show('Жми Ctrl-F5');
             return;
         }

@@ -50,7 +50,7 @@ Weapon.prototype.bah = function(target, owner) {
 
     this.value = 0.0;
 
-    sound_event.add(this.getSound(), target.room_id, target.x, target.y);
+    sound_event.add(this.getSound(), target.room_id, target.x, target.y, this.shot(target, owner));
 
     target.hit(this.hitPoints * damageMultiplier(owner), owner);
 };
@@ -70,6 +70,19 @@ function MagicBolt(hitPoints, increment) {
     this.sound = ['weapon-slime1', 'weapon-slime2', 'weapon-slime3', 'weapon-slime4'];
 }
 MagicBolt.prototype = Object.create(Weapon.prototype);
+
+// Ближе этого удар - ближний, снаряд не рисуем
+const SHOT_MIN_DISTANCE = 60;
+
+/**
+ * Дальний удар оружием или магией: для снаряда на клиенте
+ */
+Weapon.prototype.shot = function(target, owner) {
+    if (!owner || (this.type !== 'gun' && this.type !== 'magic')) return null;
+    if (Math.hypot(target.x - owner.x, target.y - owner.y) < SHOT_MIN_DISTANCE) return null;
+
+    return {a: owner.ID, t: target.ID, k: this.hitPoints < 0 ? 'h' : (this.type === 'gun' ? 'g' : 'm')};
+};
 
 /**
  * Множитель урона от уровня героя (у мобов его нет)

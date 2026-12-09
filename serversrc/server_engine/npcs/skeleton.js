@@ -40,6 +40,8 @@ function Skeleton(ID, x, y, room_id, population_id) {
     this.weapons['weapon1'] = new Weapon();
 
     this.exp = 20;
+
+    this.level = 4;
 }
 
 Skeleton.prototype = Object.create(Npc.prototype);

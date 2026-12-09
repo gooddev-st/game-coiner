@@ -46,6 +46,8 @@ function Dead(ID, x, y, room_id, population_id) {
     this.weapons['weapon1'] = new Weapon(75, 100);
 
     this.exp = 80;
+
+    this.level = 8;
     this.currentWeapon = 'weapon1';
 }
 

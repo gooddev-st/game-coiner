@@ -45,6 +45,8 @@ function Darka(ID, x, y, room_id, population_id) {
     this.weapons['weapon1'] = new Weapon(30,200);
 
     this.exp = 25;
+
+    this.level = 5;
     this.weapons['weapon3'] = new Weapon3(-20,200);
 }
 

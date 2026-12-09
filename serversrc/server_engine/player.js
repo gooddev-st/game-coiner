@@ -17,6 +17,7 @@ const effects = require("./effects.js");
 const db = require('./db.js');
 
 const classes = require('./classes.js');
+const balance = require('./balance.js');
 
 const sound_event = require('./sound_event.js');//звуковые события
 
@@ -502,6 +503,7 @@ Player.prototype.eating = function (loot) {
  */
 Player.prototype.addExp = function (value) {
     this.exp += value;
+    balance.addExp(this, value);
 
     const level = levelForExp(this.exp);
     if (level > this.level) {
@@ -917,6 +919,7 @@ Player.prototype.isDie = function(){
  * Умирание
  */
 Player.prototype.makeDie = function(){
+    balance.addDeath(this);
     this.die = false;
     this.damage = 0;
     this.protect = 0;

@@ -38,6 +38,8 @@ function Elf(ID, x, y, room_id, population_id) {
     this.weapons['weapon1'] = new Weapon(37, 160);
 
     this.exp = 25;
+
+    this.level = 5;
 }
 
 Elf.prototype = Object.create(Npc.prototype);
