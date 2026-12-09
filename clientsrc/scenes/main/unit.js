@@ -186,6 +186,8 @@ export default class Unit{
         this.levelupValue = data.levelupValue;
         this.levelupCounter = data.levelupCounter;
 
+        // Максимум меняется со сменой класса и уровня - иначе полоска считается от старого
+        this.maxHealth = data.maxHealth;
         this.health = data.health;
 
         this.updateEffects(data.effects);
@@ -326,7 +328,7 @@ export default class Unit{
             let volume,
             maxHealth = this.maxHealth || MAX_HEALTH;
 
-            volume = Math.floor(this.health*100/maxHealth);
+            volume = Math.max(0, Math.min(100, Math.floor(this.health*100/maxHealth)));
 
             this.drawVolume(camera.context, chx, chy, volume);
         }
