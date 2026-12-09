@@ -120,7 +120,8 @@ h1{
 
 #hero-panel #signout_button,
 #hero-panel #help_button,
-#hero-panel #class_button{
+#hero-panel #class_button,
+#hero-panel #inventory_button{
     float: right;
     background: #ffb800;
     color: black;
@@ -140,10 +141,12 @@ h1{
 }
 #hero-panel #signout_button:hover,
 #hero-panel #help_button:hover,
-#hero-panel #class_button:hover{
+#hero-panel #class_button:hover,
+#hero-panel #inventory_button:hover{
     background: #b38509;
 }
-#hero-panel #help_button{
+#hero-panel #help_button,
+#hero-panel #inventory_button{
     margin-right: 6px;
 }
 
@@ -1049,5 +1052,224 @@ html.touch,
 
     .touch #top10-panel{
         top: calc(56px + env(safe-area-inset-top));
+    }
+}
+
+
+/* Окно инвентаря (этап 5а) */
+.inventory-panel{
+    position: absolute;
+    z-index: 8;
+    top: 50%;
+    left: 50%;
+    -webkit-transform: translate(-50%, -50%);
+    transform: translate(-50%, -50%);
+    width: 600px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    padding: 12px 14px 14px;
+    background-color: rgba(12,10,4,0.92);
+    border: 1px solid #ffb800;
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    color: #f3ead2;
+    font-family: sans-serif;
+}
+.inventory-panel h2{
+    margin: 0 0 8px;
+    color: #ffb800;
+    font-size: 20px;
+    text-align: center;
+}
+.inventory-panel button{
+    padding: 6px 12px;
+    background: #ffb800;
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    font: bold 13px sans-serif;
+    cursor: pointer;
+}
+.inventory-panel button:disabled{
+    opacity: .4;
+    cursor: default;
+}
+.inventory-body{
+    display: -webkit-flex;
+    display: flex;
+    gap: 12px;
+}
+.inventory-left{
+    -webkit-flex: none;
+    flex: none;
+}
+.inventory-slots,
+.inventory-grid{
+    display: grid;
+    grid-template-columns: repeat(4, 56px);
+    gap: 6px;
+}
+.inventory-slots{
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255,184,0,.35);
+}
+.inventory-cell{
+    position: relative;
+    width: 56px;
+    height: 56px;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    border: 2px solid rgba(255,255,255,.15);
+    border-radius: 6px;
+    background: rgba(255,255,255,.05);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.inventory-cell.empty{
+    cursor: default;
+}
+.inventory-slot.empty{
+    border-style: dashed;
+}
+.inventory-slot-label{
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    -webkit-transform: translateY(-50%);
+    transform: translateY(-50%);
+    font-size: 10px;
+    color: rgba(243,234,210,.5);
+    text-align: center;
+}
+.inventory-cell.rarity-common{ border-color: #c9c9c9; }
+.inventory-cell.rarity-rare{ border-color: #4da3ff; box-shadow: 0 0 6px rgba(77,163,255,.5); }
+.inventory-cell.rarity-epic{ border-color: #c77dff; box-shadow: 0 0 8px rgba(199,125,255,.6); }
+.inventory-cell.selected{
+    background: rgba(255,184,0,.25);
+}
+.inventory-cell.unfit .inventory-icon{
+    -webkit-filter: grayscale(1);
+    filter: grayscale(1);
+    opacity: .5;
+}
+.inventory-icon{
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    -webkit-transform: translateY(-50%);
+    transform: translateY(-50%);
+    font-size: 28px;
+    line-height: 1;
+    text-align: center;
+}
+.inventory-level{
+    position: absolute;
+    right: 3px;
+    bottom: 1px;
+    font: bold 11px sans-serif;
+    color: #ffb800;
+    text-shadow: 0 0 2px #000;
+}
+.inventory-card{
+    -webkit-flex: 1;
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+}
+.inventory-card h3{
+    margin: 0 0 2px;
+    font-size: 16px;
+}
+.inventory-card ul{
+    margin: 8px 0;
+    padding-left: 18px;
+    line-height: 1.5;
+}
+.inventory-rarity{
+    margin: 0;
+    font-size: 12px;
+    color: rgba(243,234,210,.7);
+}
+.inventory-card .better{ color: #6dea5c; }
+.inventory-card .worse{ color: #ff6a5a; }
+.inventory-hint,
+.inventory-compare{
+    margin: 4px 0;
+    font-size: 12px;
+    color: rgba(243,234,210,.7);
+}
+.inventory-warning{
+    margin: 4px 0;
+    font-size: 12px;
+    color: #ff9a2e;
+}
+.inventory-actions{
+    display: -webkit-flex;
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+}
+.inventory-panel button.discard{
+    background: transparent;
+    color: #ff8a7a;
+    border: 1px solid rgba(255,138,122,.6);
+}
+.inventory-totals{
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: #ffb800;
+}
+.inventory-close{
+    display: block;
+    margin: 10px auto 0;
+}
+/* Телефон: фон плотнее - сквозь окно не просвечивают джойстик и умения */
+.touch .inventory-panel{
+    background-color: rgba(12,10,4,0.97);
+}
+/* Узкий экран (телефон в книжной): карточка под сеткой, окно на весь экран */
+@media (max-width: 600px){
+    .inventory-panel{
+        top: 0;
+        left: 0;
+        -webkit-transform: none;
+        transform: none;
+        width: 100vw;
+        max-width: 100vw;
+        height: 100vh;
+        max-height: 100vh;
+        border-radius: 0;
+    }
+    .inventory-body{
+        -webkit-flex-direction: column;
+        flex-direction: column;
+        -webkit-align-items: center;
+        align-items: center;
+    }
+}
+/* Низкий экран телефона в альбомной: ячейки меньше */
+@media (max-height: 420px){
+    .inventory-panel h2{
+        font-size: 16px;
+        margin-bottom: 4px;
+    }
+    .inventory-slots,
+    .inventory-grid{
+        grid-template-columns: repeat(4, 44px);
+        gap: 4px;
+    }
+    .inventory-cell{
+        width: 44px;
+        height: 44px;
+    }
+    .inventory-icon{
+        font-size: 22px;
     }
 }

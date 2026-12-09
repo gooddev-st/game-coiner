@@ -156,6 +156,12 @@ function start(callback) {
 
     ui.skills.start();
 
+    // Подобрали вещь - имя над героем цветом редкости
+    ui.inventory.start((item) => {
+        const label = ui.inventory.pickText(item);
+        hero && hero.unit && floaters.addText(hero.unit, label.text, label.color);
+    });
+
     ui.top10.start();
 
     ui.chat.start();
@@ -198,6 +204,7 @@ function stop() {
 
     touch.stop();
     help.stop();
+    ui.inventory.stop();
 
     floaters.reset();
     projectiles.reset();

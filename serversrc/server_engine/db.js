@@ -153,6 +153,71 @@ module.exports.getAvatar = function (id, callback) {
 
 
 /**
+ * Вещи героя (надетые и в инвентаре); bonuses в БД - JSON-строка
+ * @returns {Promise<Array>}
+ */
+module.exports.getItems = function (avatarId) {
+    return query("SELECT * FROM item WHERE avatar_id=?", [avatarId])
+        .then((rows) => rows.map((row) => Object.assign(row, {bonuses: parseBonuses(row.bonuses)})));
+};
+
+
+function parseBonuses(text) {
+    try {
+        return JSON.parse(text) || {};
+    }
+    catch (e) {
+        return {};
+    }
+}
+
+
+/**
+ * Новая вещь героя, возвращает ее id
+ * @returns {Promise<number>}
+ */
+module.exports.createItem = function (avatarId, item) {
+    return query("INSERT INTO item SET ?", Object.assign(itemRow(item), {avatar_id: avatarId, created_at: now()}))
+        .then((res) => res.insertId);
+};
+
+
+/**
+ * Где лежит вещь: надета или в ячейке
+ */
+module.exports.updateItemPlace = function (item) {
+    return query("UPDATE item SET equipped=?, cell=? WHERE id=?", [item.equipped ? 1 : 0, item.cell, item.id])
+        .catch((err) => {
+            log("Ошибка записи вещи " + item.id);
+            log(err);
+        });
+};
+
+
+module.exports.deleteItem = function (id) {
+    return query("DELETE FROM item WHERE id=?", [id])
+        .catch((err) => {
+            log("Ошибка удаления вещи " + id);
+            log(err);
+        });
+};
+
+
+function itemRow(item) {
+    return {
+        slot: item.slot,
+        class: item.class || null,
+        level: item.level,
+        rarity: item.rarity,
+        bonuses: JSON.stringify(item.bonuses || {}),
+        sharpen: item.sharpen || 0,
+        equipped: item.equipped ? 1 : 0,
+        cell: item.cell,
+    };
+}
+
+
+/**
  * Статистика сервера
  * @param callback: function(info:object)
  */

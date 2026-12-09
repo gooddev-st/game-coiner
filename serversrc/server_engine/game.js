@@ -172,11 +172,20 @@ function login(account, socket, callback, fail) {
                 user.chatAllowed = !!res[0].chat_allowed;
 
                 db.getAvatar(user.avatarID, (res)=>{
-                    user.makeAvatar(res[0]);
+                    // Вещи героя - до создания аватара: от них зависят параметры. Не прочитались - входим без них
+                    db.getItems(user.avatarID)
+                        .catch((err) => {
+                            log("Ошибка чтения вещей аватара " + user.avatarID);
+                            log(err);
+                            return [];
+                        })
+                        .then((itemRows) => {
+                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows}));
 
-                    users.add(account.login, user);
+                            users.add(account.login, user);
 
-                    callback(user, "успешный вход");
+                            callback(user, "успешный вход");
+                        });
                 });
             }
 

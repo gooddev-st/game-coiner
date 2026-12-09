@@ -17,6 +17,8 @@ import waitScreen from './waitscreen'
 import chat from './chat'
 // Выбор класса
 import classPanel from './classpanel'
+// Инвентарь
+import inventory from './inventory'
 
 
-export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel}
+export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory}

@@ -19,6 +19,7 @@ const findpath = require('../lib/findpath'),
 
 const Claws = require("../weapons").Claws;
 const balance = require("../balance.js");
+const items = require("../items.js");
 
 /**
  * Константы персонажей
@@ -799,7 +800,14 @@ Npc.prototype.kill = function() {
 Npc.prototype.onDie = function() {
     let room = rooms.get(this.room_id);
 
-    this.giveExp();
+    const killer = this.giveExp();
+
+    // Вещь - с уровнем моба, оружие - класса того, кто нанес больше урона. Мирные (level == null) не роняют
+    if (killer && this.level != null && items.rollDrop(this.level)) {
+        const item = items.generate(this.level, killer.className);
+        room.addItem(this.x + 20, this.y + 6, item);
+        balance.addItemDrop(item.rarity);
+    }
 
     let content = this.content;
     this.content = 0;
@@ -818,6 +826,7 @@ Npc.prototype.onDie = function() {
 
 /**
  * Раздача опыта игрокам, бившим моба, пропорционально урону
+ * @returns {Player|null} - кто нанес больше всех урона
  */
 Npc.prototype.giveExp = function() {
     let total = 0, killer = null, killerDamage = 0;
@@ -838,6 +847,8 @@ Npc.prototype.giveExp = function() {
     });
 
     this.damageByPlayer.clear();
+
+    return killer;
 };
 
 

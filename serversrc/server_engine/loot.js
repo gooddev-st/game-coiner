@@ -7,6 +7,7 @@ module.exports = LootList;
 const Coin = require("./loot/coin");
 const Sack = require("./loot/sack");
 const Kaktoos = require("./loot/kaktoos");
+const ItemLoot = require("./loot/item");
 const findNearest = require('./lib/nearest.js');
 
 
@@ -42,6 +43,10 @@ LootList.prototype.add = function (loot_id, room_id, x, y, content) {
             break;
         case "sack":
             this.items[ID] = new Sack(ID, room_id, x, y, content);
+            break;
+        case "item":
+            // content - вещь
+            this.items[ID] = new ItemLoot(ID, room_id, x, y, content);
             break;
         default:
             //TODO: убрать. Создавать только по типу

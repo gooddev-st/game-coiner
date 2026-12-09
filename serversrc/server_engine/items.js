@@ -1,0 +1,175 @@
+/**
+ * Вещи героев (этап 5а RPG): генерация, свойства, суммарные бонусы надетого.
+ * Вещь - простой объект {id, slot, class, level, rarity, bonuses, sharpen, equipped, cell}:
+ * так же хранится в БД (items) и уходит клиенту
+ */
+
+const SLOTS = ['weapon', 'armor', 'helmet', 'amulet'];
+
+const INVENTORY_SIZE = 12;
+
+// Редкость: сколько случайных бонусов и множитель основного свойства
+const RARITIES = [
+    {id: 'common', bonuses: 1, main: 1},
+    {id: 'rare', bonuses: 2, main: 1},
+    {id: 'epic', bonuses: 3, main: 1.5},
+];
+
+// Шанс выпадения вещи с моба и редкостей; растут с уровнем моба
+const DROP_CHANCE = 0.04,
+    DROP_CHANCE_PER_LEVEL = 0.005,
+    RARE_CHANCE = 0.2,
+    EPIC_CHANCE = 0.04,
+    RARITY_CHANCE_PER_LEVEL = 0.005;
+
+// Основное свойство слота: что дает и сколько за уровень вещи
+const MAIN = {
+    weapon: {stat: 'damage', perLevel: 4},
+    armor: {stat: 'armor', perLevel: 1},
+    helmet: {stat: 'health', perLevel: 3},
+    amulet: null,
+};
+
+// Случайные бонусы: величина = (base + perLevel * уровень) * разброс 0,7–1,3
+const BONUSES = {
+    damage: {base: 2, perLevel: 0.5},    // % урона
+    health: {base: 3, perLevel: 0.6},    // % максимального здоровья
+    armor: {base: 1, perLevel: 0.3},     // броня (вычитается из урона за тик)
+    speed: {base: 5, perLevel: 1},       // px/с
+    recharge: {base: 3, perLevel: 0.4},  // % скорости восстановления скиллов
+    exp: {base: 3, perLevel: 0.5},       // % опыта за бой
+};
+
+// Потолки суммы бонусов надетого
+const MAX_RECHARGE = 50,
+    MAX_EXP = 50;
+
+// Оружие героя по классу
+const CLASS_WEAPON = {warrior: 'sword', mage: 'staff', shooter: 'gun'};
+
+
+function random(min, max) {
+    return min + Math.random() * (max - min);
+}
+
+
+function pick(array) {
+    return array[Math.floor(Math.random() * array.length)];
+}
+
+
+/**
+ * Падает ли вещь с моба
+ * @param mobLevel
+ */
+function rollDrop(mobLevel) {
+    return Math.random() < DROP_CHANCE + DROP_CHANCE_PER_LEVEL * (mobLevel || 1);
+}
+
+
+/**
+ * Случайная вещь
+ * @param level - уровень (уровень моба, с которого упала)
+ * @param heroClass - класс для оружия (кто нанес больше урона)
+ */
+function generate(level, heroClass) {
+    level = Math.max(1, level || 1);
+
+    const slot = pick(SLOTS),
+        bonusUp = RARITY_CHANCE_PER_LEVEL * level,
+        roll = Math.random();
+
+    let rarity = 0;
+    if (roll < EPIC_CHANCE + bonusUp) rarity = 2;
+    else if (roll < EPIC_CHANCE + RARE_CHANCE + 2 * bonusUp) rarity = 1;
+
+    // Бонусы - разные, не повторяются
+    const bonuses = {},
+        names = Object.keys(BONUSES).sort(() => Math.random() - 0.5).slice(0, RARITIES[rarity].bonuses);
+
+    names.forEach((name) => {
+        const b = BONUSES[name];
+        bonuses[name] = Math.max(1, Math.round((b.base + b.perLevel * level) * random(0.7, 1.3)));
+    });
+
+    return {
+        id: null,
+        slot,
+        class: slot === 'weapon' ? (heroClass || 'warrior') : null,
+        level,
+        rarity,
+        bonuses,
+        sharpen: 0,
+        equipped: false,
+        cell: null,
+    };
+}
+
+
+/**
+ * Все свойства вещи: основное + бонусы, {damage: 12, armor: 3...}
+ * @param item
+ */
+function stats(item) {
+    const result = Object.assign({}, item.bonuses),
+        main = MAIN[item.slot];
+
+    if (main) {
+        const value = Math.round(main.perLevel * item.level * RARITIES[item.rarity].main);
+        result[main.stat] = (result[main.stat] || 0) + value;
+    }
+
+    return result;
+}
+
+
+/**
+ * Действует ли вещь на героя: оружие - только своего класса
+ */
+function fits(item, heroClass) {
+    return item.slot !== 'weapon' || item.class === heroClass;
+}
+
+
+/**
+ * Сумма свойств надетых вещей, которые действуют на героя
+ * @param items - все вещи героя
+ * @param heroClass
+ */
+function totals(items, heroClass) {
+    const result = {damage: 0, health: 0, armor: 0, speed: 0, recharge: 0, exp: 0};
+
+    items.forEach((item) => {
+        if (!item.equipped || !fits(item, heroClass)) return;
+
+        const s = stats(item);
+        for (const k in s) result[k] = (result[k] || 0) + s[k];
+    });
+
+    result.recharge = Math.min(MAX_RECHARGE, result.recharge);
+    result.exp = Math.min(MAX_EXP, result.exp);
+
+    return result;
+}
+
+
+/**
+ * Для клиента: вещь со свойствами и типом оружия (для иконки)
+ */
+function info(item) {
+    return {
+        id: item.id,
+        slot: item.slot,
+        class: item.class,
+        weapon: item.slot === 'weapon' ? CLASS_WEAPON[item.class] : null,
+        level: item.level,
+        rarity: RARITIES[item.rarity].id,
+        stats: stats(item),
+        sharpen: item.sharpen,
+        equipped: !!item.equipped,
+        cell: item.cell,
+    };
+}
+
+
+module.exports = {SLOTS, INVENTORY_SIZE, rollDrop, generate, stats, fits, totals, info};

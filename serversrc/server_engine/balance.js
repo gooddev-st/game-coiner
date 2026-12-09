@@ -1,6 +1,6 @@
 /**
  * Замер баланса: раз в минуту в лог - по классам игроки онлайн, опыт, убийства, смерти, средний уровень;
- * убийства по комнатам - где на самом деле качаются
+ * убийства по комнатам - где на самом деле качаются; выпавшие вещи по редкости
  */
 const log = require('./log');
 const players = require('./players.js');
@@ -9,6 +9,7 @@ const INTERVAL = 60 * 1000;
 
 let counters = {};
 let roomKills = {};
+let itemDrops = {};
 let timer = null;
 
 
@@ -27,6 +28,11 @@ function addExp(player, value) {
 function addKill(player, room_id) {
     counter(player.className).kills++;
     roomKills[room_id] = (roomKills[room_id] || 0) + 1;
+}
+
+
+function addItemDrop(rarity) {
+    itemDrops[rarity] = (itemDrops[rarity] || 0) + 1;
 }
 
 
@@ -60,9 +66,13 @@ function report() {
     const rooms = Object.keys(roomKills).sort().map((room_id) => room_id + ' ' + roomKills[room_id]);
     if (rooms.length) parts.push('kills by room: ' + rooms.join(', '));
 
+    const drops = Object.keys(itemDrops).sort().map((rarity) => rarity + ' ' + itemDrops[rarity]);
+    if (drops.length) parts.push('items dropped: ' + drops.join(', '));
+
     log('[balance] ' + parts.join(' | '));
     counters = {};
     roomKills = {};
+    itemDrops = {};
 }
 
 
@@ -77,4 +87,4 @@ function stop() {
 }
 
 
-module.exports = {addExp, addKill, addDeath, start, stop};
+module.exports = {addExp, addKill, addDeath, addItemDrop, start, stop};

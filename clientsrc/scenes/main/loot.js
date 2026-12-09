@@ -1,4 +1,17 @@
 import characters from "../../characters";
+import {RARITY_COLORS} from "./ui/inventory";
+
+// Вещь на земле (character_id 'item_<редкость>'): мешок со свечением цвета редкости
+const ITEM_PREFIX = 'item_';
+
+function lootCharacter(character_id) {
+    if (String(character_id).startsWith(ITEM_PREFIX)) return characters.get('sack');
+    return characters.get(character_id) || characters.get('coin_gold');
+}
+
+function lootGlow(character_id) {
+    return String(character_id).startsWith(ITEM_PREFIX) ? RARITY_COLORS[character_id.slice(ITEM_PREFIX.length)] || null : null;
+}
 
 /**
  * @class Loot
@@ -13,7 +26,8 @@ export default class {
         this.width = width;
         this.height = height;
 
-        this.character = characters.get(character_id) || characters.get('coin_gold');
+        this.character = lootCharacter(character_id);
+        this.glow = lootGlow(character_id);
 
         this.state = 'default';
 
@@ -29,7 +43,8 @@ export default class {
         this.room_id = room_id;
         this.x = x;
         this.y = y;
-        this.character = characters.get(character_id) || characters.get('coin_gold');
+        this.character = lootCharacter(character_id);
+        this.glow = lootGlow(character_id);
     }
 
     draw(camera){
@@ -58,6 +73,8 @@ export default class {
         }
 
 
+        if (this.glow) this.drawGlow(camera, x, y);
+
         this.drawCharacter(camera, x, y);
 
         if(camera.isShowCollision) {
@@ -71,6 +88,44 @@ export default class {
         x = x - (this.character.width-this.width)/2;
         y = y - this.character.height;
         this.character.draw(camera.context, x, y, this.state, null, this.currentSpriteNum, this.width, this.height);
+    }
+
+
+    /**
+     * Свечение и кольцо под вещью цветом редкости; свечение мягко "дышит"
+     */
+    drawGlow(camera, x, y){
+        const context = camera.context,
+            cx = x + this.width / 2,
+            cy = y - 4,
+            radius = 26,
+            pulse = 0.75 + 0.25 * Math.sin(performance.now() / 300);
+
+        context.save();
+        context.translate(cx, cy);
+        context.scale(1, 0.45);
+
+        const gradient = context.createRadialGradient(0, 0, 0, 0, 0, radius);
+        gradient.addColorStop(0, this.glow);
+        gradient.addColorStop(1, this.glow + '00');
+
+        context.globalAlpha = 0.85 * pulse;
+        context.fillStyle = gradient;
+        context.beginPath();
+        context.arc(0, 0, radius, 0, 2 * Math.PI);
+        context.fill();
+
+        // Кольцо цвета редкости с темной обводкой - видно и на светлой земле, отличает вещь от мешка монет
+        context.globalAlpha = 1;
+        context.beginPath();
+        context.arc(0, 0, radius - 6, 0, 2 * Math.PI);
+        context.lineWidth = 6;
+        context.strokeStyle = 'rgba(0,0,0,0.55)';
+        context.stroke();
+        context.lineWidth = 3;
+        context.strokeStyle = this.glow;
+        context.stroke();
+        context.restore();
     }
 
 

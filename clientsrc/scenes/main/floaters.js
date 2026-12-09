@@ -1,8 +1,9 @@
 /**
- * Всплывающие надписи над юнитом: "+5" при подборе монет, "+10 опыта", "-12" / "+20" при уроне и лечении
+ * Всплывающие надписи над юнитом: "+5" при подборе монет, "+10 опыта", "-12" / "+20" при уроне и лечении,
+ * имя подобранной вещи цветом редкости
  */
 
-export default {add, update, draw, reset};
+export default {add, addText, update, draw, reset};
 
 const LIFE = 1.2; // секунд на экране
 const RISE = 36; // px, на сколько поднимается за жизнь
@@ -13,6 +14,7 @@ const STYLES = {
     damage: {font: 'bold 17px sans-serif', color: '#ff5040', offset: -16},
     heal: {font: 'bold 17px sans-serif', color: '#6dea5c', offset: -16},
     exp: {font: 'bold 18px sans-serif', color: '#7fd4ff', offset: 48, suffix: ' опыта'},
+    text: {font: 'bold 15px sans-serif', color: '#fff', offset: 70},
 };
 
 let items = [];
@@ -41,6 +43,18 @@ function add(unit, value, kind) {
 }
 
 
+/**
+ * Надпись-текст (имя подобранной вещи)
+ * @param unit
+ * @param text
+ * @param color
+ */
+function addText(unit, text, color) {
+    if (!unit || !text) return;
+    items.push({unit, text, color, style: 'text', age: 0});
+}
+
+
 function update(step) {
     items.forEach((item) => item.age += step);
     items = items.filter((item) => item.age < LIFE);
@@ -59,7 +73,7 @@ function draw(camera) {
     context.strokeStyle = 'rgba(0,0,0,0.75)';
 
     items.forEach((item) => {
-        if (!Math.round(item.value)) return;
+        if (!item.text && !Math.round(item.value)) return;
 
         const unit = item.unit,
             style = STYLES[item.style],
@@ -68,10 +82,10 @@ function draw(camera) {
             x = unit.x + unit.width / 2 - camera.x,
             y = unit.y - height - style.offset - RISE * progress - camera.y,
             value = Math.round(item.value),
-            text = (value > 0 ? '+' : '') + value + (style.suffix || '');
+            text = item.text || (value > 0 ? '+' : '') + value + (style.suffix || '');
 
         context.font = style.font;
-        context.fillStyle = style.color;
+        context.fillStyle = item.color || style.color;
         // Последнюю треть жизни гаснет
         context.globalAlpha = Math.min(1, (1 - progress) * 3);
         context.strokeText(text, x, y);

@@ -196,6 +196,12 @@ for f in 003-avatar-exp 004-avatar-reset-levels 005-avatar-exp-not-null; do ssh 
 ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/006-avatar-class.sql
 ```
 
+Вещи героев (этап 5а RPG):
+
+```bash
+for f in 007-item 008-item-index; do ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
+```
+
 ### Пуши
 
 Уведомления о новых сообщениях (Web Push) включаются кнопкой 🔔 в шапке чата. Пуш получают подписанные пользователи, у которых чат сейчас не на экране. На iPhone пуши работают только для сайта, добавленного на экран «Домой».

@@ -17,6 +17,7 @@ const effects = require("./effects.js");
 const db = require('./db.js');
 
 const classes = require('./classes.js');
+const items = require('./items.js');
 const balance = require('./balance.js');
 
 const sound_event = require('./sound_event.js');//звуковые события
@@ -54,6 +55,7 @@ const
     LEVEL_DAMAGE_BONUS = 0.05,
     LEVEL_SPEED_BONUS = 10,
     MAX_SPEED = 400,
+    BASE_ARMOR = 25,
 
     // Безопасная зона для смены класса: комната finish или рядом с Профессором в start
     SAFE_ROOM = 'finish',
@@ -144,8 +146,11 @@ function Player(id, name, socket, data) {
 
     this.coins_count = data.coins_count ? data.coins_count : 0;
 
-    // Скорость, здоровье и урон - от уровня
-    this.applyLevel();
+    // Вещи: надетые и в инвентаре (загружены из БД вместе с аватаром)
+    this.items = loadItems(data.items || []);
+
+    // Скорость, здоровье, урон, броня - от класса, уровня и вещей
+    this.recalcStats();
     this.health = Math.min(data.health || this.maxHealth, this.maxHealth);
 
 
@@ -159,7 +164,6 @@ function Player(id, name, socket, data) {
     this.weapons = {}; // Оружие
     this.currentWeapon = null;
 
-    this.armor = 25;
     this.protect = 0;
     this.damage = 0;
 
@@ -186,7 +190,7 @@ function Player(id, name, socket, data) {
 
     this.setupClass();
 
-    this.neededLoot = {'coin':1, 'sack':1};
+    this.neededLoot = {'coin':1, 'sack':1, 'item':1};
 
     this.alredyInit = false;
 }
@@ -202,6 +206,7 @@ Player.prototype.init = function () {
     //Отправим героя. Дальше hero-info шлет только изменения относительно него
     this.sentAllInfo = this.allInfo();
     events.one(this.socket, "hero", "hero-create", {info: this.sentAllInfo, message: "Выдан герой "+this.name});
+    this.sendInventory();
 
     //Отправим комнату, в которой герой
     let room = rooms.get(this.room_id);
@@ -350,6 +355,10 @@ Player.prototype.init = function () {
 
     this.socket.on('select-class', (data) => this.selectClass(data));
 
+    this.socket.on('item-equip', (id) => this.equipItem(id));
+    this.socket.on('item-unequip', (id) => this.unequipItem(id));
+    this.socket.on('item-discard', (id) => this.discardItem(id));
+
     this.socket.on('skill-change',(skill_id)=>{
         if(this.skills[skill_id]){
             this.currentSkill = skill_id;
@@ -464,6 +473,8 @@ Player.prototype.reset = function (socket) {
  */
 Player.prototype.eating = function (loot) {
 
+    if (loot.type === 'item') return this.pickItem(loot.item);
+
     let
         x = loot.x + loot.width/2,
         y = loot.y - loot.height/2;
@@ -502,13 +513,14 @@ Player.prototype.eating = function (loot) {
  * @param value
  */
 Player.prototype.addExp = function (value) {
+    value = Math.round(value * this.expMultiplier);
     this.exp += value;
     balance.addExp(this, value);
 
     const level = levelForExp(this.exp);
     if (level > this.level) {
         this.level = level;
-        this.applyLevel();
+        this.recalcStats();
         this.health = this.maxHealth;
 
         sound_event.add('level_up', this.room_id, this.x, this.y);
@@ -550,11 +562,13 @@ Player.prototype.selectClass = function (data) {
     this.character_id = classes.get(this.className).characters[gender];
 
     this.setupClass();
-    this.applyLevel();
+    this.recalcStats();
     this.health = Math.min(this.health, this.maxHealth);
     this.targetOfAttack = null;
 
     events.one(this.socket, "skills", "update", this.skills);
+    // Оружие другого класса перестает действовать - клиент покажет его серым
+    this.sendInventory();
 
     db.updateAvatar(this.info());
     this.changed = true;
@@ -578,18 +592,185 @@ Player.prototype.isInSafeZone = function () {
 
 
 /**
- * Параметры героя от класса и уровня
+ * Параметры героя - в одном месте: база класса -> бонусы уровня -> надетые вещи.
+ * Ничего не накапливается: пересчитывается целиком при входе, левелапе, смене класса и вещей
  */
-Player.prototype.applyLevel = function () {
+Player.prototype.recalcStats = function () {
     const bonusLevels = this.level - 1,
-        heroClass = classes.get(this.className);
+        heroClass = classes.get(this.className),
+        gear = items.totals(this.items || [], this.className);
 
-    this.maxHealth = Math.round(heroClass.health * (1 + LEVEL_HEALTH_BONUS * bonusLevels));
-    this.damageMultiplier = 1 + LEVEL_DAMAGE_BONUS * bonusLevels;
+    this.maxHealth = Math.round(heroClass.health * (1 + LEVEL_HEALTH_BONUS * bonusLevels) * (1 + gear.health / 100));
+    this.damageMultiplier = (1 + LEVEL_DAMAGE_BONUS * bonusLevels) * (1 + gear.damage / 100);
+    this.armor = BASE_ARMOR + gear.armor;
+    this.skillRecharge = 1 + gear.recharge / 100;
+    this.expMultiplier = 1 + gear.exp / 100;
 
-    this.normalSpeed = Math.min(MAX_SPEED, heroClass.speed + LEVEL_SPEED_BONUS * bonusLevels);
+    this.normalSpeed = Math.min(MAX_SPEED, heroClass.speed + LEVEL_SPEED_BONUS * bonusLevels + gear.speed);
     this.attackSpeed = this.normalSpeed;
     this.speed = this.normalSpeed;
+
+    if (this.health > this.maxHealth) this.health = this.maxHealth;
+    this.changed = true;
+};
+
+
+/**
+ * Вещи из БД: надетые - по одной на слот, остальные - по свободным ячейкам
+ * (ячейки могли разъехаться, если запись в БД не прошла)
+ */
+function loadItems(rows) {
+    const list = [],
+        slots = {},
+        cells = {};
+
+    rows.forEach((row) => {
+        const item = Object.assign({}, row, {equipped: !!row.equipped});
+
+        if (item.equipped && !slots[item.slot]) {
+            slots[item.slot] = true;
+            item.cell = null;
+        }
+        else {
+            item.equipped = false;
+            if (item.cell == null || item.cell < 0 || item.cell >= items.INVENTORY_SIZE || cells[item.cell]) item.cell = null;
+            else cells[item.cell] = true;
+        }
+
+        list.push(item);
+    });
+
+    // Без ячейки - в первую свободную; не влезли - лишние остаются в БД, но в игре не видны
+    return list.filter((item) => {
+        if (item.equipped || item.cell != null) return true;
+
+        for (let c = 0; c < items.INVENTORY_SIZE; c++) {
+            if (!cells[c]) {
+                cells[c] = true;
+                item.cell = c;
+                db.updateItemPlace(item);
+                return true;
+            }
+        }
+        return false;
+    });
+}
+
+
+/**
+ * Свободная ячейка инвентаря или null
+ */
+Player.prototype.freeCell = function () {
+    const used = new Set(this.items.filter((item) => !item.equipped).map((item) => item.cell));
+
+    for (let c = 0; c < items.INVENTORY_SIZE; c++) {
+        if (!used.has(c)) return c;
+    }
+    return null;
+};
+
+
+/**
+ * Подобрали вещь: сразу занимаем ячейку (две вещи подряд не попадут в одну), id - после записи в БД
+ * @param item
+ */
+Player.prototype.pickItem = function (item) {
+    const cell = this.freeCell();
+    if (cell === null) return;
+
+    item.equipped = false;
+    item.cell = cell;
+    this.items.push(item);
+
+    sound_event.add('eat_coin1', this.room_id, this.x, this.y);
+    events.one(this.socket, "inventory", "pick", {item: items.info(item)});
+
+    db.createItem(this.db_id, item)
+        .then((id) => {
+            item.id = id;
+            this.sendInventory();
+        })
+        .catch((err) => {
+            log("Ошибка записи вещи героя " + this.name);
+            log(err);
+            this.items = this.items.filter((it) => it !== item);
+            this.sendInventory();
+        });
+};
+
+
+Player.prototype.findItem = function (id) {
+    return id ? this.items.find((item) => item.id === id) : null;
+};
+
+
+/**
+ * Надеть вещь из инвентаря; надетая в этом слоте встает на ее место
+ */
+Player.prototype.equipItem = function (id) {
+    const item = this.findItem(id);
+    if (!item || item.equipped || !items.fits(item, this.className)) return;
+
+    const old = this.items.find((it) => it.equipped && it.slot === item.slot);
+    if (old) {
+        old.equipped = false;
+        old.cell = item.cell;
+        db.updateItemPlace(old);
+    }
+
+    item.equipped = true;
+    item.cell = null;
+    db.updateItemPlace(item);
+
+    this.recalcStats();
+    this.sendInventory();
+};
+
+
+/**
+ * Снять вещь в свободную ячейку
+ */
+Player.prototype.unequipItem = function (id) {
+    const item = this.findItem(id);
+    if (!item || !item.equipped) return;
+
+    const cell = this.freeCell();
+    if (cell === null) return;
+
+    item.equipped = false;
+    item.cell = cell;
+    db.updateItemPlace(item);
+
+    this.recalcStats();
+    this.sendInventory();
+};
+
+
+/**
+ * Выбросить вещь насовсем
+ */
+Player.prototype.discardItem = function (id) {
+    const item = this.findItem(id);
+    if (!item) return;
+
+    this.items = this.items.filter((it) => it !== item);
+    db.deleteItem(item.id);
+
+    if (item.equipped) this.recalcStats();
+    this.sendInventory();
+};
+
+
+/**
+ * Весь инвентарь клиенту: вещи (с id), размер и итоговые бонусы надетого
+ */
+Player.prototype.sendInventory = function () {
+    events.one(this.socket, "inventory", "update", {
+        size: items.INVENTORY_SIZE,
+        items: this.items.filter((item) => item.id).map(items.info),
+        totals: items.totals(this.items, this.className),
+        heroClass: this.className,
+    });
 };
 
 
@@ -685,7 +866,7 @@ Player.prototype.updateSkillsValues = function () {
     for(let skill_id in this.skills){
         let oldValue = this.skills[skill_id].value;
 
-        this.skills[skill_id].value += this.skills[skill_id].increment*STEP;
+        this.skills[skill_id].value += this.skills[skill_id].increment*this.skillRecharge*STEP;
         if(this.skills[skill_id].value > 100.0){
             this.skills[skill_id].value = 100.0;
         }
@@ -1376,6 +1557,9 @@ Player.prototype.setDirection = function() {
  * @returns {boolean}
  */
 Player.prototype.needed = function (loot) {
+    // За вещью идем, только если есть место
+    if (loot.type === 'item' && this.freeCell() === null) return false;
+
     return !!this.neededLoot[loot.type];
 };
 

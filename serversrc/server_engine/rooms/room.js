@@ -153,6 +153,18 @@ Room.prototype.addSack = function (x, y, content){
 };
 
 
+/**
+ * Вещь на земле
+ * @param item - вещь (items.generate)
+ */
+Room.prototype.addItem = function (x, y, item){
+
+    let loot = this.loot.add('item', this.ID, x, y, item);
+
+    events.room(this.ID, "room", "loot-create", {info: loot.info()});
+};
+
+
 Room.prototype.addCartoon = function (x, y, spriteset_id, sprite_id, lifeTime){
 
     if(!spriteset_id) {
