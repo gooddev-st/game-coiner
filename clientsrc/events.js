@@ -48,7 +48,7 @@ function init(callback, event) {
 
         if (type !== "hello" || logged) return;
 
-        if(!(data.version && data.version <= 0.19)) {
+        if(!(data.version && data.version <= 0.20)) {
             ui.waitScreen.show('Жми Ctrl-F5');
             return;
         }
@@ -119,6 +119,13 @@ function init(callback, event) {
 // Обработчики по событиям. На сокет для каждого события вешается один слушатель, который их вызывает
 const handlers = {};
 
+// События только для клиента: сервер их не слушает
+const LOCAL_EVENTS = new Set([
+    'click', 'target', 'selectUnit', 'need-room',
+    'mouse-down-right', 'mouse-up-right',
+    'signout', 'end-choice',
+]);
+
 /**
  * Добавление игрового события
  * @param eventName
@@ -129,8 +136,10 @@ function add(eventName, data) {
     // Если есть локальные обработчики - вызовем
     runHandlers(eventName, data);
 
-    // шлем событие на сервер
-    serverSocket.emit(eventName, data)
+    // шлем событие на сервер. Без связи не копим: после переподключения сервер их все равно отбросит до входа
+    if (!LOCAL_EVENTS.has(eventName) && serverSocket.connected) {
+        serverSocket.emit(eventName, data);
+    }
 }
 
 
@@ -147,10 +156,6 @@ function on(eventName, callback) {
 
 // Событие с сервера - всем текущим обработчикам
 function dispatch(eventName, data) {
-    try{
-        data = JSON.parse(data)
-    }
-    catch (e){}
 
     let type = data && data.type ? data.type : "simple";
 

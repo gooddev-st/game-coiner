@@ -14,7 +14,8 @@ require("../constants")();
 const sound_event = require('../sound_event.js');//звуковые события
 
 const findpath = require('../lib/findpath'),
-    collisions = require('../lib/collisions');
+    collisions = require('../lib/collisions'),
+    {round1} = require('../lib/delta');
 
 const Claws = require("../weapons").Claws;
 
@@ -715,8 +716,8 @@ Npc.prototype.info = function(){
 
     return {
         ID: this.ID,
-        x: this.x,
-        y: this.y,
+        x: round1(this.x),
+        y: round1(this.y),
         character_id: this.character_id,
         state: this.state,
         direction: this.direction,
@@ -729,7 +730,7 @@ Npc.prototype.info = function(){
         content: this.content,
 
         maxHealth: this.maxHealth,
-        health: this.health,
+        health: Math.ceil(this.health),
 
         effects: effects,
     }

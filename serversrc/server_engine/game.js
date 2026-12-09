@@ -22,6 +22,7 @@ const db = require('./db.js');
 const chat = require('./chat.js');
 
 const log = require("./log.js");
+const {round1, delta} = require('./lib/delta');
 
 
     var mainTimer = null;
@@ -47,7 +48,7 @@ function run(io) {
             loggingIn = false;
 
         //Отправим приветствие (уведомление об ожидании логина)
-        events.one(socket, "server", "hello", {version: 0.19, message: "Добро пожаловать на сервер игры в монеты"});
+        events.one(socket, "server", "hello", {version: 0.20, message: "Добро пожаловать на сервер игры в монеты"});
 
         //При получении логина. Повторные логины на том же сокете игнорируем: вход асинхронный и иначе создаст дубли
         socket.on('login', (account) => {
@@ -366,18 +367,31 @@ function wakeRooms() {
 
 function sendGameState(){
 
-    //Шлем информацию о плеерах
+    // Время рассылки: клиент по нему плавно ведет юнитов между снимками
+    const t = Date.now();
+
+    //Шлем информацию о плеерах: только изменившиеся поля
     players.each((playerID, player)=>{
 
-        if(player.changed) {
-            //самому
-            events.one(player.socket, "hero", "hero-info", {info: player.allInfo()});
+        if(!player.changed) return;
+        player.changed = false;
 
-            //остальным в той же комнате - только общую
-            events.room_not_me(player.room_id, playerID, "room", "player-info", {info: player.commonInfo()});
+        //самому
+        const allInfo = player.allInfo(),
+            heroDelta = delta(player.sentAllInfo, allInfo);
 
-            player.changed = false;
+        if (heroDelta) {
+            events.one(player.socket, "hero", "hero-info", {info: heroDelta, t: t});
+            player.sentAllInfo = allInfo;
+        }
 
+        //остальным в той же комнате - только общую. Вошедшие в комнату получают ее целиком
+        const commonInfo = player.commonInfo(),
+            commonDelta = delta(player.sentCommonInfo, commonInfo);
+
+        if (commonDelta) {
+            events.room_not_me(player.room_id, playerID, "room", "player-info", {info: commonDelta, t: t});
+            player.sentCommonInfo = commonInfo;
         }
     });
 
@@ -397,28 +411,49 @@ function sendGameState(){
         // Флаги сбрасываем и в пустых комнатах: вошедший игрок получает комнату целиком через room.info()
         const collect = (changes) => (id, item) => {
             if (!item.changed) return;
-            if (watched) {
-                changes[item.ID] = item.info();
-                hasChanges = true;
-            }
             item.changed = false;
+            if (!watched) return;
+
+            changes[item.ID] = item.info();
+            hasChanges = true;
         };
 
-        room.npcs.each(collect(room_info.npcs));
+        // Мобов - только изменившимися полями. Пока комнату никто не видит, следующую рассылку начнем с полной
+        room.npcs.each((id, npc) => {
+            if (!npc.changed) return;
+            npc.changed = false;
+
+            if (!watched) {
+                npc.sentInfo = null;
+                return;
+            }
+
+            const info = npc.info(),
+                npcDelta = delta(npc.sentInfo, info);
+
+            if (npcDelta) {
+                room_info.npcs[npc.ID] = npcDelta;
+                npc.sentInfo = info;
+                hasChanges = true;
+            }
+        });
         room.loot.each(collect(room_info.loot));
         room.teleportsEach(collect(room_info.teleports));
 
         if (hasChanges) {
-            events.room(room.ID, "room", "all-info", {info: room_info});
+            events.room(room.ID, "room", "all-info", {info: room_info, t: t});
         }
     });
 
-    //Шлем информацию о звуковых событиях
-    //TODO: слать сразу обо всех - комнате
-    let evs = sound_event.list();
-    for(let i in evs){
-        events.common("sound", "notice", {info: evs[i]});
+    //Звуковые события - одним сообщением на комнату, только ее игрокам
+    const soundsByRoom = new Map();
+    for (const ev of sound_event.list()) {
+        if (!soundsByRoom.has(ev.room_id)) soundsByRoom.set(ev.room_id, []);
+        soundsByRoom.get(ev.room_id).push({ID: ev.ID, x: round1(ev.x), y: round1(ev.y)});
     }
+    soundsByRoom.forEach((list, room_id) => {
+        events.room(room_id, "sound", "notice", {room_id: room_id, list: list});
+    });
     sound_event.reset();
 }
 

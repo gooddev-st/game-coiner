@@ -19,27 +19,24 @@ function init(io) {
 }
 
 
+// Объект кодирует сам socket.io: строка JSON внутри его JSON кодировалась бы дважды
 function emit(socket, eventName, type, data) {
     data.type = type;
-    let json_data = '';
 
     try{
-        json_data = JSON.stringify(data);
+        socket.emit(eventName, data);
     }
     catch(e){
         log(e.message);
         log(data);
     }
-
-    socket.emit(eventName, json_data);
 }
 
 
 function emit_not_to_me(socket, eventName, type, data) {
     data.type = type;
-    let json_data = JSON.stringify(data);
 
-    socket.broadcast.emit(eventName, json_data);
+    socket.broadcast.emit(eventName, data);
 
     //Логируем сообщения у которых есть message
     data.message && log(data.message);
@@ -48,10 +45,8 @@ function emit_not_to_me(socket, eventName, type, data) {
 
 function emit_common_event(eventName, type, data) {
     data.type = type;
-    let json_data = JSON.stringify(data);
 
-
-    serverSocket.emit(eventName, json_data);
+    serverSocket.emit(eventName, data);
 
     //Логируем сообщения у которых есть message
     data.message && log(data.message);

@@ -7,6 +7,7 @@
 import events from '../../events.js'
 import ui from './ui/ui'
 import {isUiTarget} from './touch.js'
+import followTarget from './follow_target.js'
 
 
 const keys = {
@@ -105,7 +106,8 @@ function setClickPad(_clickPad) {
  * @param e
  */
 function onKeydown(e) {
-    if (isTyping(e)) return;
+    // Автоповтор зажатой клавиши: серверу хватает первого нажатия
+    if (isTyping(e) || e.repeat) return;
 
     switch (e.keyCode) {
 
@@ -359,9 +361,10 @@ function onWindowBlur() {
  */
 function startMoveOnMouse() {
     if(!interval) {
+        followTarget.reset();
 
         interval = setInterval(_ => {
-            events.add('hero-target', {x: worldX(lastMousePos.x), y: worldY(lastMousePos.y)});
+            followTarget.send({x: worldX(lastMousePos.x), y: worldY(lastMousePos.y)});
         }, 100);
     }
 }

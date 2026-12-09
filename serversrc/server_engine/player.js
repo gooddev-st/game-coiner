@@ -21,7 +21,8 @@ const Weapon = require("./weapons").Sword;
 const sound_event = require('./sound_event.js');//звуковые события
 
 const findpath = require('./lib/findpath'),
-    collisions = require('./lib/collisions');
+    collisions = require('./lib/collisions'),
+    {round1} = require('./lib/delta');
 
 
 /**
@@ -156,6 +157,8 @@ function Player(id, name, socket, data) {
         mouseLeft: false,
         mouseRight: false,
         click: null,
+        // Направления, нажатые с прошлого тика: короткое нажатие дает хотя бы один шаг, даже если отпустили до тика
+        tapped: {},
     };
 
     this.skills['skill1'] = {id: 'push', icon: 'push', value: 0.0, increment: 150.0};
@@ -180,8 +183,9 @@ Player.prototype.init = function () {
     this.alredyInit = true;
 
 
-    //Отправим героя
-    events.one(this.socket, "hero", "hero-create", {info: this.allInfo(), message: "Выдан герой "+this.name});
+    //Отправим героя. Дальше hero-info шлет только изменения относительно него
+    this.sentAllInfo = this.allInfo();
+    events.one(this.socket, "hero", "hero-create", {info: this.sentAllInfo, message: "Выдан герой "+this.name});
 
     //Отправим комнату, в которой герой
     let room = rooms.get(this.room_id);
@@ -230,16 +234,11 @@ Player.prototype.init = function () {
         switch(key_name){
 
             case "left":
-                this.controller.left = true;
-                break;
             case "up":
-                this.controller.up = true;
-                break;
             case "right":
-                this.controller.right = true;
-                break;
             case "down":
-                this.controller.down = true;
+                this.controller[key_name] = true;
+                this.controller.tapped[key_name] = true;
                 break;
             case "ctrl":
                 this.controller.ctrl = true;
@@ -320,6 +319,7 @@ Player.prototype.init = function () {
     });
 
     this.socket.on('controllerReset', _ => {
+        this.controller.tapped = {};
         this.controller.left = false;
         this.controller.up = false;
         this.controller.right = false;
@@ -424,7 +424,11 @@ Player.prototype.getClick = function () {
 Player.prototype.reset = function (socket) {
     this.socket = socket;
 
+    // Новый сокет получит героя целиком
+    this.sentAllInfo = null;
+
     //Сбросим кнопки и цель движения
+    this.controller.tapped = {};
     this.controller.up = false;
     this.controller.left = false;
     this.controller.right = false;
@@ -886,20 +890,24 @@ Player.prototype.calculateTarget = function(){
  * @returns {*}
  */
 Player.prototype.targetKeyboard = function(){
+    const controller = this.controller,
+        tapped = controller.tapped;
+    controller.tapped = {};
+
     let
         dx = 0,
         dy = 0;
 
-    if (this.controller.left) {
+    if (controller.left || tapped.left) {
         dx -= this.speed * STEP;
     }
-    if (this.controller.up) {
+    if (controller.up || tapped.up) {
         dy -= this.speed * STEP;
     }
-    if (this.controller.right) {
+    if (controller.right || tapped.right) {
         dx += this.speed * STEP;
     }
-    if (this.controller.down) {
+    if (controller.down || tapped.down) {
         dy += this.speed * STEP;
     }
 
@@ -1119,8 +1127,8 @@ Player.prototype.commonInfo = function(){
         name: this.name,
 
         room_id: this.room_id,
-        x: this.x,
-        y: this.y,
+        x: round1(this.x),
+        y: round1(this.y),
 
         width: this.width,
         height: this.height,
@@ -1132,7 +1140,7 @@ Player.prototype.commonInfo = function(){
         level: this.level,
 
         maxHealth: this.maxHealth,
-        health: this.health,
+        health: Math.ceil(this.health),
 
         effects: effects,
     }
@@ -1154,8 +1162,8 @@ Player.prototype.allInfo = function(){
     return {
         ID: this.ID,
         name: this.name,
-        x: this.x,
-        y: this.y,
+        x: round1(this.x),
+        y: round1(this.y),
         character_id: this.character_id,
         state: this.state,
         direction: this.direction,
@@ -1167,7 +1175,7 @@ Player.prototype.allInfo = function(){
         levelupCounter: this.levelupCounter,
 
         maxHealth: this.maxHealth,
-        health: this.health,
+        health: Math.ceil(this.health),
 
         speed: this.speed,
 

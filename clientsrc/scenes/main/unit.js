@@ -9,6 +9,7 @@ import entities from "./entities";
 import Entity from "./entity";
 import camera from "./camera";
 import floaters from "./floaters";
+import netclock from "./netclock";
 
 const CHARACTER_DEFAULT = 'blond';
 
@@ -18,6 +19,12 @@ const MAX_HEALTH = 100;
 const DEATH_FALL_TIME = 0.6;
 const DEATH_FADE_TIME = 0.6;
 
+// Сдвиг больше этого между соседними снимками - телепорт: переносим сразу, без плавного движения
+const JUMP_DISTANCE = 100;
+
+// Пока вкладка в фоне, кадров нет, а снимки идут: старые выбрасываем
+const MAX_SNAPSHOTS = 60;
+
 export default class Unit{
     /**
      * Конструктор
@@ -25,6 +32,9 @@ export default class Unit{
      * @param isHero
      */
     constructor(data, isHero){
+        // Последние полные данные: сервер присылает только изменившиеся поля
+        this.data = Object.assign({}, data);
+
         this.ID = data.ID;
 
         if(isHero){
@@ -65,13 +75,74 @@ export default class Unit{
         this.animateSpeed = 14; //TODO: вынести в character
         this.faza = 0;
         this.currentSpriteNum = 0;
+
+        // Снимки с временем сервера, по которым рисуем юнита с задержкой
+        this.snapshots = [{t: -Infinity, data: this.data}];
+        this.applied = this.data;
+    }
+
+    /**
+     * Данные с сервера: только изменившиеся поля.
+     * С временем сервера t - в очередь снимков, применятся с задержкой отрисовки; без него - сразу
+     */
+    set(data, t){
+        const prev = this.data;
+        data = this.data = Object.assign({}, prev, data);
+
+        if (
+            t === undefined ||
+            data.room_id !== prev.room_id ||
+            Math.abs(data.x - prev.x) > JUMP_DISTANCE || Math.abs(data.y - prev.y) > JUMP_DISTANCE
+        ) {
+            this.snapshots = [{t: t === undefined ? -Infinity : t, data: data}];
+            this.apply(data);
+            return;
+        }
+
+        const last = this.snapshots[this.snapshots.length - 1];
+
+        // Сервер шлет только изменения: юнит стоял до предыдущей рассылки, а не двигался медленно с прошлого снимка
+        if (t - last.t > 1.5 * netclock.SEND_INTERVAL) {
+            this.snapshots.push({t: t - netclock.SEND_INTERVAL, data: last.data});
+        }
+
+        this.snapshots.push({t: t, data: data});
+
+        if (this.snapshots.length > MAX_SNAPSHOTS) this.snapshots.shift();
+    }
+
+    /**
+     * Раз в кадр: положение между снимками на момент renderTime, остальное - по прошедшему снимку
+     */
+    interpolate(renderTime){
+        if(this.dying) return;
+
+        const s = this.snapshots;
+
+        while (s.length >= 2 && s[1].t <= renderTime) s.shift();
+
+        const a = s[0];
+        if (a.t > renderTime) return;
+
+        if (this.applied !== a.data) this.apply(a.data);
+
+        const b = s[1];
+        if (b && a.t !== -Infinity) {
+            const k = (renderTime - a.t) / (b.t - a.t);
+            this.x = a.data.x + (b.data.x - a.data.x) * k;
+            this.y = a.data.y + (b.data.y - a.data.y) * k;
+        }
+
+        this.syncEffects();
     }
 
     /**
      * Установка параметров юнита
-     * @param data
+     * @param data - полные данные
      */
-    set(data){
+    apply(data){
+        this.applied = data;
+
         if(this.dying) return;
 
         // Урон и лечение - всплывающим числом; смену комнаты (смерть героя, телепорт) не считаем
@@ -184,7 +255,11 @@ export default class Unit{
             this.currentSpriteNum = 0;
         }
 
-        //Анимация эффектов
+        this.syncEffects();
+    }
+
+    // Эффекты (щит, заморозка) - вместе с юнитом
+    syncEffects(){
         for(let i in this.effects){
             this.effects[i].x = this.x;
             this.effects[i].y = this.y+1;

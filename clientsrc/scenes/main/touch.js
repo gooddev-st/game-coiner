@@ -1,10 +1,12 @@
 /**
- * Сенсорное управление: в зоне джойстика удержание - джойстик, тап - идти в точку;
+ * Сенсорное управление: джойстик неподвижно слева внизу, направление - от его центра к пальцу.
+ * В зоне джойстика любое касание - джойстик;
  * в остальном месте тап - идти в точку, удержание - идти за пальцем.
  * Плюс кнопки полосы героя на телефоне: чат, топ-10, полный экран, меню
  */
 
 import events from '../../events.js'
+import followTarget from './follow_target.js'
 
 
 export default {start, stop, setClickPad};
@@ -21,13 +23,10 @@ const root = document.documentElement,
 if (canFullscreen) root.classList.add('can-fullscreen');
 
 
-// Зона джойстика, доли экрана: лежа - левая четверть, стоя - левый нижний угол под большой палец
-const STICK_ZONE_LANDSCAPE = {right: 0.25, top: 0};
-const STICK_ZONE_PORTRAIT = {right: 0.5, top: 0.65};
-const RADIUS = 56; // px, ход ручки джойстика
-const DEAD_ZONE = 12; // px: пока палец сдвинулся меньше - это еще не джойстик
-const TAP_TIME = 250; // мс: короче и без сдвига - тап, идем в точку
-const STICK_SHOW_DELAY = 150; // мс до показа джойстика, чтобы не мелькал при тапе
+// Зона джойстика: от левого нижнего угла экрана до стольких px вправо и вверх от центра круга - больше самого круга
+const STICK_ZONE = 100;
+const RADIUS = 68; // px, ход ручки джойстика
+const DEAD_ZONE = 12; // px: ближе к центру - стоим
 const FOLLOW_INTERVAL = 100; // мс, как часто шлем точку под пальцем
 
 // Касания по интерфейсу оставляем ему
@@ -53,7 +52,7 @@ const chatPanel = document.getElementById('chat-panel'),
 
 let started = false,
     clickPad = null,
-    stick = null, // {id, x, y, time, moved, timer} - палец джойстика и его центр
+    stick = null, // {id, x, y} - палец джойстика и центр круга
     follow = null, // {id, x, y, timer} - палец, за которым идет герой
     pressed = {},
     base = null,
@@ -123,28 +122,27 @@ function onStart(e) {
     closeMenu();
 
     for (const touch of e.changedTouches) {
-        if (!stick && inStickZone(touch.clientX, touch.clientY)) {
-            stick = {id: touch.identifier, x: touch.clientX, y: touch.clientY, time: Date.now(), moved: false};
-            base.style.left = touch.clientX + 'px';
-            base.style.top = touch.clientY + 'px';
-            stick.timer = setTimeout(showStick, STICK_SHOW_DELAY);
-            moveKnob(0, 0);
+        const center = stickCenter();
+
+        if (!stick && touch.clientX < center.x + STICK_ZONE && touch.clientY > center.y - STICK_ZONE) {
+            stick = {id: touch.identifier, x: center.x, y: center.y};
+            base.classList.add('active');
+            moveKnob(touch.clientX - stick.x, touch.clientY - stick.y);
         }
         else if (!follow) {
             follow = {id: touch.identifier, x: touch.clientX, y: touch.clientY};
             pointerDown(follow.x, follow.y);
+            followTarget.reset();
             follow.timer = setInterval(sendFollow, FOLLOW_INTERVAL);
         }
     }
 }
 
 
-function inStickZone(x, y) {
-    const width = window.innerWidth,
-        height = window.innerHeight,
-        zone = height > width ? STICK_ZONE_PORTRAIT : STICK_ZONE_LANDSCAPE;
+function stickCenter() {
+    const rect = base.getBoundingClientRect();
 
-    return x < width * zone.right && y >= height * zone.top;
+    return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
 }
 
 
@@ -169,13 +167,7 @@ function onMove(e) {
 
 function onEnd(e) {
     for (const touch of e.changedTouches) {
-        if (stick && touch.identifier === stick.id) {
-            if (!stick.moved && Date.now() - stick.time < TAP_TIME) {
-                pointerDown(stick.x, stick.y);
-                pointerUp(stick.x, stick.y);
-            }
-            releaseStick();
-        }
+        if (stick && touch.identifier === stick.id) releaseStick();
         else if (follow && touch.identifier === follow.id) releaseFollow();
     }
 }
@@ -193,11 +185,6 @@ function moveKnob(dx, dy) {
     if (length < DEAD_ZONE) {
         press([]);
         return;
-    }
-
-    if (!stick.moved) {
-        stick.moved = true;
-        showStick();
     }
 
     const sector = (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
@@ -218,7 +205,7 @@ function press(directions) {
 
 
 function sendFollow() {
-    if (follow && clickPad) events.add('hero-target', clickPad.toWorld(follow.x, follow.y));
+    if (follow && clickPad) followTarget.send(clickPad.toWorld(follow.x, follow.y));
 }
 
 
@@ -233,16 +220,10 @@ function pointerUp(x, y) {
 }
 
 
-function showStick() {
-    base && base.classList.add('active');
-}
-
-
 function releaseStick() {
-    clearTimeout(stick.timer);
     stick = null;
-    press([]);
-    base && base.classList.remove('active');
+    moveKnob(0, 0);
+    base.classList.remove('active');
 }
 
 
@@ -269,6 +250,7 @@ function setupToolbar() {
     };
 
     on('fullscreen_button', toggleFullscreen);
+    on('orientation_button', toggleOrientation);
     on('menu_button', toggleMenu);
     on('top10_button', () => events.add('keyup', 'statistic'));
     on('chat_button', () => chatHeader && chatHeader.click());
@@ -299,6 +281,41 @@ function toggleMenu() {
 
 function closeMenu() {
     heroMenu && heroMenu.classList.remove('open');
+}
+
+
+// Закрепить ориентацию можно в полноэкранном режиме или в установленном приложении; на iPhone - нельзя совсем
+let rotateFailed = false;
+
+function updateRotateButton() {
+    const fullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement) ||
+        !!(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches);
+
+    root.classList.toggle('can-rotate', fullscreen && !rotateFailed && !!(screen.orientation && screen.orientation.lock));
+}
+
+updateRotateButton();
+document.addEventListener('fullscreenchange', updateRotateButton, false);
+document.addEventListener('webkitfullscreenchange', updateRotateButton, false);
+
+
+function toggleOrientation() {
+    closeMenu();
+
+    const orientation = screen.orientation,
+        target = orientation.type.indexOf('portrait') === 0 ? 'landscape' : 'portrait';
+
+    // Скрываем кнопку, только если закрепление не поддерживается; остальные отказы (поворот еще идет) - разовые
+    Promise.resolve()
+        .then(() => orientation.lock(target))
+        .catch((e) => {
+            console.warn('Поворот экрана не удался', e && e.name, e && e.message);
+
+            if (e && e.name === 'NotSupportedError') {
+                rotateFailed = true;
+                updateRotateButton();
+            }
+        });
 }
 
 

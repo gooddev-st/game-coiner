@@ -16,6 +16,7 @@ import sounds from "../../sounds";
 import entities from "./entities";
 import floaters from "./floaters";
 import help from "./ui/help";
+import netclock from "./netclock";
 import account from "../../account";
 
 /**
@@ -29,7 +30,13 @@ let finalCallback = null;
 // Монет у героя по последним данным: рост показываем над ним как "+N"
 let heroCoins = null;
 
-let interval = null;
+// Кадр экрана: requestAnimationFrame
+let frameRequest = null,
+    lastFrameTime = null,
+    stepTime = 0;
+
+// После фоновой вкладки не догоняем пропущенное: анимации не проматываются
+const MAX_FRAME_GAP = 100;
 
 let started = false;
 
@@ -49,6 +56,8 @@ function start(callback) {
     finalCallback = callback;
 
     rooms = {};
+
+    netclock.reset();
 
     // Текущая комната. id и сама
     room_id = null;
@@ -150,24 +159,32 @@ function start(callback) {
     ui.chat.start();
 
 
-    /**
-     * Основной цикл
-     */
-    interval = setInterval(_ => {
+    lastFrameTime = null;
+    stepTime = 0;
+    frameRequest = requestAnimationFrame(frame);
+}
 
-        // Перемещение, управляемое на клиенте
+
+/**
+ * Основной цикл: логика и анимация - с постоянным шагом STEP, движение и отрисовка - каждый кадр экрана
+ */
+function frame(now) {
+    frameRequest = requestAnimationFrame(frame);
+
+    if (lastFrameTime !== null) {
+        stepTime += Math.min(now - lastFrameTime, MAX_FRAME_GAP);
+    }
+    lastFrameTime = now;
+
+    while (stepTime >= constants.INTERVAL) {
+        stepTime -= constants.INTERVAL;
+
         update();
-
-
-        // Отрисовка
-        draw(camera);
-
-
-        // Анимация
         animate();
+    }
 
-
-    }, constants.INTERVAL);
+    move();
+    draw(camera);
 }
 
 function stop() {
@@ -175,7 +192,7 @@ function stop() {
     if (!started) return;
     started = false;
 
-    clearInterval(interval);
+    cancelAnimationFrame(frameRequest);
 
     touch.stop();
     help.stop();
@@ -239,6 +256,8 @@ function onReconnect(event, type, data) {
  */
 function onRoom(event, type, data) {
 
+    if (data && data.t) netclock.sample(data.t);
+
     // Получение комнаты
     if(type==="change") {
         try {
@@ -289,27 +308,19 @@ function onRoom(event, type, data) {
     }
 
 
-    // Информация об игроке
+    // Информация об игроке: только изменившиеся поля
     if(type==="player-info") {
         try {
             if(!data.info) throw "Ошибка получения с сервера";
 
             var info = data.info;
 
-            if (
-                info.ID == undefined ||
-                info.x == undefined ||
-                info.y == undefined ||
-                info.character_id == undefined ||
-                info.room_id == undefined ||
-                info.state == undefined ||
-                info.level == undefined
-            ) throw "Ошибка получения с сервера";
+            if (info.ID == undefined) throw "Ошибка получения с сервера";
 
             let unit = units.item(info.ID);
             if(unit) {
 
-                unit.set(info);
+                unit.set(info, data.t);
             }
         }
         catch (e){
@@ -411,7 +422,7 @@ function onRoom(event, type, data) {
                     for (let id in info.npcs) {
                         let unit = units.item(id);
                         if (unit) {
-                            unit.set(info.npcs[id]);
+                            unit.set(info.npcs[id], data.t);
                         }
                     }
                 }
@@ -530,8 +541,9 @@ function onRoom(event, type, data) {
                 info.room_id == undefined
             ) throw "Ошибка получения с сервера";
 
+            // Умирает, когда отрисовка дойдет до последних снимков
             let unit = units.item(info.ID);
-            if (unit) unit.die();
+            if (unit) setTimeout(() => unit.die(), netclock.delay());
 
         }
         catch (e){
@@ -542,6 +554,8 @@ function onRoom(event, type, data) {
 }
 
 function onHero(event, type, data) {
+
+    if (data && data.t) netclock.sample(data.t);
 
     // Создание героя при входе
     if(type=="hero-create") {
@@ -606,12 +620,15 @@ function onHero(event, type, data) {
     }
 
 
-    // Информация о герое
+    // Информация о герое: только изменившиеся поля
     if(type=="hero-info") {
         try {
             if(!data.info) throw "Ошибка получения с сервера";
+            if(!hero.unit) throw "Нет героя";
 
-            var info = data.info;
+            hero.unit.set(data.info, data.t);
+
+            var info = hero.unit.data;
 
             if (
                 info.ID == undefined ||
@@ -625,8 +642,6 @@ function onHero(event, type, data) {
                 info.levelupCounter == undefined ||
                 info.speed == undefined
             ) throw "Ошибка получения с сервера";
-
-            hero.unit.set(info);
 
             hero.speed = info.speed;
 
@@ -645,21 +660,14 @@ function onHero(event, type, data) {
 }
 
 function onSound(event, type, data) {
-    // звуковые уведомления
+    // звуковые уведомления: все звуки комнаты за тик
     if(type=="notice") {
         try {
-            if(!data.info) throw "Ошибка получения с сервера";
+            if(!data.list || data.room_id == undefined) throw "Ошибка получения с сервера";
 
-            var info = data.info;
+            if(!hero || !hero.unit || hero.unit.room_id != data.room_id) return; //TODO: не юнит, а камера
 
-            if (
-                info.room_id == undefined ||
-                info.x == undefined ||
-                info.y == undefined ||
-                info.ID == undefined
-            ) throw "Ошибка получения с сервера";
-
-            if(hero && hero.unit && hero.unit.room_id == info.room_id) { //TODO: не юнит, а камера
+            for(const info of data.list) {
                 if(info.ID in sounds) {
                     //TODO: по info.x, info.y определять как далеко от hero и делать громкость
                     sounds[info.ID].play();
@@ -674,13 +682,25 @@ function onSound(event, type, data) {
 }
 
 /**
- * Перемещение на клиенте
- *  то, что не управляется с сервера. Например камера
+ * Каждый кадр: юниты между снимками с сервера и камера за героем
+ */
+function move(){
+    netclock.update();
+    const renderTime = netclock.renderTime(),
+        heroRenderTime = netclock.heroRenderTime();
+
+    for (const unit of units.toArray()) {
+        unit.interpolate(unit === hero.unit ? heroRenderTime : renderTime);
+    }
+
+    camera && camera.update(room);
+}
+
+
+/**
+ * Логика на клиенте с шагом STEP
  */
 function update(){
-
-    //Камера
-    camera && camera.update(room);
 
     if(currentUnit) {
         //Показать выбранного юнита в окне юнита
