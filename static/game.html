@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Монеты">
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
-    <link rel="stylesheet" href="css/style.css?v=0.31">
+    <link rel="stylesheet" href="css/style.css?v=0.33">
     <link rel="stylesheet" href="css/skills.css?v=0.21">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
@@ -41,6 +41,35 @@
             </div>
         </div>
     </div>
+    <div id="class-panel" class="class-panel" style="display: none">
+        <h2>Выбери класс</h2>
+        <div class="class-gender">
+            <button type="button" data-gender="m">Мужской</button>
+            <button type="button" data-gender="f">Женский</button>
+        </div>
+        <div class="class-cards">
+            <div class="class-card" data-class="warrior">
+                <canvas width="96" height="96"></canvas>
+                <h3>Воин</h3>
+                <p>Бьет вблизи, крепкий, со щитом. Умения: щит, толчок, холера.</p>
+                <button type="button" class="class-select">Выбрать</button>
+            </div>
+            <div class="class-card" data-class="mage">
+                <canvas width="96" height="96"></canvas>
+                <h3>Маг</h3>
+                <p>Колдует со средней дистанции, хрупкий. Умения: заморозка, холера, толчок.</p>
+                <button type="button" class="class-select">Выбрать</button>
+            </div>
+            <div class="class-card" data-class="shooter">
+                <canvas width="96" height="96"></canvas>
+                <h3>Стрелок</h3>
+                <p>Бьет издалека, быстрый. Умения: заморозка, толчок.</p>
+                <button type="button" class="class-select">Выбрать</button>
+            </div>
+        </div>
+        <p id="class-hint" class="class-hint">Сменить класс можно у Профессора в стартовой комнате или в комнате, куда попадаешь после смерти</p>
+        <button id="class_close" type="button" class="class-close">Закрыть</button>
+    </div>
     <div class="game-title hidden">
         <h1>Игра в монеты</h1>
         <div class="legend">
@@ -59,11 +88,13 @@
             <div class="row row-signout">
                 <button id="signout_button">выйти</button>
                 <button id="help_button" type="button">как играть</button>
+                <button id="class_button" type="button">класс</button>
             </div>
             <div class="hr"></div>
             <div class="row row-menu">
                 <button id="menu_button" class="tool-button" type="button" title="Меню">☰</button>
                 <div id="hero-menu" class="hero-menu">
+                    <button id="menu_class" type="button">Класс</button>
                     <button id="menu_help" type="button">Как играть</button>
                     <button id="menu_signout" type="button">Выйти</button>
                 </div>
@@ -75,6 +106,8 @@
             <div class="row row-level">
                 <div class="label">Уровень героя:</div>
                 <div id="hero_level" class="value">0</div>
+                <span id="hero_level_left" class="level-left"></span>
+                <div class="level-bar"><div id="hero_level_bar"></div></div>
             </div>
             <div class="row row-health">
                 <div class="label">Здоровье героя:</div>
@@ -207,7 +240,7 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.52"></script>
+<script src="js/client.js?v=0.54"></script>
 <script src="js/jquery.min.js"></script>
 <script>
 

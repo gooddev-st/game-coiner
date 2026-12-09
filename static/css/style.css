@@ -119,7 +119,8 @@ h1{
 }
 
 #hero-panel #signout_button,
-#hero-panel #help_button{
+#hero-panel #help_button,
+#hero-panel #class_button{
     float: right;
     background: #ffb800;
     color: black;
@@ -138,7 +139,8 @@ h1{
     outline: none;
 }
 #hero-panel #signout_button:hover,
-#hero-panel #help_button:hover{
+#hero-panel #help_button:hover,
+#hero-panel #class_button:hover{
     background: #b38509;
 }
 #hero-panel #help_button{
@@ -715,6 +717,42 @@ html.touch,
     content: "ур. ";
 }
 
+/* Опыт до уровня на телефоне: число в скобках и полоска под уровнем */
+.level-left,
+.level-bar{
+    display: none;
+}
+.touch #hero-panel .row-level{
+    position: relative;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: baseline;
+    align-items: baseline;
+}
+.touch #hero-panel .level-left{
+    display: inline;
+    margin-left: 4px;
+    font-size: 11px;
+    opacity: .8;
+}
+.touch #hero-panel .level-bar{
+    display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -4px;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(255,255,255,.2);
+    overflow: hidden;
+}
+.touch #hero-panel .level-bar>div{
+    height: 100%;
+    width: 0;
+    background: #7fd4ff;
+    transition: width .3s;
+}
+
 /* Кнопки инструментов и меню: только на сенсорных экранах */
 .row-tools,
 .row-menu{
@@ -775,6 +813,121 @@ html.touch,
 }
 .touch #hero-panel .tool-badge:empty{
     display: none;
+}
+
+/* Окно выбора класса */
+.class-panel{
+    position: absolute;
+    z-index: 8;
+    top: 50%;
+    left: 50%;
+    -webkit-transform: translate(-50%, -50%);
+    transform: translate(-50%, -50%);
+    width: 560px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    padding: 12px 14px 14px;
+    background-color: rgba(12,10,4,0.92);
+    border: 1px solid #ffb800;
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    color: #f3ead2;
+    font-family: sans-serif;
+    text-align: center;
+}
+.class-panel h2{
+    margin: 0 0 8px;
+    color: #ffb800;
+    font-size: 20px;
+}
+.class-panel button{
+    padding: 6px 12px;
+    background: #ffb800;
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    font: bold 13px sans-serif;
+    cursor: pointer;
+}
+.class-panel button:disabled{
+    opacity: .4;
+    cursor: default;
+}
+.class-gender{
+    margin-bottom: 10px;
+}
+.class-gender button{
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid rgba(255,184,0,.5);
+}
+.class-gender button.active{
+    background: #ffb800;
+    color: #000;
+}
+.class-cards{
+    display: -webkit-flex;
+    display: flex;
+    gap: 8px;
+}
+.class-card{
+    -webkit-flex: 1;
+    flex: 1;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-align-items: center;
+    align-items: center;
+    padding: 8px;
+    border: 1px solid rgba(255,184,0,.35);
+    border-radius: 8px;
+}
+.class-card.current{
+    border-color: #ffb800;
+    background: rgba(255,184,0,.1);
+}
+.class-card canvas{
+    width: 96px;
+    height: 96px;
+    image-rendering: pixelated;
+}
+.class-card h3{
+    margin: 2px 0 4px;
+    color: #ffb800;
+    font-size: 16px;
+}
+.class-card p{
+    -webkit-flex: 1;
+    flex: 1;
+    margin: 0 0 8px;
+    font-size: 12px;
+    line-height: 1.35;
+}
+.class-hint{
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: #ffb800;
+}
+.class-close{
+    margin-top: 10px;
+}
+/* Низкий экран телефона в альбомной: карточки компактнее */
+@media (max-height: 420px){
+    .class-panel h2{
+        font-size: 16px;
+        margin-bottom: 4px;
+    }
+    .class-gender{
+        margin-bottom: 6px;
+    }
+    .class-card canvas{
+        width: 64px;
+        height: 64px;
+    }
 }
 
 /* Меню под кнопкой ☰: выход не на виду, чтобы не нажать случайно */

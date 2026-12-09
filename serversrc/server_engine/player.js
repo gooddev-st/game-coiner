@@ -16,7 +16,7 @@ const effects = require("./effects.js");
 
 const db = require('./db.js');
 
-const Weapon = require("./weapons").Sword;
+const classes = require('./classes.js');
 
 const sound_event = require('./sound_event.js');//звуковые события
 
@@ -52,7 +52,13 @@ const
     LEVEL_HEALTH_BONUS = 0.1,
     LEVEL_DAMAGE_BONUS = 0.05,
     LEVEL_SPEED_BONUS = 10,
-    MAX_SPEED = 400;
+    MAX_SPEED = 400,
+
+    // Безопасная зона для смены класса: комната finish или рядом с Профессором в start
+    SAFE_ROOM = 'finish',
+    SAFE_NPC_ROOM = 'start',
+    SAFE_NPC = 'prof',
+    SAFE_NPC_DISTANCE = 300;
 
 
 /**
@@ -127,6 +133,9 @@ function Player(id, name, socket, data) {
     this.attackDistance = ATTACK_DISTANCE;
 
 
+    this.className = classes.exists(data.class) ? data.class : null;
+    this.canChangeClass = false;
+
     this.score = data.score ? data.score : 0;
     this.exp = data.exp ? data.exp : 0;
     this.level = levelForExp(this.exp);
@@ -174,14 +183,7 @@ function Player(id, name, socket, data) {
         tapped: {},
     };
 
-    this.skills['skill1'] = {id: 'push', icon: 'push', value: 0.0, increment: 150.0};
-    this.skills['skill2'] = {id: 'freeze', icon: 'freeze', value: 0.0, increment: 25.0};
-    this.skills['skill3'] = {id: 'holera', icon: 'holera', value: 0.0, increment: 50.0};
-    this.skills['skill4'] = {id: 'shield', icon: 'shield', value: 100.0, increment: 10.0};
-    this.currentSkill = 'skill1';
-
-    this.weapons['weapon1'] = new Weapon(30);
-    this.currentWeapon = 'weapon1';
+    this.setupClass();
 
     this.neededLoot = {'coin':1, 'sack':1};
 
@@ -344,6 +346,8 @@ Player.prototype.init = function () {
         this.path = [];
         this.targetOfAttack = null;
     });
+
+    this.socket.on('select-class', (data) => this.selectClass(data));
 
     this.socket.on('skill-change',(skill_id)=>{
         if(this.skills[skill_id]){
@@ -516,15 +520,72 @@ Player.prototype.addExp = function (value) {
 
 
 /**
- * Параметры героя от уровня
+ * Оружие, скиллы и дистанция атаки класса
+ */
+Player.prototype.setupClass = function () {
+    const heroClass = classes.get(this.className);
+
+    this.weapons = {weapon1: heroClass.weapon()};
+    this.currentWeapon = 'weapon1';
+    this.attackDistance = heroClass.attackDistance;
+
+    this.skills = classes.makeSkills(this.className);
+    if (!this.skills[this.currentSkill]) this.currentSkill = 'skill1';
+};
+
+
+/**
+ * Выбор класса: первый раз - где угодно, смена - только в безопасной зоне
+ * @param data - {class, gender: 'm' | 'f'}
+ */
+Player.prototype.selectClass = function (data) {
+    if (!data || !classes.exists(data.class)) return;
+    if (this.className && !this.isInSafeZone()) return;
+
+    const gender = data.gender === 'f' ? 'f' : 'm';
+
+    this.className = data.class;
+    this.character_id = classes.get(this.className).characters[gender];
+
+    this.setupClass();
+    this.applyLevel();
+    this.health = Math.min(this.health, this.maxHealth);
+    this.targetOfAttack = null;
+
+    events.one(this.socket, "skills", "update", this.skills);
+
+    db.updateAvatar(this.info());
+    this.changed = true;
+};
+
+
+/**
+ * Можно ли здесь сменить класс
+ */
+Player.prototype.isInSafeZone = function () {
+    if (this.room_id === SAFE_ROOM) return true;
+    if (this.room_id !== SAFE_NPC_ROOM) return false;
+
+    const room = rooms.get(this.room_id);
+    if (!room) return false;
+
+    const nearest = room.npcs.nearest(this.room_id, this.x, this.y, (npc) => npc.population_id === SAFE_NPC && !npc.isDie(), this);
+
+    return !!nearest && nearest.distance <= SAFE_NPC_DISTANCE;
+};
+
+
+/**
+ * Параметры героя от класса и уровня
  */
 Player.prototype.applyLevel = function () {
-    const bonusLevels = this.level - 1;
+    const bonusLevels = this.level - 1,
+        heroClass = classes.get(this.className);
 
-    this.maxHealth = Math.round(PLAYER_START_HEALTH * (1 + LEVEL_HEALTH_BONUS * bonusLevels));
+    this.maxHealth = Math.round(heroClass.health * (1 + LEVEL_HEALTH_BONUS * bonusLevels));
     this.damageMultiplier = 1 + LEVEL_DAMAGE_BONUS * bonusLevels;
 
-    this.normalSpeed = Math.min(MAX_SPEED, PLAYER_START_SPEED + LEVEL_SPEED_BONUS * bonusLevels);
+    this.normalSpeed = Math.min(MAX_SPEED, heroClass.speed + LEVEL_SPEED_BONUS * bonusLevels);
     this.attackSpeed = this.normalSpeed;
     this.speed = this.normalSpeed;
 };
@@ -677,6 +738,12 @@ Player.prototype.update = function () {
 
     //Восстановление энергии скилов
     this.updateSkillsValues();
+
+    const canChangeClass = this.isInSafeZone();
+    if (canChangeClass !== this.canChangeClass) {
+        this.canChangeClass = canChangeClass;
+        this.changed = true;
+    }
 
     //Применим на себя эффекты
     this.runEffects();
@@ -1142,6 +1209,7 @@ Player.prototype.info = function(){
         level: this.level,
         score: this.score,
         exp: this.exp,
+        class: this.className,
 
         speed: this.speed,
         normal_speed: this.normalSpeed,
@@ -1218,6 +1286,8 @@ Player.prototype.allInfo = function(){
         score: this.score,
         exp: this.exp,
         level: this.level,
+        class: this.className,
+        canChangeClass: this.canChangeClass,
         levelupValue: this.levelupValue,
         levelupCounter: this.levelupCounter,
 

@@ -38,7 +38,8 @@ const roomsSettings = [
 
         populations: {
             'gob': {maxNum:5, interval: 20.0},
-            'prof': {maxNum:1, interval: 10.0},
+            // Профессор держится у левого верхнего угла: у него меняют класс
+            'prof': {maxNum:1, interval: 10.0, stayHome: true, location: {left: 40, top: 130, right: 450, bottom: 450}},
         },
     },
 

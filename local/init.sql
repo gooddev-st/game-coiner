@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS `avatar` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `name` VARCHAR(64) NOT NULL,
     `character_id` VARCHAR(64) NULL,
+    `class` VARCHAR(16) NULL,
     `coins_count` INT NOT NULL DEFAULT 0,
     `level` INT NOT NULL DEFAULT 1,
     `score` INT NOT NULL DEFAULT 0,

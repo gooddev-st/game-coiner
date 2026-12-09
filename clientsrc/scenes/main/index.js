@@ -230,6 +230,7 @@ function stop() {
     ui.top10.stop();
 
     ui.chat.stop();
+    ui.classPanel.reset();
 
     finalCallback();
 }
@@ -596,6 +597,7 @@ function onHero(event, type, data) {
 
             ui.heroInfo.start();
             ui.heroInfo.update(info);
+            ui.classPanel.update(info);
 
             currentUnit = hero.unit;
             ui.unitInfo.start();
@@ -659,6 +661,7 @@ function onHero(event, type, data) {
             heroExp = info.exp;
 
             ui.heroInfo.update(info, info.ID);
+            ui.classPanel.update(info);
         }
         catch (e){
             log("Ошибка обновления Героя. "+e);

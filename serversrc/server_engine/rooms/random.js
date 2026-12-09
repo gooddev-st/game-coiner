@@ -52,7 +52,10 @@ RandomRoom.prototype.initialize = function () {
  * @param height - высота размещаемого спрайта
  * @returns {{x: *, y: *}}
  */
-RandomRoom.prototype.randomPos = function(width, height){
+RandomRoom.prototype.randomPos = function(width, height, location){
+    // Участок комнаты (например, место обитания моба)
+    if (location) return Room.prototype.randomPos.call(this, width, height, location);
+
     return {
         x: this.dead_zone_left + Math.random() * (this.width - this.dead_zone_left - this.dead_zone_right - width),
         y: this.dead_zone_top + Math.random() * (this.height - this.dead_zone_top - this.dead_zone_bottom - height),
@@ -140,7 +143,7 @@ RandomRoom.prototype.generateNpcs = function (){
 
         //До максимального количества
         for(let i=0; i<this.populations[character_id].maxNum;i++){
-            let pos = this.randomPos(100, 100);
+            let pos = this.randomPos(100, 100, this.populations[character_id].location);
             this.npcs.add(this.ID, character_id, pos.x, pos.y, character_id);
         }
 
@@ -193,7 +196,7 @@ RandomRoom.prototype.genNpcs = function () {
             if (character.num < character.maxNum) {
 
                 //Создаем моба
-                let pos = this.randomPos(44, 22),
+                let pos = this.randomPos(44, 22, character.location),
                     npc = this.npcs.add(this.ID, character_id, pos.x, pos.y, character_id);
                 character.num++;
 

@@ -15,6 +15,8 @@ import skills from './skills.js'
 import waitScreen from './waitscreen'
 // Чат
 import chat from './chat'
+// Выбор класса
+import classPanel from './classpanel'
 
 
-export default {heroInfo, unitInfo, skills, top10, waitScreen, chat}
+export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel}

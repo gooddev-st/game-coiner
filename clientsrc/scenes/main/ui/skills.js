@@ -43,6 +43,13 @@ function start() {
     //Обновление иконок и готовности умений
     events.on('skills', (eventName, type, data)=>{
         if(type==='update'){
+            // У класса может быть меньше умений, чем кнопок: лишние прячем
+            for (const skill_id in skillsElements) {
+                skillsElements[skill_id] && (skillsElements[skill_id].style.display = data[skill_id] ? '' : 'none');
+            }
+            const active = skillsPanel.querySelector('.skill.active');
+            if (!active || !data[active.id]) selectSkill('skill1');
+
             for(const skill_id in data) {
                 if (skillsElements[skill_id]) {
 

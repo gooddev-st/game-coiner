@@ -29,6 +29,13 @@ const lpcs_src = {
     'gob': 'i/lpc/gob.png',
     'mag': 'i/lpc/mag.png',
     'doc': 'i/lpc/doc.png',
+    // Классы героев
+    'warrior_m': 'i/lpc/warrior_m.png',
+    'warrior_f': 'i/lpc/warrior_f.png',
+    'mage_m': 'i/lpc/mage_m.png',
+    'mage_f': 'i/lpc/mage_f.png',
+    'shooter_m': 'i/lpc/shooter_m.png',
+    'shooter_f': 'i/lpc/shooter_f.png',
 };
 
 for(let id in lpcs_src){

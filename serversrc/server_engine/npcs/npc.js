@@ -34,6 +34,7 @@ const
     PATH_REPLAN_INTERVAL = 0.3, // в секундах, минимальная пауза между пересчетами
     SEPARATION_FACTOR = 0.8, // мобы расходятся, если ближе этой доли от своего размера
     SEPARATION_SPEED = 60, // пикселей в секунду
+    HOME_MARGIN = 100, // px: насколько моб может выйти за свое место обитания в погоне
     IGNORE_TARGET_TIME = 5; // в секундах, сколько не выбирать игрока или моба, к которому нет пути
 
 
@@ -386,18 +387,20 @@ Npc.prototype.calculateTarget = function() {
 
     // Идем к ближнему подходящему игроку (в поле зрения)
     target = this.targetPlayer();
-    if(target) return target;
+    if(target && this.inHome(target)) return target;
 
     // Идем к ближнему подходящему мобу (в поле зрения)
     target = this.targetNpc();
-    if(target) return target;
+    if(target && this.inHome(target)) return target;
 
     // Иначе пойдем за ближайшей монетой
     target = this.targetLoot(lootId);
-    if(target) return target;
+    if(target && this.inHome(target)) return target;
+
+    this.targetEntityId = null;
 
     // Иначе - шляемся
-    if(!this.target) return this.targetRandom();
+    if(!this.target || !this.inHome(this.target)) return this.targetRandom();
 
     return null;
 
@@ -603,6 +606,22 @@ Npc.prototype.targetNpc = function() {
  * Шаримся (гуляем по локации)
  * @returns {{x: *, y: *}}
  */
+/**
+ * Точка внутри места обитания моба, если популяции велено держаться его (stayHome); иначе - любая
+ * @param pos
+ */
+Npc.prototype.inHome = function (pos) {
+    const room = rooms.get(this.room_id),
+        population = room && room.populations && room.populations[this.population_id],
+        location = population && population.stayHome && population.location;
+
+    if (!location) return true;
+
+    return pos.x >= location.left - HOME_MARGIN && pos.x <= location.right + HOME_MARGIN &&
+        pos.y >= location.top - HOME_MARGIN && pos.y <= location.bottom + HOME_MARGIN;
+};
+
+
 Npc.prototype.targetRandom = function () {
 
     const room = rooms.get(this.room_id);

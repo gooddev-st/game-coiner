@@ -7,6 +7,7 @@ module.exports = {
     Chewing: Chewing,
     Paw: Paw,
     MagicPaw: MagicPaw,
+    MagicBolt: MagicBolt,
     Slime: Slime,
     Sword: Sword,
     Magicsword: Magicsword,
@@ -53,6 +54,22 @@ Weapon.prototype.bah = function(target, owner) {
 
     target.hit(this.hitPoints * damageMultiplier(owner), owner);
 };
+
+/**
+ * Магический заряд (маг-герой): каст на расстоянии
+ * @param hitPoints
+ * @param increment
+ * @constructor
+ */
+function MagicBolt(hitPoints, increment) {
+    Weapon.call(this);
+    this.id = 'magicbolt';
+    this.type = 'magic';
+    this.hitPoints = hitPoints || 40;
+    this.increment = increment || 250.0;
+    this.sound = ['weapon-slime1', 'weapon-slime2', 'weapon-slime3', 'weapon-slime4'];
+}
+MagicBolt.prototype = Object.create(Weapon.prototype);
 
 /**
  * Множитель урона от уровня героя (у мобов его нет)
