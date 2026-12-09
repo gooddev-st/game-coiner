@@ -1,5 +1,6 @@
 /**
- * Замер баланса: раз в минуту в лог - по классам игроки онлайн, опыт, убийства, смерти, средний уровень
+ * Замер баланса: раз в минуту в лог - по классам игроки онлайн, опыт, убийства, смерти, средний уровень;
+ * убийства по комнатам - где на самом деле качаются
  */
 const log = require('./log');
 const players = require('./players.js');
@@ -7,6 +8,7 @@ const players = require('./players.js');
 const INTERVAL = 60 * 1000;
 
 let counters = {};
+let roomKills = {};
 let timer = null;
 
 
@@ -22,8 +24,9 @@ function addExp(player, value) {
 }
 
 
-function addKill(player) {
+function addKill(player, room_id) {
     counter(player.className).kills++;
+    roomKills[room_id] = (roomKills[room_id] || 0) + 1;
 }
 
 
@@ -54,8 +57,12 @@ function report() {
         return key + ': online ' + o.count + ', exp/min ' + c.exp + ' (' + expPerPlayer + ' per player), kills ' + c.kills + ', deaths ' + c.deaths + ', avg level ' + avgLevel;
     });
 
+    const rooms = Object.keys(roomKills).sort().map((room_id) => room_id + ' ' + roomKills[room_id]);
+    if (rooms.length) parts.push('kills by room: ' + rooms.join(', '));
+
     log('[balance] ' + parts.join(' | '));
     counters = {};
+    roomKills = {};
 }
 
 

@@ -14,9 +14,11 @@ const log = require('./log');
 require('./constants.js')();
 
 
+// mob_level - прибавка к уровню рожденных в комнате мобов: +15% здоровья и урона и +20% опыта за уровень (TODO.md, этап 4)
 const roomsSettings = [
     {
         ID: 'start',
+        mob_level: 0,
         type: 'random',
         width: 2000,
         height: 2000,
@@ -45,6 +47,7 @@ const roomsSettings = [
 
     {
         ID: 'forest',
+        mob_level: 1,
         type: 'random',
         width: 2000,
         height: 2000,
@@ -73,6 +76,7 @@ const roomsSettings = [
 
     {
         ID: 'hell',
+        mob_level: 6,
         type: 'random',
         width: 800,
         height: 800,
@@ -101,6 +105,7 @@ const roomsSettings = [
 
     {
         ID: 'paradise',
+        mob_level: 2,
         type: 'random',
         width: 1000,
         height: 3000,
@@ -127,6 +132,7 @@ const roomsSettings = [
 
     {
         ID: 'pandora',
+        mob_level: 2,
         type: 'random',
         width: 3000,
         height: 400,
@@ -153,6 +159,7 @@ const roomsSettings = [
 
     {
         ID: 'tartar',
+        mob_level: 4,
         type: 'random',
         width: 3000,
         height: 3000,
@@ -181,6 +188,7 @@ const roomsSettings = [
 
     {
         ID: 'sea',
+        mob_level: 6,
         type: 'random',
         width: 3000,
         height: 3000,
@@ -211,6 +219,7 @@ const roomsSettings = [
 
     {
         ID: 'finish',
+        mob_level: 0,
         // type: 'finish',
         type: 'loaded',
 
@@ -236,6 +245,7 @@ const roomsSettings = [
 
     {
         ID: 'glade',
+        mob_level: 1,
         type: 'loaded',
 
         file: 'glade.json',
@@ -247,6 +257,7 @@ const roomsSettings = [
 
     {
         ID: 'labirint',
+        mob_level: 2,
         type: 'loaded',
 
         file: 'labirint.json',
@@ -260,6 +271,7 @@ const roomsSettings = [
 
     {
         ID: 'desert',
+        mob_level: 4,
         type: 'loaded',
 
         file: 'desert.json',
@@ -271,6 +283,7 @@ const roomsSettings = [
 
     {
         ID: 'maze',
+        mob_level: 2,
         type: 'loaded',
 
         // Сгенерирована tools/generate-maze.js

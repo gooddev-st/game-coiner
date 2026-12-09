@@ -36,7 +36,9 @@ const
     SEPARATION_FACTOR = 0.8, // мобы расходятся, если ближе этой доли от своего размера
     SEPARATION_SPEED = 60, // пикселей в секунду
     HOME_MARGIN = 100, // px: насколько моб может выйти за свое место обитания в погоне
-    IGNORE_TARGET_TIME = 5; // в секундах, сколько не выбирать игрока или моба, к которому нет пути
+    IGNORE_TARGET_TIME = 5, // в секундах, сколько не выбирать игрока или моба, к которому нет пути
+    MOB_LEVEL_POWER_BONUS = 0.15, // здоровье и урон моба за уровень прибавки комнаты
+    MOB_LEVEL_EXP_BONUS = 0.2; // опыт за моба за уровень прибавки комнаты
 
 
 /**
@@ -219,6 +221,25 @@ Npc.prototype.eating = function (loot) {
  * Телепортация
  * @param loot
  */
+/**
+ * Уровень от комнаты: к базе типа - прибавка комнаты, сила растет только от прибавки
+ * (база типа уже подобрана под свой уровень). Мирных (level == null) не трогаем
+ * @param bonus - прибавка комнаты к уровню
+ */
+Npc.prototype.applyRoomLevel = function (bonus) {
+    if (this.level == null || !bonus) return;
+
+    const power = 1 + MOB_LEVEL_POWER_BONUS * bonus;
+
+    this.level += bonus;
+    this.maxHealth = Math.round(this.maxHealth * power);
+    this.health = this.maxHealth;
+    // Множитель урона всего оружия и эффектов моба (weapons.js, damageMultiplier)
+    this.damageMultiplier = power;
+    this.exp = Math.round(this.exp * (1 + MOB_LEVEL_EXP_BONUS * bonus));
+};
+
+
 Npc.prototype.teleport = function (teleport) {
     this.room_id = teleport.target.room_id;
     this.x = teleport.target.x;
@@ -809,7 +830,7 @@ Npc.prototype.giveExp = function() {
     });
 
     // Убийство засчитываем тому, кто нанес больше всех урона
-    if (killer) balance.addKill(killer);
+    if (killer) balance.addKill(killer, this.room_id);
 
     this.damageByPlayer.forEach((damage, player) => {
         if (players.get(player.ID) !== player) return;
