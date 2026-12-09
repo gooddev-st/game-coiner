@@ -71,7 +71,7 @@ function MagicBolt(hitPoints, increment) {
 }
 MagicBolt.prototype = Object.create(Weapon.prototype);
 
-// Ближе этого удар - ближний, снаряд не рисуем
+// Ближе этого удар - ближний, снаряд не рисуем (магия - молния с неба - бьет на любой дистанции)
 const SHOT_MIN_DISTANCE = 60;
 
 /**
@@ -79,7 +79,7 @@ const SHOT_MIN_DISTANCE = 60;
  */
 Weapon.prototype.shot = function(target, owner) {
     if (!owner || (this.type !== 'gun' && this.type !== 'magic')) return null;
-    if (Math.hypot(target.x - owner.x, target.y - owner.y) < SHOT_MIN_DISTANCE) return null;
+    if (this.type !== 'magic' && Math.hypot(target.x - owner.x, target.y - owner.y) < SHOT_MIN_DISTANCE) return null;
 
     return {a: owner.ID, t: target.ID, k: this.hitPoints < 0 ? 'h' : (this.type === 'gun' ? 'g' : 'm')};
 };

@@ -1395,7 +1395,8 @@ Player.prototype.setState = function () {
             this.state = 'thrust';
         }
         else if(weaponType==='magic'){
-            this.state = 'spellcast';
+            // Выпад посохом: в кадрах каста LPC посох висит в воздухе, а в thrust - в руках
+            this.state = 'thrust';
         }
         else{
             this.state = 'slash';

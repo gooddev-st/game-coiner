@@ -1,5 +1,5 @@
 /**
- * Снаряды дальних атак: искра летит от атакующего к цели. Только картинка, урон считает сервер
+ * Снаряды дальних атак: искра летит от атакующего к цели, магия - молния с неба в цель. Только картинка, урон считает сервер
  */
 
 export default {add, update, draw, reset};
@@ -7,6 +7,8 @@ export default {add, update, draw, reset};
 const FLIGHT = 0.1; // секунд в полете
 const TAIL = 0.35; // длина хвоста - доля пути
 const CHEST = 30; // px над ногами юнита
+const LIGHTNING_JITTER = 7; // px - наибольший излом молнии
+const LIGHTNING_HEIGHT = 200; // px - с какой высоты над целью бьет молния
 
 const COLORS = {
     g: '#ffe25a',
@@ -24,7 +26,7 @@ let items = [];
  */
 function add(from, to, kind) {
     if (!from || !to) return;
-    items.push({from, to, color: COLORS[kind] || COLORS.g, age: 0});
+    items.push({from, to, kind, color: COLORS[kind] || COLORS.g, age: 0, skew: (Math.random() * 2 - 1) * 40});
 }
 
 
@@ -43,6 +45,8 @@ function draw(camera) {
     context.lineCap = 'round';
 
     items.forEach((item) => {
+        if (item.kind === 'm') return drawLightning(context, item, camera);
+
         const from = point(item.from, camera),
             to = point(item.to, camera),
             progress = item.age / FLIGHT,
@@ -68,6 +72,52 @@ function draw(camera) {
     });
 
     context.restore();
+}
+
+
+/**
+ * Магия - молния с неба в цель: ломаная сверху вниз, каждый кадр новая, гаснет к концу; в точке удара вспышка
+ */
+function drawLightning(context, item, camera) {
+    const to = point(item.to, camera),
+        // начало над целью, чуть в сторону - молния бьет наискось
+        fromX = to.x + item.skew,
+        fromY = to.y - LIGHTNING_HEIGHT,
+        dx = to.x - fromX,
+        dy = to.y - fromY,
+        segments = Math.round(LIGHTNING_HEIGHT / 14);
+
+    context.beginPath();
+    context.moveTo(fromX, fromY);
+    for (let i = 1; i < segments; i++) {
+        const k = i / segments;
+        context.lineTo(fromX + dx * k + (Math.random() * 2 - 1) * LIGHTNING_JITTER, fromY + dy * k);
+    }
+    context.lineTo(to.x, to.y);
+
+    context.globalAlpha = 1 - item.age / FLIGHT * 0.6;
+    context.lineJoin = 'round';
+
+    // свечение
+    context.strokeStyle = item.color;
+    context.shadowColor = item.color;
+    context.shadowBlur = 12;
+    context.lineWidth = 4;
+    context.stroke();
+
+    // яркая сердцевина
+    context.strokeStyle = '#fff';
+    context.shadowBlur = 0;
+    context.lineWidth = 1.5;
+    context.stroke();
+
+    // вспышка в цели
+    context.fillStyle = item.color;
+    context.shadowColor = item.color;
+    context.shadowBlur = 16;
+    context.beginPath();
+    context.arc(to.x, to.y, 7, 0, 2 * Math.PI);
+    context.fill();
 }
 
 
