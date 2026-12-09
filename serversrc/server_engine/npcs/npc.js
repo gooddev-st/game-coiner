@@ -891,13 +891,18 @@ Npc.prototype.setDirection = function() {
 Npc.prototype.setState = function() {
     if(this.targetOfAttack){
 
-        const weaponType = this.weapons[this.currentWeapon].type;
+        const weapon = this.weapons[this.currentWeapon],
+            weaponType = weapon.type;
         //состояние атаки в зависимости от типа оружия
         if(weaponType==='gun'){
             this.state = 'shoot';
         }
         else if(weaponType==='spear'){
             this.state = 'thrust';
+        }
+        // Лечение (отрицательный урон): поднять руку к цели и держать, пока лечит
+        else if(weaponType==='magic' && weapon.hitPoints < 0){
+            this.state = 'heal';
         }
         else if(weaponType==='magic'){
             this.state = 'spellcast';

@@ -806,6 +806,9 @@ function draw(camera){
         teleports[i].draw(camera);
     }
 
+    // Свечение лечения - на земле, под юнитами
+    projectiles.drawGround(camera);
+
 
     let renderArray = [];
 

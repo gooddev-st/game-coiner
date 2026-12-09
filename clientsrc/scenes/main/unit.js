@@ -15,6 +15,9 @@ const CHARACTER_DEFAULT = 'blond';
 
 const MAX_HEALTH = 100;
 
+// Анимации без повтора: доиграли - замираем на последнем кадре (лечение - рука к цели)
+const HOLD_STATES = ["heal"];
+
 // Смерть: падение (ряд hurt), потом исчезает
 const DEATH_FALL_TIME = 0.6;
 const DEATH_FADE_TIME = 0.6;
@@ -259,7 +262,12 @@ export default class Unit{
 
         let framesLength = this.character.framesCount(this.state, this.direction);
 
-        if (this.currentSpriteNum < 0 || this.currentSpriteNum >= this.character.framesCount(this.state, this.direction)) {
+        // Состояния без повтора: доиграли - стоим на последнем кадре
+        if (HOLD_STATES.includes(this.state) && this.currentSpriteNum >= framesLength) {
+            this.currentSpriteNum = Math.max(0, framesLength - 1);
+            this.faza = this.currentSpriteNum;
+        }
+        else if (this.currentSpriteNum < 0 || this.currentSpriteNum >= framesLength) {
             this.faza = 0;
             this.currentSpriteNum = 0;
         }

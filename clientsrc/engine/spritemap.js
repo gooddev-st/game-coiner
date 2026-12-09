@@ -1,7 +1,7 @@
 /**
  * Карта спрайта для LPC
  */
-export default {
+const spriteMap = {
     "states": {
         "default": {
             "north": [
@@ -251,3 +251,13 @@ export default {
         }
     }
 };
+
+
+// Лечение: начало каста до кадра с вытянутой к цели рукой; на последнем кадре юнит замирает (unit.js, HOLD_STATES)
+const HEAL_FRAMES = 5;
+spriteMap.states.heal = {};
+for (const direction in spriteMap.states.spellcast) {
+    spriteMap.states.heal[direction] = spriteMap.states.spellcast[direction].slice(0, HEAL_FRAMES);
+}
+
+export default spriteMap;
