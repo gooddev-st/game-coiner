@@ -36,6 +36,8 @@ function Kroko(ID, x, y, room_id, population_id) {
     this.attackDistance = ATTACK_DISTANCE;
 
     this.weapons['weapon1'] = new Weapon();
+
+    this.exp = 12;
 }
 
 Kroko.prototype = Object.create(Npc.prototype);

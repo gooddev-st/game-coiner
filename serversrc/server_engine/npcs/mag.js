@@ -40,6 +40,8 @@ function Mag(ID, x, y, room_id, population_id) {
     this.escapeDistance = ESCAPE_DISTANCE;
 
     this.weapons['weapon1'] = new Weapon(30);
+
+    this.exp = 20;
 }
 
 Mag.prototype = Object.create(Npc.prototype);

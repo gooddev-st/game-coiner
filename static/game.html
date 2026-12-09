@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Монеты">
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
-    <link rel="stylesheet" href="css/style.css?v=0.30">
+    <link rel="stylesheet" href="css/style.css?v=0.31">
     <link rel="stylesheet" href="css/skills.css?v=0.21">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
@@ -85,7 +85,7 @@
                 <div id="hero_speed" class="value">0</div>
             </div>
             <div class="row row-levelup">
-                <div class="label">До уровня:</div>
+                <div class="label">Опыта до уровня:</div>
                 <div id="hero_levelupcounter" class="value">0</div>
             </div>
             <div class="row row-tools">
@@ -119,6 +119,10 @@
         <div>
             <header>
                 ТОП-10 игроков
+                <div class="top10-tabs">
+                    <button type="button" class="top10-tab active" data-tab="byExp">Опыт</button>
+                    <button type="button" class="top10-tab" data-tab="byScore">Монеты</button>
+                </div>
                 <div class="hr"></div>
             </header>
             <div id="top10-panel-content">
@@ -203,7 +207,7 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.51"></script>
+<script src="js/client.js?v=0.52"></script>
 <script src="js/jquery.min.js"></script>
 <script>
 

@@ -35,6 +35,8 @@ function Gunner(ID, x, y, room_id, population_id) {
     this.attackDistance = ATTACK_DISTANCE;
 
     this.weapons['weapon1'] = new Weapon(28, 300);
+
+    this.exp = 15;
 }
 
 Gunner.prototype = Object.create(Npc.prototype);

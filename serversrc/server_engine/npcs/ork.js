@@ -36,6 +36,8 @@ function Ork(ID, x, y, room_id, population_id) {
     this.attackDistance = ATTACK_DISTANCE;
 
     this.weapons['weapon1'] = new Weapon(37, 160);
+
+    this.exp = 25;
 }
 
 Ork.prototype = Object.create(Npc.prototype);

@@ -29,6 +29,7 @@ let finalCallback = null;
 
 // Монет у героя по последним данным: рост показываем над ним как "+N"
 let heroCoins = null;
+let heroExp = null;
 
 // Кадр экрана: requestAnimationFrame
 let frameRequest = null,
@@ -199,6 +200,7 @@ function stop() {
 
     floaters.reset();
     heroCoins = null;
+    heroExp = null;
 
     window.removeEventListener('resize', onResize);
     document.removeEventListener('visibilitychange', sendVisibility, false);
@@ -590,6 +592,7 @@ function onHero(event, type, data) {
 
             hero.speed = info.speed;
             heroCoins = info.coins_count;
+            heroExp = info.exp;
 
             ui.heroInfo.start();
             ui.heroInfo.update(info);
@@ -649,6 +652,11 @@ function onHero(event, type, data) {
                 floaters.add(hero.unit, info.coins_count - heroCoins);
             }
             heroCoins = info.coins_count;
+
+            if (heroExp !== null && info.exp > heroExp) {
+                floaters.add(hero.unit, info.exp - heroExp, 'exp');
+            }
+            heroExp = info.exp;
 
             ui.heroInfo.update(info, info.ID);
         }

@@ -157,9 +157,12 @@ module.exports.getAvatar = function (id, callback) {
  * @param callback: function(info:object)
  */
 module.exports.getStatistic = function(callback) {
-    query("SELECT name AS ID, level, score FROM avatar ORDER BY score DESC LIMIT 10")
-        .then((res)=>{
-            callback(res);
+    Promise.all([
+        query("SELECT name AS ID, level, exp FROM avatar ORDER BY exp DESC LIMIT 10"),
+        query("SELECT name AS ID, level, score FROM avatar ORDER BY score DESC LIMIT 10"),
+    ])
+        .then(([byExp, byScore])=>{
+            callback({byExp, byScore});
         })
         .catch((err)=> {
             log("Ошибка чтения статистики ");

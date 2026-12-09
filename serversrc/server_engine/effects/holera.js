@@ -1,4 +1,5 @@
 const rooms = require("../rooms");
+const {damageMultiplier} = require("../weapons");
 
 module.exports = Holera;
 /**
@@ -70,7 +71,7 @@ Holera.prototype.run = function (target) {
         this.faza += STEP;
 
         //Отнимем здоровья
-        target.hit(1);
+        target.hit(1 * damageMultiplier(this.author), this.author);
 
         return null;
         /*return {

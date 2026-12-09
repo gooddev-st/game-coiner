@@ -330,6 +330,27 @@ h1{
 #top10-panel .label{
     float: left;
 }
+
+.top10-tabs{
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+.top10-tab{
+    flex: 1;
+    padding: 3px 0;
+    font: bold 12px sans-serif;
+    color: #ffb800;
+    background: transparent;
+    border: 1px solid rgba(255,184,0,.5);
+    border-radius: 4px;
+    cursor: pointer;
+}
+.top10-tab.active{
+    color: #000;
+    background: #ffb800;
+    border-color: #ffb800;
+}
 #top10-panel .value{
     float: right;
 }

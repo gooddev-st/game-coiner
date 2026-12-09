@@ -184,6 +184,12 @@ ssh root@game.good-dev.tech "mariadb games -e \"UPDATE user SET chat_allowed=1 W
 ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/002-chat-push.sql
 ```
 
+Опыт героев (этап 1 RPG) — три миграции по порядку, до перезапуска сервера с новым кодом. 004 сбрасывает уровни только тем, кого еще не сбрасывали, поэтому повторный запуск безопасен:
+
+```bash
+for f in 003-avatar-exp 004-avatar-reset-levels 005-avatar-exp-not-null; do ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
+```
+
 ### Пуши
 
 Уведомления о новых сообщениях (Web Push) включаются кнопкой 🔔 в шапке чата. Пуш получают подписанные пользователи, у которых чат сейчас не на экране. На iPhone пуши работают только для сайта, добавленного на экран «Домой».

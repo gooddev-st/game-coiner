@@ -117,6 +117,10 @@ function Npc(ID, x, y, room_id, character_id, population_id) {
     this.maxHealth = 100;
     this.health = 100;
 
+    // Опыт за убийство, делится между игроками по нанесенному урону
+    this.exp = 10;
+    this.damageByPlayer = new Map();
+
     //Есть ли изменения для отсылки
     this.changed = true;
 
@@ -185,7 +189,7 @@ Npc.prototype.bah = function (target) {
 
     const weapon = this.weapons[this.currentWeapon];
 
-    weapon.bah(target);
+    weapon.bah(target, this);
 };
 
 
@@ -241,8 +245,12 @@ Npc.prototype.teleport = function (teleport) {
  * Удар по мобу
  * @param hitPoints
  */
-Npc.prototype.hit = function (hitPoints) {
+Npc.prototype.hit = function (hitPoints, attacker) {
     this.damage += hitPoints;
+
+    if (hitPoints > 0 && attacker && attacker.type === 'player') {
+        this.damageByPlayer.set(attacker, (this.damageByPlayer.get(attacker) || 0) + hitPoints);
+    }
 };
 
 
@@ -747,6 +755,8 @@ Npc.prototype.kill = function() {
 Npc.prototype.onDie = function() {
     let room = rooms.get(this.room_id);
 
+    this.giveExp();
+
     let content = this.content;
     this.content = 0;
 
@@ -759,6 +769,22 @@ Npc.prototype.onDie = function() {
     //Поставим могилку
     let grave_id = Math.floor(Math.random()*characters.SPRITESET_GRAVES.size);
     room.addCartoon(this.x+20, this.y, characters.SPRITESET_GRAVES.ID, grave_id, 60.0);
+};
+
+
+/**
+ * Раздача опыта игрокам, бившим моба, пропорционально урону
+ */
+Npc.prototype.giveExp = function() {
+    let total = 0;
+    this.damageByPlayer.forEach((damage) => total += damage);
+
+    this.damageByPlayer.forEach((damage, player) => {
+        if (players.get(player.ID) !== player) return;
+        player.addExp(Math.max(1, Math.round(this.exp * damage / total)));
+    });
+
+    this.damageByPlayer.clear();
 };
 
 

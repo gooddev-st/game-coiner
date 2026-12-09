@@ -48,7 +48,7 @@ function run(io) {
             loggingIn = false;
 
         //Отправим приветствие (уведомление об ожидании логина)
-        events.one(socket, "server", "hello", {version: 0.20, message: "Добро пожаловать на сервер игры в монеты"});
+        events.one(socket, "server", "hello", {version: 0.21, message: "Добро пожаловать на сервер игры в монеты"});
 
         //При получении логина. Повторные логины на том же сокете игнорируем: вход асинхронный и иначе создаст дубли
         socket.on('login', (account) => {
@@ -210,6 +210,7 @@ function createUser(account, socket, callback) {
 
         level: 1,
         score: 0,
+        exp: 0,
 
         speed: PLAYER_START_SPEED,
         normal_speed: PLAYER_START_SPEED,
@@ -339,7 +340,7 @@ function start(){
     // Периодическая отсылка статистики
     this.statisticTimer = setInterval(_=>{
         db.getStatistic((info)=>{
-            events.common("server", "statistic", {info: info});
+            events.common("server", "statistic", info);
         });
 
     }, 10000);

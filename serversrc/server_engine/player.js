@@ -40,12 +40,19 @@ const
     SIN_45 = Math.sin(45.0);
 
 const
-    // Таблица уровней игроков
+    // Опыт для перехода на уровень: TO_LEVELS[n] - сколько нужно, чтобы стать уровнем n+1
     TO_LEVELS = [0,
-        10, 40, 100, 200, 350, 600, 900, 1400, 2200,
-        3600, 4900, 6000, 8300, 11000, 15200, 18900, 25000, 40000, 100000,
-        1000000, 2000000, 5000000, 10000000
-    ];
+        50, 150, 350, 700, 1200, 2000, 3200, 5000, 7500,
+        11000, 16000, 23000, 32000, 45000, 62000, 85000, 115000, 155000, 210000,
+        280000, 370000, 490000, 650000, 860000, 1150000, 1500000, 2000000, 2700000, 3600000
+    ],
+    MAX_LEVEL = TO_LEVELS.length - 1,
+
+    // Бонусы за каждый уровень после первого
+    LEVEL_HEALTH_BONUS = 0.1,
+    LEVEL_DAMAGE_BONUS = 0.05,
+    LEVEL_SPEED_BONUS = 10,
+    MAX_SPEED = 400;
 
 
 /**
@@ -62,6 +69,17 @@ function getRandomCharacter() {
     let key = Math.floor(Math.random() * randomArray.length);
 
     return randomArray[key];
+}
+
+
+/**
+ * Уровень по опыту
+ * @param exp
+ */
+function levelForExp(exp) {
+    let level = 1;
+    while (level < MAX_LEVEL && exp >= TO_LEVELS[level]) level++;
+    return level;
 }
 
 
@@ -103,10 +121,6 @@ function Player(id, name, socket, data) {
     this.width = PLAYER_WIDTH;
     this.height = PLAYER_HEIGHT;
 
-    //TODO: скорости на основе уровня игрока
-    this.attackSpeed =  data.attack_speed;
-    this.normalSpeed =  data.normal_speed;
-    this.speed = data.speed;
 
     this.viewDistance = VIEW_DISTANCE;
     //TODO: Расстояние атаки от оружия
@@ -114,16 +128,15 @@ function Player(id, name, socket, data) {
 
 
     this.score = data.score ? data.score : 0;
-    this.level = data.level ? data.level : 1;
-
-    this.levelupValue = TO_LEVELS[this.level] - TO_LEVELS[this.level - 1];
-    this.levelupCounter = this.score - TO_LEVELS[this.level - 1];
+    this.exp = data.exp ? data.exp : 0;
+    this.level = levelForExp(this.exp);
+    this.updateLevelProgress();
 
     this.coins_count = data.coins_count ? data.coins_count : 0;
 
-    //TODO: maxHealth по уровню игрока
-    this.maxHealth = data.maxHealth;
-    this.health = data.health;
+    // Скорость, здоровье и урон - от уровня
+    this.applyLevel();
+    this.health = Math.min(data.health || this.maxHealth, this.maxHealth);
 
 
     this.skills = {};
@@ -455,48 +468,80 @@ Player.prototype.eating = function (loot) {
 
     this.hit(-20);
 
-    //Левелап (LevelUp)
-    //TODO: с уровнем добавлять плюшек
-    if(this.score >= TO_LEVELS[this.level]){
-        this.level++;
+    //sound
+    let eat_sounds = {
+        "coin_gold": "eat_coin_gold",
+        "coin_silver": "eat_coin_silver",
+        "coin_copper": "eat_coin_copper",
+    };
 
-        //Увеличим скорость
-        this.normalSpeed += 50;
-        //    только не слишком
-        if(this.normalSpeed>400) this.normalSpeed = 400;
+    const sounds = [
+        'eat_coin0',
+        'eat_coin1',
+        'eat_coin2',
+        'eat_coin3',
+        'eat_coin4',
+    ];
 
-        this.attackSpeed = this.normalSpeed;
-        this.speed = this.normalSpeed;
+    let eat_sound = eat_sounds[loot.character_id] || sounds[Math.floor(Math.random()*sounds.length)];
 
-        sound_event.add('level_up', this.room_id, this.x, this.y);
-    }
-    else {
-
-        //sound
-        let eat_sounds = {
-            "coin_gold": "eat_coin_gold",
-            "coin_silver": "eat_coin_silver",
-            "coin_copper": "eat_coin_copper",
-        };
-
-        const sounds = [
-            'eat_coin0',
-            'eat_coin1',
-            'eat_coin2',
-            'eat_coin3',
-            'eat_coin4',
-        ];
-
-        let eat_sound = eat_sounds[loot.character_id] || sounds[Math.floor(Math.random()*sounds.length)];
-
-        sound_event.add(eat_sound, this.room_id, x, y);
-    }
-
-    this.levelupValue = TO_LEVELS[this.level] - TO_LEVELS[this.level - 1];
-    this.levelupCounter = this.score - TO_LEVELS[this.level - 1];
+    sound_event.add(eat_sound, this.room_id, x, y);
 
     db.updateAvatar(this.info());
     this.changed = true;
+};
+
+
+/**
+ * Опыт за бой; при переходе на уровень - бонусы и полное здоровье
+ * @param value
+ */
+Player.prototype.addExp = function (value) {
+    this.exp += value;
+
+    const level = levelForExp(this.exp);
+    if (level > this.level) {
+        this.level = level;
+        this.applyLevel();
+        this.health = this.maxHealth;
+
+        sound_event.add('level_up', this.room_id, this.x, this.y);
+    }
+
+    this.updateLevelProgress();
+
+    db.updateAvatar(this.info());
+    this.changed = true;
+};
+
+
+/**
+ * Параметры героя от уровня
+ */
+Player.prototype.applyLevel = function () {
+    const bonusLevels = this.level - 1;
+
+    this.maxHealth = Math.round(PLAYER_START_HEALTH * (1 + LEVEL_HEALTH_BONUS * bonusLevels));
+    this.damageMultiplier = 1 + LEVEL_DAMAGE_BONUS * bonusLevels;
+
+    this.normalSpeed = Math.min(MAX_SPEED, PLAYER_START_SPEED + LEVEL_SPEED_BONUS * bonusLevels);
+    this.attackSpeed = this.normalSpeed;
+    this.speed = this.normalSpeed;
+};
+
+
+/**
+ * Сколько опыта в текущем уровне набрано и сколько нужно всего (для полосы уровня)
+ */
+Player.prototype.updateLevelProgress = function () {
+    if (this.level >= MAX_LEVEL) {
+        this.levelupValue = 0;
+        this.levelupCounter = 0;
+        return;
+    }
+
+    this.levelupValue = TO_LEVELS[this.level] - TO_LEVELS[this.level - 1];
+    this.levelupCounter = this.exp - TO_LEVELS[this.level - 1];
 };
 
 
@@ -609,7 +654,7 @@ Player.prototype.bah = function (target) {
 
     const weapon = this.weapons[this.currentWeapon];
 
-    weapon.bah(target);
+    weapon.bah(target, this);
 };
 
 
@@ -1096,6 +1141,7 @@ Player.prototype.info = function(){
 
         level: this.level,
         score: this.score,
+        exp: this.exp,
 
         speed: this.speed,
         normal_speed: this.normalSpeed,
@@ -1170,6 +1216,7 @@ Player.prototype.allInfo = function(){
 
         coins_count: this.coins_count,
         score: this.score,
+        exp: this.exp,
         level: this.level,
         levelupValue: this.levelupValue,
         levelupCounter: this.levelupCounter,

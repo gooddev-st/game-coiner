@@ -1,5 +1,5 @@
 /**
- * Всплывающие надписи над юнитом: "+5" при подборе монет, "-12" / "+20" при уроне и лечении
+ * Всплывающие надписи над юнитом: "+5" при подборе монет, "+10 опыта", "-12" / "+20" при уроне и лечении
  */
 
 export default {add, update, draw, reset};
@@ -12,6 +12,7 @@ const STYLES = {
     coins: {font: 'bold 20px sans-serif', color: '#ffd23f', offset: 26},
     damage: {font: 'bold 17px sans-serif', color: '#ff5040', offset: -16},
     heal: {font: 'bold 17px sans-serif', color: '#6dea5c', offset: -16},
+    exp: {font: 'bold 18px sans-serif', color: '#7fd4ff', offset: 48, suffix: ' опыта'},
 };
 
 let items = [];
@@ -20,12 +21,12 @@ let items = [];
 /**
  * @param unit - над кем показать (надпись едет вместе с ним)
  * @param value - число, показывается со знаком
- * @param kind - 'coins' или 'health' (по знаку - урон или лечение)
+ * @param kind - 'coins', 'exp' или 'health' (по знаку - урон или лечение)
  */
 function add(unit, value, kind) {
     if (!value) return;
 
-    const style = kind === 'health' ? (value < 0 ? 'damage' : 'heal') : 'coins';
+    const style = kind === 'health' ? (value < 0 ? 'damage' : 'heal') : (kind || 'coins');
 
     for (let i = items.length - 1; i >= 0; i--) {
         const item = items[i];
@@ -67,7 +68,7 @@ function draw(camera) {
             x = unit.x + unit.width / 2 - camera.x,
             y = unit.y - height - style.offset - RISE * progress - camera.y,
             value = Math.round(item.value),
-            text = (value > 0 ? '+' : '') + value;
+            text = (value > 0 ? '+' : '') + value + (style.suffix || '');
 
         context.font = style.font;
         context.fillStyle = style.color;

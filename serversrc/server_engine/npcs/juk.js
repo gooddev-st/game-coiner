@@ -36,6 +36,8 @@ function Juk(ID, x, y, room_id, population_id) {
     this.attackDistance = ATTACK_DISTANCE;
 
     this.weapons['weapon1'] = new Weapon(32, 200);
+
+    this.exp = 15;
 }
 
 Juk.prototype = Object.create(Npc.prototype);

@@ -1,4 +1,5 @@
 const rooms = require("../rooms");
+const {damageMultiplier} = require("../weapons");
 
 module.exports = Push;
 /**
@@ -105,7 +106,7 @@ Push.prototype.run = function (target) {
 
     //Отнимем здоровья
     //TODO: Отнимать в зависимости от защиты
-    target.hit(50);
+    target.hit(50 * damageMultiplier(this.author), this.author);
 
     //Удалим эффект
     delete target.effects.push;

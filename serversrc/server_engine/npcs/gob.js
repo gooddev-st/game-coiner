@@ -36,6 +36,8 @@ function Gob(ID, x, y, room_id, population_id) {
     this.initSpeed(SPEED);
 
     this.weapons['weapon1'] = new Weapon(30);
+
+    this.exp = 10;
 }
 
 Gob.prototype = Object.create(Npc.prototype);

@@ -2,6 +2,7 @@
  * Оружие
  */
 module.exports = {
+    damageMultiplier: damageMultiplier,
     Claws: Claws,
     Chewing: Chewing,
     Paw: Paw,
@@ -36,7 +37,11 @@ Weapon.prototype.getSound = function() {
     return  this.sound;
 };
 
-Weapon.prototype.bah = function(target) {
+/**
+ * @param target
+ * @param owner - кто бьет: мобу нужно знать, кому из игроков засчитать урон
+ */
+Weapon.prototype.bah = function(target, owner) {
     if(this.value < 100.0) {
         this.value += this.increment*STEP;
         return;
@@ -46,8 +51,15 @@ Weapon.prototype.bah = function(target) {
 
     sound_event.add(this.getSound(), target.room_id, target.x, target.y);
 
-    target.hit(this.hitPoints);
+    target.hit(this.hitPoints * damageMultiplier(owner), owner);
 };
+
+/**
+ * Множитель урона от уровня героя (у мобов его нет)
+ */
+function damageMultiplier(owner) {
+    return owner && owner.damageMultiplier || 1;
+}
 
 /**
  * Когти

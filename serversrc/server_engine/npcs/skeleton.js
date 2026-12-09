@@ -38,6 +38,8 @@ function Skeleton(ID, x, y, room_id, population_id) {
     this.attackDistance = ATTACK_DISTANCE;
 
     this.weapons['weapon1'] = new Weapon();
+
+    this.exp = 20;
 }
 
 Skeleton.prototype = Object.create(Npc.prototype);

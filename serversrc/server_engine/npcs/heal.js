@@ -114,5 +114,5 @@ Heal.prototype.bah = function(target){
 
     if(!weapon) return;
 
-    weapon.bah(target);
+    weapon.bah(target, this);
 };

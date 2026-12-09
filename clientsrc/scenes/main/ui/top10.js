@@ -1,6 +1,8 @@
 import events from "../../../events";
 
 let active = false;
+let tab = 'byExp';
+let statistic = null;
 
 
 /**
@@ -13,6 +15,7 @@ export default {start, stop, isActive, show, hide}
 
 const top10Element = document.getElementById("top10-panel");
 const top10ContentElement = document.getElementById("top10-panel-content");
+const tabElements = top10Element.querySelectorAll('.top10-tab');
 
 
 
@@ -72,7 +75,13 @@ function onKeyUp(eventName, keyCode) {
 
 function onClick(e){
 
-    toggle();
+    const tabElement = e.target.closest && e.target.closest('.top10-tab');
+    if (tabElement) {
+        selectTab(tabElement.dataset.tab);
+    }
+    else {
+        toggle();
+    }
 
     e.stopPropagation();
     e.preventDefault();
@@ -86,23 +95,34 @@ function cancelEvent(e) {
 }
 
 
+function selectTab(name) {
+    tab = name;
+    tabElements.forEach((element) => element.classList.toggle('active', element.dataset.tab === tab));
+    render();
+}
+
+
 /**
  * Показ информации
  */
 function update(eventName, type, data) {
-    if(type==="statistic"){
-        if(Array.isArray(data.info)){
-            let content = '';
-            data.info.forEach((player)=>{
-                //log(player.ID + ' - ' + player.level);
-                content += '\
-                    <div class="row">\
-                        <div class="label">'+player.ID + ':</div>\
-                        <div id="hero_speed" class="value">'+player.score+'</div>\
-                    </div>\
-';
-                top10ContentElement.innerHTML = content;
-            });
-        }
+    if(type==="statistic" && data && Array.isArray(data.byExp) && Array.isArray(data.byScore)){
+        statistic = data;
+        render();
     }
+}
+
+
+function render() {
+    if (!statistic) return;
+
+    top10ContentElement.innerHTML = statistic[tab].map((player) => {
+        const value = tab === 'byExp' ? player.level + ' ур.' : player.score;
+        return '<div class="row"><div class="label">' + escapeHtml(player.ID) + ':</div><div class="value">' + value + '</div></div>';
+    }).join('');
+}
+
+
+function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, (char) => '&#' + char.charCodeAt(0) + ';');
 }

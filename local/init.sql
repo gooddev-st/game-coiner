@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS `avatar` (
     `coins_count` INT NOT NULL DEFAULT 0,
     `level` INT NOT NULL DEFAULT 1,
     `score` INT NOT NULL DEFAULT 0,
+    `exp` INT NOT NULL DEFAULT 0,
     `speed` FLOAT NULL,
     `normal_speed` FLOAT NULL,
     `attack_speed` FLOAT NULL,
