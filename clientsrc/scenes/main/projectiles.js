@@ -12,8 +12,10 @@ const HEAD = 22; // px от верха кадра персонажа до сер
 const LEAF_START = 35; // px над головой цели, откуда начинают падать листья
 const LIGHTNING_JITTER = 7; // px - наибольший излом молнии
 const LIGHTNING_HEIGHT = 200; // px - с какой высоты над целью бьет молния
-// Луч горит, пока идет лечение: каждое лечение (у Curezzler ~раз в 0,5 с) продлевает его на BEAM_HOLD
+// Луч горит, пока лекарь в позе лечения: опустил руку - луч сразу гаснет.
+// Каждое лечение (у Curezzler ~раз в 0,5 с) продлевает его на BEAM_HOLD - запас, если поза не пришла
 const BEAM_HOLD = 0.8; // секунд луч держится после последнего лечения
+const BEAM_POSE_GRACE = 0.2; // секунд в начале не смотрим на позу: она может прийти на кадр позже события
 const BEAM_FADE_IN = 0.1; // секунд разгорается
 const BEAM_FADE_OUT = 0.25; // секунд гаснет в конце
 const BEAM_FLOW_SPEED = 160; // px/с - как быстро свечение перетекает от лекаря к цели
@@ -92,7 +94,19 @@ function holdFade(item) {
 
 
 function update(step) {
-    items.forEach((item) => item.age += step);
+    items.forEach((item) => {
+        item.age += step;
+
+        // Лекарь вышел из позы лечения (ушел, переключился на атаку) - луч и свечение гаснут вслед за ним
+        if (
+            (item.kind === 'beam' || item.kind === 'aura') &&
+            item.age > BEAM_POSE_GRACE &&
+            item.from.state !== 'heal' &&
+            item.life - item.age > BEAM_FADE_OUT
+        ) {
+            item.life = item.age + BEAM_FADE_OUT;
+        }
+    });
     items = items.filter((item) => item.age < item.life);
 }
 
