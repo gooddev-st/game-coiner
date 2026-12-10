@@ -163,6 +163,7 @@ function start(callback) {
     });
     ui.shop.start();
     ui.dialog.start();
+    ui.quests.start();
     ui.potion.start();
 
     ui.top10.start();
@@ -210,6 +211,7 @@ function stop() {
     ui.inventory.stop();
     ui.shop.stop();
     ui.dialog.stop();
+    ui.quests.stop();
     ui.potion.stop();
 
     floaters.reset();
@@ -620,6 +622,7 @@ function onHero(event, type, data) {
             ui.classPanel.update(info);
             ui.shop.update(info);
             ui.dialog.update(info);
+            ui.quests.update(info);
             ui.potion.update(info);
             setHeroLevel(info.level);
 
@@ -688,6 +691,7 @@ function onHero(event, type, data) {
             ui.classPanel.update(info);
             ui.shop.update(info);
             ui.dialog.update(info);
+            ui.quests.update(info);
             ui.potion.update(info);
             setHeroLevel(info.level);
         }

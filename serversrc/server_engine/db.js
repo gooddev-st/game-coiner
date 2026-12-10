@@ -158,11 +158,11 @@ module.exports.getAvatar = function (id, callback) {
  */
 module.exports.getItems = function (avatarId) {
     return query("SELECT * FROM item WHERE avatar_id=?", [avatarId])
-        .then((rows) => rows.map((row) => Object.assign(row, {bonuses: parseBonuses(row.bonuses)})));
+        .then((rows) => rows.map((row) => Object.assign(row, {bonuses: parseJson(row.bonuses)})));
 };
 
 
-function parseBonuses(text) {
+function parseJson(text) {
     try {
         return JSON.parse(text) || {};
     }
@@ -224,6 +224,52 @@ function itemRow(item) {
         cell: item.cell,
     };
 }
+
+
+/**
+ * Задания героя; day - строкой 'YYYY-MM-DD', params и reward в БД - JSON-строки
+ * @returns {Promise<Array>}
+ */
+module.exports.getQuests = function (avatarId) {
+    return query("SELECT id, DATE_FORMAT(day, '%Y-%m-%d') AS day, slot, kind, params, need, progress, reward, state FROM quest WHERE avatar_id=? ORDER BY slot", [avatarId])
+        .then((rows) => rows.map((row) => Object.assign(row, {params: parseJson(row.params), reward: parseJson(row.reward)})));
+};
+
+
+/**
+ * @returns {Promise<number>} id задания
+ */
+module.exports.createQuest = function (avatarId, quest) {
+    return query("INSERT INTO quest SET ?", {
+        avatar_id: avatarId,
+        day: quest.day,
+        slot: quest.slot,
+        kind: quest.kind,
+        params: JSON.stringify(quest.params),
+        need: quest.need,
+        progress: quest.progress,
+        reward: JSON.stringify(quest.reward),
+        state: quest.state,
+    }).then((res) => res.insertId);
+};
+
+
+module.exports.updateQuest = function (quest) {
+    return query("UPDATE quest SET progress=?, state=? WHERE id=?", [quest.progress, quest.state, quest.id])
+        .catch((err) => {
+            log("Ошибка записи задания " + quest.id);
+            log(err);
+        });
+};
+
+
+module.exports.deleteQuests = function (avatarId) {
+    return query("DELETE FROM quest WHERE avatar_id=?", [avatarId])
+        .catch((err) => {
+            log("Ошибка удаления заданий героя " + avatarId);
+            log(err);
+        });
+};
 
 
 /**

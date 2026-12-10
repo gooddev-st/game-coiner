@@ -2,14 +2,16 @@ import charactersLpc from "../../../characters_lpc";
 import {register, opened, setBack} from "./modal";
 import shop from './shop';
 import classPanel from './classpanel';
+import quests from './quests';
 
 /**
  * Разговор с NPC: кнопка 💬, пока рядом тот, с кем можно говорить (talk от сервера),
- * окно с портретом и вариантами - лавка, смена класса. Что дает NPC, решает сервер (shop.js TALKERS)
+ * окно с портретом и вариантами - задания, лавка, смена класса. Что дает NPC, решает сервер (shop.js TALKERS)
  */
 export default {start, stop, update};
 
 const OPTIONS = {
+    quests: {label: () => '📜 Задания' + (quests.readyCount() ? ' (' + quests.readyCount() + ' ✔)' : ''), open: () => quests.open()},
     shop: {label: '🏪 Лавка', open: () => shop.open()},
     class: {label: '🛡 Сменить класс', open: () => classPanel.open()},
 };
@@ -37,6 +39,7 @@ let started = false,
 const images = {};
 
 register('dialog', () => hide());
+quests.subscribe(() => render());
 setBack(() => talk && show());
 
 talkButton && talkButton.addEventListener('click', (e) => {
@@ -125,7 +128,8 @@ function render() {
     talk.options.forEach((id) => {
         const option = OPTIONS[id];
         if (!option) return;
-        optionsElement.appendChild(makeButton(option.label, option.open));
+        const label = typeof option.label === 'function' ? option.label() : option.label;
+        optionsElement.appendChild(makeButton(label, option.open));
     });
     optionsElement.appendChild(makeButton('Пока', hide, 'dialog-bye'));
 

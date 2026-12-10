@@ -101,6 +101,9 @@ NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id) {
             break;
     }
 
+    // Тип из населения комнаты: character_id бывает вариантом спрайта
+    this.npcs[ID].kind = npc_id;
+
     // Одна точка на все рождения: уровень от комнаты считается один раз и после телепорта не меняется
     this.npcs[ID].applyRoomLevel(this.mobLevel);
 

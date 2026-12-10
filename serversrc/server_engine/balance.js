@@ -12,6 +12,8 @@ let roomKills = {};
 let itemDrops = {};
 // Лавка: монеты, потраченные на покупки, и полученные за продажу вещей
 let shop = {spent: 0, sold: 0};
+// Сданные задания по видам
+let questsClaimed = {};
 let timer = null;
 
 
@@ -45,6 +47,11 @@ function addShopSpent(coins) {
 
 function addShopSold(coins) {
     shop.sold += coins;
+}
+
+
+function addQuest(kind) {
+    questsClaimed[kind] = (questsClaimed[kind] || 0) + 1;
 }
 
 
@@ -82,11 +89,15 @@ function report() {
     if (drops.length) parts.push('items dropped: ' + drops.join(', '));
     if (shop.spent || shop.sold) parts.push('shop: spent ' + shop.spent + ', sold ' + shop.sold);
 
+    const claimed = Object.keys(questsClaimed).sort().map((kind) => kind + ' ' + questsClaimed[kind]);
+    if (claimed.length) parts.push('quests claimed: ' + claimed.join(', '));
+
     log('[balance] ' + parts.join(' | '));
     counters = {};
     roomKills = {};
     itemDrops = {};
     shop = {spent: 0, sold: 0};
+    questsClaimed = {};
 }
 
 
@@ -101,4 +112,4 @@ function stop() {
 }
 
 
-module.exports = {addExp, addKill, addDeath, addItemDrop, addShopSpent, addShopSold, start, stop};
+module.exports = {addExp, addKill, addDeath, addItemDrop, addShopSpent, addShopSold, addQuest, start, stop};

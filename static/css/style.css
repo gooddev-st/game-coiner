@@ -1570,3 +1570,95 @@ html.touch,
         max-height: calc(100dvh - 8px);
     }
 }
+
+/* Задания (этап 7б) */
+.quest-card{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,184,0,.2);
+}
+.quest-icon{
+    -webkit-flex: none;
+    flex: none;
+    width: 32px;
+    font-size: 24px;
+    text-align: center;
+}
+.quest-body{
+    -webkit-flex: 1;
+    flex: 1;
+    min-width: 0;
+    line-height: 1.4;
+}
+.quest-bar{
+    height: 6px;
+    margin: 4px 0 3px;
+    background: rgba(255,255,255,.12);
+    border-radius: 3px;
+    overflow: hidden;
+}
+.quest-bar div{
+    height: 100%;
+    background: #ffb800;
+}
+.quest-done .quest-bar div,
+.quest-claimed .quest-bar div{
+    background: #6fd36f;
+}
+.quest-info{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-justify-content: space-between;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: #c9bd9a;
+}
+.quest-card button{
+    -webkit-flex: none;
+    flex: none;
+    min-width: 72px;
+}
+.quest-claimed{
+    opacity: .55;
+}
+span.quest-claimed{
+    -webkit-flex: none;
+    flex: none;
+    color: #6fd36f;
+    font-size: 12px;
+    opacity: 1;
+}
+.quest-tracker{
+    position: absolute;
+    z-index: 5;
+    right: 0;
+    top: 188px;
+    max-width: 260px;
+    padding: 6px 10px;
+    background-color: rgba(0,0,0,0.4);
+    border-radius: 10px 0 0 10px;
+    color: #f3ead2;
+    font: 12px sans-serif;
+    pointer-events: none;
+}
+.quest-line{
+    margin: 2px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.quest-line b{
+    color: #ffb800;
+}
+.quest-line-done{
+    color: #6fd36f;
+}
+/* На телефоне трекер не помещается: задания - в окне разговора */
+.touch .quest-tracker{
+    display: none !important;
+}

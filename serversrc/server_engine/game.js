@@ -172,15 +172,19 @@ function login(account, socket, callback, fail) {
                 user.chatAllowed = !!res[0].chat_allowed;
 
                 db.getAvatar(user.avatarID, (res)=>{
-                    // Вещи героя - до создания аватара: от них зависят параметры. Не прочитались - входим без них
-                    db.getItems(user.avatarID)
-                        .catch((err) => {
-                            log("Ошибка чтения вещей аватара " + user.avatarID);
-                            log(err);
-                            return [];
-                        })
-                        .then((itemRows) => {
-                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows}));
+                    // Вещи и задания героя - до создания аватара: от вещей зависят параметры. Не прочитались - входим без них
+                    const orEmpty = (what) => (err) => {
+                        log("Ошибка чтения " + what + " аватара " + user.avatarID);
+                        log(err);
+                        return [];
+                    };
+
+                    Promise.all([
+                        db.getItems(user.avatarID).catch(orEmpty("вещей")),
+                        db.getQuests(user.avatarID).catch(orEmpty("заданий")),
+                    ])
+                        .then(([itemRows, questRows]) => {
+                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows, quests: questRows}));
 
                             users.add(account.login, user);
 

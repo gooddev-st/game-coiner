@@ -1,0 +1,319 @@
+/**
+ * Задания героя (этап 7б): 3 в сутки, считаются сразу, сдаются любому квестодателю
+ */
+const db = require('./db.js');
+const rooms = require('./rooms.js');
+const items = require('./items.js');
+const balance = require('./balance.js');
+const events = require('./events.js');
+const sound_event = require('./sound_event.js');
+
+const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
+
+const MOB_NAMES = {
+    gob: 'гоблинов', skeleton: 'скелетов', juk: 'жуков', gunner: 'стрелков', dead: 'мертвецов', mag: 'магов',
+    kroko: 'кроко', koil: 'коилов', darka: 'тёмных', ork: 'орков', elf: 'эльфов', pirat: 'пиратов',
+};
+
+const ROOM_NAMES = {
+    start: 'Старт', forest: 'Лес', glade: 'Поляна', paradise: 'Рай', pandora: 'Пандора', labirint: 'Лабиринт',
+    maze: 'Путаница', desert: 'Пустыня', tartar: 'Тартар', hell: 'Ад', sea: 'Море', finish: 'Финиш',
+};
+
+const KILL_MIN = 8,
+    KILL_MAX = 12,
+    KILL_ANY = 20,
+    COINS_PER_TIER = 40,
+    // Награда: доля опыта до следующего уровня (накопленного, TO_LEVELS) и монеты за уровень героя
+    REWARD_EXP = 0.15,
+    REWARD_EXP_MIN = 20,
+    REWARD_COINS = 10,
+    // Как часто проверять смену суток и сохранять прогресс по монетам, секунд
+    DAY_CHECK = 60,
+    SAVE_EVERY = 5;
+
+
+function random(min, max) {
+    return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+
+function pick(array) {
+    return array[Math.floor(Math.random() * array.length)];
+}
+
+
+// Сутки по Москве: 'YYYY-MM-DD'
+function today() {
+    return new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+
+function mobTypes(room) {
+    const list = Array.isArray(room.populations) ?
+        room.populations.map((population) => population.monster) :
+        Object.keys(room.populations || {});
+
+    return [...new Set(list)].filter((type) => type && !PEACEFUL.has(type) && MOB_NAMES[type]);
+}
+
+
+// Ступень комнаты по порогу входа: 1, 3, 5, 7, 9 -> 1..5
+function tier(room) {
+    return Math.max(1, Math.round((room.min_level + 1) / 2));
+}
+
+
+function makeKill(near, exceptMob) {
+    const pairs = [];
+    near.forEach((room) => mobTypes(room).forEach((mob) => {
+        if (mob !== exceptMob) pairs.push({room: room.ID, mob});
+    }));
+    if (!pairs.length) return null;
+
+    return {kind: 'kill', params: pick(pairs), need: random(KILL_MIN, KILL_MAX)};
+}
+
+
+function makeCoins(near) {
+    const room = pick(near);
+    return {kind: 'coins', params: {room: room.ID}, need: COINS_PER_TIER * tier(room)};
+}
+
+
+// Комната верхней доступной ступени, кроме той, где герой сейчас
+function makeReach(allowed, roomId) {
+    const targets = allowed.filter((room) => room.ID !== roomId && room.ID !== 'start');
+    if (!targets.length) return null;
+
+    const top = Math.max(...targets.map((room) => room.min_level));
+    return {kind: 'reach', params: {room: pick(targets.filter((room) => room.min_level === top)).ID}, need: 1};
+}
+
+
+/**
+ * Три задания под уровень героя
+ * @param level - уровень героя
+ * @param roomId - где герой сейчас
+ * @param levelExp - сколько опыта всего нужно до следующего уровня
+ */
+function generate(level, roomId, levelExp) {
+    const allowed = [];
+    rooms.each((id, room) => {
+        if (room.ID !== 'finish' && room.min_level <= level) allowed.push(room);
+    });
+
+    // Две верхние ступени из доступных
+    const tops = [...new Set(allowed.map((room) => room.min_level))].sort((a, b) => b - a).slice(0, 2),
+        near = allowed.filter((room) => tops.includes(room.min_level));
+
+    const first = makeKill(near, null) || {kind: 'killAny', params: {}, need: KILL_ANY},
+        second = (Math.random() < 0.5 && makeKill(near, first.params.mob)) || makeCoins(near),
+        third = makeReach(allowed, roomId) || {kind: 'killAny', params: {}, need: KILL_ANY};
+
+    const reward = {
+        exp: Math.max(REWARD_EXP_MIN, Math.round(levelExp * REWARD_EXP)),
+        coins: REWARD_COINS * level,
+    };
+
+    return [first, second, third].map((quest, slot) => Object.assign(quest, {
+        day: today(),
+        slot,
+        progress: 0,
+        state: 'active',
+        // Вещь - за первое задание («убить»)
+        reward: Object.assign({}, reward, slot === 0 ? {item: true} : {}),
+    }));
+}
+
+
+function text(quest) {
+    const room = ROOM_NAMES[quest.params.room] || quest.params.room;
+
+    switch (quest.kind) {
+        case 'kill':
+            return 'Убей ' + quest.need + ' ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
+        case 'killAny':
+            return 'Победи ' + quest.need + ' мобов';
+        case 'coins':
+            return 'Собери ' + quest.need + ' монет (' + room + ')';
+        case 'reach':
+            return 'Дойди до комнаты «' + room + '»';
+    }
+    return '';
+}
+
+
+function info(quest) {
+    return {
+        id: quest.id,
+        kind: quest.kind,
+        text: text(quest),
+        room: quest.params.room || null,
+        need: quest.need,
+        progress: quest.progress,
+        state: quest.state,
+        reward: quest.reward,
+    };
+}
+
+
+function send(player) {
+    events.one(player.socket, "quests", "update", {list: player.quests.map(info)});
+}
+
+
+/**
+ * Задания из БД при входе: сегодняшние - в игру, старые - до ensureDay
+ */
+function load(player, rows) {
+    player.quests = rows || [];
+    player.questsDay = player.quests.length ? player.quests[0].day : null;
+    player.questTimer = 0;
+    player.questSaveTimer = 0;
+}
+
+
+/**
+ * Наступили новые сутки (или заданий еще нет): выданные вчера и не сданные - награду сразу, новые три
+ */
+function ensureDay(player) {
+    const day = today();
+    if (player.questsDay === day && player.quests.length) return;
+
+    const unclaimed = player.quests.filter((quest) => quest.state === 'done');
+    unclaimed.forEach((quest) => giveReward(player, quest));
+    if (unclaimed.length) player.notice('Награда за вчерашние задания');
+
+    const levelExp = player.expForNextLevel();
+
+    player.quests = generate(player.level, player.room_id, levelExp);
+    player.questsDay = day;
+    send(player);
+
+    const list = player.quests;
+    db.deleteQuests(player.db_id)
+        .then(() => Promise.all(list.map((quest) => db.createQuest(player.db_id, quest).then((id) => quest.id = id))))
+        .then(() => {
+            if (player.quests !== list) return;
+            // Прогресс, набранный до записи в БД
+            list.forEach((quest) => quest.progress && db.updateQuest(quest));
+            send(player);
+        })
+        .catch((err) => {
+            console.log("Ошибка записи заданий героя " + player.name, err);
+        });
+}
+
+
+/**
+ * Событие героя: убил моба, подобрал монеты, вошел в комнату
+ * @param player
+ * @param event - 'kill' {mob, room}, 'coins' {room, amount}, 'reach' {room}
+ * @param data
+ */
+function progress(player, event, data) {
+    if (!player.quests) return;
+
+    let changed = false;
+
+    player.quests.forEach((quest) => {
+        if (quest.state !== 'active') return;
+
+        let add = 0;
+        if (event === 'kill' && quest.kind === 'kill' && quest.params.mob === data.mob && quest.params.room === data.room) add = 1;
+        if (event === 'kill' && quest.kind === 'killAny') add = 1;
+        if (event === 'coins' && quest.kind === 'coins' && quest.params.room === data.room) add = data.amount;
+        if (event === 'reach' && quest.kind === 'reach' && quest.params.room === data.room) add = 1;
+        if (!add) return;
+
+        quest.progress = Math.min(quest.need, quest.progress + add);
+        changed = true;
+
+        if (quest.progress >= quest.need) {
+            quest.state = 'done';
+            player.notice('Задание выполнено');
+            sound_event.add('level_up', player.room_id, player.x, player.y);
+        }
+
+        // Монеты идут часто: пишем пачкой в update, остальное - сразу
+        if (quest.kind === 'coins' && quest.state === 'active') quest.dirty = true;
+        else save(quest);
+    });
+
+    if (changed) send(player);
+}
+
+
+function save(quest) {
+    quest.dirty = false;
+    if (quest.id) db.updateQuest(quest);
+}
+
+
+function flush(player) {
+    (player.quests || []).forEach((quest) => quest.dirty && save(quest));
+}
+
+
+/**
+ * Каждый тик героя: смена суток раз в минуту, прогресс по монетам - раз в 5 с
+ */
+function update(player, step) {
+    player.questTimer += step;
+    if (player.questTimer >= DAY_CHECK) {
+        player.questTimer = 0;
+        ensureDay(player);
+    }
+
+    player.questSaveTimer += step;
+    if (player.questSaveTimer >= SAVE_EVERY) {
+        player.questSaveTimer = 0;
+        flush(player);
+    }
+}
+
+
+function giveReward(player, quest) {
+    const reward = quest.reward || {};
+
+    if (reward.coins) {
+        player.coins_count += reward.coins;
+    }
+
+    if (reward.item) {
+        const item = items.generate(player.level, player.className);
+        if (player.freeCell() !== null) {
+            player.pickItem(item);
+        }
+        else {
+            // Инвентарь полон - на землю под ноги
+            const room = rooms.get(player.room_id);
+            room && room.addItem(player.x + player.width / 2, player.y + 6, item);
+        }
+    }
+
+    // addExp пишет героя в БД и отмечает изменения
+    player.addExp(reward.exp || 0);
+
+    quest.state = 'claimed';
+    save(quest);
+    balance.addQuest(quest.kind);
+}
+
+
+/**
+ * Сдать выполненное задание квестодателю рядом
+ */
+function claim(player, id) {
+    const quest = (player.quests || []).find((it) => it.id === id);
+    if (!quest || quest.state !== 'done') return;
+    if (!player.findTalker('quests')) return;
+
+    giveReward(player, quest);
+    sound_event.add('eat_coin_gold', player.room_id, player.x, player.y);
+    send(player);
+}
+
+
+module.exports = {load, ensureDay, progress, update, flush, claim, send, generate, info, today};

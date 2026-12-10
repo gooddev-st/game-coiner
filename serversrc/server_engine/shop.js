@@ -5,9 +5,9 @@
 
 // С кем можно поговорить (персонаж в комнате) и что он дает: лавку, смену класса
 const TALKERS = [
-    {room: 'start', npc: 'prof', name: 'Профессор', options: ['shop', 'class']},
-    {room: 'forest', npc: 'doc', name: 'Доктор', options: ['shop']},
-    {room: 'finish', npc: 'mentor', name: 'Наставник', options: ['class']},
+    {room: 'start', npc: 'prof', name: 'Профессор', options: ['quests', 'shop', 'class']},
+    {room: 'forest', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'finish', npc: 'mentor', name: 'Наставник', options: ['quests', 'class']},
 ];
 const TALK_DISTANCE = 150;
 // NPC бродит: начатый разговор обрывается, только когда отошли дальше этого

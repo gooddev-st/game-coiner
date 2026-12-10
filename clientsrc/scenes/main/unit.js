@@ -39,6 +39,13 @@ export function getHeroLevel() {
     return heroLevel;
 }
 
+// Есть выполненные задания: над квестодателями «!» вместо «…»
+let questsReady = false;
+
+export function setQuestsReady(value) {
+    questsReady = value;
+}
+
 export default class Unit{
     /**
      * Конструктор
@@ -483,7 +490,7 @@ export default class Unit{
 
         context.save();
 
-        context.fillStyle = "#fff";
+        context.fillStyle = questsReady ? "#ffb800" : "#fff";
         context.strokeStyle = "rgba(0,0,0,0.6)";
         context.lineWidth = 1.5;
 
@@ -501,10 +508,18 @@ export default class Unit{
         context.stroke();
 
         context.fillStyle = "#333";
-        for (let i = -1; i <= 1; i++) {
-            context.beginPath();
-            context.arc(x + i * 6, y, 2, 0, 2 * Math.PI);
-            context.fill();
+        if (questsReady) {
+            context.font = "bold 13px sans-serif";
+            context.textAlign = "center";
+            context.textBaseline = "middle";
+            context.fillText("!", x, y + 1);
+        }
+        else {
+            for (let i = -1; i <= 1; i++) {
+                context.beginPath();
+                context.arc(x + i * 6, y, 2, 0, 2 * Math.PI);
+                context.fill();
+            }
         }
 
         context.restore();

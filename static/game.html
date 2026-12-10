@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Монеты">
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
-    <link rel="stylesheet" href="css/style.css?v=0.40">
+    <link rel="stylesheet" href="css/style.css?v=0.41">
     <link rel="stylesheet" href="css/skills.css?v=0.21">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
@@ -89,6 +89,15 @@
         </div>
         <div id="dialog-options" class="dialog-options"></div>
     </div>
+    <div id="quests-panel" class="inventory-panel shop-panel quests-panel" style="display: none">
+        <h2>Задания</h2>
+        <div id="quests-content" class="shop-content"></div>
+        <div class="panel-buttons">
+            <button id="quests_back" type="button" class="panel-back">‹ Назад</button>
+            <button id="quests_close" type="button" class="inventory-close">Закрыть</button>
+        </div>
+    </div>
+    <div id="quest-tracker" class="quest-tracker" style="display: none"></div>
     <div id="shop-panel" class="inventory-panel shop-panel" style="display: none">
         <h2>Лавка</h2>
         <div class="shop-head">
@@ -288,7 +297,7 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.72"></script>
+<script src="js/client.js?v=0.73"></script>
 <script src="js/jquery.min.js"></script>
 <script>
 

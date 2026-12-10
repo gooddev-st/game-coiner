@@ -864,6 +864,7 @@ Npc.prototype.giveExp = function() {
     this.damageByPlayer.forEach((damage, player) => {
         if (players.get(player.ID) !== player) return;
         player.addExp(Math.max(1, Math.round(this.exp * damage / total)));
+        player.questProgress('kill', {mob: this.kind, room: this.room_id});
     });
 
     this.damageByPlayer.clear();

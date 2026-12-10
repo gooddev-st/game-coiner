@@ -15,6 +15,7 @@ const rooms = require("./rooms.js");
 const effects = require("./effects.js");
 
 const db = require('./db.js');
+const quests = require('./quests.js');
 
 const classes = require('./classes.js');
 const items = require('./items.js');
@@ -147,6 +148,9 @@ function Player(id, name, socket, data) {
     // Вещи: надетые и в инвентаре (загружены из БД вместе с аватаром)
     this.items = loadItems(data.items || []);
 
+    // Задания на сутки: сегодняшние из БД, остальные заменит ensureDay при входе
+    quests.load(this, data.quests);
+
     // Зелья лечения из лавки и когда можно выпить следующее
     this.potions = Math.max(0, Math.min(shop.POTION.max, data.potions || 0));
     this.potionReadyAt = 0;
@@ -209,6 +213,8 @@ Player.prototype.init = function () {
     this.sentAllInfo = this.allInfo();
     events.one(this.socket, "hero", "hero-create", {info: this.sentAllInfo, message: "Выдан герой "+this.name});
     this.sendInventory();
+    quests.ensureDay(this);
+    quests.send(this);
 
     //Отправим комнату, в которой герой
     let room = rooms.get(this.room_id);
@@ -364,6 +370,7 @@ Player.prototype.init = function () {
     this.socket.on('shop-buy', (data) => this.shopBuy(data));
     this.socket.on('shop-sell', (id) => this.shopSell(id));
     this.socket.on('potion-use', () => this.usePotion());
+    this.socket.on('quest-claim', (id) => quests.claim(this, id));
 
     this.socket.on('skill-change',(skill_id)=>{
         if(this.skills[skill_id]){
@@ -508,6 +515,8 @@ Player.prototype.eating = function (loot) {
     let eat_sound = eat_sounds[loot.character_id] || sounds[Math.floor(Math.random()*sounds.length)];
 
     sound_event.add(eat_sound, this.room_id, x, y);
+
+    this.questProgress('coins', {room: this.room_id, amount: loot.content});
 
     db.updateAvatar(this.info());
     this.changed = true;
@@ -947,6 +956,18 @@ Player.prototype.changeRoom = function (room_id) {
 };
 
 
+// Событие для заданий: 'kill', 'coins', 'reach' (quests.progress)
+Player.prototype.questProgress = function (event, data) {
+    quests.progress(this, event, data);
+};
+
+
+// Сколько всего опыта нужно до следующего уровня
+Player.prototype.expForNextLevel = function () {
+    return TO_LEVELS[Math.min(this.level, MAX_LEVEL)];
+};
+
+
 // Сообщение над героем
 Player.prototype.notice = function (text) {
     events.one(this.socket, "hero", "notice", {text: text});
@@ -970,6 +991,7 @@ Player.prototype.teleport = function (teleport) {
     if(this.room_id !== teleport.target.room_id){
 
         this.changeRoom(teleport.target.room_id);
+        this.questProgress('reach', {room: teleport.target.room_id});
     }
 
     //sound
@@ -1056,6 +1078,8 @@ Player.prototype.update = function () {
     this.updateSkillsValues();
 
     this.updateTalk();
+
+    quests.update(this, STEP);
 
     //Применим на себя эффекты
     this.runEffects();
@@ -1632,6 +1656,7 @@ Player.prototype.destroy = function(){
 
     this.socket.removeAllListeners();
 
+    quests.flush(this);
     db.updateAvatar(this.info());
 };
 
