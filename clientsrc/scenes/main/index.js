@@ -884,6 +884,7 @@ function roomInit(settings, players, heroUnit){
     room = null;
     entities.reset();
     units.reset();
+    projectiles.reset();
 
 
     room_id = settings.ID;

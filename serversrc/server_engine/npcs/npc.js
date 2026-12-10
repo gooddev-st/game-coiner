@@ -220,10 +220,6 @@ Npc.prototype.eating = function (loot) {
 
 
 /**
- * Телепортация
- * @param loot
- */
-/**
  * Уровень от комнаты: к базе типа - прибавка комнаты, сила растет только от прибавки
  * (база типа уже подобрана под свой уровень). Мирных (level == null) не трогаем
  * @param bonus - прибавка комнаты к уровню
@@ -242,6 +238,10 @@ Npc.prototype.applyRoomLevel = function (bonus) {
 };
 
 
+/**
+ * Телепортация
+ * @param teleport
+ */
 Npc.prototype.teleport = function (teleport) {
     this.room_id = teleport.target.room_id;
     this.x = teleport.target.x;

@@ -818,10 +818,10 @@ html.touch,
     display: none;
 }
 
-/* Окно выбора класса */
+/* Окно выбора класса: выше вещей и лавки - пока класс не выбран, его не закрыть */
 .class-panel{
     position: absolute;
-    z-index: 8;
+    z-index: 9;
     top: 50%;
     left: 50%;
     -webkit-transform: translate(-50%, -50%);
@@ -829,6 +829,7 @@ html.touch,
     width: 560px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
     overflow-y: auto;
     -webkit-box-sizing: border-box;
     box-sizing: border-box;
@@ -1067,6 +1068,7 @@ html.touch,
     width: 600px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
     overflow-y: auto;
     -webkit-box-sizing: border-box;
     box-sizing: border-box;
@@ -1244,7 +1246,9 @@ html.touch,
         width: 100vw;
         max-width: 100vw;
         height: 100vh;
+        height: 100dvh;
         max-height: 100vh;
+        max-height: 100dvh;
         border-radius: 0;
     }
     .inventory-body{
@@ -1305,6 +1309,7 @@ html.touch,
     -webkit-transform: translateX(-50%);
     transform: translateX(-50%);
     max-height: calc(100vh - 120px);
+    max-height: calc(100dvh - 120px);
 }
 .shop-head{
     display: -webkit-flex;
@@ -1464,6 +1469,7 @@ html.touch,
         -webkit-transform: none;
         transform: none;
         max-height: 100vh;
+        max-height: 100dvh;
     }
 }
 /* Низкий экран (телефон в альбомной): окно с самого верха */
@@ -1471,5 +1477,6 @@ html.touch,
     .shop-panel{
         top: 4px;
         max-height: calc(100vh - 8px);
+        max-height: calc(100dvh - 8px);
     }
 }

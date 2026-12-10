@@ -1,10 +1,11 @@
 import events from "../../../events";
+import {register, opened} from "./modal";
 
 /**
  * Окно инвентаря (этап 5а): 4 слота надетого и сетка ячеек. Все решает сервер:
  * клиент показывает присланный инвентарь и шлет запросы надеть / снять / выбросить
  */
-export default {start, stop, pickText, hide, subscribe, setOnShow};
+export default {start, stop, pickText, subscribe};
 
 const SLOT_NAMES = {weapon: 'Оружие', armor: 'Броня', helmet: 'Шлем', amulet: 'Амулет'};
 
@@ -40,11 +41,12 @@ let inventory = {size: 12, items: [], totals: {}, heroClass: null},
     selectedId = null,
     confirmDiscard = false,
     started = false,
-    onPickCallback = null,
-    onShowCallback = null;
+    onPickCallback = null;
 
 // Кто еще слушает данные инвентаря (лавка, кнопка зелья)
 const listeners = [];
+
+register('inventory', () => hide());
 
 
 ['inventory_button', 'menu_inventory'].forEach((id) => {
@@ -85,14 +87,6 @@ function stop() {
  */
 function subscribe(fn) {
     listeners.push(fn);
-}
-
-
-/**
- * Окно открылось (лавка закрывается, чтобы окна не лежали друг на друге)
- */
-function setOnShow(fn) {
-    onShowCallback = fn;
 }
 
 
@@ -151,7 +145,7 @@ function isOpen() {
 
 function show() {
     if (!panel) return;
-    onShowCallback && onShowCallback();
+    opened('inventory');
     panel.style.display = 'block';
     render();
 }

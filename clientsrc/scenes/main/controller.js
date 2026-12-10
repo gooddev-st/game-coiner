@@ -36,7 +36,7 @@ const keys = {
 
     SPACE: 32, //Огонь!
 
-    STATISTIC: 73 // "I"
+    STATISTIC: 84 // "T": на "I" - вещи
 
 };
 

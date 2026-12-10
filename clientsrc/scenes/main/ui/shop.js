@@ -1,4 +1,5 @@
 import events from "../../../events";
+import {register, opened} from "./modal";
 import inventory, {ICONS, RARITY_COLORS, RARITY_NAMES, iconKey, itemName} from './inventory';
 
 /**
@@ -48,8 +49,7 @@ inventory.subscribe((type, value) => {
     }
 });
 
-// Открыли инвентарь - лавку закрываем, окна на одном месте
-inventory.setOnShow(() => hide());
+register('shop', () => hide());
 
 
 function start() {
@@ -103,7 +103,7 @@ function isOpen() {
 
 function show() {
     if (!panel) return;
-    inventory.hide();
+    opened('shop');
     panel.style.display = 'block';
     render();
 }

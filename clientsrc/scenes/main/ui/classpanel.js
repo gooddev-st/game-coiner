@@ -1,5 +1,6 @@
 import events from "../../../events";
 import charactersLpc from "../../../characters_lpc";
+import {register, opened} from "./modal";
 
 /**
  * Окно выбора класса: само открывается, пока класс не выбран; потом - по кнопке "Класс".
@@ -23,6 +24,8 @@ let heroClass = null,
     known = false;
 
 const previews = {};
+
+register('class', () => hide());
 
 
 ['class_button', 'menu_class'].forEach((id) => {
@@ -83,6 +86,7 @@ function onOpenClick(e) {
 
 
 function show() {
+    opened('class');
     panel.style.display = 'block';
     render();
 }
