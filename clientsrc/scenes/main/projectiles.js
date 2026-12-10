@@ -1,6 +1,6 @@
 /**
  * Снаряды дальних атак: искра летит от атакующего к цели, магия - молния с неба в цель,
- * лечение - сплошной зеленый луч с перетекающим свечением, листья на цель и свечение под ногами лекаря. Только картинка, урон считает сервер
+ * лечение - световая зеленая дорожка по земле от лекаря к цели, листья, взлетающие от ног цели, и свечение под ногами лекаря. Только картинка, урон считает сервер
  */
 
 export default {add, update, draw, drawGround, reset};
@@ -9,19 +9,32 @@ const FLIGHT = 0.1; // секунд в полете
 const TAIL = 0.35; // длина хвоста - доля пути
 const CHEST = 30; // px над ногами юнита
 const HEAD = 22; // px от верха кадра персонажа до середины головы
-const LEAF_START = 35; // px над головой цели, откуда начинают падать листья
+const LEAF_TOP = 35; // px над головой цели, докуда взлетают листья
 const LIGHTNING_JITTER = 7; // px - наибольший излом молнии
 const LIGHTNING_HEIGHT = 200; // px - с какой высоты над целью бьет молния
-// Луч горит, пока лекарь в позе лечения: опустил руку - луч сразу гаснет.
-// Каждое лечение (у Curezzler ~раз в 0,5 с) продлевает его на BEAM_HOLD - запас, если поза не пришла
-const BEAM_HOLD = 0.8; // секунд луч держится после последнего лечения
+// Дорожка горит, пока лекарь в позе лечения: опустил руку - сразу гаснет.
+// Каждое лечение (у Curezzler ~раз в 0,5 с) продлевает ее на BEAM_HOLD - запас, если поза не пришла
+const BEAM_HOLD = 0.8; // секунд дорожка держится после последнего лечения
 const BEAM_POSE_GRACE = 0.2; // секунд в начале не смотрим на позу: она может прийти на кадр позже события
 const BEAM_FADE_IN = 0.1; // секунд разгорается
 const BEAM_FADE_OUT = 0.25; // секунд гаснет в конце
-const BEAM_FLOW_SPEED = 160; // px/с - как быстро свечение перетекает от лекаря к цели
+const PATH_WIDTH = 34; // px - ширина дорожки на земле (тень под юнитом - 40)
+const PATH_SQUASH = 0.5; // во сколько раз дорожка сплющена по высоте, как тень
+const PATH_BREATH_SPEED = 4; // рад/с - как часто полоса «дышит» шириной и яркостью
+const PATH_LEAVES = 14; // светящихся листьев на дорожке
+const PATH_LEAF_SPEED = 170; // px/с - средняя скорость листа от лекаря к цели
+// Листья на дорожке: цвет листа и его свечения - от травяного и изумрудного до мятного и лаймового
+const PATH_LEAF_COLORS = [
+    ['#3fbf3f', '#b8ff8a'],
+    ['#6dea5c', '#e6ffb0'],
+    ['#9be36b', '#f4ffc0'],
+    ['#2e9e46', '#8dffb0'],
+    ['#1fd17a', '#b0fff0'],
+    ['#c6f03a', '#f8ffc0'],
+];
 const AURA_RX = 26; // px - полуоси свечения под ногами лекаря
 const AURA_RY = 10;
-const LEAF_TIME = 1.1; // секунд падает лист - от высоты над головой до земли
+const LEAF_TIME = 1.1; // секунд летит лист - от земли до высоты над головой
 const LEAVES = 6; // листьев за одно лечение
 const LEAF_COLORS = ['#3fbf3f', '#6dea5c', '#9be36b', '#2e9e46'];
 
@@ -49,11 +62,11 @@ function add(from, to, kind) {
 
 
 /**
- * Лечение: луч от лекаря (если лечит не себя) и листья, падающие на цель.
- * Луч один на пару лекарь-цель: новое лечение продлевает его, а не рисует новый
+ * Лечение: дорожка от лекаря (если лечит не себя) и листья, взлетающие от ног цели.
+ * Дорожка одна на пару лекарь-цель: новое лечение продлевает ее, а не рисует новую
  */
 function addHeal(from, to) {
-    if (from !== to) hold('beam', from, to);
+    if (from !== to) hold('path', from, to);
     // Свечение под лекарем - и когда лечит себя
     hold('aura', from, from);
 
@@ -61,7 +74,7 @@ function addHeal(from, to) {
         items.push({
             to,
             kind: 'leaf',
-            // запаздывание, чтобы листья сыпались, а не падали разом
+            // запаздывание, чтобы листья поднимались один за другим, а не разом
             age: -Math.random() * 0.25,
             life: LEAF_TIME,
             dx: (Math.random() * 2 - 1) * 18,
@@ -97,9 +110,9 @@ function update(step) {
     items.forEach((item) => {
         item.age += step;
 
-        // Лекарь вышел из позы лечения (ушел, переключился на атаку) - луч и свечение гаснут вслед за ним
+        // Лекарь вышел из позы лечения (ушел, переключился на атаку) - дорожка и свечение гаснут вслед за ним
         if (
-            (item.kind === 'beam' || item.kind === 'aura') &&
+            (item.kind === 'path' || item.kind === 'aura') &&
             item.age > BEAM_POSE_GRACE &&
             item.from.state !== 'heal' &&
             item.life - item.age > BEAM_FADE_OUT
@@ -121,7 +134,7 @@ function draw(camera) {
 
     items.forEach((item) => {
         if (item.kind === 'm') return drawLightning(context, item, camera);
-        if (item.kind === 'beam') return drawBeam(context, item, camera);
+        if (item.kind === 'path') return; // дорожка - на земле, drawGround
         if (item.kind === 'leaf') return drawLeaf(context, item, camera);
         if (item.kind === 'aura') return; // рисуется под юнитами, drawGround
 
@@ -200,76 +213,140 @@ function drawLightning(context, item, camera) {
 
 
 /**
- * Луч лечения: от головы лекаря к голове цели. Сплошная зеленая основа, по ней от лекаря к цели
- * непрерывно перетекают светлые сгустки (бегущий пунктир); горит, пока идет лечение
+ * Дорожка лечения: по земле от ног лекаря к ногам цели, чуть уже тени под ногами; сплющена по высоте,
+ * как тень (лежит на земле). Зеленая полоса мягко «дышит», по ней к цели летят светящиеся листья; горит, пока идет лечение
  */
-function drawBeam(context, item, camera) {
-    const from = headPoint(item.from, camera),
-        to = headPoint(item.to, camera),
+function drawPath(context, item, camera) {
+    const from = groundPoint(item.from, camera),
+        to = groundPoint(item.to, camera),
         fade = holdFade(item),
-        flow = item.age * BEAM_FLOW_SPEED;
+        breath = Math.sin(item.age * PATH_BREATH_SPEED);
+
+    context.save();
+    context.lineCap = 'round';
+    // Рисуем в растянутых по высоте координатах и сжимаем обратно: поперек дорожка вдвое тоньше по вертикали
+    context.scale(1, PATH_SQUASH);
 
     context.beginPath();
-    context.moveTo(from.x, from.y);
-    context.lineTo(to.x, to.y);
+    context.moveTo(from.x, from.y / PATH_SQUASH);
+    context.lineTo(to.x, to.y / PATH_SQUASH);
 
-    // основа
-    context.globalAlpha = 0.45 * fade;
-    context.strokeStyle = COLORS.h;
+    // полоса
+    context.globalAlpha = (0.42 + 0.08 * breath) * fade;
+    context.strokeStyle = '#2fbf3a';
     context.shadowColor = COLORS.h;
-    context.shadowBlur = 20;
-    context.lineWidth = 16;
+    context.shadowBlur = 14;
+    context.lineWidth = PATH_WIDTH * (1 + 0.08 * breath);
     context.stroke();
 
-    // широкие сгустки свечения; отрицательный сдвиг - бегут от начала линии к концу, то есть к цели
-    context.globalAlpha = 0.8 * fade;
-    context.setLineDash([22, 18]);
-    context.lineDashOffset = -flow;
-    context.lineWidth = 11;
+    // светлая середина
+    context.globalAlpha = (0.5 + 0.15 * breath) * fade;
+    context.strokeStyle = COLORS.h;
+    context.shadowBlur = 8;
+    context.lineWidth = PATH_WIDTH * 0.4;
     context.stroke();
 
-    // светлая сердцевина сгустков - короче и быстрее, чтобы свечение переливалось
-    context.globalAlpha = fade;
-    context.strokeStyle = '#eaffe0';
-    context.shadowBlur = 6;
-    context.setLineDash([10, 30]);
-    context.lineDashOffset = -flow * 1.3;
-    context.lineWidth = 5;
-    context.stroke();
+    context.restore();
 
-    context.setLineDash([]);
+    drawPathLeaves(context, item, from, to, fade);
 }
 
 
 /**
- * Лист: падает с высоты над головой цели до земли (ног цели), покачивается, вертится и у земли гаснет
+ * Листья на дорожке: летят к цели, вертятся и светятся (мерцает свечение); у лекаря появляются, у цели гаснут
  */
-function drawLeaf(context, item, camera) {
-    if (item.age < 0) return;
+function drawPathLeaves(context, item, from, to, fade) {
+    const dx = to.x - from.x,
+        dy = (to.y - from.y) / PATH_SQUASH,
+        length = Math.hypot(dx, dy);
+    if (length < 1) return;
 
-    const head = headPoint(item.to, camera),
-        start = head.y - LEAF_START,
-        ground = item.to.y - camera.y,
-        t = item.age / item.life,
-        x = head.x + item.dx + Math.sin(item.phase + item.age * 8) * item.sway,
-        y = start + (ground - start) * t;
+    if (!item.leaves) {
+        item.leaves = [];
+        for (let i = 0; i < PATH_LEAVES; i++) {
+            item.leaves.push({
+                start: i / PATH_LEAVES,
+                speed: PATH_LEAF_SPEED * (0.7 + Math.random() * 0.6),
+                offset: (Math.random() * 2 - 1) * PATH_WIDTH * 0.35,
+                scale: 1 + Math.random() * 0.4,
+                phase: Math.random() * Math.PI * 2,
+                spin: (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 4),
+                colors: PATH_LEAF_COLORS[Math.floor(Math.random() * PATH_LEAF_COLORS.length)],
+            });
+        }
+    }
 
-    context.save();
-    context.translate(x, y);
-    context.rotate(item.phase + item.spin * item.age);
-    context.globalAlpha = t < 0.85 ? 1 : (1 - t) / 0.15;
-    context.shadowBlur = 0;
-    context.fillStyle = item.color;
+    // поперек дорожки (в растянутых координатах) - единичный вектор
+    const nx = -dy / length,
+        ny = dx / length;
+
+    item.leaves.forEach((leaf) => {
+        const t = (leaf.start + item.age * leaf.speed / length) % 1,
+            ends = Math.min(1, t / 0.1, (1 - t) / 0.2),
+            twinkle = 0.6 + 0.4 * Math.sin(item.age * 9 + leaf.phase),
+            x = from.x + dx * t + nx * leaf.offset,
+            y = from.y + (dy * t + ny * leaf.offset) * PATH_SQUASH;
+
+        context.save();
+        context.translate(x, y);
+
+        // ореол
+        context.globalAlpha = 0.45 * twinkle * ends * fade;
+        context.fillStyle = leaf.colors[1];
+        context.shadowColor = leaf.colors[1];
+        context.shadowBlur = 10;
+        context.beginPath();
+        context.arc(0, 0, 6 * leaf.scale, 0, 2 * Math.PI);
+        context.fill();
+
+        context.rotate(leaf.phase + leaf.spin * item.age);
+        context.scale(leaf.scale, leaf.scale);
+        context.globalAlpha = ends * fade;
+        context.shadowBlur = 6 * twinkle;
+        leafShape(context, leaf.colors[0]);
+        context.restore();
+    });
+}
+
+
+/**
+ * Лист с прожилкой в точке (0, 0)
+ */
+function leafShape(context, color) {
+    context.fillStyle = color;
     context.beginPath();
     context.ellipse(0, 0, 5, 2.5, 0, 0, 2 * Math.PI);
     context.fill();
-    // прожилка
+
+    context.shadowBlur = 0;
     context.strokeStyle = 'rgba(20,80,20,0.6)';
     context.lineWidth = 0.7;
     context.beginPath();
     context.moveTo(-5, 0);
     context.lineTo(5, 0);
     context.stroke();
+}
+
+
+/**
+ * Лист: взлетает от земли (ног цели) до высоты над головой, покачивается, вертится и наверху гаснет
+ */
+function drawLeaf(context, item, camera) {
+    if (item.age < 0) return;
+
+    const head = headPoint(item.to, camera),
+        top = head.y - LEAF_TOP,
+        ground = item.to.y - camera.y,
+        t = item.age / item.life,
+        x = head.x + item.dx + Math.sin(item.phase + item.age * 8) * item.sway,
+        y = ground + (top - ground) * t;
+
+    context.save();
+    context.translate(x, y);
+    context.rotate(item.phase + item.spin * item.age);
+    context.globalAlpha = t < 0.85 ? 1 : (1 - t) / 0.15;
+    context.shadowBlur = 0;
+    leafShape(context, item.color);
     context.restore();
 }
 
@@ -283,12 +360,13 @@ function point(unit, camera) {
 
 
 /**
- * Под юнитами (до их отрисовки): свечение под ногами лечащих
+ * Под юнитами (до их отрисовки): дорожки лечения и свечение под ногами лечащих
  */
 function drawGround(camera) {
     const context = camera.context;
 
     items.forEach((item) => {
+        if (item.kind === 'path') return drawPath(context, item, camera);
         if (item.kind !== 'aura') return;
 
         const x = item.from.x + item.from.width / 2 - camera.x,
@@ -311,6 +389,14 @@ function drawGround(camera) {
         context.fill();
         context.restore();
     });
+}
+
+
+function groundPoint(unit, camera) {
+    return {
+        x: unit.x + unit.width / 2 - camera.x,
+        y: unit.y - camera.y,
+    };
 }
 
 
