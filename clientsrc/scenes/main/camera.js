@@ -86,7 +86,8 @@ export default class {
 
     update(room){
 
-        if(this.follower){
+        // Комната приходит с сервера позже героя: до нее следить не за чем
+        if(this.follower && room){
             return this.runFollow(room, this.follower);
         }
     }
