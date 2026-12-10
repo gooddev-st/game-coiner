@@ -30,6 +30,8 @@ function Room(settings) {
     // Прибавка к уровню мобов, рожденных в комнате (этап 4 RPG)
     this.mob_level = settings.mob_level || 0;
 
+    this.min_level = settings.min_level || 1;
+
     this.npcs = new NpcsList(this.mob_level);
 
     // Когда в комнате последний раз был активный игрок; 0 - с запуска сервера не было, комната спит

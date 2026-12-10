@@ -1,4 +1,5 @@
 import characters from "../../characters";
+import {getHeroLevel} from "./unit";
 
 /**
  * @class Teleport
@@ -24,7 +25,8 @@ export default class {
         this.target = {
             room_id: target.room_id,
             x: target.x,
-            y: target.y
+            y: target.y,
+            min_level: target.min_level || 1,
         }
     }
 
@@ -39,7 +41,8 @@ export default class {
         this.target = {
             room_id: info.target.room_id,
             x: info.target.x,
-            y: info.target.y
+            y: info.target.y,
+            min_level: info.target.min_level || 1,
         };
     }
 
@@ -132,6 +135,27 @@ export default class {
         camera.context.ellipse(x + this.width/2+10, y-31, 10, 4, 0, 0, 2 * Math.PI);
         camera.context.fill();
         camera.context.restore();
+
+        if (getHeroLevel() < this.target.min_level) {
+            this.drawLock(camera, x + this.width/2 + 10, y - 31);
+        }
+    }
+
+    // Замок с уровнем входа над пятном: герою туда рано
+    drawLock(camera, x, y){
+        const context = camera.context,
+            text = '🔒' + this.target.min_level;
+
+        context.save();
+        context.font = "bold 12px sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "bottom";
+        context.lineWidth = 3;
+        context.strokeStyle = "rgba(0, 0, 0, 0.7)";
+        context.strokeText(text, x, y - 6);
+        context.fillStyle = "#fff";
+        context.fillText(text, x, y - 6);
+        context.restore();
     }
 
     animate(step){

@@ -575,6 +575,11 @@ function onHero(event, type, data) {
 
     if (data && data.t) netclock.sample(data.t);
 
+    if(type=="notice") {
+        hero && hero.unit && floaters.addText(hero.unit, data.text, '#ffd54a');
+        return;
+    }
+
     // Создание героя при входе
     if(type=="hero-create") {
 

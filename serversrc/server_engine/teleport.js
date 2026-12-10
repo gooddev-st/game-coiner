@@ -34,6 +34,8 @@ function Teleport(room_id, x, y, character_id, target, type) {
 
     // Сколько уже стоят на телепорте: ID игрока -> секунды
     this.standing = new Map();
+    // Кому уже отказали из-за уровня: ID игрока -> комната, чтобы не повторять, пока стоит
+    this.refused = new Map();
 }
 
 Teleport.prototype.run = function(step){
@@ -99,7 +101,7 @@ Teleport.prototype.info = function(){
         state: this.state,
         touched: this.changed,
         character_id: this.character_id,
-        target: this.target
+        target: {...this.target, min_level: minLevel(this.target.room_id)}
     }
 };
 
@@ -122,6 +124,9 @@ Teleport.prototype.touch = function(players){
         standing.set(player.ID, (this.standing.get(player.ID) || 0) + STEP);
     }
     this.standing = standing;
+    for (const id of this.refused.keys()) {
+        if (!standing.has(id)) this.refused.delete(id);
+    }
 
     if(touchers.length===0) return;
 
@@ -130,6 +135,12 @@ Teleport.prototype.touch = function(players){
 
         //Если телепорт активен
         if(this.workTime<=0 && this.standing.get(touchers[i].ID) >= STAND_TIME) {
+
+            const need = minLevel(this.target.room_id);
+            if (touchers[i].level < need) {
+                this.refuse(touchers[i], need);
+                continue;
+            }
 
             // Переместим
             touchers[i].teleport(this);
@@ -142,6 +153,25 @@ Teleport.prototype.touch = function(players){
 
     this.changed = true;
 };
+
+
+// Герой ниже порога комнаты: сообщаем раз за стояние, случайный телепорт после этого меняет цель
+Teleport.prototype.refuse = function (player, need) {
+    if (this.refused.get(player.ID) === this.target.room_id) return;
+    this.refused.set(player.ID, this.target.room_id);
+
+    player.notice('Туда с ' + need + ' уровня');
+
+    if (this.type === 'random' && this.room_id !== 'finish') {
+        this.workTime = 3.0;
+    }
+};
+
+
+function minLevel(room_id) {
+    const room = rooms.get(room_id);
+    return room ? room.min_level : 1;
+}
 
 
 // Центр игрока внутри телепорта (y у объектов - нижний край)

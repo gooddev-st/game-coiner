@@ -947,6 +947,12 @@ Player.prototype.changeRoom = function (room_id) {
 };
 
 
+// Сообщение над героем
+Player.prototype.notice = function (text) {
+    events.one(this.socket, "hero", "notice", {text: text});
+};
+
+
 /**
  * Телепортация
  * @param teleport

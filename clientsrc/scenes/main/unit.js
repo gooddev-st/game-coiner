@@ -35,6 +35,10 @@ export function setHeroLevel(level) {
     heroLevel = level;
 }
 
+export function getHeroLevel() {
+    return heroLevel;
+}
+
 export default class Unit{
     /**
      * Конструктор
