@@ -3,14 +3,15 @@
  * Покупки и продажа считаются только на сервере (player.js), клиент лишь шлет запрос
  */
 
-// Где лавка: торговец (население комнаты) и как близко к нему подойти
-const VENDORS = [
-    {room: 'start', npc: 'prof'},
-    {room: 'forest', npc: 'doc'},
+// С кем можно поговорить (персонаж в комнате) и что он дает: лавку, смену класса
+const TALKERS = [
+    {room: 'start', npc: 'prof', name: 'Профессор', options: ['shop', 'class']},
+    {room: 'forest', npc: 'doc', name: 'Доктор', options: ['shop']},
+    {room: 'finish', npc: 'mentor', name: 'Наставник', options: ['class']},
 ];
-const VENDOR_DISTANCE = 150;
-// Торговец бродит: открытая лавка закрывается, только когда отошли дальше этого
-const VENDOR_KEEP_DISTANCE = 250;
+const TALK_DISTANCE = 150;
+// NPC бродит: начатый разговор обрывается, только когда отошли дальше этого
+const TALK_KEEP_DISTANCE = 250;
 
 // Зелье лечения
 const POTION = {
@@ -28,6 +29,14 @@ const SHARPEN_BONUS = require('./items.js').SHARPEN_BONUS,
 // Продажа: уровень × 3 × множитель редкости (обычная / редкая / эпическая)
 const SELL_PER_LEVEL = 3,
     SELL_RARITY = [1, 3, 8];
+
+
+/**
+ * С кем говорить: запись TALKERS или undefined
+ */
+function talker(room_id, character_id) {
+    return TALKERS.find((t) => t.room === room_id && t.npc === character_id);
+}
 
 
 /**
@@ -50,4 +59,4 @@ function sellPrice(item) {
 }
 
 
-module.exports = {VENDORS, VENDOR_DISTANCE, VENDOR_KEEP_DISTANCE, POTION, SHARPEN_BONUS, SHARPEN_MAX, sharpenPrice, sellPrice};
+module.exports = {TALKERS, TALK_DISTANCE, TALK_KEEP_DISTANCE, talker, POTION, SHARPEN_BONUS, SHARPEN_MAX, sharpenPrice, sellPrice};

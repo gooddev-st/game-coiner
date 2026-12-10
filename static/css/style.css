@@ -120,7 +120,6 @@ h1{
 
 #hero-panel #signout_button,
 #hero-panel #help_button,
-#hero-panel #class_button,
 #hero-panel #inventory_button{
     float: right;
     background: #ffb800;
@@ -141,7 +140,6 @@ h1{
 }
 #hero-panel #signout_button:hover,
 #hero-panel #help_button:hover,
-#hero-panel #class_button:hover,
 #hero-panel #inventory_button:hover{
     background: #b38509;
 }
@@ -1279,7 +1277,7 @@ html.touch,
 }
 
 /* Лавка и зелья (этап 5б) */
-.shop-button{
+.talk-button{
     position: absolute;
     z-index: 7;
     top: calc(64px + env(safe-area-inset-top));
@@ -1294,14 +1292,106 @@ html.touch,
     box-shadow: 0 2px 10px rgba(0,0,0,.5);
     font: bold 15px sans-serif;
     cursor: pointer;
-    -webkit-animation: shop-button-in .25s ease-out;
-    animation: shop-button-in .25s ease-out;
+    -webkit-animation: talk-button-in .25s ease-out;
+    animation: talk-button-in .25s ease-out;
 }
-.shop-button:hover{
+.talk-button:hover{
     background: #ffcb3d;
 }
-@-webkit-keyframes shop-button-in{ from{ opacity: 0; } to{ opacity: 1; } }
-@keyframes shop-button-in{ from{ opacity: 0; } to{ opacity: 1; } }
+@-webkit-keyframes talk-button-in{ from{ opacity: 0; } to{ opacity: 1; } }
+@keyframes talk-button-in{ from{ opacity: 0; } to{ opacity: 1; } }
+
+/* Разговор с NPC */
+.dialog-panel{
+    position: absolute;
+    z-index: 8;
+    top: calc(112px + env(safe-area-inset-top));
+    left: 50%;
+    -webkit-transform: translateX(-50%);
+    transform: translateX(-50%);
+    width: 360px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 120px);
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    padding: 12px 14px 14px;
+    background-color: rgba(12,10,4,0.92);
+    border: 1px solid #ffb800;
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    color: #f3ead2;
+    font-family: sans-serif;
+}
+.dialog-head{
+    display: -webkit-box;
+    display: flex;
+    -webkit-box-align: center;
+    align-items: center;
+    gap: 12px;
+}
+.dialog-portrait{
+    flex: none;
+    width: 80px;
+    height: 80px;
+    background: rgba(255,184,0,0.12);
+    border: 1px solid rgba(255,184,0,0.5);
+    border-radius: 8px;
+    image-rendering: pixelated;
+}
+.dialog-text h2{
+    margin: 0 0 4px;
+    color: #ffb800;
+    font-size: 18px;
+}
+.dialog-phrase{
+    margin: 0;
+    font-style: italic;
+    line-height: 1.3;
+}
+.dialog-options{
+    display: -webkit-box;
+    display: flex;
+    -webkit-box-orient: vertical;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+}
+.dialog-options button{
+    padding: 9px 12px;
+    background: #ffb800;
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    font: bold 15px sans-serif;
+    text-align: left;
+    cursor: pointer;
+}
+.dialog-options button:hover{
+    background: #ffcb3d;
+}
+.dialog-options .dialog-bye{
+    background: transparent;
+    color: #f3ead2;
+    border: 1px solid rgba(243,234,210,0.4);
+    text-align: center;
+}
+.dialog-options .dialog-bye:hover{
+    background: rgba(243,234,210,0.1);
+}
+.panel-buttons{
+    display: -webkit-box;
+    display: flex;
+    -webkit-box-pack: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+.panel-buttons .inventory-close,
+.panel-buttons .class-close{
+    margin: 0;
+}
 .shop-panel{
     width: 460px;
     /* Верх окна на месте: при смене вкладки и продаже кнопки не уезжают из-под курсора */

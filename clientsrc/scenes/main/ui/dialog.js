@@ -1,0 +1,166 @@
+import charactersLpc from "../../../characters_lpc";
+import {register, opened, setBack} from "./modal";
+import shop from './shop';
+import classPanel from './classpanel';
+
+/**
+ * Разговор с NPC: кнопка 💬, пока рядом тот, с кем можно говорить (talk от сервера),
+ * окно с портретом и вариантами - лавка, смена класса. Что дает NPC, решает сервер (shop.js TALKERS)
+ */
+export default {start, stop, update};
+
+const OPTIONS = {
+    shop: {label: '🏪 Лавка', open: () => shop.open()},
+    class: {label: '🛡 Сменить класс', open: () => classPanel.open()},
+};
+
+const PHRASES = {
+    prof: 'Чем помочь, путник?',
+    doc: 'Подлечить? Или зелий в дорогу?',
+    mentor: 'Смерть — не конец. Хочешь пойти другим путем?',
+};
+
+// Портрет: верх кадра "идет на юг" из LPC-листа
+const PORTRAIT_ROW = 10, FRAME = 64, PORTRAIT = {x: 12, y: 6, size: 40};
+
+const panel = document.getElementById('dialog-panel'),
+    talkButton = document.getElementById('talk_button'),
+    talkName = document.getElementById('talk-name'),
+    nameElement = document.getElementById('dialog-name'),
+    phraseElement = document.getElementById('dialog-phrase'),
+    optionsElement = document.getElementById('dialog-options'),
+    portrait = document.getElementById('dialog-portrait');
+
+let started = false,
+    talk = null;
+
+const images = {};
+
+register('dialog', () => hide());
+setBack(() => talk && show());
+
+talkButton && talkButton.addEventListener('click', (e) => {
+    e.stopPropagation();
+    isOpen() ? hide() : show();
+}, false);
+
+
+function start() {
+    if (started || !panel) return;
+    started = true;
+    document.addEventListener('keydown', onKeydown, false);
+}
+
+
+function stop() {
+    if (!started) return;
+    started = false;
+    document.removeEventListener('keydown', onKeydown, false);
+    setTalk(null);
+}
+
+
+/**
+ * Данные героя: с кем рядом можно поговорить
+ * @param info
+ */
+function update(info) {
+    if (panel && 'talk' in info) setTalk(info.talk);
+}
+
+
+function setTalk(value) {
+    if ((value && value.npc) === (talk && talk.npc)) return;
+
+    talk = value || null;
+
+    if (talkButton) {
+        talkButton.style.display = talk ? '' : 'none';
+        talkName.textContent = talk ? talk.name : '';
+    }
+
+    if (!talk) hide();
+    else render();
+}
+
+
+function onKeydown(e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.repeat) return;
+
+    if (e.code === 'KeyE' && talk) {
+        isOpen() ? hide() : show();
+    }
+    else if (e.code === 'Escape' && isOpen()) {
+        hide();
+    }
+}
+
+
+function isOpen() {
+    return panel && panel.style.display !== 'none';
+}
+
+
+function show() {
+    if (!panel || !talk) return;
+    opened('dialog');
+    panel.style.display = 'block';
+    render();
+}
+
+
+function hide() {
+    panel && (panel.style.display = 'none');
+}
+
+
+function render() {
+    if (!isOpen() || !talk) return;
+
+    nameElement.textContent = talk.name;
+    phraseElement.textContent = PHRASES[talk.character_id] || 'Слушаю тебя.';
+
+    optionsElement.textContent = '';
+    talk.options.forEach((id) => {
+        const option = OPTIONS[id];
+        if (!option) return;
+        optionsElement.appendChild(makeButton(option.label, option.open));
+    });
+    optionsElement.appendChild(makeButton('Пока', hide, 'dialog-bye'));
+
+    drawPortrait();
+}
+
+
+function makeButton(label, onClick, className) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    if (className) button.className = className;
+    button.addEventListener('click', onClick, false);
+    return button;
+}
+
+
+function drawPortrait() {
+    const context = portrait.getContext('2d'),
+        id = talk.character_id;
+
+    context.clearRect(0, 0, portrait.width, portrait.height);
+
+    let image = images[id];
+    if (!image) {
+        const lpc = charactersLpc.get(id);
+        if (!lpc) return;
+        image = images[id] = new Image();
+        image.onload = () => isOpen() && talk && talk.character_id === id && drawPortrait();
+        image.src = lpc.filename;
+        return;
+    }
+    if (!image.complete || !image.naturalWidth) return;
+
+    context.imageSmoothingEnabled = false;
+    context.drawImage(image, PORTRAIT.x, PORTRAIT_ROW * FRAME + PORTRAIT.y, PORTRAIT.size, PORTRAIT.size,
+        0, 0, portrait.width, portrait.height);
+}

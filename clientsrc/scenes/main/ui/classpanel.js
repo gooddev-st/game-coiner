@@ -1,12 +1,12 @@
 import events from "../../../events";
 import charactersLpc from "../../../characters_lpc";
-import {register, opened} from "./modal";
+import {register, opened, back} from "./modal";
 
 /**
- * Окно выбора класса: само открывается, пока класс не выбран; потом - по кнопке "Класс".
- * Сменить класс можно только в безопасной зоне (флаг canChangeClass от сервера)
+ * Окно выбора класса: само открывается, пока класс не выбран; потом - из разговора с Профессором или Наставником.
+ * Сменить класс можно, только пока он рядом (флаг canChangeClass от сервера)
  */
-export default {update, reset};
+export default {update, reset, open: show};
 
 // Кадр для превью: ряд "идет на юг" в LPC-листе
 const PREVIEW_ROW = 10, FRAME = 64;
@@ -14,7 +14,7 @@ const PREVIEW_ROW = 10, FRAME = 64;
 const panel = document.getElementById('class-panel'),
     hint = document.getElementById('class-hint'),
     closeButton = document.getElementById('class_close'),
-    heroMenu = document.getElementById('hero-menu'),
+    backButton = document.getElementById('class_back'),
     cards = panel ? panel.querySelectorAll('.class-card') : [],
     genderButtons = panel ? panel.querySelectorAll('.class-gender button') : [];
 
@@ -28,12 +28,12 @@ const previews = {};
 register('class', () => hide());
 
 
-['class_button', 'menu_class'].forEach((id) => {
-    const button = document.getElementById(id);
-    if (button) button.addEventListener('click', onOpenClick, false);
-});
-
 closeButton && closeButton.addEventListener('click', hide, false);
+
+backButton && backButton.addEventListener('click', () => {
+    hide();
+    back();
+}, false);
 
 genderButtons.forEach((button) => button.addEventListener('click', () => selectGender(button.dataset.gender), false));
 
@@ -77,14 +77,6 @@ function reset() {
 }
 
 
-function onOpenClick(e) {
-    // Иначе этот же клик закроет меню
-    e.stopPropagation();
-    heroMenu && heroMenu.classList.remove('open');
-    show();
-}
-
-
 function show() {
     opened('class');
     panel.style.display = 'block';
@@ -121,6 +113,7 @@ function render() {
 
     hint.style.display = allowed ? 'none' : '';
     closeButton.style.display = heroClass ? '' : 'none';
+    backButton && (backButton.style.display = heroClass && canChange ? '' : 'none');
 }
 
 

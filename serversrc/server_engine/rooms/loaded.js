@@ -41,7 +41,9 @@ function LoadedRoom(settings) {
     this.generation_interval = settings.coins_generate_interval || COINS_GENERATE_INTERVAL;
 
     //Популяции мобов
-    this.populations = [];//settings.populations;
+    this.populations = [];
+    // Сверх населения из карты (слой populations)
+    this.extraPopulations = settings.populations || [];
 }
 
 LoadedRoom.prototype = Object.create(Room.prototype);
@@ -132,6 +134,8 @@ LoadedRoom.prototype.parseMap = function (map) {
         }
         // log(this.populations);
     }
+
+    this.extraPopulations.forEach((population) => this.populations.push(Object.assign({}, population)));
 };
 
 

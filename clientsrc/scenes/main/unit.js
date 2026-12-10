@@ -73,6 +73,7 @@ export default class Unit{
         this.name = data.name;
 
         this.level = data.level;
+        this.talk = data.talk;
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
         this.levelupCounter = data.levelupCounter;
@@ -185,6 +186,7 @@ export default class Unit{
         this.direction = data.direction || 'south';
 
         this.level = data.level;
+        this.talk = data.talk;
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
         this.levelupCounter = data.levelupCounter;
@@ -329,6 +331,7 @@ export default class Unit{
             if (this.name) this.drawName(camera.context, chx, chy, this.name, this.level, this.isHero);
             else this.drawMobLevel(camera.context, chx, chy, this.level);
         }
+        if(this.talk === 1) this.drawTalkBubble(camera.context, chx, chy);
 
         // Если есть - рисуем индикатор
         if(this.health!=undefined) {
@@ -461,6 +464,44 @@ export default class Unit{
         context.textBaseline = "middle";
         context.fillStyle = color;
         context.fillText(level, x, y + 0.5);
+
+        context.restore();
+    }
+
+
+    /**
+     * Пузырь над головой NPC, с которым можно поговорить
+     */
+    drawTalkBubble(context, sx, sy){
+        const x = sx + this.width / 2,
+            y = sy - 22 + Math.sin(Date.now() / 300) * 2,
+            w = 26, h = 16;
+
+        context.save();
+
+        context.fillStyle = "#fff";
+        context.strokeStyle = "rgba(0,0,0,0.6)";
+        context.lineWidth = 1.5;
+
+        context.beginPath();
+        context.moveTo(x - w / 2 + 5, y - h / 2);
+        context.arcTo(x + w / 2, y - h / 2, x + w / 2, y + h / 2, 5);
+        context.arcTo(x + w / 2, y + h / 2, x - w / 2, y + h / 2, 5);
+        context.lineTo(x + 3, y + h / 2);
+        context.lineTo(x - 2, y + h / 2 + 6);
+        context.lineTo(x - 3, y + h / 2);
+        context.arcTo(x - w / 2, y + h / 2, x - w / 2, y - h / 2, 5);
+        context.arcTo(x - w / 2, y - h / 2, x + w / 2, y - h / 2, 5);
+        context.closePath();
+        context.fill();
+        context.stroke();
+
+        context.fillStyle = "#333";
+        for (let i = -1; i <= 1; i++) {
+            context.beginPath();
+            context.arc(x + i * 6, y, 2, 0, 2 * Math.PI);
+            context.fill();
+        }
 
         context.restore();
     }

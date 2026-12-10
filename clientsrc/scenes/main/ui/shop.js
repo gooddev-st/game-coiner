@@ -1,21 +1,20 @@
 import events from "../../../events";
-import {register, opened} from "./modal";
+import {register, opened, back} from "./modal";
 import inventory, {ICONS, RARITY_COLORS, RARITY_NAMES, iconKey, itemName} from './inventory';
 
 /**
- * Лавка (этап 5б): у Профессора в start и Доктора в forest.
- * Кнопка "Лавка" видна, пока сервер говорит, что торговец рядом (canShop).
+ * Лавка (этап 5б): открывается из разговора с торговцем (dialog.js), пока он рядом (canShop).
  * Отошли (герой сам бежит в бой) - окно остается, но покупать нельзя, пока не вернешься.
  * Все цены и проверки - на сервере: клиент показывает присланное и шлет запросы
  */
-export default {start, stop, update};
+export default {start, stop, update, open: show};
 
 const panel = document.getElementById('shop-panel'),
     content = document.getElementById('shop-content'),
     coinsElement = document.getElementById('shop-coins'),
     tabs = panel ? panel.querySelectorAll('.shop-tabs button') : [],
     closeButton = document.getElementById('shop_close'),
-    openButton = document.getElementById('shop_button');
+    backButton = document.getElementById('shop_back');
 
 let started = false,
     canShop = false,
@@ -27,9 +26,9 @@ let started = false,
     confirmSell = false;
 
 
-openButton && openButton.addEventListener('click', (e) => {
-    e.stopPropagation();
-    isOpen() ? hide() : show();
+backButton && backButton.addEventListener('click', () => {
+    hide();
+    back();
 }, false);
 
 closeButton && closeButton.addEventListener('click', hide, false);
@@ -66,7 +65,6 @@ function stop() {
     canShop = false;
     data = {items: [], shop: null, heroClass: null};
     hide();
-    openButton && (openButton.style.display = 'none');
 }
 
 
@@ -81,10 +79,7 @@ function update(info) {
 
     if ('coins_count' in info) coins = info.coins_count;
     if ('potions' in info) potions = info.potions;
-    if ('canShop' in info && info.canShop !== canShop) {
-        canShop = info.canShop;
-        openButton && (openButton.style.display = canShop ? '' : 'none');
-    }
+    if ('canShop' in info) canShop = info.canShop;
 
     // Данные героя приходят каждый тик: перерисовка пересоздала бы кнопки и съела бы клик
     if (before !== coins + '|' + potions + '|' + canShop) render();
@@ -121,6 +116,7 @@ function render() {
     if (!isOpen()) return;
 
     coinsElement.textContent = '🪙 ' + coins;
+    backButton && (backButton.style.display = canShop ? '' : 'none');
     tabs.forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
 
     if (!data.shop) {

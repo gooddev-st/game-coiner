@@ -65,6 +65,28 @@ docker compose -f docker-compose.local.yml down
 docker compose -f docker-compose.local.yml down -v
 ```
 
+## Ресурсы рядом с проектом
+
+В `../` (папка `coiner`) лежат исходники графики и звуков, которые можно брать в игру. Большей частью это паки с OpenGameArt: LPC, Kenney и другие. Лицензию проверять по каждому файлу (LPC — CC-BY-SA/GPL), авторов дописывать в `static/i/lpc/CREDITS-mobs.txt` или в соседний CREDITS.
+
+- `../sprites` — около 2800 файлов:
+  - `npcs`, `avatars` — LPC-листы 832×1344, готовые NPC (`whitebeard`, `elfwhite`, `ork`…) и части одежды в zip;
+  - `icons` — иконки умений (лучи, метели, атаки);
+  - `FX`, `Effects`, `2d-special-effects`, `smoke`, `particles1` — взрывы, ауры, руны, телепорты;
+  - `animals` — звери и птицы;
+  - `tree`, `trees`, `tiles`, `formaps` — деревья, камни, тайлы;
+  - `bags` — кнопки интерфейса.
+- `../resourses`:
+  - `i`, `maps` — исходники карт (tmx, json) и деревья для них;
+  - `templates/population.json` — шаблон населения;
+  - картинки домов и замков.
+- `../map` — тайлсеты и черновики карт Tiled.
+- `../sounds` — около 440 файлов:
+  - `RPG Sound Pack` (battle, interface, inventory, NPC, world), `soundpack`, `OGG` (Kenney: книги, ремни, двери), `hit(s)`, `shots`;
+  - заклинания и лечение (zip);
+  - `music` — фоновые петли.
+- `../lpc-generator` — генератор LPC-спрайтов. Классы героев собраны из него через `tools/sprites`.
+
 ## Прод
 
 На проде используется `docker-compose.yml` (`run.sh`, `stop.sh`, `build.sh`, логи — `make logs`). Он рассчитан на внешнюю сеть `nginxproxy_network` с nginx-proxy, хосты и доступы к БД берутся из `.env`.

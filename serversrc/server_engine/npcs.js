@@ -8,6 +8,7 @@ const Gob = require("./npcs/gob");
 const Prof = require("./npcs/prof");
 const Dead = require("./npcs/dead");
 const Doc = require("./npcs/doc");
+const Mentor = require("./npcs/mentor");
 const Mag = require("./npcs/mag");
 const Skeleton = require("./npcs/skeleton");
 const Kroko = require("./npcs/kroko");
@@ -86,6 +87,9 @@ NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id) {
             break;
         case "prof":
             this.npcs[ID] = new Prof(ID, x, y, room_id, population_id);
+            break;
+        case "mentor":
+            this.npcs[ID] = new Mentor(ID, x, y, room_id, population_id);
             break;
         case "gob":
             this.npcs[ID] = new Gob(ID, x, y, room_id, population_id);

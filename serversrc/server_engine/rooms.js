@@ -239,6 +239,11 @@ const roomsSettings = [
         coins_max_limit: 0,
         coins_generate_interval: 20.0,
 
+        // Наставник - у входа после смерти, между стаями сверху и снизу
+        populations: [
+            {monster: 'mentor', maxNum: 1, spawnTime: 10.0, stayHome: true, location: {left: 160, top: 650, right: 460, bottom: 790}},
+        ],
+
         /*teleports_num: 1,
         cartoons_num: 0,*/
     },

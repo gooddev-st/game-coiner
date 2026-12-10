@@ -29,6 +29,7 @@ const lpcs_src = {
     'gob': 'i/lpc/gob.png',
     'mag': 'i/lpc/mag.png',
     'doc': 'i/lpc/doc.png',
+    'mentor': 'i/lpc/mentor.png',
     // Классы героев
     'warrior_m': 'i/lpc/warrior_m.png',
     'warrior_f': 'i/lpc/warrior_f.png',

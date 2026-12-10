@@ -56,13 +56,7 @@ const
     LEVEL_DAMAGE_BONUS = 0.05,
     LEVEL_SPEED_BONUS = 10,
     MAX_SPEED = 400,
-    BASE_ARMOR = 25,
-
-    // Безопасная зона для смены класса: комната finish или рядом с Профессором в start
-    SAFE_ROOM = 'finish',
-    SAFE_NPC_ROOM = 'start',
-    SAFE_NPC = 'prof',
-    SAFE_NPC_DISTANCE = 300;
+    BASE_ARMOR = 25;
 
 
 /**
@@ -138,8 +132,9 @@ function Player(id, name, socket, data) {
 
 
     this.className = classes.exists(data.class) ? data.class : null;
+    // С кем рядом можно поговорить {npc, name, character_id, options} и что он дает: лавку, смену класса
+    this.talk = null;
     this.canChangeClass = false;
-    // Рядом торговец - можно открыть лавку
     this.canShop = false;
 
     this.score = data.score ? data.score : 0;
@@ -565,7 +560,7 @@ Player.prototype.setupClass = function () {
  */
 Player.prototype.selectClass = function (data) {
     if (!data || !classes.exists(data.class)) return;
-    if (this.className && !this.isInSafeZone()) return;
+    if (this.className && !this.findTalker('class')) return;
 
     const gender = data.gender === 'f' ? 'f' : 'm';
 
@@ -583,22 +578,6 @@ Player.prototype.selectClass = function (data) {
 
     db.updateAvatar(this.info());
     this.changed = true;
-};
-
-
-/**
- * Можно ли здесь сменить класс
- */
-Player.prototype.isInSafeZone = function () {
-    if (this.room_id === SAFE_ROOM) return true;
-    if (this.room_id !== SAFE_NPC_ROOM) return false;
-
-    const room = rooms.get(this.room_id);
-    if (!room) return false;
-
-    const nearest = room.npcs.nearest(this.room_id, this.x, this.y, (npc) => npc.population_id === SAFE_NPC && !npc.isDie(), this);
-
-    return !!nearest && nearest.distance <= SAFE_NPC_DISTANCE;
 };
 
 
@@ -798,19 +777,43 @@ Player.prototype.sendInventory = function () {
 
 
 /**
- * Рядом ли торговец (Профессор в start, Доктор в forest): тогда открывается лавка.
- * Уже открытая держится до большего расстояния - торговец бродит
+ * Ближайший NPC для разговора (shop.TALKERS) или null.
+ * Начатый разговор держится до большего расстояния - NPC бродит
+ * @param option - только тот, кто это дает ('shop', 'class')
  */
-Player.prototype.isNearVendor = function () {
-    const vendor = shop.VENDORS.find((v) => v.room === this.room_id);
-    if (!vendor) return false;
-
+Player.prototype.findTalker = function (option) {
     const room = rooms.get(this.room_id);
-    if (!room) return false;
+    if (!room) return null;
 
-    const nearest = room.npcs.nearest(this.room_id, this.x, this.y, (npc) => npc.population_id === vendor.npc && !npc.isDie(), this);
+    const current = this.talk && this.talk.npc,
+        nearest = room.npcs.nearest(this.room_id, this.x, this.y, (npc) => {
+            const talker = shop.talker(this.room_id, npc.character_id);
+            return !!talker && !npc.isDie() && (!option || talker.options.includes(option));
+        }, this);
 
-    return !!nearest && nearest.distance <= (this.canShop ? shop.VENDOR_KEEP_DISTANCE : shop.VENDOR_DISTANCE);
+    if (!nearest) return null;
+
+    const npc = room.npcs.npcs[nearest.id],
+        limit = npc.ID === current ? shop.TALK_KEEP_DISTANCE : shop.TALK_DISTANCE;
+    return nearest.distance <= limit ? npc : null;
+};
+
+
+/**
+ * Разговор с ближайшим NPC: кто и что дает
+ */
+Player.prototype.updateTalk = function () {
+    const npc = this.findTalker(),
+        id = npc ? npc.ID : null;
+
+    if (id === (this.talk && this.talk.npc)) return;
+
+    const talker = npc && shop.talker(this.room_id, npc.character_id);
+
+    this.talk = npc ? {npc: npc.ID, name: talker.name, character_id: npc.character_id, options: talker.options} : null;
+    this.canShop = !!talker && talker.options.includes('shop');
+    this.canChangeClass = !!talker && talker.options.includes('class');
+    this.changed = true;
 };
 
 
@@ -831,7 +834,7 @@ Player.prototype.pay = function (price) {
  * Покупка в лавке: {what: 'potion'} или {what: 'sharpen', id} - заточка своего оружия
  */
 Player.prototype.shopBuy = function (data) {
-    if (!data || !this.isNearVendor()) return;
+    if (!data || !this.findTalker('shop')) return;
 
     if (data.what === 'potion') {
         if (this.potions >= shop.POTION.max || !this.pay(shop.POTION.price)) return;
@@ -861,7 +864,7 @@ Player.prototype.shopBuy = function (data) {
  * Продажа вещи из инвентаря (надетое не продается; заточка теряется вместе с вещью)
  */
 Player.prototype.shopSell = function (id) {
-    if (!this.isNearVendor()) return;
+    if (!this.findTalker('shop')) return;
 
     const item = this.findItem(id);
     if (!item || item.equipped) return;
@@ -1046,17 +1049,7 @@ Player.prototype.update = function () {
     //Восстановление энергии скилов
     this.updateSkillsValues();
 
-    const canChangeClass = this.isInSafeZone();
-    if (canChangeClass !== this.canChangeClass) {
-        this.canChangeClass = canChangeClass;
-        this.changed = true;
-    }
-
-    const canShop = this.isNearVendor();
-    if (canShop !== this.canShop) {
-        this.canShop = canShop;
-        this.changed = true;
-    }
+    this.updateTalk();
 
     //Применим на себя эффекты
     this.runEffects();
@@ -1603,6 +1596,7 @@ Player.prototype.allInfo = function(){
         exp: this.exp,
         level: this.level,
         class: this.className,
+        talk: this.talk,
         canChangeClass: this.canChangeClass,
         canShop: this.canShop,
         potions: this.potions,

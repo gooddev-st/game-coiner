@@ -166,5 +166,17 @@
         "shoes": "Basic Boots brown",
         "weapon": "Normal light",
         "quiver": "Quiver quiver"
+    },
+    "mentor": {
+        "body": "Body Color light",
+        "head": "Human Male Elderly light",
+        "expression": "Neutral light",
+        "hair": "Long white",
+        "beard": "Winter Beard white",
+        "clothes": "Longsleeve forest",
+        "legs": "Plain skirt forest",
+        "cape": "Solid brown",
+        "shoes": "Slippers brown",
+        "weapon": "Simple staff simple"
     }
 }

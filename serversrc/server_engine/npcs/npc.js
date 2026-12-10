@@ -399,14 +399,14 @@ Npc.prototype.runEffects = function () {
 
 
 /**
- * Торговец лавки (этап 5б) и рядом игрок: стоит на месте, иначе уйдет из-под носа покупателя
+ * NPC для разговора и рядом игрок: стоит на месте, иначе уйдет из-под носа собеседника
  */
 Npc.prototype.isVendorBusy = function () {
-    if (!shop.VENDORS.some((v) => v.room === this.room_id && v.npc === this.population_id)) return false;
+    if (!shop.talker(this.room_id, this.character_id)) return false;
 
     const nearest = players.nearest(this.room_id, this.x, this.y, (player) => !player.die, this);
 
-    return !!nearest && nearest.distance <= shop.VENDOR_KEEP_DISTANCE;
+    return !!nearest && nearest.distance <= shop.TALK_KEEP_DISTANCE;
 };
 
 
@@ -799,6 +799,8 @@ Npc.prototype.info = function(){
 
         content: this.content,
         level: this.level,
+        // Пузырь над головой: с ним можно поговорить
+        talk: shop.talker(this.room_id, this.character_id) ? 1 : undefined,
 
         maxHealth: this.maxHealth,
         health: Math.ceil(this.health),

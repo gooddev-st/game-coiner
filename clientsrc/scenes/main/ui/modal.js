@@ -23,3 +23,18 @@ export function opened(name) {
         if (other !== name) closers[other]();
     }
 }
+
+
+let backHandler = null;
+
+/**
+ * Куда ведет "‹ Назад" из лавки и окна класса (в разговор с NPC)
+ */
+export function setBack(fn) {
+    backHandler = fn;
+}
+
+
+export function back() {
+    backHandler && backHandler();
+}
