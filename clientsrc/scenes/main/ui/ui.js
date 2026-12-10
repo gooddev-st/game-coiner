@@ -22,7 +22,8 @@ import inventory from './inventory'
 import shop from './shop'
 import dialog from './dialog'
 import quests from './quests'
+import journal from './journal'
 import potion from './potion'
 
 
-export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, shop, dialog, quests, potion}
+export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, shop, dialog, quests, journal, potion}

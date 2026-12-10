@@ -16,6 +16,7 @@ const effects = require("./effects.js");
 
 const db = require('./db.js');
 const quests = require('./quests.js');
+const journal = require('./journal.js');
 
 const classes = require('./classes.js');
 const items = require('./items.js');
@@ -57,7 +58,9 @@ const
     LEVEL_DAMAGE_BONUS = 0.05,
     LEVEL_SPEED_BONUS = 10,
     MAX_SPEED = 400,
-    BASE_ARMOR = 25;
+    BASE_ARMOR = 25,
+    // Как часто писать в журнал «Инвентарь полон», мс
+    INVENTORY_FULL_EVERY = 60 * 1000;
 
 
 /**
@@ -213,6 +216,7 @@ Player.prototype.init = function () {
     this.sentAllInfo = this.allInfo();
     events.one(this.socket, "hero", "hero-create", {info: this.sentAllInfo, message: "Выдан герой "+this.name});
     this.sendInventory();
+    journal.sendHistory(this);
     quests.ensureDay(this);
     quests.send(this);
 
@@ -538,6 +542,12 @@ Player.prototype.addExp = function (value) {
         this.recalcStats();
         this.health = this.maxHealth;
 
+        journal.add(this, 'level', {
+            level,
+            health: Math.round(this.maxHealth),
+            damage: Math.round(LEVEL_DAMAGE_BONUS * (level - 1) * 100),
+        });
+
         sound_event.add('level_up', this.room_id, this.x, this.y);
     }
 
@@ -584,6 +594,7 @@ Player.prototype.selectClass = function (data) {
     events.one(this.socket, "skills", "update", this.skills);
     // Оружие другого класса перестает действовать - клиент покажет его серым
     this.sendInventory();
+    journal.add(this, 'class', {class: this.className});
 
     db.updateAvatar(this.info());
     this.changed = true;
@@ -680,6 +691,7 @@ Player.prototype.pickItem = function (item) {
     item.equipped = false;
     item.cell = cell;
     this.items.push(item);
+    journal.add(this, 'item', {item: items.info(item)});
 
     sound_event.add('eat_coin1', this.room_id, this.x, this.y);
     events.one(this.socket, "inventory", "pick", {item: items.info(item)});
@@ -851,14 +863,17 @@ Player.prototype.shopBuy = function (data) {
         this.potions++;
         db.updateAvatar(this.info());
         sound_event.add('eat_coin0', this.room_id, this.x, this.y);
+        journal.add(this, 'buy', {what: 'potion', price: shop.POTION.price});
         return;
     }
 
     if (data.what === 'sharpen') {
-        const item = this.findItem(data.id);
-        if (!item || !this.pay(shop.sharpenPrice(item))) return;
+        const item = this.findItem(data.id),
+            price = item && shop.sharpenPrice(item);
+        if (!item || !this.pay(price)) return;
 
         item.sharpen = (item.sharpen || 0) + 1;
+        journal.add(this, 'sharpen', {item: items.info(item), price});
         db.updateItemSharpen(item);
         db.updateAvatar(this.info());
 
@@ -885,6 +900,7 @@ Player.prototype.shopSell = function (id) {
 
     this.coins_count += price;
     balance.addShopSold(price);
+    journal.add(this, 'sell', {item: items.info(item), price});
     db.updateAvatar(this.info());
     this.changed = true;
 
@@ -956,6 +972,28 @@ Player.prototype.changeRoom = function (room_id) {
 };
 
 
+// Кто убил героя: моб - тип и уровень, игрок - имя
+function killerInfo(attacker) {
+    if (!attacker) return {};
+    if (attacker.type === 'player') return {player: attacker.name};
+    return {mob: attacker.kind, level: attacker.level};
+}
+
+
+// Уровни мобов, которые сейчас в комнате: {min, max}
+function mobLevels(room_id) {
+    const room = rooms.get(room_id),
+        levels = [];
+    if (!room) return {};
+
+    for (const id in room.npcs.npcs) {
+        const level = room.npcs.npcs[id].level;
+        if (level != null) levels.push(level);
+    }
+    return levels.length ? {min: Math.min(...levels), max: Math.max(...levels)} : {};
+}
+
+
 // Событие для заданий: 'kill', 'coins', 'reach' (quests.progress)
 Player.prototype.questProgress = function (event, data) {
     quests.progress(this, event, data);
@@ -965,6 +1003,18 @@ Player.prototype.questProgress = function (event, data) {
 // Сколько всего опыта нужно до следующего уровня
 Player.prototype.expForNextLevel = function () {
     return TO_LEVELS[Math.min(this.level, MAX_LEVEL)];
+};
+
+
+// Запись в журнал героя (для модулей, которые не подключают journal.js сами)
+Player.prototype.journal = function (type, data) {
+    journal.add(this, type, data);
+};
+
+
+// Победа над мобом - в журнал, если он сильный (journal.victory)
+Player.prototype.journalVictory = function (npc) {
+    journal.victory(this, npc);
 };
 
 
@@ -992,6 +1042,7 @@ Player.prototype.teleport = function (teleport) {
 
         this.changeRoom(teleport.target.room_id);
         this.questProgress('reach', {room: teleport.target.room_id});
+        journal.add(this, 'room', Object.assign({room: teleport.target.room_id}, mobLevels(teleport.target.room_id)));
     }
 
     //sound
@@ -1038,9 +1089,12 @@ Player.prototype.updateSkillsValues = function () {
  * Удар по игроку
  * @param hitPoints
  */
-Player.prototype.hit = function (hitPoints) {
+Player.prototype.hit = function (hitPoints, attacker) {
     //TODO: Защита, щиты и пр.
     this.damage += hitPoints;
+
+    // Кто ударил последним - в журнал при смерти
+    if (hitPoints > 0 && attacker && attacker !== this) this.lastAttacker = attacker;
 };
 
 
@@ -1254,6 +1308,8 @@ Player.prototype.isDie = function(){
  */
 Player.prototype.makeDie = function(){
     balance.addDeath(this);
+    journal.add(this, 'death', Object.assign({room: this.room_id}, killerInfo(this.lastAttacker)));
+    this.lastAttacker = null;
     this.die = false;
     this.damage = 0;
     this.protect = 0;
@@ -1717,7 +1773,14 @@ Player.prototype.setDirection = function() {
  */
 Player.prototype.needed = function (loot) {
     // За вещью идем, только если есть место
-    if (loot.type === 'item' && this.freeCell() === null) return false;
+    if (loot.type === 'item' && this.freeCell() === null) {
+        const now = Date.now();
+        if (!this.fullNoticeAt || now - this.fullNoticeAt > INVENTORY_FULL_EVERY) {
+            this.fullNoticeAt = now;
+            journal.add(this, 'inventory-full', {});
+        }
+        return false;
+    }
 
     return !!this.neededLoot[loot.type];
 };

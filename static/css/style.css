@@ -11,7 +11,7 @@ h1{
 }
 .game-wrapper{
     position: fixed;
-    left: 10px;
+    left: 0;
     top: 0;
     bottom: 0;
     right: 0;
@@ -120,7 +120,8 @@ h1{
 
 #hero-panel #signout_button,
 #hero-panel #help_button,
-#hero-panel #inventory_button{
+#hero-panel #inventory_button,
+#hero-panel #journal_desk_button{
     float: right;
     background: #ffb800;
     color: black;
@@ -140,12 +141,18 @@ h1{
 }
 #hero-panel #signout_button:hover,
 #hero-panel #help_button:hover,
-#hero-panel #inventory_button:hover{
+#hero-panel #inventory_button:hover,
+#hero-panel #journal_desk_button:hover{
     background: #b38509;
 }
 #hero-panel #help_button,
-#hero-panel #inventory_button{
+#hero-panel #inventory_button,
+#hero-panel #journal_desk_button{
     margin-right: 6px;
+}
+#hero-panel #journal_desk_button{
+    padding: 0 5px;
+    font-size: 12px;
 }
 
 .login-panel{
@@ -221,49 +228,6 @@ h1{
 }
 
 
-
-.logs-wrapper{
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 10px;
-    overflow: hidden;
-    background-color: #101010;
-    color: #101010;
-    transition: width 0.5s ease-in-out, background-color 0.5s linear, color 0.5s linear;
-    border: 16px solid rgba(0,0,0,0.8);
-    border-right: 1px solid #000000;
-    border-left: none;
-    z-index: 3;
-}
-.consoled .logs-wrapper{
-    width: 450px;
-    overflow-y: auto;
-    background-color: rgba(0,0,0,0.4);
-    color: #ff6000;
-}
-.logs{
-    width: 450px;
-    text-align: justify;
-    font-family: sans-serif;
-    font-size: 12px;
-}
-.logs .msg{
-    padding: 6px 10px 0;
-}
-.logs .msg:after{
-    content: '...';
-    display: block;
-    text-align: center;
-    margin-top: -6px;
-}
-.logs .msg:last-child:after{
-    display: none;
-}
-.logs .msg.error{
-    color: #F00;
-}
 
 #loading{
     position: fixed;
@@ -551,9 +515,6 @@ html.touch,
 }
 .touch .game-wrapper{
     left: 0;
-}
-.touch .logs-wrapper{
-    display: none;
 }
 
 .touch .keys-legend{
@@ -1661,4 +1622,96 @@ span.quest-claimed{
 /* На телефоне трекер не помещается: задания - в окне разговора */
 .touch .quest-tracker{
     display: none !important;
+}
+
+/* Журнал героя */
+.journal-feed{
+    position: fixed;
+    z-index: 4;
+    left: 30px;
+    bottom: 40px;
+    max-width: 420px;
+    pointer-events: none;
+    font: 13px sans-serif;
+}
+/* Открытый чат закрывает ленту - она бы легла поверх сообщений */
+.chat-panel:not(.collapsed) ~ .journal-feed,
+.touch .journal-feed{
+    display: none;
+}
+.journal-line{
+    margin-top: 3px;
+    padding: 3px 10px 3px 6px;
+    background: rgba(0,0,0,0.55);
+    border-radius: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 1;
+    -webkit-transition: opacity .8s;
+    transition: opacity .8s;
+    -webkit-animation: journal-in .25s ease-out;
+    animation: journal-in .25s ease-out;
+}
+.journal-line.fading{
+    opacity: 0;
+}
+@-webkit-keyframes journal-in{
+    from{ opacity: 0; -webkit-transform: translateX(-12px); }
+    to{ opacity: 1; -webkit-transform: none; }
+}
+@keyframes journal-in{
+    from{ opacity: 0; transform: translateX(-12px); }
+    to{ opacity: 1; transform: none; }
+}
+.journal-icon{
+    display: inline-block;
+    width: 20px;
+    text-align: center;
+    margin-right: 4px;
+}
+.journal-time{
+    display: inline-block;
+    width: 42px;
+    color: #8a7d58;
+    font-size: 12px;
+}
+.journal-panel .journal-list{
+    max-height: calc(100vh - 240px);
+    max-height: calc(100dvh - 240px);
+    overflow-y: auto;
+    font-size: 13px;
+}
+.journal-row{
+    padding: 4px 2px;
+    border-bottom: 1px solid rgba(255,184,0,.12);
+    line-height: 1.35;
+}
+.journal-day{
+    margin: 10px 0 2px;
+    color: #ffb800;
+    font-weight: bold;
+    font-size: 12px;
+}
+.journal-day:first-child{
+    margin-top: 0;
+}
+.journal-empty{
+    margin: 20px 0;
+    text-align: center;
+    color: #b8a978;
+}
+/* Шторка журнала - только на телефоне, на месте чата; чат на телефоне пока скрыт */
+html:not(.touch) .journal-shade,
+.touch #chat-panel,
+.touch #chat_button{
+    display: none !important;
+}
+.journal-shade .journal-list{
+    padding: 4px 8px;
+}
+@media (orientation: landscape){
+    .touch #hero-panel .journal-tool{
+        display: none !important;
+    }
 }

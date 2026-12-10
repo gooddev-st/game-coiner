@@ -7,6 +7,7 @@ const items = require('./items.js');
 const balance = require('./balance.js');
 const events = require('./events.js');
 const sound_event = require('./sound_event.js');
+const journal = require('./journal.js');
 
 const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
 
@@ -183,13 +184,17 @@ function ensureDay(player) {
 
     const unclaimed = player.quests.filter((quest) => quest.state === 'done');
     unclaimed.forEach((quest) => giveReward(player, quest));
-    if (unclaimed.length) player.notice('Награда за вчерашние задания');
+    if (unclaimed.length) {
+        player.notice('Награда за вчерашние задания');
+        journal.add(player, 'quests-offline', sumRewards(unclaimed));
+    }
 
     const levelExp = player.expForNextLevel();
 
     player.quests = generate(player.level, player.room_id, levelExp);
     player.questsDay = day;
     send(player);
+    journal.add(player, 'quests-new', {});
 
     const list = player.quests;
     db.deleteQuests(player.db_id)
@@ -233,6 +238,7 @@ function progress(player, event, data) {
         if (quest.progress >= quest.need) {
             quest.state = 'done';
             player.notice('Задание выполнено');
+            journal.add(player, 'quest-done', {text: text(quest)});
             sound_event.add('level_up', player.room_id, player.x, player.y);
         }
 
@@ -274,6 +280,15 @@ function update(player, step) {
 }
 
 
+function sumRewards(list) {
+    return list.reduce((sum, quest) => ({
+        exp: sum.exp + ((quest.reward && quest.reward.exp) || 0),
+        coins: sum.coins + ((quest.reward && quest.reward.coins) || 0),
+        items: sum.items + (quest.reward && quest.reward.item ? 1 : 0),
+    }), {exp: 0, coins: 0, items: 0});
+}
+
+
 function giveReward(player, quest) {
     const reward = quest.reward || {};
 
@@ -311,6 +326,7 @@ function claim(player, id) {
     if (!player.findTalker('quests')) return;
 
     giveReward(player, quest);
+    journal.add(player, 'quest-claim', Object.assign({text: text(quest)}, quest.reward));
     sound_event.add('eat_coin_gold', player.room_id, player.x, player.y);
     send(player);
 }

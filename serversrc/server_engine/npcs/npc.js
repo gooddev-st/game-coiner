@@ -865,6 +865,7 @@ Npc.prototype.giveExp = function() {
         if (players.get(player.ID) !== player) return;
         player.addExp(Math.max(1, Math.round(this.exp * damage / total)));
         player.questProgress('kill', {mob: this.kind, room: this.room_id});
+        player.journalVictory(this);
     });
 
     this.damageByPlayer.clear();

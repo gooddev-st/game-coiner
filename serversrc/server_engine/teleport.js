@@ -161,6 +161,7 @@ Teleport.prototype.refuse = function (player, need) {
     this.refused.set(player.ID, this.target.room_id);
 
     player.notice('Туда с ' + need + ' уровня');
+    player.journal('teleport-refuse', {room: this.target.room_id, need});
 
     if (this.type === 'random' && this.room_id !== 'finish') {
         this.workTime = 3.0;

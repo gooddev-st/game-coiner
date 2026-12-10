@@ -164,6 +164,7 @@ function start(callback) {
     ui.shop.start();
     ui.dialog.start();
     ui.quests.start();
+    ui.journal.start();
     ui.potion.start();
 
     ui.top10.start();
@@ -212,6 +213,7 @@ function stop() {
     ui.shop.stop();
     ui.dialog.stop();
     ui.quests.stop();
+    ui.journal.stop();
     ui.potion.stop();
 
     floaters.reset();

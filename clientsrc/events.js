@@ -1,7 +1,7 @@
 /**
  * События игры
  */
-import log from "./logs.js";
+import log, {important} from "./logs.js";
 
 import io from "socket.io-client";
 
@@ -100,7 +100,7 @@ function init(callback, event) {
     });
 
     serverSocket.on("disconnect", function (reason) {
-        log('Вы отключены от сервера');
+        important('Вы отключены от сервера');
 
         logged = false;
 
@@ -159,8 +159,8 @@ function dispatch(eventName, data) {
 
     let type = data && data.type ? data.type : "simple";
 
-    // Если в данных события есть поле message - выведем в лог
-    data && data.message && log(data.message);
+    // Если в данных события есть поле message - в консоль; о входе с того же логина - и в журнал
+    if (data && data.message) eventName === 'another-coming' ? important(data.message) : log(data.message);
 
     // Копия: обработчик может отписаться во время вызова
     for (const h of [...handlers[eventName]]) {

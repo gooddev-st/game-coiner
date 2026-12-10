@@ -273,6 +273,38 @@ module.exports.deleteQuests = function (avatarId) {
 
 
 /**
+ * Журнал героя: последние limit записей, новые первыми; t - время в мс
+ * @returns {Promise<Array>}
+ */
+module.exports.getJournal = function (avatarId, limit) {
+    return query("SELECT id, type, data, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created FROM journal WHERE avatar_id=? ORDER BY id DESC LIMIT ?", [avatarId, limit])
+        .then((rows) => rows.map((row) => ({id: row.id, type: row.type, data: parseJson(row.data), t: moment(row.created).valueOf()})));
+};
+
+
+/**
+ * @returns {Promise<number>} id записи
+ */
+module.exports.addJournal = function (avatarId, type, data) {
+    return query("INSERT INTO journal SET ?", {avatar_id: avatarId, type, data: JSON.stringify(data || {}), created_at: now()})
+        .then((res) => res.insertId);
+};
+
+
+/**
+ * Оставить герою последние keep записей
+ */
+module.exports.trimJournal = function (avatarId, keep) {
+    return query("SELECT id FROM journal WHERE avatar_id=? ORDER BY id DESC LIMIT 1 OFFSET ?", [avatarId, keep])
+        .then((rows) => rows.length && query("DELETE FROM journal WHERE avatar_id=? AND id<=?", [avatarId, rows[0].id]))
+        .catch((err) => {
+            log("Ошибка чистки журнала героя " + avatarId);
+            log(err);
+        });
+};
+
+
+/**
  * Статистика сервера
  * @param callback: function(info:object)
  */
