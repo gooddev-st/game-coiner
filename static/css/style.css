@@ -2237,7 +2237,7 @@ span.quest-claimed{
     display: none;
 }
 
-/* Миникарта (радар): ПК - правый нижний угол, телефон в альбомной - слева сверху, в книжной - нет */
+/* Миникарта (радар): только ПК, правый нижний угол; на телефоне карта - во вкладке */
 .minimap{
     position: fixed;
     z-index: 4;
@@ -2250,16 +2250,7 @@ span.quest-claimed{
     image-rendering: auto;
 }
 .touch .minimap{
-    right: auto;
-    bottom: auto;
-    left: calc(8px + env(safe-area-inset-left));
-    top: calc(8px + env(safe-area-inset-top));
-    opacity: .85;
-}
-@media (orientation: portrait){
-    .touch .minimap{
-        display: none !important;
-    }
+    display: none !important;
 }
 
 /* Вкладка «Карта»: крупная карта комнаты, только просмотр */
