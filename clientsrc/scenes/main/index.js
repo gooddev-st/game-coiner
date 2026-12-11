@@ -301,7 +301,7 @@ function onRoom(event, type, data) {
 
             roomInit(room, data.players, data.hero);
             ui.roomName.show(room.ID, data.mobs);
-            rooms[room.ID] && minimap.setRoom(room, rooms[room.ID]);
+            rooms[room.ID] && minimap.setRoom(room, rooms[room.ID], data.mobs);
         }
         catch (e){
             log("Ошибка получения Комнаты. "+e);

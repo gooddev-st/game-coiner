@@ -2261,3 +2261,49 @@ span.quest-claimed{
         display: none !important;
     }
 }
+
+/* Вкладка «Карта»: крупная карта комнаты, только просмотр */
+.map-title{
+    margin: 0 0 8px;
+    color: #ffb800;
+    font: bold 14px sans-serif;
+}
+.map-canvas{
+    display: block;
+    margin: 0 auto;
+    border: 1px solid rgba(255,184,0,.6);
+    border-radius: 4px;
+}
+.map-legend{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 8px;
+    color: #ccc;
+    font: 12px sans-serif;
+}
+.map-legend span{
+    white-space: nowrap;
+}
+.map-legend i{
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 4px;
+    border-radius: 50%;
+    vertical-align: -1px;
+    font-style: normal;
+}
+.map-legend i.map-hero{
+    width: auto;
+    height: auto;
+    color: #fff;
+    font-size: 11px;
+}
+.map-legend i.map-frame{
+    width: 12px;
+    border: 1px solid rgba(255,255,255,.7);
+    border-radius: 0;
+}
