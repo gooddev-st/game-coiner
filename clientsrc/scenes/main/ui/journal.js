@@ -3,6 +3,7 @@ import {setSink} from "../../../logs";
 import {addTab, isOpen as isSideOpen, setDot} from "./side";
 import {RARITY_COLORS, itemName} from './inventory';
 import {isTouchDevice} from '../touch';
+import {ROOM_NAMES} from './roomname';
 
 /**
  * Журнал героя: события с сервера (journal.js) - уровни, смерти, вещи, лавка, задания, комнаты.
@@ -14,11 +15,6 @@ export default {start, stop};
 const FEED_LINES = 4,
     FEED_LIFE = 6000, // мс строка видна в ленте
     MAX_ENTRIES = 200;
-
-const ROOM_NAMES = {
-    start: 'Старт', forest: 'Лес', glade: 'Поляна', paradise: 'Рай', pandora: 'Пандора', labirint: 'Лабиринт',
-    maze: 'Путаница', desert: 'Пустыня', tartar: 'Тартар', hell: 'Ад', sea: 'Море', finish: 'Финиш',
-};
 
 // В какую комнату: «в Лес», «в Пустыню»
 const ROOM_TO = {

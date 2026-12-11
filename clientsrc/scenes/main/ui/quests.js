@@ -2,6 +2,7 @@ import events from "../../../events";
 import {back} from "./modal";
 import {addTab, open as openSide, isOpen as isSideOpen, setDot} from "./side";
 import {setQuestsReady} from "../unit";
+import {drawPreview} from "./preview";
 
 /**
  * Задания (этап 7б): 3 на сутки от сервера, вкладка панели героя; из разговора с квестодателем (dialog.js)
@@ -138,7 +139,8 @@ function render() {
         }
 
         return '<div class="quest-card quest-' + quest.state + '">' +
-            '<span class="quest-icon">' + (ICONS[quest.kind] || '📜') + '</span>' +
+            (quest.mob ? '<canvas class="quest-mob" width="48" height="48" data-mob="' + escape(quest.mob) + '"></canvas>' :
+                '<span class="quest-icon">' + (ICONS[quest.kind] || '📜') + '</span>') +
             '<div class="quest-body">' +
                 '<b>' + escape(quest.text) + '</b>' +
                 '<div class="quest-bar"><div style="width:' + percent + '%"></div></div>' +
@@ -148,6 +150,9 @@ function render() {
         '</div>';
     }).join('') +
         '<p class="inventory-hint">Новые задания — каждый день. Сдать можно Профессору, Доктору или Наставнику.</p>';
+
+    // Кого убить - портрет моба
+    content.querySelectorAll('canvas.quest-mob').forEach((canvas) => drawPreview(canvas, canvas.dataset.mob, render));
 
     if (!canClaim && readyCount()) {
         content.insertAdjacentHTML('afterbegin', '<p class="inventory-warning shop-away">Чтобы сдать, подойди к Профессору, Доктору или Наставнику.</p>');

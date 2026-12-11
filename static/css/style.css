@@ -1449,6 +1449,15 @@ html.touch,
 .shop-sell-card button{
     margin-top: 6px;
 }
+.shop-sell-card .item-stats{
+    display: inline-block;
+    margin: 6px 0;
+    padding-left: 18px;
+    text-align: left;
+    line-height: 1.5;
+}
+.shop-sell-card .better{ color: #6dea5c; }
+.shop-sell-card .worse{ color: #ff6a5a; }
 
 /* Кнопка зелья у умений: как умение, но со счетчиком */
 .skills-panel .potion-button{
@@ -1547,6 +1556,13 @@ html.touch,
     width: 32px;
     font-size: 24px;
     text-align: center;
+}
+.quest-mob{
+    -webkit-flex: none;
+    flex: none;
+    width: 48px;
+    height: 48px;
+    margin: -6px -8px -6px -8px;
 }
 .quest-body{
     -webkit-flex: 1;
@@ -2153,4 +2169,70 @@ span.quest-claimed{
         min-width: 44px;
         font-size: 18px;
     }
+}
+
+/* Название комнаты при входе: крупно вверху по центре, гаснет */
+.room-banner{
+    position: fixed;
+    z-index: 5;
+    left: 50%;
+    /* ниже кнопки разговора с NPC */
+    top: calc(110px + env(safe-area-inset-top));
+    -webkit-transform: translateX(-50%);
+    transform: translateX(-50%);
+    padding: 8px 26px 10px;
+    background: rgba(0,0,0,0.55);
+    border-top: 1px solid rgba(255,184,0,.6);
+    border-bottom: 1px solid rgba(255,184,0,.6);
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+}
+.room-banner b{
+    display: block;
+    color: #ffb800;
+    font: bold 28px sans-serif;
+    letter-spacing: 1px;
+    text-shadow: 0 2px 4px #000;
+}
+.room-banner span{
+    display: block;
+    color: #f3ead2;
+    font: 13px sans-serif;
+}
+.room-banner span:empty{
+    display: none;
+}
+.room-banner.shown{
+    visibility: visible;
+    opacity: 1;
+    -webkit-animation: room-in .4s ease-out;
+    animation: room-in .4s ease-out;
+}
+.room-banner.fading{
+    opacity: 0;
+    -webkit-transition: opacity 1s;
+    transition: opacity 1s;
+}
+@-webkit-keyframes room-in{
+    from{ opacity: 0; -webkit-transform: translate(-50%, -10px); }
+    to{ opacity: 1; -webkit-transform: translateX(-50%); }
+}
+@keyframes room-in{
+    from{ opacity: 0; transform: translate(-50%, -10px); }
+    to{ opacity: 1; transform: translateX(-50%); }
+}
+.touch .room-banner b{
+    font-size: 22px;
+}
+.hero-tab-room{
+    margin: 0 0 4px;
+    color: #f3ead2;
+    font-size: 12px;
+}
+/* Комната - строка панели героя только на ПК */
+.touch #hero-panel .row-room{
+    display: none;
 }

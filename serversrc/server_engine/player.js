@@ -233,7 +233,8 @@ Player.prototype.init = function () {
 
     events.one(this.socket, "room", "change", {
         room: room.info(),
-        players: players.listInRoom(room.ID, this.ID)
+        players: players.listInRoom(room.ID, this.ID),
+        mobs: mobLevels(room.ID),
     });
 
 
@@ -965,7 +966,8 @@ Player.prototype.changeRoom = function (room_id) {
 
     events.one(this.socket, "room", "change", {
         room: room.info(),
-        players: players.listInRoom(room.ID, this.ID)
+        players: players.listInRoom(room.ID, this.ID),
+        mobs: mobLevels(room.ID),
     });
 
     this.room_id = room_id;

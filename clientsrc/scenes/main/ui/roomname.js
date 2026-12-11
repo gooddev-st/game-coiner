@@ -1,0 +1,55 @@
+/**
+ * Название текущей комнаты: заставка при входе, строка в панели героя (ПК) и во вкладке «Герой»
+ */
+export default {show, stop};
+
+export const ROOM_NAMES = {
+    start: 'Старт', forest: 'Лес', glade: 'Поляна', paradise: 'Рай', pandora: 'Пандора', labirint: 'Лабиринт',
+    maze: 'Путаница', desert: 'Пустыня', tartar: 'Тартар', hell: 'Ад', sea: 'Море', finish: 'Финиш',
+};
+
+const BANNER_TIME = 2500; // мс до начала угасания
+
+const banner = document.getElementById('room-banner'),
+    bannerName = document.getElementById('room-banner-name'),
+    bannerMobs = document.getElementById('room-banner-mobs'),
+    panelRoom = document.getElementById('hero_room'),
+    tabRoom = document.getElementById('hero-tab-room');
+
+let timer = null;
+
+
+export function roomName(id) {
+    return ROOM_NAMES[id] || id || '';
+}
+
+
+/**
+ * @param id - комната
+ * @param mobs - {min, max}: уровни мобов в ней, если есть
+ */
+function show(id, mobs) {
+    const name = roomName(id),
+        levels = mobs && mobs.min != null ? 'мобы ' + (mobs.min === mobs.max ? mobs.min : mobs.min + '–' + mobs.max) + ' ур.' : '';
+
+    panelRoom && (panelRoom.textContent = name);
+    tabRoom && (tabRoom.textContent = '📍 ' + name + (levels ? ' · ' + levels : ''));
+
+    if (!banner) return;
+    bannerName.textContent = name;
+    bannerMobs.textContent = levels;
+
+    // Перезапуск анимации, если заставка еще не погасла
+    banner.classList.remove('shown', 'fading');
+    void banner.offsetWidth;
+    banner.classList.add('shown');
+
+    clearTimeout(timer);
+    timer = setTimeout(() => banner.classList.add('fading'), BANNER_TIME);
+}
+
+
+function stop() {
+    clearTimeout(timer);
+    banner && banner.classList.remove('shown', 'fading');
+}

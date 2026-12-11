@@ -1,6 +1,6 @@
 import events from "../../../events";
 import {register, opened, back} from "./modal";
-import inventory, {ICONS, RARITY_COLORS, RARITY_NAMES, iconKey, itemName} from './inventory';
+import inventory, {ICONS, RARITY_COLORS, RARITY_NAMES, iconKey, itemName, itemDetails} from './inventory';
 
 /**
  * Лавка (этап 5б): открывается из разговора с торговцем (dialog.js), пока он рядом (canShop).
@@ -184,7 +184,7 @@ function renderSell() {
     const forSale = data.items.filter((item) => !item.equipped).sort((a, b) => a.cell - b.cell);
 
     if (!forSale.length) {
-        content.innerHTML = '<p class="inventory-hint">Продавать нечего. Надетые вещи не продаются — сначала сними их в окне «Вещи».</p>';
+        content.innerHTML = '<p class="inventory-hint">Продавать нечего. Надетые вещи не продаются — сначала сними их во вкладке «Герой».</p>';
         return;
     }
 
@@ -203,6 +203,7 @@ function renderSell() {
         html += '<div class="shop-sell-card">' +
             '<h3 style="color:' + RARITY_COLORS[selected.rarity] + '">' + ICONS[iconKey(selected)] + ' ' + itemName(selected) + '</h3>' +
             '<p class="inventory-rarity">' + RARITY_NAMES[selected.rarity] + (selected.sharpen ? ', заточка пропадет' : '') + '</p>' +
+            itemDetails(selected, data.items, data.heroClass) +
             '<button type="button" data-action="sell">' + (confirmSell ? 'Точно продать за ' : 'Продать за ') + selected.sellPrice + ' 🪙</button></div>';
     }
     else {

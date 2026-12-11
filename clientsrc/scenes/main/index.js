@@ -216,6 +216,7 @@ function stop() {
     ui.quests.stop();
     ui.journal.stop();
     ui.side.stop();
+    ui.roomName.stop();
     ui.potion.stop();
 
     floaters.reset();
@@ -297,6 +298,7 @@ function onRoom(event, type, data) {
             ) throw "Ошибка получения с сервера";
 
             roomInit(room, data.players, data.hero);
+            ui.roomName.show(room.ID, data.mobs);
         }
         catch (e){
             log("Ошибка получения Комнаты. "+e);

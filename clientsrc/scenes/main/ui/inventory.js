@@ -177,7 +177,7 @@ function render() {
         gridElement.appendChild(cellElement(cells[c]));
     }
 
-    renderCard(equipped);
+    renderCard();
 }
 
 
@@ -224,20 +224,17 @@ function statText(stat, value, signed) {
 }
 
 
-function renderCard(equipped) {
-    const item = inventory.items.find((it) => it.id === selectedId);
-
-    if (!item) {
-        // На телефоне двойной тап ненадежен - подсказываем кнопку в карточке
-        const touch = document.documentElement.classList.contains('touch');
-        cardElement.innerHTML = '<p class="inventory-hint">' + (touch ?
-            'Нажми на вещь — появятся ее свойства и кнопка «Надеть». Вещи падают с мобов.' :
-            'Нажми на вещь, чтобы посмотреть. Двойной клик — надеть или снять. Вещи падают с мобов.') + '</p>';
-        return;
-    }
-
-    // Сравнение с надетым в том же слоте (для вещи из инвентаря)
-    const current = !item.equipped && equipped[item.slot] && fits(equipped[item.slot]) ? equipped[item.slot] : null;
+/**
+ * Свойства вещи списком; для вещи из сумки - разница с надетой в том же слоте. Общее для вещей и лавки
+ * @param item
+ * @param items - весь инвентарь
+ * @param heroClass
+ * @returns {string} html
+ */
+export function itemDetails(item, items, heroClass) {
+    const fitsHero = (it) => it.slot !== 'weapon' || it.class === heroClass,
+        worn = items.find((it) => it.equipped && it.slot === item.slot),
+        current = !item.equipped && worn && fitsHero(worn) ? worn : null;
 
     const lines = STATS
         .filter((stat) => item.stats[stat.id] || (current && current.stats[stat.id]))
@@ -252,8 +249,24 @@ function renderCard(equipped) {
         });
 
     let note = '';
-    if (!fits(item)) note = '<p class="inventory-warning">Только для ' + (CLASS_NAMES[item.class] || item.class) + (item.equipped ? ' — сейчас не действует' : '') + '</p>';
+    if (!fitsHero(item)) note = '<p class="inventory-warning">Только для ' + (CLASS_NAMES[item.class] || item.class) + (item.equipped ? ' — сейчас не действует' : '') + '</p>';
     else if (current) note = '<p class="inventory-compare">В скобках — разница с надетым</p>';
+
+    return '<ul class="item-stats">' + lines.join('') + '</ul>' + note;
+}
+
+
+function renderCard() {
+    const item = inventory.items.find((it) => it.id === selectedId);
+
+    if (!item) {
+        // На телефоне двойной тап ненадежен - подсказываем кнопку в карточке
+        const touch = document.documentElement.classList.contains('touch');
+        cardElement.innerHTML = '<p class="inventory-hint">' + (touch ?
+            'Нажми на вещь — появятся ее свойства и кнопка «Надеть». Вещи падают с мобов.' :
+            'Нажми на вещь, чтобы посмотреть. Двойной клик — надеть или снять. Вещи падают с мобов.') + '</p>';
+        return;
+    }
 
     const mainAction = item.equipped ?
         '<button type="button" data-action="unequip">Снять</button>' :
@@ -262,7 +275,7 @@ function renderCard(equipped) {
     cardElement.innerHTML =
         '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + ICONS[iconKey(item)] + ' ' + itemName(item) + '</h3>' +
         '<p class="inventory-rarity">' + RARITY_NAMES[item.rarity] + '</p>' +
-        '<ul>' + lines.join('') + '</ul>' + note +
+        itemDetails(item, inventory.items, inventory.heroClass) +
         '<div class="inventory-actions">' + mainAction +
         '<button type="button" data-action="discard" class="discard">' + (confirmDiscard ? 'Точно выбросить?' : 'Выбросить') + '</button></div>';
 

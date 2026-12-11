@@ -1,5 +1,5 @@
 import events from "../../../events";
-import charactersLpc from "../../../characters_lpc";
+import {drawPreview} from "./preview";
 import {register, opened, back} from "./modal";
 
 /**
@@ -8,8 +8,6 @@ import {register, opened, back} from "./modal";
  */
 export default {update, reset, open: show};
 
-// Кадр для превью: ряд "идет на юг" в LPC-листе
-const PREVIEW_ROW = 10, FRAME = 64;
 
 const panel = document.getElementById('class-panel'),
     hint = document.getElementById('class-hint'),
@@ -23,7 +21,6 @@ let heroClass = null,
     gender = 'm',
     known = false;
 
-const previews = {};
 
 register('class', () => hide());
 
@@ -108,30 +105,10 @@ function render() {
         const current = card.dataset.class === heroClass;
         card.classList.toggle('current', current);
         card.querySelector('.class-select').disabled = !allowed;
-        drawPreview(card.querySelector('canvas'), card.dataset.class + '_' + gender);
+        drawPreview(card.querySelector('canvas'), card.dataset.class + '_' + gender, render);
     });
 
     hint.style.display = allowed ? 'none' : '';
     closeButton.style.display = heroClass ? '' : 'none';
     backButton && (backButton.style.display = heroClass && canChange ? '' : 'none');
-}
-
-
-function drawPreview(canvas, characterId) {
-    const context = canvas.getContext('2d');
-    context.clearRect(0, 0, canvas.width, canvas.height);
-
-    let image = previews[characterId];
-    if (!image) {
-        const lpc = charactersLpc.get(characterId);
-        if (!lpc) return;
-        image = previews[characterId] = new Image();
-        image.onload = () => render();
-        image.src = lpc.filename;
-        return;
-    }
-    if (!image.complete || !image.naturalWidth) return;
-
-    context.imageSmoothingEnabled = false;
-    context.drawImage(image, 0, PREVIEW_ROW * FRAME, FRAME, FRAME, 0, 0, canvas.width, canvas.height);
 }

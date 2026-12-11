@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Монеты">
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
-    <link rel="stylesheet" href="css/style.css?v=0.46">
+    <link rel="stylesheet" href="css/style.css?v=0.48">
     <link rel="stylesheet" href="css/skills.css?v=0.21">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
@@ -138,6 +138,10 @@
                     <button id="menu_signout" type="button">Выйти</button>
                 </div>
             </div>
+            <div class="row row-room">
+                <div class="label">Комната:</div>
+                <div id="hero_room" class="value"></div>
+            </div>
             <div class="row row-coins">
                 <div class="label">Монет:</div>
                 <div id="coins_count" class="value">0</div>
@@ -256,6 +260,7 @@
                         </div>
                         <div class="hero-tab-title">
                             <h3><span id="hero-tab-name"></span> <small id="hero-tab-class"></small></h3>
+                            <p id="hero-tab-room" class="hero-tab-room"></p>
                             <div class="hero-tab-level"><span id="hero-tab-level"></span><div class="quest-bar"><div id="hero-tab-exp-bar"></div></div><span id="hero-tab-exp"></span></div>
                         </div>
                         <div id="hero-tab-stats" class="hero-tab-stats"></div>
@@ -277,6 +282,7 @@
         </div>
     </div>
 </div>
+<div id="room-banner" class="room-banner"><b id="room-banner-name"></b><span id="room-banner-mobs"></span></div>
 <div id="journal-feed" class="journal-feed"></div>
 
 
@@ -326,6 +332,6 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.80"></script>
+<script src="js/client.js?v=0.82"></script>
 </body>
 </html>
