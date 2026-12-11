@@ -121,7 +121,7 @@ h1{
 #hero-panel #signout_button,
 #hero-panel #help_button,
 #hero-panel #inventory_button,
-#hero-panel #journal_desk_button{
+#hero-panel #top10_desk_button{
     float: right;
     background: #ffb800;
     color: black;
@@ -142,15 +142,15 @@ h1{
 #hero-panel #signout_button:hover,
 #hero-panel #help_button:hover,
 #hero-panel #inventory_button:hover,
-#hero-panel #journal_desk_button:hover{
+#hero-panel #top10_desk_button:hover{
     background: #b38509;
 }
 #hero-panel #help_button,
 #hero-panel #inventory_button,
-#hero-panel #journal_desk_button{
+#hero-panel #top10_desk_button{
     margin-right: 6px;
 }
-#hero-panel #journal_desk_button{
+#hero-panel #top10_desk_button{
     padding: 0 5px;
     font-size: 12px;
 }
@@ -1675,12 +1675,6 @@ span.quest-claimed{
     color: #8a7d58;
     font-size: 12px;
 }
-.journal-panel .journal-list{
-    max-height: calc(100vh - 240px);
-    max-height: calc(100dvh - 240px);
-    overflow-y: auto;
-    font-size: 13px;
-}
 .journal-row{
     padding: 4px 2px;
     border-bottom: 1px solid rgba(255,184,0,.12);
@@ -1700,19 +1694,10 @@ span.quest-claimed{
     text-align: center;
     color: #b8a978;
 }
-/* Шторка журнала - только на телефоне, на месте чата; чат на телефоне пока скрыт */
-html:not(.touch) .journal-shade,
+/* Чат на телефоне пока скрыт */
 .touch #chat-panel,
 .touch #chat_button{
     display: none !important;
-}
-.journal-shade .journal-list{
-    padding: 4px 8px;
-}
-@media (orientation: landscape){
-    .touch #hero-panel .journal-tool{
-        display: none !important;
-    }
 }
 
 /* Панель героя: справа, вкладки «Герой», «Вещи», «Задания» */
@@ -1796,16 +1781,29 @@ html:not(.touch) .journal-shade,
     background: #ff4d4d;
     box-shadow: 0 0 4px #ff4d4d;
 }
-.side-panel.has-dot .side-dot{
+.side-dot.on{
     display: block;
 }
-.side-tabs .side-dot{
+/* Число на отметке: новые записи журнала */
+.side-dot.on:not(:empty){
+    width: auto;
+    height: 16px;
+    min-width: 16px;
+    padding: 0 4px;
+    top: 2px;
+    right: 2px;
+    border-radius: 8px;
+    color: #fff;
+    font: bold 10px/16px sans-serif;
+    text-align: center;
+}
+.side-panel .side-tabs .side-dot{
     position: static;
     display: none;
     margin-left: 5px;
     vertical-align: middle;
 }
-.side-panel.has-dot .side-tabs .side-dot{
+.side-tabs .side-dot.on{
     display: inline-block;
 }
 .side-body{
@@ -1992,6 +1990,7 @@ html:not(.touch) .journal-shade,
 }
 .hero-tab-stat b{
     margin-left: auto;
+    white-space: nowrap;
     color: #ffb800;
 }
 
@@ -2064,5 +2063,15 @@ html:not(.touch) .journal-shade,
     }
     .side-panel .inventory-icon{
         font-size: 22px;
+    }
+}
+/* Узкая панель (телефон в книжной): во вкладках только иконки */
+@media (max-width: 480px){
+    .side-tab-label{
+        display: none;
+    }
+    .side-panel .side-tabs button{
+        min-width: 44px;
+        font-size: 18px;
     }
 }

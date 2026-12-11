@@ -1,13 +1,13 @@
 import events from "../../../events";
 import {setSink} from "../../../logs";
-import {register, opened} from "./modal";
+import {addTab, isOpen as isSideOpen, setDot} from "./side";
 import {RARITY_COLORS, itemName} from './inventory';
 import {isTouchDevice} from '../touch';
 
 /**
  * Журнал героя: события с сервера (journal.js) - уровни, смерти, вещи, лавка, задания, комнаты.
- * ПК: лента из последних строк поверх игры и окно истории (кнопка 📜, клавиша J).
- * Телефон: шторка на месте чата
+ * История - вкладка «Журнал» панели героя (клавиша J); на ПК еще лента последних строк поверх игры.
+ * На телефоне ленты нет: счетчик новых записей на вкладке
  */
 export default {start, stop};
 
@@ -42,15 +42,7 @@ const COLORS = {
 };
 
 const feed = document.getElementById('journal-feed'),
-    panel = document.getElementById('journal-panel'),
-    panelList = document.getElementById('journal-list'),
-    closeButton = document.getElementById('journal_close'),
-    shade = document.getElementById('journal-shade'),
-    shadeHeader = document.getElementById('journal-header'),
-    shadeList = document.getElementById('journal-shade-list'),
-    shadeUnread = document.getElementById('journal-unread'),
-    button = document.getElementById('journal_button'),
-    badge = document.getElementById('journal_button_badge');
+    list = document.getElementById('journal-list');
 
 const isTouch = isTouchDevice;
 
@@ -59,20 +51,12 @@ let started = false,
     unread = 0,
     localId = 0;
 
-register('journal', () => hide());
-
-[button, document.getElementById('journal_desk_button')].forEach((element) => element && element.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (isTouch) toggleShade();
-    else isOpen() ? hide() : show();
-}, false));
-
-closeButton && closeButton.addEventListener('click', hide, false);
-shadeHeader && shadeHeader.addEventListener('click', toggleShade, false);
-
-// Шторка не пропускает касания в игру
-shade && ['mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'touchmove', 'wheel'].forEach((name) => {
-    shade.addEventListener(name, (e) => e.stopPropagation(), false);
+addTab('journal', () => {
+    unread = 0;
+    showUnread();
+    render();
+    const scroller = list && list.closest('.side-content');
+    scroller && (scroller.scrollTop = 0);
 });
 
 // Важные игроку сообщения клиента (отключение от сервера) - в журнал, без записи на сервере
@@ -83,8 +67,6 @@ function start() {
     if (started) return;
     started = true;
     events.on('journal', onJournal);
-    document.addEventListener('keydown', onKeydown, false);
-    if (isTouch && shade) shade.style.display = '';
 }
 
 
@@ -92,16 +74,10 @@ function stop() {
     if (!started) return;
     started = false;
     events.off('journal');
-    document.removeEventListener('keydown', onKeydown, false);
     entries = [];
     unread = 0;
     showUnread();
     feed && (feed.textContent = '');
-    hide();
-    if (shade) {
-        shade.style.display = 'none';
-        shade.classList.add('collapsed');
-    }
 }
 
 
@@ -113,7 +89,7 @@ function onJournal(eventName, type, data) {
         const known = new Set(entries.map((entry) => entry.id));
         data.list.forEach((entry) => known.has(entry.id) || entries.push(entry));
         sortEntries();
-        renderLists();
+        render();
     }
 
     if (type === 'add' && data.entry) addEntry(data.entry, true);
@@ -131,12 +107,13 @@ function addEntry(entry, fresh) {
 
     entries.unshift(entry);
     sortEntries();
-    renderLists();
+    render();
 
     if (!fresh) return;
     showInFeed(entry);
 
-    if (isTouch && shade && shade.classList.contains('collapsed')) {
+    // На ПК новое видно в ленте, на телефоне - счетчик на вкладке
+    if (isTouch && !isSideOpen('journal')) {
         unread++;
         showUnread();
     }
@@ -216,17 +193,11 @@ function showInFeed(entry) {
 }
 
 
-function renderLists() {
-    if (panel && isOpen()) render(panelList);
-    if (shade && isTouch) render(shadeList);
-}
-
-
 /**
  * История: новые сверху, разделители по дням
  */
-function render(list) {
-    if (!list) return;
+function render() {
+    if (!list || !isSideOpen('journal')) return;
 
     if (!entries.length) {
         list.innerHTML = '<p class="journal-empty">Здесь будут твои события: уровни, вещи, задания, сражения.</p>';
@@ -266,50 +237,6 @@ function escape(text) {
 }
 
 
-function onKeydown(e) {
-    if (isTouch) return;
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-    if (e.repeat) return;
-
-    if (e.code === 'KeyJ') isOpen() ? hide() : show();
-    else if (e.code === 'Escape' && isOpen()) hide();
-}
-
-
-function isOpen() {
-    return panel && panel.style.display !== 'none';
-}
-
-
-function show() {
-    if (!panel) return;
-    opened('journal');
-    panel.style.display = 'block';
-    render(panelList);
-    panelList.scrollTop = 0;
-}
-
-
-function hide() {
-    panel && (panel.style.display = 'none');
-}
-
-
-function toggleShade() {
-    if (!shade) return;
-
-    shade.classList.toggle('collapsed');
-    if (!shade.classList.contains('collapsed')) {
-        unread = 0;
-        showUnread();
-        render(shadeList);
-        shadeList.scrollTop = 0;
-    }
-}
-
-
 function showUnread() {
-    const text = unread ? String(unread) : '';
-    shadeUnread && (shadeUnread.textContent = text);
-    badge && (badge.textContent = text);
+    setDot('journal', unread);
 }

@@ -2,9 +2,9 @@ import {register, opened} from "./modal";
 import {isTouchDevice} from "../touch";
 
 /**
- * Панель героя справа: вкладки «Герой», «Вещи», «Задания».
+ * Панель героя справа: вкладки «Герой», «Вещи», «Задания», «Журнал».
  * ПК - ряд иконок вкладок у края; телефон - язычок, панель почти на весь экран.
- * Содержимое вкладок рисуют их модули (herotab.js, inventory.js, quests.js) через onShow
+ * Содержимое вкладок рисуют их модули (herotab.js, inventory.js, quests.js, journal.js) через onShow
  */
 export default {start, stop, update};
 
@@ -17,10 +17,11 @@ const panel = document.getElementById('side-panel'),
     healthText = document.getElementById('side-health-text'),
     tabButtons = panel ? panel.querySelectorAll('[data-tab]') : [];
 
-const KEYS = {KeyC: 'hero', KeyI: 'items', KeyK: 'quests'},
+const KEYS = {KeyC: 'hero', KeyI: 'items', KeyK: 'quests', KeyJ: 'journal'},
     SWIPE = 60; // px вправо - закрыть
 
-const tabs = {};
+const tabs = {},
+    dots = {};
 
 let started = false,
     isShown = false,
@@ -111,10 +112,27 @@ export function isOpen(name) {
 
 
 /**
- * Точка на язычке и иконке заданий: есть что сдать
+ * Отметка на иконке и кнопке вкладки (задание к сдаче, новые записи журнала) и точка на язычке
+ * @param name - вкладка
+ * @param value - false, true или число
  */
-export function setDot(on) {
-    panel && panel.classList.toggle('has-dot', !!on);
+export function setDot(name, value) {
+    if (!panel) return;
+    dots[name] = value;
+
+    const text = typeof value === 'number' && value ? String(value) : '';
+    panel.querySelectorAll('[data-tab="' + name + '"] .side-dot').forEach((dot) => {
+        dot.classList.toggle('on', !!value);
+        dot.textContent = text;
+    });
+
+    const any = Object.keys(dots).some((key) => dots[key]);
+    document.getElementById('side-dot').classList.toggle('on', any);
+}
+
+
+export function currentTab() {
+    return current;
 }
 
 

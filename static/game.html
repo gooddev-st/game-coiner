@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Монеты">
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
-    <link rel="stylesheet" href="css/style.css?v=0.43">
+    <link rel="stylesheet" href="css/style.css?v=0.44">
     <link rel="stylesheet" href="css/skills.css?v=0.21">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
@@ -89,13 +89,6 @@
         </div>
         <div id="dialog-options" class="dialog-options"></div>
     </div>
-    <div id="journal-panel" class="inventory-panel shop-panel journal-panel" style="display: none">
-        <h2>Журнал</h2>
-        <div id="journal-list" class="journal-list"></div>
-        <div class="panel-buttons">
-            <button id="journal_close" type="button" class="inventory-close">Закрыть</button>
-        </div>
-    </div>
     <div id="quest-tracker" class="quest-tracker" style="display: none"></div>
     <div id="shop-panel" class="inventory-panel shop-panel" style="display: none">
         <h2>Лавка</h2>
@@ -133,7 +126,6 @@
                 <button id="signout_button">выйти</button>
                 <button id="help_button" type="button">как играть</button>
                 <button id="inventory_button" type="button" title="Вещи (I)">вещи</button>
-                <button id="journal_desk_button" type="button" title="Журнал (J)">📜</button>
                 <button id="top10_desk_button" type="button" title="Топ-10 (T)">🏆</button>
             </div>
             <div class="hr"></div>
@@ -170,7 +162,6 @@
             </div>
             <div class="row row-tools">
                 <button id="chat_button" class="tool-button chat-tool" type="button" title="Чат" style="display: none">💬<span id="chat_button_badge" class="tool-badge"></span></button>
-                <button id="journal_button" class="tool-button journal-tool" type="button" title="Журнал (J)">📜<span id="journal_button_badge" class="tool-badge"></span></button>
                 <button id="orientation_button" class="tool-button rotate-button" type="button" title="Повернуть экран">↻</button>
                 <button id="fullscreen_button" class="tool-button fullscreen-button" type="button" title="На весь экран">⛶</button>
             </div>
@@ -243,13 +234,15 @@
         <button type="button" data-tab="hero" title="Герой (C)">👤</button>
         <button type="button" data-tab="items" title="Вещи (I)">🎒</button>
         <button type="button" data-tab="quests" title="Задания (K)">📜<i class="side-dot"></i></button>
+        <button type="button" data-tab="journal" title="Журнал (J)">📖<i class="side-dot"></i></button>
     </div>
     <div class="side-body">
         <div class="side-head">
             <div class="side-tabs">
-                <button type="button" data-tab="hero">👤 Герой</button>
-                <button type="button" data-tab="items">🎒 Вещи</button>
-                <button type="button" data-tab="quests">📜 Задания<i class="side-dot"></i></button>
+                <button type="button" data-tab="hero">👤<span class="side-tab-label"> Герой</span></button>
+                <button type="button" data-tab="items">🎒<span class="side-tab-label"> Вещи</span></button>
+                <button type="button" data-tab="quests">📜<span class="side-tab-label"> Задания</span><i class="side-dot"></i></button>
+                <button type="button" data-tab="journal">📖<span class="side-tab-label"> Журнал</span><i class="side-dot"></i></button>
             </div>
             <button id="side_close" class="side-close" type="button" title="Закрыть">✕</button>
         </div>
@@ -277,6 +270,9 @@
                 </div>
                 <p id="inventory-totals" class="inventory-totals"></p>
             </div>
+            <div id="side-tab-journal" class="side-tab">
+                <div id="journal-list" class="journal-list"></div>
+            </div>
             <div id="side-tab-quests" class="side-tab">
                 <button id="quests_back" type="button" class="panel-back quests-back">‹ Назад к разговору</button>
                 <div id="quests-content"></div>
@@ -285,15 +281,6 @@
     </div>
 </div>
 <div id="journal-feed" class="journal-feed"></div>
-<div id="journal-shade" class="chat-panel journal-shade collapsed" style="display: none">
-    <div id="journal-header" class="chat-header">
-        <span class="chat-title">📜 Журнал</span>
-        <span id="journal-unread" class="chat-unread"></span>
-    </div>
-    <div class="chat-body">
-        <div id="journal-shade-list" class="chat-messages journal-list"></div>
-    </div>
-</div>
 
 
 <canvas id="canvas" width="1024" height="768">У вас староватый браузер</canvas>
@@ -342,6 +329,6 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.78"></script>
+<script src="js/client.js?v=0.79"></script>
 </body>
 </html>

@@ -48,7 +48,7 @@ function stop() {
     list = [];
     canClaim = false;
     setQuestsReady(false);
-    setDot(false);
+    setDot('quests', false);
     renderTracker();
 }
 
@@ -85,7 +85,7 @@ function onQuests(eventName, type, data) {
 
     list = data.list;
     setQuestsReady(readyCount() > 0);
-    setDot(readyCount() > 0);
+    setDot('quests', readyCount() > 0);
     render();
     renderTracker();
     listeners.forEach((fn) => fn());
