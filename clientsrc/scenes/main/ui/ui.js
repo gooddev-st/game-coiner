@@ -27,6 +27,7 @@ import side from './side'
 import heroTab from './herotab'
 import roomName from './roomname'
 import potion from './potion'
+import world from './world'
 
 
-export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, shop, dialog, quests, journal, side, heroTab, roomName, potion}
+export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, shop, dialog, quests, journal, side, heroTab, roomName, potion, world}

@@ -218,6 +218,7 @@ function stop() {
     ui.journal.stop();
     ui.side.stop();
     ui.roomName.stop();
+    ui.world.stop();
     minimap.reset();
     ui.potion.stop();
 
@@ -302,6 +303,7 @@ function onRoom(event, type, data) {
             roomInit(room, data.players, data.hero);
             ui.roomName.show(room.ID, data.mobs);
             rooms[room.ID] && minimap.setRoom(room, rooms[room.ID], data.mobs);
+            ui.world.setRooms(data.world, room.ID);
         }
         catch (e){
             log("Ошибка получения Комнаты. "+e);

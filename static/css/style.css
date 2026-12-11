@@ -2298,3 +2298,67 @@ span.quest-claimed{
     border: 1px solid rgba(255,255,255,.7);
     border-radius: 0;
 }
+
+/* Вкладка «Мир»: карточки комнат по уровню входа */
+.world-group{
+    margin-bottom: 12px;
+}
+.world-level{
+    margin-bottom: 6px;
+    color: #ffb800;
+    font: bold 13px sans-serif;
+}
+.world-group.locked .world-level{
+    color: #999;
+}
+.world-cards{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px;
+}
+.world-card{
+    padding: 7px 9px;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,184,0,.25);
+    border-radius: 5px;
+    color: #ddd;
+    font: 12px sans-serif;
+}
+.world-card b{
+    display: block;
+    color: #fff;
+    font-size: 14px;
+}
+.world-card small{
+    display: block;
+    margin-top: 2px;
+    color: #aaa;
+}
+.world-card.locked{
+    opacity: .55;
+}
+.world-card.quest{
+    border-color: rgba(79,195,247,.6);
+}
+.world-card.here{
+    border-color: #ffb800;
+    background: rgba(255,184,0,.12);
+}
+.world-here{
+    display: block;
+    margin-top: 2px;
+    color: #ffb800;
+    font-weight: bold;
+}
+.world-card ul{
+    margin: 5px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.world-card li{
+    margin-top: 2px;
+    color: #bfefff;
+}
+.world-card li.done{
+    color: #7ddc7d;
+}

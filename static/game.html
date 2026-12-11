@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Монеты">
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
-    <link rel="stylesheet" href="css/style.css?v=0.51">
+    <link rel="stylesheet" href="css/style.css?v=0.52">
     <link rel="stylesheet" href="css/skills.css?v=0.21">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
@@ -239,6 +239,7 @@
         <button type="button" data-tab="quests" title="Задания (K)">📜<i class="side-dot"></i></button>
         <button type="button" data-tab="journal" title="Журнал (J)">📖<i class="side-dot"></i></button>
         <button type="button" data-tab="map" title="Карта (M)">🗺</button>
+        <button type="button" data-tab="world" title="Мир (O)">🌍</button>
     </div>
     <div class="side-body">
         <div class="side-head">
@@ -247,6 +248,7 @@
                 <button type="button" data-tab="quests">📜<span class="side-tab-label"> Задания</span><i class="side-dot"></i></button>
                 <button type="button" data-tab="journal">📖<span class="side-tab-label"> Журнал</span><i class="side-dot"></i></button>
                 <button type="button" data-tab="map">🗺<span class="side-tab-label"> Карта</span></button>
+                <button type="button" data-tab="world">🌍<span class="side-tab-label"> Мир</span></button>
             </div>
             <button id="side_close" class="side-close" type="button" title="Закрыть">✕</button>
         </div>
@@ -290,6 +292,9 @@
                     <span><i style="background:#e0a030"></i>Мешок</span>
                     <span><i class="map-frame"></i>Видно на экране</span>
                 </div>
+            </div>
+            <div id="side-tab-world" class="side-tab">
+                <div id="world-content"></div>
             </div>
             <div id="side-tab-quests" class="side-tab">
                 <button id="quests_back" type="button" class="panel-back quests-back">‹ Назад к разговору</button>
@@ -349,6 +354,6 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.84"></script>
+<script src="js/client.js?v=0.85"></script>
 </body>
 </html>

@@ -2,9 +2,9 @@ import {register, opened} from "./modal";
 import {isTouchDevice} from "../touch";
 
 /**
- * Панель героя справа: вкладки «Герой» (с вещами), «Задания», «Журнал», «Карта».
+ * Панель героя справа: вкладки «Герой» (с вещами), «Задания», «Журнал», «Карта», «Мир».
  * ПК - ряд иконок вкладок у края; телефон - язычок, панель почти на весь экран.
- * Содержимое вкладок рисуют их модули (herotab.js, inventory.js, quests.js, journal.js, minimap.js) через onShow
+ * Содержимое вкладок рисуют их модули (herotab.js, inventory.js, quests.js, journal.js, minimap.js, world.js) через onShow
  */
 export default {start, stop, update};
 
@@ -17,7 +17,7 @@ const panel = document.getElementById('side-panel'),
     healthText = document.getElementById('side-health-text'),
     tabButtons = panel ? panel.querySelectorAll('[data-tab]') : [];
 
-const KEYS = {KeyC: 'hero', KeyI: 'hero', KeyK: 'quests', KeyJ: 'journal', KeyM: 'map'},
+const KEYS = {KeyC: 'hero', KeyI: 'hero', KeyK: 'quests', KeyJ: 'journal', KeyM: 'map', KeyO: 'world'},
     SWIPE = 60; // px вправо - закрыть
 
 const tabs = {},

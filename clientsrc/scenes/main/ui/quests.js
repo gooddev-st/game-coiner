@@ -8,7 +8,7 @@ import {drawPreview} from "./preview";
  * Задания (этап 7б): 3 на сутки от сервера, вкладка панели героя; из разговора с квестодателем (dialog.js)
  * открывается она же. Сдать можно, пока он рядом. Трекер на экране - на ПК, пока панель закрыта
  */
-export default {start, stop, update, open: show, readyCount, subscribe};
+export default {start, stop, update, open: show, readyCount, subscribe, list: () => list};
 
 const panel = document.getElementById('side-tab-quests'),
     content = document.getElementById('quests-content'),

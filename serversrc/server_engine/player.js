@@ -235,6 +235,7 @@ Player.prototype.init = function () {
         room: room.info(),
         players: players.listInRoom(room.ID, this.ID),
         mobs: mobLevels(room.ID),
+        world: worldInfo(),
     });
 
 
@@ -968,6 +969,7 @@ Player.prototype.changeRoom = function (room_id) {
         room: room.info(),
         players: players.listInRoom(room.ID, this.ID),
         mobs: mobLevels(room.ID),
+        world: worldInfo(),
     });
 
     this.room_id = room_id;
@@ -983,6 +985,9 @@ function killerInfo(attacker) {
 
 
 // Уровни мобов, которые сейчас в комнате: {min, max}
+// Последние уровни мобов по комнатам: всех перебили - показываем их, а не «мобов нет»
+const lastMobLevels = {};
+
 function mobLevels(room_id) {
     const room = rooms.get(room_id),
         levels = [];
@@ -992,7 +997,16 @@ function mobLevels(room_id) {
         const level = room.npcs.npcs[id].level;
         if (level != null) levels.push(level);
     }
-    return levels.length ? {min: Math.min(...levels), max: Math.max(...levels)} : {};
+    if (levels.length) lastMobLevels[room_id] = {min: Math.min(...levels), max: Math.max(...levels)};
+    return lastMobLevels[room_id] || {};
+}
+
+
+/**
+ * Все комнаты для вкладки «Мир»: с какого уровня пускают и уровни мобов сейчас
+ */
+function worldInfo() {
+    return rooms.toArray().map((room) => ({ID: room.ID, min_level: room.min_level, mobs: mobLevels(room.ID)}));
 }
 
 
