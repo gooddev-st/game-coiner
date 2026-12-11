@@ -1,8 +1,8 @@
 import events from "../../../events";
-import {register, opened} from "./modal";
+import {addTab, close as closeSide, toggle as toggleSide, isOpen as isSideOpen} from "./side";
 
 /**
- * Окно инвентаря (этап 5а): 4 слота надетого и сетка ячеек. Все решает сервер:
+ * Вещи (этап 5а), вкладка панели героя: 4 слота надетого и сетка ячеек. Все решает сервер:
  * клиент показывает присланный инвентарь и шлет запросы надеть / снять / выбросить
  */
 export default {start, stop, pickText, subscribe};
@@ -29,12 +29,11 @@ const STATS = [
     {id: 'exp', name: 'опыт за бой', pct: true},
 ];
 
-const panel = document.getElementById('inventory-panel'),
+const panel = document.getElementById('side-tab-items'),
     slotsElement = document.getElementById('inventory-slots'),
     gridElement = document.getElementById('inventory-grid'),
     cardElement = document.getElementById('inventory-card'),
     totalsElement = document.getElementById('inventory-totals'),
-    closeButton = document.getElementById('inventory_close'),
     heroMenu = document.getElementById('hero-menu');
 
 let inventory = {size: 12, items: [], totals: {}, heroClass: null},
@@ -46,16 +45,16 @@ let inventory = {size: 12, items: [], totals: {}, heroClass: null},
 // Кто еще слушает данные инвентаря (лавка, кнопка зелья)
 const listeners = [];
 
-register('inventory', () => hide());
+addTab('items', () => {
+    confirmDiscard = false;
+    render();
+});
 
 
 ['inventory_button', 'menu_inventory'].forEach((id) => {
     const button = document.getElementById(id);
     if (button) button.addEventListener('click', onOpenClick, false);
 });
-
-closeButton && closeButton.addEventListener('click', hide, false);
-
 
 /**
  * @param onPick - function(item): подобрали вещь (показать имя над героем)
@@ -66,7 +65,6 @@ function start(onPick) {
     onPickCallback = onPick;
 
     events.on('inventory', onInventory);
-    document.addEventListener('keydown', onKeydown, false);
 }
 
 
@@ -75,7 +73,6 @@ function stop() {
     started = false;
 
     events.off('inventory');
-    document.removeEventListener('keydown', onKeydown, false);
     inventory = {size: 12, items: [], totals: {}, heroClass: null};
     selectedId = null;
     hide();
@@ -117,43 +114,21 @@ function pickText(item) {
 }
 
 
-function onKeydown(e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-    if (e.repeat) return;
-
-    if (e.code === 'KeyI') {
-        isOpen() ? hide() : show();
-    }
-    else if (e.code === 'Escape' && isOpen()) {
-        hide();
-    }
-}
-
-
 function onOpenClick(e) {
     // Иначе этот же клик закроет меню
     e.stopPropagation();
     heroMenu && heroMenu.classList.remove('open');
-    isOpen() ? hide() : show();
+    toggleSide('items');
 }
 
 
 function isOpen() {
-    return panel && panel.style.display !== 'none';
-}
-
-
-function show() {
-    if (!panel) return;
-    opened('inventory');
-    panel.style.display = 'block';
-    render();
+    return isSideOpen('items');
 }
 
 
 function hide() {
-    if (!panel) return;
-    panel.style.display = 'none';
+    closeSide('items');
     confirmDiscard = false;
 }
 

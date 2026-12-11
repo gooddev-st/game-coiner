@@ -1,4 +1,5 @@
 import events from "../../../events";
+import {register, opened} from "./modal";
 
 let active = false;
 let tab = 'byExp';
@@ -6,7 +7,7 @@ let statistic = null;
 
 
 /**
- * Окно ТОП-10
+ * Окно ТОП-10: клавиша T, кнопка в панели героя (ПК) или пункт меню (телефон)
  */
 export default {start, stop, isActive, show, hide}
 
@@ -16,6 +17,14 @@ export default {start, stop, isActive, show, hide}
 const top10Element = document.getElementById("top10-panel");
 const top10ContentElement = document.getElementById("top10-panel-content");
 const tabElements = top10Element.querySelectorAll('.top10-tab');
+
+register('top10', () => hide());
+
+const deskButton = document.getElementById('top10_desk_button');
+deskButton && deskButton.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggle();
+}, false);
 
 
 
@@ -43,13 +52,14 @@ function stop(){
 }
 
 function show() {
-    top10Element.style.right = 0;
+    opened('top10');
+    top10Element.style.display = 'block';
     active = true;
 }
 
 function hide() {
     active = false;
-    top10Element.style.right = '-196px';
+    top10Element.style.display = 'none';
 }
 
 function toggle() {
@@ -79,8 +89,8 @@ function onClick(e){
     if (tabElement) {
         selectTab(tabElement.dataset.tab);
     }
-    else {
-        toggle();
+    else if (e.target.id === 'top10_close') {
+        hide();
     }
 
     e.stopPropagation();

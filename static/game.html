@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Монеты">
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
-    <link rel="stylesheet" href="css/style.css?v=0.42">
+    <link rel="stylesheet" href="css/style.css?v=0.43">
     <link rel="stylesheet" href="css/skills.css?v=0.21">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
@@ -96,14 +96,6 @@
             <button id="journal_close" type="button" class="inventory-close">Закрыть</button>
         </div>
     </div>
-    <div id="quests-panel" class="inventory-panel shop-panel quests-panel" style="display: none">
-        <h2>Задания</h2>
-        <div id="quests-content" class="shop-content"></div>
-        <div class="panel-buttons">
-            <button id="quests_back" type="button" class="panel-back">‹ Назад</button>
-            <button id="quests_close" type="button" class="inventory-close">Закрыть</button>
-        </div>
-    </div>
     <div id="quest-tracker" class="quest-tracker" style="display: none"></div>
     <div id="shop-panel" class="inventory-panel shop-panel" style="display: none">
         <h2>Лавка</h2>
@@ -119,18 +111,6 @@
             <button id="shop_back" type="button" class="panel-back">‹ Назад</button>
             <button id="shop_close" type="button" class="inventory-close">Закрыть</button>
         </div>
-    </div>
-    <div id="inventory-panel" class="inventory-panel" style="display: none">
-        <h2>Вещи</h2>
-        <div class="inventory-body">
-            <div class="inventory-left">
-                <div id="inventory-slots" class="inventory-slots"></div>
-                <div id="inventory-grid" class="inventory-grid"></div>
-            </div>
-            <div id="inventory-card" class="inventory-card"></div>
-        </div>
-        <p id="inventory-totals" class="inventory-totals"></p>
-        <button id="inventory_close" type="button" class="inventory-close">Закрыть</button>
     </div>
     <div class="game-title hidden">
         <h1>Игра в монеты</h1>
@@ -154,6 +134,7 @@
                 <button id="help_button" type="button">как играть</button>
                 <button id="inventory_button" type="button" title="Вещи (I)">вещи</button>
                 <button id="journal_desk_button" type="button" title="Журнал (J)">📜</button>
+                <button id="top10_desk_button" type="button" title="Топ-10 (T)">🏆</button>
             </div>
             <div class="hr"></div>
             <div class="row row-menu">
@@ -214,10 +195,10 @@
         </div>
     </div>
 
-    <div id="top10-panel" style="right: -196px">
+    <div id="top10-panel" style="display: none">
         <div>
             <header>
-                ТОП-10 игроков
+                ТОП-10 игроков <button id="top10_close" type="button" class="side-close" title="Закрыть">✕</button>
                 <div class="top10-tabs">
                     <button type="button" class="top10-tab active" data-tab="byExp">Опыт</button>
                     <button type="button" class="top10-tab" data-tab="byScore">Монеты</button>
@@ -255,6 +236,54 @@
 </div>
 
 
+<div id="side-backdrop" class="side-backdrop"></div>
+<div id="side-panel" class="side-panel" style="display: none">
+    <button id="side-handle" class="side-handle" type="button" title="Панель героя">‹<i id="side-dot" class="side-dot"></i></button>
+    <div class="side-icons">
+        <button type="button" data-tab="hero" title="Герой (C)">👤</button>
+        <button type="button" data-tab="items" title="Вещи (I)">🎒</button>
+        <button type="button" data-tab="quests" title="Задания (K)">📜<i class="side-dot"></i></button>
+    </div>
+    <div class="side-body">
+        <div class="side-head">
+            <div class="side-tabs">
+                <button type="button" data-tab="hero">👤 Герой</button>
+                <button type="button" data-tab="items">🎒 Вещи</button>
+                <button type="button" data-tab="quests">📜 Задания<i class="side-dot"></i></button>
+            </div>
+            <button id="side_close" class="side-close" type="button" title="Закрыть">✕</button>
+        </div>
+        <div id="side-health" class="side-health"><div id="side-health-bar"></div><span id="side-health-text"></span></div>
+        <div class="side-content">
+            <div id="side-tab-hero" class="side-tab">
+                <div class="hero-tab-head">
+                    <canvas id="hero-tab-portrait" class="hero-tab-portrait" width="80" height="100"></canvas>
+                    <div class="hero-tab-title">
+                        <h3 id="hero-tab-name"></h3>
+                        <p id="hero-tab-class"></p>
+                        <div class="hero-tab-level"><span id="hero-tab-level"></span><div class="quest-bar"><div id="hero-tab-exp-bar"></div></div><span id="hero-tab-exp"></span></div>
+                    </div>
+                </div>
+                <div id="hero-tab-stats" class="hero-tab-stats"></div>
+                <p id="hero-tab-gear" class="inventory-totals"></p>
+            </div>
+            <div id="side-tab-items" class="side-tab">
+                <div class="inventory-body">
+                    <div class="inventory-left">
+                        <div id="inventory-slots" class="inventory-slots"></div>
+                        <div id="inventory-grid" class="inventory-grid"></div>
+                    </div>
+                    <div id="inventory-card" class="inventory-card"></div>
+                </div>
+                <p id="inventory-totals" class="inventory-totals"></p>
+            </div>
+            <div id="side-tab-quests" class="side-tab">
+                <button id="quests_back" type="button" class="panel-back quests-back">‹ Назад к разговору</button>
+                <div id="quests-content"></div>
+            </div>
+        </div>
+    </div>
+</div>
 <div id="journal-feed" class="journal-feed"></div>
 <div id="journal-shade" class="chat-panel journal-shade collapsed" style="display: none">
     <div id="journal-header" class="chat-header">
@@ -313,6 +342,6 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.77"></script>
+<script src="js/client.js?v=0.78"></script>
 </body>
 </html>

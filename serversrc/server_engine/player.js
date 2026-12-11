@@ -1692,6 +1692,10 @@ Player.prototype.allInfo = function(){
         maxHealth: this.maxHealth,
         health: Math.ceil(this.health),
 
+        // Для вкладки «Герой»: прибавка урона в %, броня
+        damageBonus: Math.round((this.damageMultiplier - 1) * 100),
+        armor: Math.round(this.armor),
+
         speed: this.speed,
 
         room_id: this.room_id,

@@ -1,17 +1,17 @@
 import events from "../../../events";
-import {register, opened, back} from "./modal";
+import {back} from "./modal";
+import {addTab, open as openSide, isOpen as isSideOpen, setDot} from "./side";
 import {setQuestsReady} from "../unit";
 
 /**
- * Задания (этап 7б): 3 на сутки от сервера, окно открывается из разговора с квестодателем (dialog.js),
- * сдать можно, пока он рядом. Трекер на экране - на ПК
+ * Задания (этап 7б): 3 на сутки от сервера, вкладка панели героя; из разговора с квестодателем (dialog.js)
+ * открывается она же. Сдать можно, пока он рядом. Трекер на экране - на ПК, пока панель закрыта
  */
 export default {start, stop, update, open: show, readyCount, subscribe};
 
-const panel = document.getElementById('quests-panel'),
+const panel = document.getElementById('side-tab-quests'),
     content = document.getElementById('quests-content'),
     tracker = document.getElementById('quest-tracker'),
-    closeButton = document.getElementById('quests_close'),
     backButton = document.getElementById('quests_back');
 
 const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭'};
@@ -22,12 +22,7 @@ let started = false,
 
 const listeners = [];
 
-backButton && backButton.addEventListener('click', () => {
-    hide();
-    back();
-}, false);
-
-closeButton && closeButton.addEventListener('click', hide, false);
+backButton && backButton.addEventListener('click', () => back(), false);
 
 content && content.addEventListener('click', (e) => {
     const button = e.target.closest('button[data-claim]');
@@ -36,14 +31,13 @@ content && content.addEventListener('click', (e) => {
     events.add('quest-claim', +button.dataset.claim);
 }, false);
 
-register('quests', () => hide());
+addTab('quests', () => render());
 
 
 function start() {
     if (started || !panel) return;
     started = true;
     events.on('quests', onQuests);
-    document.addEventListener('keydown', onKeydown, false);
 }
 
 
@@ -51,12 +45,11 @@ function stop() {
     if (!started) return;
     started = false;
     events.off('quests');
-    document.removeEventListener('keydown', onKeydown, false);
     list = [];
     canClaim = false;
     setQuestsReady(false);
+    setDot(false);
     renderTracker();
-    hide();
 }
 
 
@@ -92,32 +85,20 @@ function onQuests(eventName, type, data) {
 
     list = data.list;
     setQuestsReady(readyCount() > 0);
+    setDot(readyCount() > 0);
     render();
     renderTracker();
     listeners.forEach((fn) => fn());
 }
 
 
-function onKeydown(e) {
-    if (e.code === 'Escape' && isOpen()) hide();
-}
-
-
 function isOpen() {
-    return panel && panel.style.display !== 'none';
+    return isSideOpen('quests');
 }
 
 
 function show() {
-    if (!panel) return;
-    opened('quests');
-    panel.style.display = 'block';
-    render();
-}
-
-
-function hide() {
-    panel && (panel.style.display = 'none');
+    openSide('quests');
 }
 
 

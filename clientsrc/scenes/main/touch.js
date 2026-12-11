@@ -30,7 +30,7 @@ const DEAD_ZONE = 12; // px: ближе к центру - стоим
 const FOLLOW_INTERVAL = 100; // мс, как часто шлем точку под пальцем
 
 // Касания по интерфейсу оставляем ему
-const UI_SELECTOR = '.game-title, #class-panel, #dialog-panel, #inventory-panel, #shop-panel, #quests-panel, #skills-panel, #hero-panel, #top10-panel, #unit-panel, #chat-panel, #journal-panel, #journal-shade, button, input, textarea, a';
+const UI_SELECTOR = '.game-title, #class-panel, #dialog-panel, #side-panel, #side-backdrop, #shop-panel, #skills-panel, #hero-panel, #top10-panel, #unit-panel, #chat-panel, #journal-panel, #journal-shade, button, input, textarea, a';
 
 export function isUiTarget(target) {
     return !!(target && target.closest && target.closest(UI_SELECTOR));

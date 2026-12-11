@@ -165,6 +165,7 @@ function start(callback) {
     ui.dialog.start();
     ui.quests.start();
     ui.journal.start();
+    ui.side.start();
     ui.potion.start();
 
     ui.top10.start();
@@ -214,6 +215,7 @@ function stop() {
     ui.dialog.stop();
     ui.quests.stop();
     ui.journal.stop();
+    ui.side.stop();
     ui.potion.stop();
 
     floaters.reset();
@@ -626,6 +628,8 @@ function onHero(event, type, data) {
             ui.dialog.update(info);
             ui.quests.update(info);
             ui.potion.update(info);
+            ui.side.update(info);
+            ui.heroTab.update(info, hero.unit);
             setHeroLevel(info.level);
 
             currentUnit = hero.unit;
@@ -695,6 +699,8 @@ function onHero(event, type, data) {
             ui.dialog.update(info);
             ui.quests.update(info);
             ui.potion.update(info);
+            ui.side.update(info);
+            ui.heroTab.update(info, hero.unit);
             setHeroLevel(info.level);
         }
         catch (e){
