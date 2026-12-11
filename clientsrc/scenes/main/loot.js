@@ -26,6 +26,7 @@ export default class {
         this.width = width;
         this.height = height;
 
+        this.character_id = character_id;
         this.character = lootCharacter(character_id);
         this.glow = lootGlow(character_id);
 
@@ -43,6 +44,7 @@ export default class {
         this.room_id = room_id;
         this.x = x;
         this.y = y;
+        this.character_id = character_id;
         this.character = lootCharacter(character_id);
         this.glow = lootGlow(character_id);
     }

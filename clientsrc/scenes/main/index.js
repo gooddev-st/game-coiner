@@ -16,6 +16,7 @@ import sounds from "../../sounds";
 import entities from "./entities";
 import floaters from "./floaters";
 import projectiles from "./projectiles";
+import minimap from "./minimap";
 import help from "./ui/help";
 import netclock from "./netclock";
 import account from "../../account";
@@ -217,6 +218,7 @@ function stop() {
     ui.journal.stop();
     ui.side.stop();
     ui.roomName.stop();
+    minimap.reset();
     ui.potion.stop();
 
     floaters.reset();
@@ -299,6 +301,7 @@ function onRoom(event, type, data) {
 
             roomInit(room, data.players, data.hero);
             ui.roomName.show(room.ID, data.mobs);
+            rooms[room.ID] && minimap.setRoom(room, rooms[room.ID]);
         }
         catch (e){
             log("Ошибка получения Комнаты. "+e);
@@ -888,6 +891,7 @@ function draw(camera){
     // Надписи поверх всего
     floaters.draw(camera);
 
+    minimap.draw({camera, units: units.toArray(), teleports, loots});
 }
 
 

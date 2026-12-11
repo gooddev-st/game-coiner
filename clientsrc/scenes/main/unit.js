@@ -46,6 +46,10 @@ export function setQuestsReady(value) {
     questsReady = value;
 }
 
+export function getQuestsReady() {
+    return questsReady;
+}
+
 export default class Unit{
     /**
      * Конструктор

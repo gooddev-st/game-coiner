@@ -6,6 +6,8 @@ module.exports = {
     entry: {
         client: './index',
         chat: './chat-page',
+        // Только для tools/minimap: рисование подложек миникарты
+        'minimap-render': './minimap-render',
     },
     output: {
         path: path.resolve(__dirname, '../static/js'),
