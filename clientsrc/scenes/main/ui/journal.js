@@ -2,6 +2,7 @@ import events from "../../../events";
 import {setSink} from "../../../logs";
 import {register, opened} from "./modal";
 import {RARITY_COLORS, itemName} from './inventory';
+import {isTouchDevice} from '../touch';
 
 /**
  * Журнал героя: события с сервера (journal.js) - уровни, смерти, вещи, лавка, задания, комнаты.
@@ -51,7 +52,7 @@ const feed = document.getElementById('journal-feed'),
     button = document.getElementById('journal_button'),
     badge = document.getElementById('journal_button_badge');
 
-const isTouch = document.documentElement.classList.contains('touch');
+const isTouch = isTouchDevice;
 
 let started = false,
     entries = [],

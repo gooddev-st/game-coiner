@@ -2,7 +2,7 @@
  * Сенсорное управление: джойстик неподвижно слева внизу, направление - от его центра к пальцу.
  * В зоне джойстика любое касание - джойстик;
  * в остальном месте тап - идти в точку, удержание - идти за пальцем.
- * Плюс кнопки полосы героя на телефоне: чат, топ-10, полный экран, меню
+ * Плюс кнопки полосы героя на телефоне: чат, полный экран, меню (в нем топ-10)
  */
 
 import events from '../../events.js'
@@ -252,7 +252,10 @@ function setupToolbar() {
     on('fullscreen_button', toggleFullscreen);
     on('orientation_button', toggleOrientation);
     on('menu_button', toggleMenu);
-    on('top10_button', () => events.add('keyup', 'statistic'));
+    on('menu_top10', () => {
+        closeMenu();
+        events.add('keyup', 'statistic');
+    });
     on('chat_button', () => chatHeader && chatHeader.click());
 
     // Кнопка чата - только если чат доступен, со счетчиком непрочитанных
