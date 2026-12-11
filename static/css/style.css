@@ -1596,12 +1596,13 @@ span.quest-claimed{
 .quest-tracker{
     position: absolute;
     z-index: 5;
-    right: 0;
-    top: 188px;
+    /* левее иконок панели героя */
+    right: 48px;
+    top: 200px;
     max-width: 260px;
     padding: 6px 10px;
     background-color: rgba(0,0,0,0.4);
-    border-radius: 10px 0 0 10px;
+    border-radius: 10px;
     color: #f3ead2;
     font: 12px sans-serif;
     pointer-events: none;
@@ -1931,37 +1932,54 @@ span.quest-claimed{
     margin: 0 0 8px;
 }
 
-/* Вкладка «Герой» */
-.hero-tab-head{
+/* Вкладка «Герой»: слева герой с надетым и характеристики, справа сумка и карточка вещи; узко - одной колонкой */
+.hero-tab{
     display: -webkit-flex;
     display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    gap: 14px 18px;
+}
+.hero-tab-col{
+    -webkit-flex: 1 1 250px;
+    flex: 1 1 250px;
+    min-width: 0;
+}
+.hero-doll{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-justify-content: center;
+    justify-content: center;
     -webkit-align-items: center;
     align-items: center;
-    gap: 14px;
-    margin-bottom: 10px;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+.hero-doll-slots{
+    display: grid;
+    gap: 8px;
 }
 .hero-tab-portrait{
     -webkit-flex: none;
     flex: none;
-    width: 80px;
-    height: 100px;
+    width: 96px;
+    height: 120px;
     background: rgba(255,184,0,.08);
     border: 1px solid rgba(255,184,0,.4);
     border-radius: 8px;
 }
 .hero-tab-title{
-    -webkit-flex: 1;
-    flex: 1;
-    min-width: 0;
+    margin-bottom: 6px;
 }
 .hero-tab-title h3{
     margin: 0 0 2px;
     color: #ffb800;
-    font-size: 18px;
+    font-size: 17px;
 }
-.hero-tab-title p{
-    margin: 0 0 6px;
+.hero-tab-title small{
     color: #c9bd9a;
+    font-size: 13px;
+    font-weight: normal;
 }
 .hero-tab-level{
     font-size: 12px;
@@ -1973,7 +1991,7 @@ span.quest-claimed{
 .hero-tab-stats{
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 4px 16px;
+    gap: 0 14px;
 }
 .hero-tab-stat{
     display: -webkit-flex;
@@ -1981,7 +1999,7 @@ span.quest-claimed{
     -webkit-align-items: center;
     align-items: center;
     gap: 6px;
-    padding: 5px 0;
+    padding: 4px 0;
     border-bottom: 1px solid rgba(255,184,0,.15);
 }
 .hero-tab-stat span:first-child{
@@ -1990,8 +2008,23 @@ span.quest-claimed{
 }
 .hero-tab-stat b{
     margin-left: auto;
-    white-space: nowrap;
     color: #ffb800;
+    white-space: nowrap;
+    text-align: right;
+}
+.hero-tab-stat small{
+    display: block;
+    color: #8fd36f;
+    font-size: 10px;
+    font-weight: normal;
+}
+.hero-bag-title{
+    margin-bottom: 6px;
+    color: #ffb800;
+    font-weight: bold;
+}
+.hero-tab .inventory-card{
+    margin-top: 10px;
 }
 
 /* Телефон: язычок вместо иконок, панель почти на весь экран, поверх полосы героя и скиллов */
@@ -2041,18 +2074,8 @@ span.quest-claimed{
         top: calc(64px + env(safe-area-inset-top));
     }
 }
-/* Узкая панель: карточка вещи под сеткой */
-@media (max-width: 700px){
-    .side-panel .inventory-body{
-        -webkit-flex-direction: column;
-        flex-direction: column;
-        -webkit-align-items: center;
-        align-items: center;
-    }
-}
 /* Низкий экран телефона в альбомной: ячейки меньше */
 @media (max-height: 420px){
-    .side-panel .inventory-slots,
     .side-panel .inventory-grid{
         grid-template-columns: repeat(4, 44px);
         gap: 4px;

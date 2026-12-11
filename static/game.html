@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Монеты">
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
-    <link rel="stylesheet" href="css/style.css?v=0.44">
+    <link rel="stylesheet" href="css/style.css?v=0.45">
     <link rel="stylesheet" href="css/skills.css?v=0.21">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
@@ -231,8 +231,7 @@
 <div id="side-panel" class="side-panel" style="display: none">
     <button id="side-handle" class="side-handle" type="button" title="Панель героя">‹<i id="side-dot" class="side-dot"></i></button>
     <div class="side-icons">
-        <button type="button" data-tab="hero" title="Герой (C)">👤</button>
-        <button type="button" data-tab="items" title="Вещи (I)">🎒</button>
+        <button type="button" data-tab="hero" title="Герой и вещи (C, I)">👤</button>
         <button type="button" data-tab="quests" title="Задания (K)">📜<i class="side-dot"></i></button>
         <button type="button" data-tab="journal" title="Журнал (J)">📖<i class="side-dot"></i></button>
     </div>
@@ -240,7 +239,6 @@
         <div class="side-head">
             <div class="side-tabs">
                 <button type="button" data-tab="hero">👤<span class="side-tab-label"> Герой</span></button>
-                <button type="button" data-tab="items">🎒<span class="side-tab-label"> Вещи</span></button>
                 <button type="button" data-tab="quests">📜<span class="side-tab-label"> Задания</span><i class="side-dot"></i></button>
                 <button type="button" data-tab="journal">📖<span class="side-tab-label"> Журнал</span><i class="side-dot"></i></button>
             </div>
@@ -249,26 +247,25 @@
         <div id="side-health" class="side-health"><div id="side-health-bar"></div><span id="side-health-text"></span></div>
         <div class="side-content">
             <div id="side-tab-hero" class="side-tab">
-                <div class="hero-tab-head">
-                    <canvas id="hero-tab-portrait" class="hero-tab-portrait" width="80" height="100"></canvas>
-                    <div class="hero-tab-title">
-                        <h3 id="hero-tab-name"></h3>
-                        <p id="hero-tab-class"></p>
-                        <div class="hero-tab-level"><span id="hero-tab-level"></span><div class="quest-bar"><div id="hero-tab-exp-bar"></div></div><span id="hero-tab-exp"></span></div>
+                <div class="hero-tab">
+                    <div class="hero-tab-col">
+                        <div class="hero-doll">
+                            <div id="inventory-slots-left" class="hero-doll-slots"></div>
+                            <canvas id="hero-tab-portrait" class="hero-tab-portrait" width="80" height="100"></canvas>
+                            <div id="inventory-slots-right" class="hero-doll-slots"></div>
+                        </div>
+                        <div class="hero-tab-title">
+                            <h3><span id="hero-tab-name"></span> <small id="hero-tab-class"></small></h3>
+                            <div class="hero-tab-level"><span id="hero-tab-level"></span><div class="quest-bar"><div id="hero-tab-exp-bar"></div></div><span id="hero-tab-exp"></span></div>
+                        </div>
+                        <div id="hero-tab-stats" class="hero-tab-stats"></div>
                     </div>
-                </div>
-                <div id="hero-tab-stats" class="hero-tab-stats"></div>
-                <p id="hero-tab-gear" class="inventory-totals"></p>
-            </div>
-            <div id="side-tab-items" class="side-tab">
-                <div class="inventory-body">
-                    <div class="inventory-left">
-                        <div id="inventory-slots" class="inventory-slots"></div>
+                    <div class="hero-tab-col">
+                        <div class="hero-bag-title">Сумка</div>
                         <div id="inventory-grid" class="inventory-grid"></div>
+                        <div id="inventory-card" class="inventory-card"></div>
                     </div>
-                    <div id="inventory-card" class="inventory-card"></div>
                 </div>
-                <p id="inventory-totals" class="inventory-totals"></p>
             </div>
             <div id="side-tab-journal" class="side-tab">
                 <div id="journal-list" class="journal-list"></div>
@@ -329,6 +326,6 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.79"></script>
+<script src="js/client.js?v=0.80"></script>
 </body>
 </html>

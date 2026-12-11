@@ -2,7 +2,7 @@ import {register, opened} from "./modal";
 import {isTouchDevice} from "../touch";
 
 /**
- * Панель героя справа: вкладки «Герой», «Вещи», «Задания», «Журнал».
+ * Панель героя справа: вкладки «Герой» (с вещами), «Задания», «Журнал».
  * ПК - ряд иконок вкладок у края; телефон - язычок, панель почти на весь экран.
  * Содержимое вкладок рисуют их модули (herotab.js, inventory.js, quests.js, journal.js) через onShow
  */
@@ -17,7 +17,7 @@ const panel = document.getElementById('side-panel'),
     healthText = document.getElementById('side-health-text'),
     tabButtons = panel ? panel.querySelectorAll('[data-tab]') : [];
 
-const KEYS = {KeyC: 'hero', KeyI: 'items', KeyK: 'quests', KeyJ: 'journal'},
+const KEYS = {KeyC: 'hero', KeyI: 'hero', KeyK: 'quests', KeyJ: 'journal'},
     SWIPE = 60; // px вправо - закрыть
 
 const tabs = {},
@@ -65,10 +65,11 @@ panel && panel.addEventListener('touchend', (e) => {
 
 /**
  * @param name - вкладка
- * @param onShow - function(): вкладку показали, пора отрисовать
+ * @param onShow - function(): вкладку показали, пора отрисовать; у одной вкладки их может быть несколько
  */
 export function addTab(name, onShow) {
-    tabs[name] = {element: document.getElementById('side-tab-' + name), onShow};
+    if (!tabs[name]) tabs[name] = {element: document.getElementById('side-tab-' + name), handlers: []};
+    onShow && tabs[name].handlers.push(onShow);
 }
 
 
@@ -141,7 +142,7 @@ function showTab() {
     for (const name in tabs) {
         tabs[name].element && tabs[name].element.classList.toggle('active', name === current);
     }
-    tabs[current] && tabs[current].onShow && tabs[current].onShow();
+    tabs[current] && tabs[current].handlers.forEach((fn) => fn());
 }
 
 

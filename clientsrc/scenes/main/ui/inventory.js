@@ -2,12 +2,15 @@ import events from "../../../events";
 import {addTab, close as closeSide, toggle as toggleSide, isOpen as isSideOpen} from "./side";
 
 /**
- * Вещи (этап 5а), вкладка панели героя: 4 слота надетого и сетка ячеек. Все решает сервер:
+ * Вещи (этап 5а) на вкладке «Герой»: 4 слота надетого вокруг портрета и сумка. Все решает сервер:
  * клиент показывает присланный инвентарь и шлет запросы надеть / снять / выбросить
  */
 export default {start, stop, pickText, subscribe};
 
 const SLOT_NAMES = {weapon: 'Оружие', armor: 'Броня', helmet: 'Шлем', amulet: 'Амулет'};
+
+// Слоты по сторонам портрета
+const SLOT_SIDES = {left: ['helmet', 'armor'], right: ['weapon', 'amulet']};
 
 export const ICONS = {sword: '🗡️', staff: '🪄', gun: '🏹', armor: '🛡️', helmet: '⛑️', amulet: '📿'};
 
@@ -29,11 +32,10 @@ const STATS = [
     {id: 'exp', name: 'опыт за бой', pct: true},
 ];
 
-const panel = document.getElementById('side-tab-items'),
-    slotsElement = document.getElementById('inventory-slots'),
+const panel = document.getElementById('side-tab-hero'),
+    slotsElements = {left: document.getElementById('inventory-slots-left'), right: document.getElementById('inventory-slots-right')},
     gridElement = document.getElementById('inventory-grid'),
     cardElement = document.getElementById('inventory-card'),
-    totalsElement = document.getElementById('inventory-totals'),
     heroMenu = document.getElementById('hero-menu');
 
 let inventory = {size: 12, items: [], totals: {}, heroClass: null},
@@ -45,7 +47,7 @@ let inventory = {size: 12, items: [], totals: {}, heroClass: null},
 // Кто еще слушает данные инвентаря (лавка, кнопка зелья)
 const listeners = [];
 
-addTab('items', () => {
+addTab('hero', () => {
     confirmDiscard = false;
     render();
 });
@@ -118,17 +120,17 @@ function onOpenClick(e) {
     // Иначе этот же клик закроет меню
     e.stopPropagation();
     heroMenu && heroMenu.classList.remove('open');
-    toggleSide('items');
+    toggleSide('hero');
 }
 
 
 function isOpen() {
-    return isSideOpen('items');
+    return isSideOpen('hero');
 }
 
 
 function hide() {
-    closeSide('items');
+    closeSide('hero');
     confirmDiscard = false;
 }
 
@@ -160,13 +162,14 @@ function render() {
     });
 
     // Слоты надетого
-    slotsElement.innerHTML = '';
-    Object.keys(SLOT_NAMES).forEach((slot) => {
-        const item = equipped[slot],
-            element = cellElement(item, SLOT_NAMES[slot]);
-        element.classList.add('inventory-slot');
-        slotsElement.appendChild(element);
-    });
+    for (const side in SLOT_SIDES) {
+        slotsElements[side].innerHTML = '';
+        SLOT_SIDES[side].forEach((slot) => {
+            const element = cellElement(equipped[slot], SLOT_NAMES[slot]);
+            element.classList.add('inventory-slot');
+            slotsElements[side].appendChild(element);
+        });
+    }
 
     // Ячейки
     gridElement.innerHTML = '';
@@ -174,7 +177,6 @@ function render() {
         gridElement.appendChild(cellElement(cells[c]));
     }
 
-    renderTotals();
     renderCard(equipped);
 }
 
@@ -219,15 +221,6 @@ function toggleEquip(item) {
 function statText(stat, value, signed) {
     const sign = signed ? (value > 0 ? '+' : '') : '+';
     return sign + value + (stat.pct ? '%' : '') + ' ' + stat.name;
-}
-
-
-function renderTotals() {
-    const parts = STATS
-        .filter((stat) => inventory.totals && inventory.totals[stat.id])
-        .map((stat) => statText(stat, inventory.totals[stat.id]));
-
-    totalsElement.textContent = parts.length ? 'Вещи дают: ' + parts.join(', ') : 'Надетые вещи пока ничего не дают';
 }
 
 
