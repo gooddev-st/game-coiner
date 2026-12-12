@@ -718,6 +718,8 @@ function onHero(event, type, data) {
     }
 }
 
+const SOUND_FADEOUT = 400;
+
 function onSound(event, type, data) {
     // звуковые уведомления: все звуки комнаты за тик
     if(type=="notice") {
@@ -726,10 +728,18 @@ function onSound(event, type, data) {
 
             if(!hero || !hero.unit || hero.unit.room_id != data.room_id) return; //TODO: не юнит, а камера
 
+            // Видимая область камеры в координатах мира
+            const cx = camera.x, cy = camera.y;
+            const cw = camera.width, ch = camera.height;
+
             for(const info of data.list) {
                 if(info.ID in sounds) {
-                    //TODO: по info.x, info.y определять как далеко от hero и делать громкость
-                    sounds[info.ID].play();
+                    // Расстояние от ближайшего края камеры
+                    const dx = Math.max(cx - info.x, 0, info.x - (cx + cw));
+                    const dy = Math.max(cy - info.y, 0, info.y - (cy + ch));
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    const attenuation = Math.max(0, 1 - dist / SOUND_FADEOUT);
+                    sounds[info.ID].play(sounds[info.ID].volume * attenuation);
                 }
                 if (info.a) addShot(info);
             }

@@ -9,10 +9,14 @@ export default class {
         this.sound.style.display = "none";
         document.body.appendChild(this.sound);
     }
-    play(){
+    play(overrideVolume){
         if(this.sound.currentTime > 0) {
             this.sound.pause();
             this.sound.currentTime = 0;
+        }
+
+        if(overrideVolume !== undefined) {
+            this.sound.volume = overrideVolume;
         }
 
         this.sound.play();
