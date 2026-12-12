@@ -10,7 +10,11 @@ import {MOB_NAMES, CLASS_NAMES, NPC_NAMES} from "../names";
 export default {start, stop, update, updateHero, setRoom}
 
 
-const deskMenu = document.getElementById('desk-menu'),
+const MODES = ['single', 'double', 'compact'],
+    MODE_KEY = 'hero-frames-mode';
+
+const frames = document.getElementById('unit-frames'),
+    deskMenu = document.getElementById('desk-menu'),
     playerFrame = document.getElementById('player-frame'),
     playerPortrait = document.getElementById('player-portrait'),
     playerLevel = document.getElementById('player-level'),
@@ -40,15 +44,39 @@ let lastHealth = null,
     shownTarget = null;
 
 
+// Вид панели героя: single - одна рамка (цель, если выбрана, иначе герой), double - обе рядом, compact - маленькие
+let mode = 'double';
+try {
+    const saved = localStorage.getItem(MODE_KEY);
+    if (MODES.indexOf(saved) >= 0) mode = saved;
+} catch (e) {}
+setMode(mode);
+
+frames.querySelectorAll('.frames-switch button').forEach((button) => {
+    button.addEventListener('click', () => {
+        setMode(button.dataset.mode);
+        try { localStorage.setItem(MODE_KEY, mode); } catch (e) {}
+    }, false);
+});
+
+function setMode(value) {
+    mode = value;
+    MODES.forEach((m) => frames.classList.toggle('mode-' + m, m === mode));
+    frames.querySelectorAll('.frames-switch button').forEach((button) => {
+        button.classList.toggle('active', button.dataset.mode === mode);
+    });
+}
+
+
 function start() {
-    playerFrame.style.display = '';
+    frames.style.display = '';
     deskMenu.classList.add('shown');
 }
 
 function stop() {
-    playerFrame.style.display = 'none';
+    frames.style.display = 'none';
     deskMenu.classList.remove('shown');
-    targetFrame.style.display = 'none';
+    frames.classList.remove('has-target');
     lastHealth = null;
     shownTarget = null;
 }
@@ -64,7 +92,7 @@ function update(unit) {
 
     if (target !== shownTarget) {
         shownTarget = target;
-        targetFrame.style.display = target ? '' : 'none';
+        frames.classList.toggle('has-target', !!target);
     }
     if (!target) return;
 
@@ -83,6 +111,8 @@ function update(unit) {
     targetLevel.style.borderColor = isMob ? levelColor(level) : '';
 
     setBar(targetHpBar, targetHpText, target.health, target.maxHealth);
+    setTitle(targetFrame, targetName.textContent + (level != null ? ', ' + level + ' ур.' : '') +
+        (isNpc || target.health == null ? '' : ' · здоровье ' + targetHpText.textContent));
 
     drawPortrait(targetPortrait, target);
 }
@@ -117,6 +147,15 @@ function updateHero(info) {
         : 'Опыт до ' + (info.level + 1) + ' уровня: ещё ' + (info.levelupValue - info.levelupCounter) + '. Скорость героя: ' + info.speed;
 
     playerCoins.textContent = info.coins_count;
+
+    // В компактном виде подписей нет: всё в подсказке
+    setTitle(playerFrame, (info.name || '') + ', ' + info.level + ' ур. · здоровье ' + playerHpText.textContent +
+        ' · опыт ' + playerXpText.textContent + ' · монет ' + info.coins_count);
+}
+
+
+function setTitle(element, text) {
+    if (element.title !== text) element.title = text;
 }
 
 

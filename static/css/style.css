@@ -2381,14 +2381,84 @@ span.quest-claimed{
 html:not(.touch) #hero-panel{
     display: none !important;
 }
-.touch .unit-frame,
+.touch .unit-frames,
 .touch .desk-menu{
     display: none !important;
 }
-.unit-frame{
+.unit-frames{
     position: absolute;
     z-index: 5;
     top: 8px;
+    left: 4px;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: flex-start;
+    align-items: flex-start;
+    gap: 8px;
+}
+.unit-frames:not(.has-target) .target-frame,
+.unit-frames.mode-single.has-target .player-frame{
+    display: none;
+}
+/* переключатель вида на левом краю */
+.frames-switch{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    gap: 3px;
+    margin-right: -4px;
+    padding: 4px 3px;
+    background: rgba(18,15,8,0.86);
+    border: 1px solid rgba(255,184,0,0.35);
+    border-radius: 7px;
+}
+.frames-switch button{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    -webkit-justify-content: center;
+    justify-content: center;
+    gap: 2px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+}
+.frames-switch button:hover{
+    border-color: rgba(255,184,0,0.5);
+}
+.frames-switch button.active{
+    background: rgba(255,184,0,0.2);
+    border-color: #ffb800;
+}
+.frames-switch button:focus{
+    outline: none;
+}
+.frames-switch i{
+    display: block;
+    width: 6px;
+    height: 10px;
+    border: 1.5px solid #b8a978;
+    border-radius: 1.5px;
+}
+.frames-switch [data-mode="single"] i{
+    width: 9px;
+    height: 11px;
+}
+.frames-switch [data-mode="compact"] i{
+    width: 4px;
+    height: 4px;
+}
+.frames-switch button.active i{
+    border-color: #ffd23f;
+}
+.unit-frame{
+    position: relative;
     width: 180px;
     box-sizing: border-box;
     padding: 7px 10px 8px;
@@ -2400,15 +2470,11 @@ html:not(.touch) #hero-panel{
     font: 13px Arial, sans-serif;
     transition: border-color 0.2s, box-shadow 0.2s;
 }
-.player-frame{
-    left: 8px;
-}
 .player-frame.hit{
     border-color: #ff4a3a;
     box-shadow: 0 0 12px rgba(255,60,40,0.7);
 }
 .target-frame{
-    left: 196px;
     border-color: rgba(255,255,255,0.25);
 }
 .frame-name{
@@ -2504,6 +2570,49 @@ html:not(.touch) #hero-panel{
 .frame-room{
     overflow: hidden;
     text-overflow: ellipsis;
+}
+/* компактный вид: маленькая фигура, уровень и тонкие полоски, подробности - в подсказке */
+.mode-compact .unit-frame{
+    width: 62px;
+    padding: 4px 5px 5px;
+    border-radius: 8px;
+}
+.mode-compact .frame-name b,
+.mode-compact .frame-name small,
+.mode-compact .frame-bar span,
+.mode-compact .frame-room{
+    display: none;
+}
+.mode-compact .frame-name{
+    position: absolute;
+    z-index: 1;
+    top: 2px;
+    left: 2px;
+}
+.mode-compact .frame-level{
+    min-width: 17px;
+    height: 17px;
+    font-size: 10px;
+    line-height: 14px;
+}
+.mode-compact .frame-figure{
+    width: 48px;
+    height: 60px;
+    margin: 0 auto 3px;
+}
+.mode-compact .frame-bar{
+    height: 5px;
+    margin-bottom: 2px;
+    border-radius: 2px;
+}
+.mode-compact .frame-xp{
+    height: 3px;
+}
+.mode-compact .frame-meta{
+    -webkit-justify-content: center;
+    justify-content: center;
+    margin-top: 2px;
+    font-size: 10px;
 }
 .desk-menu{
     position: absolute;
