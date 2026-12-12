@@ -2389,15 +2389,12 @@ html:not(.touch) #hero-panel{
     position: absolute;
     z-index: 5;
     top: 8px;
-    display: -webkit-flex;
-    display: flex;
-    -webkit-align-items: center;
-    align-items: center;
-    gap: 10px;
-    padding: 7px 12px 7px 7px;
+    width: 180px;
+    box-sizing: border-box;
+    padding: 7px 10px 8px;
     background: rgba(18,15,8,0.86);
     border: 1px solid rgba(255,184,0,0.55);
-    border-radius: 12px;
+    border-radius: 10px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.35);
     color: #f3ead2;
     font: 13px Arial, sans-serif;
@@ -2405,35 +2402,37 @@ html:not(.touch) #hero-panel{
 }
 .player-frame{
     left: 8px;
-    width: 270px;
 }
 .player-frame.hit{
     border-color: #ff4a3a;
     box-shadow: 0 0 12px rgba(255,60,40,0.7);
 }
 .target-frame{
-    left: 296px;
-    width: 220px;
+    left: 196px;
     border-color: rgba(255,255,255,0.25);
 }
-.frame-portrait{
-    position: relative;
-    -webkit-flex: none;
-    flex: none;
+.frame-name{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
 }
-.frame-portrait canvas{
-    display: block;
-    background: radial-gradient(circle at 50% 40%, #4a4330, #1c1810);
-    border: 2px solid #ffb800;
-    border-radius: 50%;
+.frame-name b{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #ffb800;
+    font-size: 14px;
 }
-.target-frame .frame-portrait canvas{
-    border-color: rgba(255,255,255,0.45);
+.frame-name small{
+    margin-left: auto;
+    color: #b8a978;
+    font-size: 11px;
 }
 .frame-level{
-    position: absolute;
-    right: -4px;
-    bottom: -3px;
+    -webkit-flex: none;
+    flex: none;
     min-width: 20px;
     height: 20px;
     padding: 0 4px;
@@ -2445,29 +2444,9 @@ html:not(.touch) #hero-panel{
     border: 1.5px solid #ffb800;
     border-radius: 10px;
 }
-.frame-body{
-    -webkit-flex: 1;
-    flex: 1;
-    min-width: 0;
-}
-.frame-name{
-    display: -webkit-flex;
-    display: flex;
-    -webkit-align-items: baseline;
-    align-items: baseline;
-    gap: 6px;
-    margin-bottom: 4px;
-    white-space: nowrap;
-}
-.frame-name b{
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: #ffb800;
-    font-size: 14px;
-}
-.frame-name small{
-    color: #b8a978;
-    font-size: 11px;
+.frame-figure{
+    display: block;
+    margin: 2px auto 4px;
 }
 .frame-bar{
     position: relative;
@@ -2511,7 +2490,9 @@ html:not(.touch) #hero-panel{
 .frame-meta{
     display: -webkit-flex;
     display: flex;
-    gap: 12px;
+    -webkit-justify-content: space-between;
+    justify-content: space-between;
+    gap: 8px;
     margin-top: 4px;
     font-size: 12px;
     color: #e8d9a8;

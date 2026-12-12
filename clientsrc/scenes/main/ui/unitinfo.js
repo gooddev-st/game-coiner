@@ -1,10 +1,9 @@
 import hero from "../hero";
-import charactersLpc from "../../../characters_lpc";
 import {levelColor} from "../unit";
 import {MOB_NAMES, CLASS_NAMES, NPC_NAMES} from "../names";
 
 /**
- * Рамки героя и цели на ПК: портрет, уровень, полоски здоровья и опыта.
+ * Рамки героя и цели на ПК: сверху имя и уровень, под ними фигура целиком, ниже полоски здоровья и опыта.
  * Цель - выбранный кликом юнит; рамка цели видна, пока выбран не сам герой.
  * На телефоне вместо них верхняя полоса панели героя (heroinfo)
  */
@@ -139,7 +138,7 @@ function setBar(bar, text, value, max) {
 
 
 /**
- * Текущий кадр юнита. LPC-персонажам - голова и плечи, остальным - фигура целиком
+ * Текущий кадр юнита целиком, с сохранением пропорций
  */
 function drawPortrait(canvas, unit) {
     const character = unit.character;
@@ -155,19 +154,14 @@ function drawPortrait(canvas, unit) {
     bufferContext.clearRect(0, 0, width, height);
     unit.drawCharacter(bufferContext, (width - (unit.width || 0)) / 2, 0);
 
-    let sx = 0, sy = 0, size = Math.max(width, height);
-    if (charactersLpc.get(unit.data.character_id)) {
-        size = Math.round(character.width * 0.62);
-        sx = Math.round((width - size) / 2);
-        sy = Math.round(character.height * 0.08);
-    }
-    else {
-        sx = (width - size) / 2;
-        sy = (height - size) / 2;
-    }
+    // По высоте во весь canvas; пустые прозрачные поля кадра по бокам обрезаются
+    const scale = canvas.height / height,
+        sourceWidth = Math.min(width, canvas.width / scale),
+        sx = (width - sourceWidth) / 2,
+        w = sourceWidth * scale;
 
     const context = canvas.getContext('2d');
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.imageSmoothingEnabled = false;
-    context.drawImage(buffer, sx, sy, size, size, 0, 0, canvas.width, canvas.height);
+    context.drawImage(buffer, sx, 0, sourceWidth, height, (canvas.width - w) / 2, 0, w, canvas.height);
 }
