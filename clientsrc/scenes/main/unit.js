@@ -39,6 +39,15 @@ export function getHeroLevel() {
     return heroLevel;
 }
 
+// Цвет уровня моба относительно героя: красный - опасен, серый - слабее
+export function levelColor(level) {
+    const diff = level - heroLevel;
+    if (diff >= 3) return "#ff4a3d";
+    if (diff >= 1) return "#ff9a2e";
+    if (diff <= -3) return "#9a9a9a";
+    return "#ffd23f";
+}
+
 // Есть выполненные задания: над квестодателями «!» вместо «…»
 let questsReady = false;
 
@@ -457,12 +466,7 @@ export default class Unit{
         const radius = 8,
             x = sx + this.width / 2 - 25 - radius - 3,
             y = sy + 2,
-            diff = level - heroLevel;
-
-        let color = "#ffd23f";
-        if (diff >= 3) color = "#ff4a3d";
-        else if (diff >= 1) color = "#ff9a2e";
-        else if (diff <= -3) color = "#9a9a9a";
+            color = levelColor(level);
 
         context.save();
 

@@ -1,4 +1,5 @@
 import events from "../../../events";
+import unitInfo from "./unitinfo";
 
 /**
  * Окно информации о герое
@@ -58,6 +59,9 @@ function update(info){
     levelupcounterElement && (levelupcounterElement.innerText = info.levelupValue - info.levelupCounter);
     updateLevelProgress(info);
     healthElement && (healthElement.innerText = info.health)
+
+    // ПК: рамка героя
+    unitInfo.updateHero(info);
 }
 
 

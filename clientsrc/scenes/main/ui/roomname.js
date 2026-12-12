@@ -1,6 +1,8 @@
 /**
  * Название текущей комнаты: заставка при входе, строка в панели героя (ПК) и во вкладке «Герой»
  */
+import unitInfo from './unitinfo';
+
 export default {show, stop};
 
 export const ROOM_NAMES = {
@@ -33,6 +35,7 @@ function show(id, mobs) {
         levels = mobs && mobs.min != null ? 'мобы ' + (mobs.min === mobs.max ? mobs.min : mobs.min + '–' + mobs.max) + ' ур.' : '';
 
     panelRoom && (panelRoom.textContent = name);
+    unitInfo.setRoom(name);
     tabRoom && (tabRoom.textContent = '📍 ' + name + (levels ? ' · ' + levels : ''));
 
     if (!banner) return;

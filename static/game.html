@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=0.53" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=0.54" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -188,13 +188,6 @@
                 <div class="label">Игрок:</div>
                 <div id="hero-name" class="value"></div>
             </div>
-            <div class="row row-signout">
-                <button id="signout_button">выйти</button>
-                <button id="help_button" type="button">как играть</button>
-                <button id="inventory_button" type="button" title="Вещи (I)">вещи</button>
-                <button id="top10_desk_button" type="button" title="Топ-10 (T)">🏆</button>
-            </div>
-            <div class="hr"></div>
             <div class="row row-menu">
                 <button id="menu_button" class="tool-button" type="button" title="Меню">☰</button>
                 <div id="hero-menu" class="hero-menu">
@@ -237,23 +230,28 @@
             </div>
         </div>
     </div>
-    <div id="unit-panel" style="display: none">
-        <div>
-            <div class="row">
-                <div id="unit-name"></div>
-            </div>
-            <div class="row">
-                <canvas id="unit-preview" width="80" height="100"></canvas>
-            </div>
-            <div class="row">
-                <div class="label">Здоровье:</div>
-                <div id="unit-health" class="value">0</div>
-                <div id="unit-pos" class="value">0,0</div>
-            </div>
-            <div class="row">
-                <div id="test-text" class="value"></div>
-            </div>
+    <!-- ПК: рамка героя и выбранной цели, меню иконками. На телефоне вместо них #hero-panel -->
+    <div id="player-frame" class="unit-frame player-frame" style="display: none">
+        <div class="frame-portrait"><canvas id="player-portrait" width="60" height="60"></canvas><span id="player-level" class="frame-level"></span></div>
+        <div class="frame-body">
+            <div class="frame-name"><b id="player-name"></b><small id="player-class"></small></div>
+            <div class="frame-bar frame-hp" title="Здоровье"><div id="player-hp-bar"></div><span id="player-hp-text"></span></div>
+            <div id="player-xp" class="frame-bar frame-xp"><div id="player-xp-bar"></div><span id="player-xp-text"></span></div>
+            <div class="frame-meta"><span class="frame-coins" title="Монеты">🪙 <b id="player-coins">0</b></span><span class="frame-room" title="Комната">📍 <span id="player-room"></span></span></div>
         </div>
+    </div>
+    <div id="target-frame" class="unit-frame target-frame" style="display: none">
+        <div class="frame-portrait"><canvas id="target-portrait" width="48" height="48"></canvas><span id="target-level" class="frame-level"></span></div>
+        <div class="frame-body">
+            <div class="frame-name"><b id="target-name"></b><small id="target-kind"></small></div>
+            <div class="frame-bar frame-hp" title="Здоровье"><div id="target-hp-bar"></div><span id="target-hp-text"></span></div>
+        </div>
+    </div>
+    <div id="desk-menu" class="desk-menu">
+        <button id="inventory_button" type="button" title="Вещи (I)">🎒</button>
+        <button id="top10_desk_button" type="button" title="Топ-10 (T)">🏆</button>
+        <button id="help_button" type="button" title="Как играть">❔</button>
+        <button id="signout_button" type="button" title="Выйти">🚪</button>
     </div>
 
     <div id="top10-panel" style="display: none">
@@ -424,7 +422,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=0.87',
+    var CLIENT = 'js/client.js?v=0.88',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

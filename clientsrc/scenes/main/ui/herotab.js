@@ -1,5 +1,6 @@
 import {addTab, isOpen} from "./side";
 import inventory from "./inventory";
+import {CLASS_NAMES} from '../names';
 
 /**
  * Вкладка «Герой» панели героя: портрет, класс, уровень, характеристики с вкладом вещей.
@@ -7,7 +8,6 @@ import inventory from "./inventory";
  */
 export default {update};
 
-const CLASS_NAMES = {warrior: 'Воин', mage: 'Маг', shooter: 'Стрелок'};
 
 const RENDER_EVERY = 250; // мс: данные героя приходят каждый кадр
 

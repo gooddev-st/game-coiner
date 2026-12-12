@@ -390,53 +390,6 @@ h1{
 
 /* Панель юнита */
 
-#unit-panel{
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100px;
-    max-width: 100px;
-    overflow: hidden;
-    padding: 0 6px 6px 0;
-    background-color: rgba(0,0,0,0.4);
-    color: #ffb800;
-    -webkit-border-radius: 0 0 10px 0;
-    -moz-border-radius: 0 0 10px 0;
-    border-radius: 0 0 10px 0;
-}
-#unit-panel>div{
-    font: bold 12px sans-serif;
-    border: 1px solid #ffb800;
-    padding: 6px 6px 10px 6px;
-    border-radius: 0 0 6px 0;
-    border-width: 0 1px 1px 0;
-    text-align: left;
-    overflow: hidden;
-}
-#unit-panel .row{
-    overflow: hidden;
-}
-#unit-panel .hr{
-    overflow: hidden;
-    border: none;
-    border-bottom: 2px solid #ffb800;
-    margin: 7px 3px 4px 3px;
-}
-#unit-panel .label{
-    float: left;
-}
-#unit-panel .value{
-    /*float: right;*/
-}
-
-#unit-panel #unit-name{
-    width: 100%;
-    text-align: center;
-}
-
-#unit-panel #unit-preview{
-    display: block;
-}
 /* Конец Панель юнита */
 
 
@@ -463,9 +416,6 @@ and (max-device-width: 1024px) {
     #hero-panel{
         left: -9999px;
     }
-    #unit-panel{
-        left: -9999px;
-    }
 }
 
 @media only screen
@@ -485,9 +435,6 @@ and (max-device-width: 320px) {
 
 
     #hero-panel{
-        left: -9999px;
-    }
-    #unit-panel{
         left: -9999px;
     }
 }
@@ -2428,4 +2375,191 @@ span.quest-claimed{
     .touch .net-banner{
         top: calc(72px + env(safe-area-inset-top));
     }
+}
+
+/* ПК: рамка героя и цели, меню иконками. На телефоне - верхняя полоса #hero-panel */
+html:not(.touch) #hero-panel{
+    display: none !important;
+}
+.touch .unit-frame,
+.touch .desk-menu{
+    display: none !important;
+}
+.unit-frame{
+    position: absolute;
+    z-index: 5;
+    top: 8px;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 12px 7px 7px;
+    background: rgba(18,15,8,0.86);
+    border: 1px solid rgba(255,184,0,0.55);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    color: #f3ead2;
+    font: 13px Arial, sans-serif;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+.player-frame{
+    left: 8px;
+    width: 270px;
+}
+.player-frame.hit{
+    border-color: #ff4a3a;
+    box-shadow: 0 0 12px rgba(255,60,40,0.7);
+}
+.target-frame{
+    left: 296px;
+    width: 220px;
+    border-color: rgba(255,255,255,0.25);
+}
+.frame-portrait{
+    position: relative;
+    -webkit-flex: none;
+    flex: none;
+}
+.frame-portrait canvas{
+    display: block;
+    background: radial-gradient(circle at 50% 40%, #4a4330, #1c1810);
+    border: 2px solid #ffb800;
+    border-radius: 50%;
+}
+.target-frame .frame-portrait canvas{
+    border-color: rgba(255,255,255,0.45);
+}
+.frame-level{
+    position: absolute;
+    right: -4px;
+    bottom: -3px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    font: bold 12px/17px Arial, sans-serif;
+    text-align: center;
+    color: #ffd23f;
+    background: #14110a;
+    border: 1.5px solid #ffb800;
+    border-radius: 10px;
+}
+.frame-body{
+    -webkit-flex: 1;
+    flex: 1;
+    min-width: 0;
+}
+.frame-name{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: baseline;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+}
+.frame-name b{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #ffb800;
+    font-size: 14px;
+}
+.frame-name small{
+    color: #b8a978;
+    font-size: 11px;
+}
+.frame-bar{
+    position: relative;
+    height: 14px;
+    margin-bottom: 3px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.1);
+    border-radius: 4px;
+}
+.frame-bar>div{
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    transition: width 0.25s;
+}
+.frame-hp>div{
+    background: linear-gradient(#e2483a, #a8261b);
+}
+.frame-xp{
+    height: 10px;
+}
+.frame-xp>div{
+    background: linear-gradient(#ffd34d, #c98d00);
+}
+.frame-bar span{
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    font: bold 10px/14px Arial, sans-serif;
+    text-align: center;
+    color: #fff;
+    text-shadow: 0 1px 1px #000, 0 0 2px #000;
+}
+.frame-xp span{
+    font-size: 9px;
+    line-height: 10px;
+}
+.frame-meta{
+    display: -webkit-flex;
+    display: flex;
+    gap: 12px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: #e8d9a8;
+    white-space: nowrap;
+}
+.frame-coins b{
+    color: #ffd23f;
+}
+.frame-room{
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.desk-menu{
+    position: absolute;
+    z-index: 5;
+    top: 8px;
+    right: 8px;
+    display: none;
+    gap: 6px;
+}
+.desk-menu.shown{
+    display: -webkit-flex;
+    display: flex;
+}
+.desk-menu button{
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    font-size: 17px;
+    line-height: 32px;
+    background: rgba(18,15,8,0.86);
+    border: 1px solid rgba(255,184,0,0.55);
+    border-radius: 8px;
+    cursor: pointer;
+}
+.desk-menu button:hover{
+    background: rgba(70,55,15,0.95);
+    border-color: #ffb800;
+}
+.desk-menu button:focus{
+    outline: none;
+}
+/* индикатор связи на ПК - левее меню */
+html:not(.touch) .net-status{
+    top: 17px;
+    right: 172px;
+}
+/* задания - под меню, а не под старой панелью героя */
+html:not(.touch) .quest-tracker{
+    top: 52px;
 }

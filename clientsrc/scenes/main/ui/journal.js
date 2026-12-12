@@ -4,6 +4,7 @@ import {addTab, isOpen as isSideOpen, setDot} from "./side";
 import {RARITY_COLORS, itemName} from './inventory';
 import {isTouchDevice} from '../touch';
 import {ROOM_NAMES} from './roomname';
+import {MOB_NAMES, CLASS_NAMES} from '../names';
 
 /**
  * Журнал героя: события с сервера (journal.js) - уровни, смерти, вещи, лавка, задания, комнаты.
@@ -22,12 +23,6 @@ const ROOM_TO = {
     maze: 'в Путаницу', desert: 'в Пустыню', tartar: 'в Тартар', hell: 'в Ад', sea: 'в Море', finish: 'на Финиш',
 };
 
-const MOB_NAMES = {
-    gob: 'Гоблин', skeleton: 'Скелет', juk: 'Жук', gunner: 'Стрелок', dead: 'Мертвец', mag: 'Маг',
-    kroko: 'Кроко', koil: 'Коил', darka: 'Тёмный', ork: 'Орк', elf: 'Эльф', pirat: 'Пират',
-};
-
-const CLASS_NAMES = {warrior: 'Воин', mage: 'Маг', shooter: 'Стрелок'};
 
 const COLORS = {
     good: '#8fe36b',
