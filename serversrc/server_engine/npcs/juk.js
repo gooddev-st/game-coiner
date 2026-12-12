@@ -36,6 +36,8 @@ function Juk(ID, x, y, room_id, population_id) {
     this.attackDistance = ATTACK_DISTANCE;
 
     this.weapons['weapon1'] = new Weapon(32, 200);
+    // Бьёт как меч, а звучит по-своему
+    this.weapons['weapon1'].sound = ['weapon-beetle1', 'weapon-beetle2', 'weapon-beetle3'];
 
     this.exp = 15;
 

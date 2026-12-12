@@ -21,6 +21,8 @@ export default class SoundEngine {
         this.defs = new Map();      // id → { src, volume, max, cooldown, rate }
         this.active = new Map();    // id → { count, last }
         this.playing = new Set();   // звучащие сейчас источники - для stopAll
+        this.decoded = new Map();   // src → Promise<AudioBuffer>: один файл грузим один раз, в какой бы теме он ни был
+        this._generation = 0;       // смена набора звуков отменяет недогруженный прежний
         this._disposed = false;
     }
 
@@ -30,19 +32,49 @@ export default class SoundEngine {
      * @param {(id, ok, err?)=>void} [onProgress]
      */
     async load(defs, onProgress) {
+        const generation = this._generation;
         for (const def of defs) {
             this.defs.set(def.id, def);
+            // Звука нет намеренно (например, в теме событие беззвучное)
+            if (!def.src) continue;
             try {
-                const res = await fetch(def.src);
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const buf = await this.ctx.decodeAudioData(await res.arrayBuffer());
-                if (this._disposed) return;
+                const buf = await this.decode(def.src);
+                if (this._disposed || generation !== this._generation) return;
                 this.buffers.set(def.id, buf);
                 onProgress && onProgress(def.id, true);
             } catch (e) {
+                if (generation !== this._generation) return;
                 onProgress && onProgress(def.id, false, e);
             }
         }
+    }
+
+    /**
+     * Сменить набор звуков (звуковую тему): звучащее глушим, прежние звуки забываем, грузим новые.
+     * Файлы, уже загруженные раньше, берутся из памяти.
+     */
+    replace(defs, onProgress) {
+        this._generation++;
+        this.stopAll();
+        this.defs.clear();
+        this.buffers.clear();
+        return this.load(defs, onProgress);
+    }
+
+    decode(src) {
+        let promise = this.decoded.get(src);
+        if (!promise) {
+            promise = fetch(src)
+                .then(res => {
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    return res.arrayBuffer();
+                })
+                .then(data => this.ctx.decodeAudioData(data));
+            // Неудачную загрузку не запоминаем: следующая попытка пойдёт в сеть заново
+            promise.catch(() => this.decoded.delete(src));
+            this.decoded.set(src, promise);
+        }
+        return promise;
     }
 
     /**
@@ -138,5 +170,6 @@ export default class SoundEngine {
         this._disposed = true;
         this.stopAll();
         this.buffers.clear();
+        this.decoded.clear();
     }
 }

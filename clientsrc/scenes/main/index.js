@@ -12,7 +12,7 @@ import Loot from "./loot";
 import ui from "./ui/ui";
 import controller from "./controller";
 import touch from "./touch";
-import { SOUND_DEFS } from "../../sounds";
+import { themeDefs, savedTheme, THEME_KEY } from "../../sounds";
 import SoundEngine from "../../engine/sound";
 import entities from "./entities";
 import floaters from "./floaters";
@@ -249,9 +249,15 @@ function initSound() {
     soundSfx.connect(soundMaster);
     soundMaster.connect(soundCtx.destination);
 
-    soundEngine = new SoundEngine(soundCtx, soundSfx);
-    soundEngine.load(SOUND_DEFS, (id, ok, err) => {
+    const onLoaded = (id, ok, err) => {
         if (!ok) log(`звук не загружен: ${id} — ${err && err.message}`);
+    };
+    soundEngine = new SoundEngine(soundCtx, soundSfx);
+    soundEngine.load(themeDefs(savedTheme()), onLoaded);
+
+    // Звуковую тему выбирают на странице sound-test.html: открытая игра переключается сразу
+    window.addEventListener("storage", (e) => {
+        if (e.key === THEME_KEY) soundEngine.replace(themeDefs(savedTheme()), onLoaded);
     });
 
     const unlockAudio = () => {

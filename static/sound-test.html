@@ -33,6 +33,11 @@
     .status .ok { color: #27ae60; }
     .status .warn { color: #f39c12; }
     .status .err { color: #c0392b; }
+    .sfx-btn small { color: #8f8360; font-size: 11px; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+    .sfx-btn.silent { opacity: 0.5; }
+    .controls select { padding: 4px 8px; font-size: 14px; background: #1e2017; color: #ffb800; border: 1px solid #a8955a; border-radius: 4px; }
+    .hint { font-size: 12px; color: #8f8360; }
+    .group.candidates .group-title { color: #c9a227; }
     .stats { display: flex; gap: 16px; font-size: 12px; color: #8f8360; margin-top: 8px; flex-wrap: wrap; }
     .stats span { background: #2a2d20; padding: 4px 8px; border-radius: 4px; }
   </style>
@@ -40,6 +45,11 @@
 <body>
 
 <h1>🔊 Sound Test — Монеты</h1>
+
+<div class="controls">
+  <label>Звуковая тема: <select id="theme"></select></label>
+  <span class="hint">Выбранная тема сразу включается в игре на этом устройстве (и в уже открытой вкладке с игрой)</span>
+</div>
 
 <div class="controls">
   <label>Master: <input type="range" id="master-vol" min="0" max="100" value="70"> <span id="master-vol-val">70%</span></label>
@@ -66,51 +76,18 @@
 <div class="status" id="log"></div>
 
 <script type="module">
-  import { SoundEngine, SOUND_DEFS as DEFS_FROM_BUNDLE } from "/js/sound-engine.js";
+  import { SoundEngine, SOUND_THEMES, themeDefs, savedTheme, saveTheme } from "/js/sound-engine.js?v=2";
 
-  let SOUND_DEFS;
-  try {
-    SOUND_DEFS = DEFS_FROM_BUNDLE;
-  } catch (e) {
-    console.warn("sounds.js not found, using fallback", e);
-    SOUND_DEFS = [
-      { id: "level_up", src: "sound/cash.mp3", volume: 0.4, group: "Общее" },
-      { id: "npc_eat_coin", src: "sound/coin/coin3.wav", volume: 0.1, group: "Монеты", max: 3, cooldown: 100, randomRate: 0.05 },
-      { id: "eat_coin_gold", src: "sound/coin/coin.wav", volume: 0.2, group: "Монеты", max: 4, cooldown: 50, randomRate: 0.05 },
-      { id: "eat_coin_silver", src: "sound/coin/eat2.mp3", volume: 0.2, group: "Монеты", max: 4, cooldown: 50, randomRate: 0.05 },
-      { id: "eat_coin_copper", src: "sound/coin/eat1.mp3", volume: 0.4, group: "Монеты", max: 4, cooldown: 50, randomRate: 0.05 },
-      { id: "eat_coin0", src: "sound/coin/coin4.wav", volume: 0.4, group: "Монеты", max: 4, cooldown: 50, randomRate: 0.05 },
-      { id: "eat_coin1", src: "sound/coin/coin5.wav", volume: 0.4, group: "Монеты", max: 4, cooldown: 50, randomRate: 0.05 },
-      { id: "eat_coin2", src: "sound/coin/coin6.wav", volume: 0.4, group: "Монеты", max: 4, cooldown: 50, randomRate: 0.05 },
-      { id: "eat_coin3", src: "sound/coin/coin7.wav", volume: 0.4, group: "Монеты", max: 4, cooldown: 50, randomRate: 0.05 },
-      { id: "eat_coin4", src: "sound/coin/coin8.wav", volume: 0.4, group: "Монеты", max: 4, cooldown: 50, randomRate: 0.05 },
-      { id: "teleport", src: "sound/teleport/flaunch.wav", volume: 0.1, group: "Телепорт" },
-      { id: "push-effect", src: "sound/hit/dropLeather.ogg", volume: 0.4, group: "Эффекты" },
-      { id: "freeze-effect", src: "sound/hit/frost.wav", volume: 0.4, group: "Эффекты" },
-      { id: "holera-effect", src: "sound/hit/holera.wav", volume: 0.4, group: "Эффекты" },
-      { id: "shield-effect", src: "sound/shield.wav", volume: 0.4, group: "Эффекты" },
-      { id: "weapon-claws1", src: "sound/hit/claws1.wav", volume: 0.4, group: "Когти" },
-      { id: "weapon-claws2", src: "sound/hit/claws2.wav", volume: 0.4, group: "Когти" },
-      { id: "weapon-claws3", src: "sound/hit/claws3.wav", volume: 0.4, group: "Когти" },
-      { id: "weapon-chewing1", src: "sound/hit/bite-small.wav", volume: 0.4, group: "Кусание" },
-      { id: "weapon-chewing2", src: "sound/hit/bite-small2.wav", volume: 0.4, group: "Кусание" },
-      { id: "weapon-chewing3", src: "sound/hit/bite-small3.wav", volume: 0.4, group: "Кусание" },
-      { id: "weapon-paw1", src: "sound/hit/mnstr6.wav", volume: 0.4, group: "Лапы" },
-      { id: "weapon-paw2", src: "sound/hit/mnstr10.wav", volume: 0.4, group: "Лапы" },
-      { id: "weapon-paw3", src: "sound/hit/mnstr12.wav", volume: 0.4, group: "Лапы" },
-      { id: "weapon-paw4", src: "sound/hit/mnstr15.wav", volume: 0.4, group: "Лапы" },
-      { id: "weapon-slime1", src: "sound/hit/slime1.wav", volume: 0.4, group: "Слизни" },
-      { id: "weapon-slime2", src: "sound/hit/slime2.wav", volume: 0.4, group: "Слизни" },
-      { id: "weapon-slime3", src: "sound/hit/slime3.wav", volume: 0.4, group: "Слизни" },
-      { id: "weapon-slime4", src: "sound/hit/slime4.wav", volume: 0.4, group: "Слизни" },
-      { id: "weapon-sword1", src: "sound/hit/sword1.wav", volume: 0.4, group: "Мечи" },
-      { id: "weapon-sword2", src: "sound/hit/sword2.wav", volume: 0.4, group: "Мечи" },
-      { id: "weapon-sword3", src: "sound/hit/sword3.wav", volume: 0.4, group: "Мечи" },
-      { id: "weapon-pistol1", src: "sound/hit/pistol.wav", volume: 0.4, group: "Огнестрел" },
-      { id: "weapon-shotgun1", src: "sound/hit/shotgun.wav", volume: 0.4, group: "Огнестрел" },
-      { id: "heal-up", src: "sound/hit/insect.ogg", volume: 1.0, group: "Лечение" },
-    ];
-  }
+  // Кандидаты на замену: только для прослушивания, в игре не звучат. Файлы - static/sound/candidates
+  const C = "sound/candidates/";
+  const CANDIDATES = [
+    ["Кандидаты: телепорт", ["warp", "warp2", "teleport-soundpack"]],
+    ["Кандидаты: умения", ["forcepulse", "frost-soundpack", "ice-attack", "pestilence"]],
+    ["Кандидаты: лечение", ["heal", "blessing2", "healspell2", "healspell3", "healing-full"]],
+    ["Кандидаты: магия", ["shock", "zap2", "zap12", "zap14"]],
+    ["Кандидаты: мобы", ["giant-bee", "giant1", "ogre1", "goblin0", "goblin2", "hit-soundpack"]],
+    ["Кандидаты: монеты и уровень", ["pickup-gold00", "pickup-gold01", "pickup-gold02", "jingle-achievement"]],
+  ].flatMap(([group, names]) => names.map(name => ({ id: "cand-" + name, src: C + name + ".mp3", volume: 0.4, group })));
 
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const masterGain = ctx.createGain();
@@ -160,30 +137,41 @@
   });
   document.getElementById("btn-unlock").addEventListener("click", unlockAudio);
 
-  const groups = {};
-  for (const def of SOUND_DEFS) (groups[def.group || "Прочее"] ||= []).push(def);
-
   const groupsEl = document.getElementById("groups");
   const btnById = new Map();
-  for (const [groupName, defs] of Object.entries(groups)) {
-    const gDiv = document.createElement("div");
-    gDiv.className = "group";
-    gDiv.innerHTML = `<div class="group-title">${groupName}</div><div class="sfx-grid"></div>`;
-    const grid = gDiv.querySelector(".sfx-grid");
-    groupsEl.appendChild(gDiv);
-    for (const def of defs) {
-      const btn = document.createElement("button");
-      btn.className = "sfx-btn";
-      btn.dataset.id = def.id;
-      btn.innerHTML = `<span class="play-icon">▶</span> ${def.id}<span class="error-dot" title="Ошибка загрузки"></span>`;
-      btn.addEventListener("click", () => {
-        unlockAudio();
-        if (!engine.play(def.id)) log(`skip: ${def.id} (cooldown / max)`, "warn");
-        btn.classList.add("playing");
-        setTimeout(() => btn.classList.remove("playing"), 180);
-      });
-      grid.appendChild(btn);
-      btnById.set(def.id, btn);
+  let currentDefs = [];
+
+  function renderGroups(defs) {
+    groupsEl.innerHTML = "";
+    btnById.clear();
+    const groups = {};
+    for (const def of defs) (groups[def.group || "Прочее"] ||= []).push(def);
+    for (const [groupName, list] of Object.entries(groups)) {
+      const gDiv = document.createElement("div");
+      gDiv.className = "group" + (groupName.startsWith("Кандидаты") ? " candidates" : "");
+      gDiv.innerHTML = `<div class="group-title"></div><div class="sfx-grid"></div>`;
+      gDiv.querySelector(".group-title").textContent = groupName;
+      const grid = gDiv.querySelector(".sfx-grid");
+      groupsEl.appendChild(gDiv);
+      for (const def of list) {
+        const btn = document.createElement("button");
+        btn.className = "sfx-btn" + (def.src ? "" : " silent");
+        btn.dataset.id = def.id;
+        const file = def.src ? def.src.split("/").pop() : "без звука";
+        btn.innerHTML = `<span class="play-icon">▶</span> <span class="sfx-id"></span><small></small><span class="error-dot" title="Ошибка загрузки"></span>`;
+        btn.querySelector(".sfx-id").textContent = def.id.replace(/^cand-/, "");
+        btn.querySelector("small").textContent = file;
+        btn.title = def.src || "в этой теме событие беззвучное";
+        btn.addEventListener("click", () => {
+          unlockAudio();
+          if (!def.src) return log(`${def.id}: в этой теме без звука`, "warn");
+          if (!engine.play(def.id)) log(`skip: ${def.id} (cooldown / max / не загружен)`, "warn");
+          btn.classList.add("playing");
+          setTimeout(() => btn.classList.remove("playing"), 180);
+        });
+        grid.appendChild(btn);
+        btnById.set(def.id, btn);
+      }
     }
   }
 
@@ -193,19 +181,34 @@
   const statActive = document.getElementById("stat-active");
   const statCtx = document.getElementById("stat-ctx");
 
-  statTotal.textContent = SOUND_DEFS.length;
   statCtx.textContent = ctx.state;
 
-  engine.load(SOUND_DEFS, (id, ok, err) => {
-    if (ok) {
-      statLoaded.textContent = Number(statLoaded.textContent) + 1;
-      log(`OK: ${id}`, "ok");
-    } else {
-      statErrors.textContent = Number(statErrors.textContent) + 1;
-      btnById.get(id)?.classList.add("error");
-      log(`ERR: ${id} — ${err?.message || err}`, "err");
-    }
-  }).then(() => log(`Preload done: ${statLoaded.textContent}/${statTotal.textContent} OK`));
+  function applyTheme(themeId) {
+    currentDefs = themeDefs(themeId).concat(CANDIDATES);
+    renderGroups(currentDefs);
+    const withSound = currentDefs.filter(d => d.src);
+    statTotal.textContent = withSound.length;
+    statLoaded.textContent = 0;
+    statErrors.textContent = 0;
+    engine.replace(currentDefs, (id, ok, err) => {
+      if (ok) {
+        statLoaded.textContent = Number(statLoaded.textContent) + 1;
+      } else {
+        statErrors.textContent = Number(statErrors.textContent) + 1;
+        btnById.get(id)?.classList.add("error");
+        log(`ERR: ${id} — ${err?.message || err}`, "err");
+      }
+    }).then(() => log(`Тема «${SOUND_THEMES.find(t => t.id === themeId).title}»: загружено ${statLoaded.textContent}/${statTotal.textContent}`, "ok"));
+  }
+
+  const themeSelect = document.getElementById("theme");
+  for (const t of SOUND_THEMES) themeSelect.add(new Option(t.title, t.id));
+  themeSelect.value = savedTheme();
+  themeSelect.addEventListener("change", () => {
+    saveTheme(themeSelect.value);
+    applyTheme(themeSelect.value);
+  });
+  applyTheme(themeSelect.value);
 
   setInterval(() => {
     let active = 0;
@@ -245,7 +248,7 @@
 
   document.getElementById("btn-play-all").addEventListener("click", () => {
     unlockAudio();
-    playSequential(SOUND_DEFS.map(d => d.id), 180);
+    playSequential(currentDefs.filter(d => d.src).map(d => d.id), 300);
   });
   document.getElementById("btn-coin10").addEventListener("click", () => {
     unlockAudio();
@@ -265,7 +268,6 @@
   });
 
   log("Sound Test page loaded");
-  log("Defs: " + (SOUND_DEFS.length ? "sounds.js" : "fallback"));
 </script>
 
 </body>

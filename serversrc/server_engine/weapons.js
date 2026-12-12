@@ -67,7 +67,7 @@ function MagicBolt(hitPoints, increment) {
     this.type = 'magic';
     this.hitPoints = hitPoints || 40;
     this.increment = increment || 250.0;
-    this.sound = ['weapon-slime1', 'weapon-slime2', 'weapon-slime3', 'weapon-slime4'];
+    this.sound = ['weapon-bolt1', 'weapon-bolt2', 'weapon-bolt3', 'weapon-bolt4'];
 }
 MagicBolt.prototype = Object.create(Weapon.prototype);
 
@@ -244,6 +244,6 @@ function MagicPaw(hitPoints, increment) {
     this.type = 'magic';
     this.hitPoints = hitPoints || 45;
     this.increment = increment || 100.0;
-    this.sound = ['weapon-paw1', 'weapon-paw2', 'weapon-paw3', 'weapon-paw4'];
+    this.sound = ['weapon-spell1', 'weapon-spell2', 'weapon-spell3', 'weapon-spell4'];
 }
 MagicPaw.prototype = Object.create(Weapon.prototype);
