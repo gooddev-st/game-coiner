@@ -2386,6 +2386,7 @@ html:not(.touch) #hero-panel{
     display: none !important;
 }
 .unit-frames{
+    pointer-events: none;
     position: absolute;
     z-index: 5;
     top: 8px;
@@ -2402,6 +2403,7 @@ html:not(.touch) #hero-panel{
 }
 /* переключатель вида на левом краю */
 .frames-switch{
+    pointer-events: auto;
     display: -webkit-flex;
     display: flex;
     -webkit-flex-direction: column;
@@ -2459,9 +2461,11 @@ html:not(.touch) #hero-panel{
 }
 .unit-frame{
     position: relative;
-    width: 180px;
+    width: 112px;
     box-sizing: border-box;
-    padding: 7px 10px 8px;
+    padding: 5px 6px 6px;
+    /* панели только показывают: клики проходят на карту */
+    pointer-events: none;
     background: rgba(18,15,8,0.86);
     border: 1px solid rgba(255,184,0,0.55);
     border-radius: 10px;
@@ -2491,10 +2495,18 @@ html:not(.touch) #hero-panel{
     color: #ffb800;
     font-size: 14px;
 }
+.frame-name{
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    row-gap: 0;
+}
+/* класс героя или тип цели - мелкой строкой под именем, чтобы имя не обрезалось */
 .frame-name small{
-    margin-left: auto;
+    -webkit-flex-basis: 100%;
+    flex-basis: 100%;
     color: #b8a978;
     font-size: 11px;
+    line-height: 13px;
 }
 .frame-level{
     -webkit-flex: none;

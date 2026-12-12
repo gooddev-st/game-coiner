@@ -22,13 +22,11 @@ const frames = document.getElementById('unit-frames'),
     playerClass = document.getElementById('player-class'),
     playerHpBar = document.getElementById('player-hp-bar'),
     playerHpText = document.getElementById('player-hp-text'),
-    playerXp = document.getElementById('player-xp'),
     playerXpBar = document.getElementById('player-xp-bar'),
     playerXpText = document.getElementById('player-xp-text'),
     playerCoins = document.getElementById('player-coins'),
     playerRoom = document.getElementById('player-room'),
 
-    targetFrame = document.getElementById('target-frame'),
     targetPortrait = document.getElementById('target-portrait'),
     targetLevel = document.getElementById('target-level'),
     targetName = document.getElementById('target-name'),
@@ -111,8 +109,6 @@ function update(unit) {
     targetLevel.style.borderColor = isMob ? levelColor(level) : '';
 
     setBar(targetHpBar, targetHpText, target.health, target.maxHealth);
-    setTitle(targetFrame, targetName.textContent + (level != null ? ', ' + level + ' ур.' : '') +
-        (isNpc || target.health == null ? '' : ' · здоровье ' + targetHpText.textContent));
 
     drawPortrait(targetPortrait, target);
 }
@@ -142,20 +138,8 @@ function updateHero(info) {
     const maxLevel = !info.levelupValue;
     playerXpBar.style.width = (maxLevel ? 100 : Math.min(100, 100 * info.levelupCounter / info.levelupValue)) + '%';
     playerXpText.textContent = maxLevel ? 'макс. уровень' : info.levelupCounter + ' / ' + info.levelupValue;
-    playerXp.title = maxLevel
-        ? 'Опыт: максимальный уровень'
-        : 'Опыт до ' + (info.level + 1) + ' уровня: ещё ' + (info.levelupValue - info.levelupCounter) + '. Скорость героя: ' + info.speed;
 
     playerCoins.textContent = info.coins_count;
-
-    // В компактном виде подписей нет: всё в подсказке
-    setTitle(playerFrame, (info.name || '') + ', ' + info.level + ' ур. · здоровье ' + playerHpText.textContent +
-        ' · опыт ' + playerXpText.textContent + ' · монет ' + info.coins_count);
-}
-
-
-function setTitle(element, text) {
-    if (element.title !== text) element.title = text;
 }
 
 
