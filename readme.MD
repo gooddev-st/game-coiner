@@ -53,7 +53,7 @@ GAME_SERVER_URL=http://192.168.1.10:3000 docker compose -f docker-compose.local.
 ```bash
 cd clientsrc
 npm ci
-npm run watch                 # или WEBPACK_WATCH=0 npx webpack - одна отладочная сборка
+npm run watch                 # или npx webpack - одна отладочная сборка без отслеживания
 ```
 
 ### Полезные команды

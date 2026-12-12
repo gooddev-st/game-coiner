@@ -12,7 +12,8 @@ import Loot from "./loot";
 import ui from "./ui/ui";
 import controller from "./controller";
 import touch from "./touch";
-import sounds from "../../sounds";
+import { SOUND_DEFS } from "../../sounds";
+import SoundEngine from "../../engine/sound";
 import entities from "./entities";
 import floaters from "./floaters";
 import projectiles from "./projectiles";
@@ -52,6 +53,10 @@ let rooms = {},
     camera = null,
     loots = {},
     teleports = {};
+let soundCtx = null,
+    soundMaster = null,
+    soundSfx = null,
+    soundEngine = null;
 
 let currentUnit = null;
 
@@ -80,6 +85,8 @@ function start(callback) {
 
     // изменяем камеру под окно
     camera.resize();
+
+    initSound();
 
     //При ресайзе окна браузера - изменяем камеру под окно
     window.addEventListener('resize', onResize);
@@ -203,6 +210,34 @@ function frame(now) {
     draw(camera);
 }
 
+/**
+ * Звук - один раз за жизнь страницы: контекст, шины master → sfx, загрузка звуков и разблокировка первым жестом
+ */
+function initSound() {
+    if (soundEngine) return;
+
+    soundCtx = new (window.AudioContext || window.webkitAudioContext)();
+    soundMaster = soundCtx.createGain();
+    soundSfx = soundCtx.createGain();
+    soundMaster.gain.value = 0.7;
+    soundSfx.gain.value = 1.0;
+    soundSfx.connect(soundMaster);
+    soundMaster.connect(soundCtx.destination);
+
+    soundEngine = new SoundEngine(soundCtx, soundSfx);
+    soundEngine.load(SOUND_DEFS, (id, ok, err) => {
+        if (!ok) log(`звук не загружен: ${id} — ${err && err.message}`);
+    });
+
+    const unlockAudio = () => {
+        if (soundCtx.state !== "suspended") return;
+        soundCtx.resume();
+    };
+    window.addEventListener("pointerdown", unlockAudio);
+    window.addEventListener("keydown", unlockAudio);
+}
+
+
 function stop() {
     // При выходе stop вызывается дважды: из signout и из disconnect
     if (!started) return;
@@ -258,6 +293,8 @@ function stop() {
     ui.chat.stop();
     ui.classPanel.reset();
 
+    // Звук не закрываем: после переподключения новый контекст снова ждал бы жеста игрока и грузил звуки заново
+    soundEngine && soundEngine.stopAll();
     finalCallback();
 }
 
@@ -726,11 +763,17 @@ function onSound(event, type, data) {
 
             if(!hero || !hero.unit || hero.unit.room_id != data.room_id) return; //TODO: не юнит, а камера
 
+            const heroX = hero.unit ? hero.unit.x : 0;
+            const heroY = hero.unit ? hero.unit.y : 0;
+
             for(const info of data.list) {
-                if(info.ID in sounds) {
-                    //TODO: по info.x, info.y определять как далеко от hero и делать громкость
-                    sounds[info.ID].play();
-                }
+                const dx = (info.x != null ? info.x : heroX) - heroX;
+                const dy = (info.y != null ? info.y : heroY) - heroY;
+                soundEngine && soundEngine.play(info.ID, {
+                    x: dx,
+                    y: dy,
+                    // volume — если хотите переопределить базовую громкость из SOUND_DEFS
+                });
                 if (info.a) addShot(info);
             }
         }
