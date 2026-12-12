@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sound Test — Монеты</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #1e2017; color: #e0d8b0; padding: 16px; }
+h1 { font-size: 20px; color: #ffb800; margin-bottom: 12px; }
+h2 { font-size: 15px; color: #a8955a; margin: 16px 0 8px; text-transform: uppercase; letter-spacing: 1px; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 16px; padding: 12px; background: #2a2d20; border-radius: 8px; }
+.controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.controls input[type=range] { width: 160px; }
+.controls button { padding: 6px 14px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+#btn-mute { background: #555; color: #fff; }
+#btn-mute.muted { background: #c0392b; }
+#btn-unlock { background: #ffb800; color: #000; }
+#btn-unlock.locked { background: #e67e22; }
+.group { margin-bottom: 16px; }
+.group-title { font-size: 13px; color: #8f8360; margin-bottom: 6px; text-transform: uppercase; }
+.sfx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.sfx-btn { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #2a2d20; border: 1px solid #3a3d30; border-radius: 4px; color: #d0c8a0; font-size: 13px; cursor: pointer; text-align: left; width: 100%; font-family: inherit; }
+.sfx-btn:hover { background: #3a3d30; }
+.sfx-btn:active { background: #4a4d40; }
+.sfx-btn .vol { margin-left: auto; font-size: 11px; color: #8f8360; min-width: 36px; text-align: right; }
+.sfx-btn .play-icon { width: 18px; height: 18px; flex-shrink: 0; }
+.sfx-btn.playing { border-color: #ffb800; background: #3a3820; }
+.sfx-btn.error { border-color: #c0392b; }
+.sfx-btn .error-dot { width: 6px; height: 6px; border-radius: 50%; background: #c0392b; margin-left: auto; display: none; }
+.sfx-btn.error .error-dot { display: block; }
+.status { margin-top: 16px; padding: 10px; background: #2a2d20; border-radius: 6px; font-size: 12px; font-family: monospace; max-height: 200px; overflow-y: auto; }
+.status .ok { color: #27ae60; }
+.status .warn { color: #f39c12; }
+.status .err { color: #c0392b; }
+.stats { display: flex; gap: 16px; font-size: 12px; color: #8f8360; margin-top: 8px; }
+.stats span { background: #2a2d20; padding: 4px 8px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<h1>🔊 Sound Test — Монеты</h1>
+
+<div class="controls">
+  <label>Громкость: <input type="range" id="master-vol" min="0" max="100" value="70"> <span id="master-vol-val">70%</span></label>
+  <button id="btn-mute">🔇 Mute</button>
+  <button id="btn-unlock" class="locked">🔒 Unlock Audio</button>
+  <button id="btn-play-all">▶ Play All</button>
+</div>
+
+<div class="stats">
+  <span>Активных: <b id="stat-active">0</b></span>
+  <span>Загружено: <b id="stat-loaded">0</b>/<b id="stat-total">0</b></span>
+  <span>Ошибок: <b id="stat-errors">0</b></span>
+</div>
+
+<div id="groups"></div>
+
+<div class="status" id="log"></div>
+
+<script>
+// === Sound definitions (mirrors clientsrc/sounds.js) ===
+const SOUND_DEFS = [
+  { id: "level_up", src: "sound/cash.mp3", defaultVol: 0.4, group: "Общее" },
+  { id: "npc_eat_coin", src: "sound/coin/coin3.wav", defaultVol: 0.1, group: "Монеты" },
+  { id: "eat_coin_gold", src: "sound/coin/coin.wav", defaultVol: 0.2, group: "Монеты" },
+  { id: "eat_coin_silver", src: "sound/coin/eat2.mp3", defaultVol: 0.2, group: "Монеты" },
+  { id: "eat_coin_copper", src: "sound/coin/eat1.mp3", defaultVol: 0.4, group: "Монеты" },
+  { id: "eat_coin0", src: "sound/coin/coin4.wav", defaultVol: 0.4, group: "Монеты" },
+  { id: "eat_coin1", src: "sound/coin/coin5.wav", defaultVol: 0.4, group: "Монеты" },
+  { id: "eat_coin2", src: "sound/coin/coin6.wav", defaultVol: 0.4, group: "Монеты" },
+  { id: "eat_coin3", src: "sound/coin/coin7.wav", defaultVol: 0.4, group: "Монеты" },
+  { id: "eat_coin4", src: "sound/coin/coin8.wav", defaultVol: 0.4, group: "Монеты" },
+  { id: "teleport", src: "sound/teleport/flaunch.wav", defaultVol: 0.1, group: "Телепорт" },
+  { id: "push-effect", src: "sound/hit/dropLeather.ogg", defaultVol: 0.4, group: "Эффекты" },
+  { id: "freeze-effect", src: "sound/hit/frost.wav", defaultVol: 0.4, group: "Эффекты" },
+  { id: "holera-effect", src: "sound/hit/holera.wav", defaultVol: 0.4, group: "Эффекты" },
+  { id: "shield-effect", src: "sound/shield.wav", defaultVol: 0.4, group: "Эффекты" },
+  { id: "weapon-claws1", src: "sound/hit/claws1.wav", defaultVol: 0.4, group: "Когти" },
+  { id: "weapon-claws2", src: "sound/hit/claws2.wav", defaultVol: 0.4, group: "Когти" },
+  { id: "weapon-claws3", src: "sound/hit/claws3.wav", defaultVol: 0.4, group: "Когти" },
+  { id: "weapon-chewing1", src: "sound/hit/bite-small.wav", defaultVol: 0.4, group: "Кусание" },
+  { id: "weapon-chewing2", src: "sound/hit/bite-small2.wav", defaultVol: 0.4, group: "Кусание" },
+  { id: "weapon-chewing3", src: "sound/hit/bite-small3.wav", defaultVol: 0.4, group: "Кусание" },
+  { id: "weapon-paw1", src: "sound/hit/mnstr6.wav", defaultVol: 0.4, group: "Лапы" },
+  { id: "weapon-paw2", src: "sound/hit/mnstr10.wav", defaultVol: 0.4, group: "Лапы" },
+  { id: "weapon-paw3", src: "sound/hit/mnstr12.wav", defaultVol: 0.4, group: "Лапы" },
+  { id: "weapon-paw4", src: "sound/hit/mnstr15.wav", defaultVol: 0.4, group: "Лапы" },
+  { id: "weapon-slime1", src: "sound/hit/slime1.wav", defaultVol: 0.4, group: "Слизни" },
+  { id: "weapon-slime2", src: "sound/hit/slime2.wav", defaultVol: 0.4, group: "Слизни" },
+  { id: "weapon-slime3", src: "sound/hit/slime3.wav", defaultVol: 0.4, group: "Слизни" },
+  { id: "weapon-slime4", src: "sound/hit/slime4.wav", defaultVol: 0.4, group: "Слизни" },
+  { id: "weapon-sword1", src: "sound/hit/sword1.wav", defaultVol: 0.4, group: "Мечи" },
+  { id: "weapon-sword2", src: "sound/hit/sword2.wav", defaultVol: 0.4, group: "Мечи" },
+  { id: "weapon-sword3", src: "sound/hit/sword3.wav", defaultVol: 0.4, group: "Мечи" },
+  { id: "weapon-pistol1", src: "sound/hit/pistol.wav", defaultVol: 0.4, group: "Огнестрел" },
+  { id: "weapon-shotgun1", src: "sound/hit/shotgun.wav", defaultVol: 0.4, group: "Огнестрел" },
+  { id: "heal-up", src: "sound/hit/insect.ogg", defaultVol: 1.0, group: "Лечение" },
+];
+
+// === Pool-based SoundPlayer ===
+class SoundPlayer {
+  constructor(maxSlots) {
+    this.maxSlots = maxSlots;
+    this.slots = [];
+    for (let i = 0; i < maxSlots; i++) {
+      const audio = document.createElement("audio");
+      audio.setAttribute("preload", "auto");
+      audio.setAttribute("controls", "none");
+      audio.style.display = "none";
+      document.body.appendChild(audio);
+      this.slots.push({ audio, busy: false });
+    }
+    this._activeCount = 0;
+  }
+
+  getActiveCount() { return this._activeCount; }
+
+  _acquire() {
+    for (const s of this.slots) {
+      if (!s.busy) { s.busy = true; return s; }
+    }
+    // All busy — return first available (will overlap)
+    const s = this.slots[0];
+    s.busy = true;
+    return s;
+  }
+
+  _release(slot) {
+    slot.busy = false;
+    slot.audio.currentTime = 0;
+    this._activeCount = Math.max(0, this._activeCount - 1);
+  }
+
+  play(src, volume) {
+    const slot = this._acquire();
+    slot.audio.src = src;
+    slot.audio.volume = volume;
+    slot.audio.play().catch(() => {});
+    this._activeCount++;
+    const onEnd = () => { this._release(slot); slot.audio.removeEventListener("ended", onEnd); };
+    slot.audio.addEventListener("ended", onEnd);
+  }
+}
+
+// === SoundManager ===
+class SoundManager {
+  constructor() {
+    this.player = new SoundPlayer(12);
+    this.buffers = {};
+    this.defaults = {};
+    this.masterVolume = 0.7;
+    this.muted = false;
+    this.loaded = 0;
+    this.errors = 0;
+    this.audioCtx = null;
+  }
+
+  log(msg, cls) {
+    const el = document.getElementById("log");
+    const line = document.createElement("div");
+    line.className = cls || "";
+    line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    el.prepend(line);
+    if (el.children.length > 100) el.removeChild(el.lastChild);
+  }
+
+  async preloadAll() {
+    const ctx = this._getAudioContext();
+    const total = SOUND_DEFS.length;
+    document.getElementById("stat-total").textContent = total;
+
+    for (const def of SOUND_DEFS) {
+      this.defaults[def.id] = def.defaultVol;
+      try {
+        const buf = await this._fetchBuffer(def.src);
+        this.buffers[def.id] = buf;
+        this.loaded++;
+        this.log(`OK: ${def.id}`, "ok");
+      } catch (e) {
+        this.errors++;
+        this.log(`ERR: ${def.id} — ${e.message}`, "err");
+      }
+      document.getElementById("stat-loaded").textContent = this.loaded;
+      document.getElementById("stat-errors").textContent = this.errors;
+    }
+    this.log(`Preload done: ${this.loaded}/${total} OK`);
+  }
+
+  _getAudioContext() {
+    if (!this.audioCtx) {
+      this.audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+    }
+    return this.audioCtx;
+  }
+
+  _fetchBuffer(url) {
+    return fetch(url)
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
+      .then(buf => this._getAudioContext().decodeAudioData(buf));
+  }
+
+  play(id, overrideVol) {
+    const def = SOUND_DEFS.find(d => d.id === id);
+    if (!def) { this.log(`Unknown sound: ${id}`, "warn"); return; }
+    const buf = this.buffers[id];
+    if (!buf) { this.log(`Not loaded: ${id}`, "warn"); return; }
+
+    const vol = (overrideVol !== undefined ? overrideVol : this.defaults[id]) * this.masterVolume * (this.muted ? 0 : 1);
+    this.player.playBuffer(buf, vol);
+
+    const btn = document.querySelector(`[data-id="${id}"]`);
+    if (btn) { btn.classList.add("playing"); setTimeout(() => btn.classList.remove("playing"), 200); }
+  }
+
+  playAll() {
+    for (const def of SOUND_DEFS) {
+      if (this.buffers[def.id]) this.play(def.id);
+    }
+  }
+
+  setMasterVolume(v) {
+    this.masterVolume = v;
+    this.muted = v === 0;
+    document.getElementById("btn-mute").classList.toggle("muted", this.muted);
+    document.getElementById("btn-mute").textContent = this.muted ? "🔇 Unmute" : "🔇 Mute";
+  }
+
+  unlock() {
+    const ctx = this._getAudioContext();
+    if (ctx.state === "suspended") {
+      ctx.resume().then(() => {
+        this.log("AudioContext resumed", "ok");
+        document.getElementById("btn-unlock").classList.remove("locked");
+        document.getElementById("btn-unlock").textContent = "🔓 Unlocked";
+      });
+    } else {
+      document.getElementById("btn-unlock").classList.remove("locked");
+      document.getElementById("btn-unlock").textContent = "🔓 Unlocked";
+      this.log("AudioContext already active", "ok");
+    }
+  }
+
+  _updateStats() {
+    document.getElementById("stat-active").textContent = this.player.getActiveCount();
+  }
+}
+
+// Override SoundPlayer to use AudioBufferSourceNode
+SoundPlayer.prototype.playBuffer = function(buffer, volume) {
+  const source = this._getAudioContext().createBufferSource();
+  source.buffer = buffer;
+  const gain = this._getAudioContext().createGain();
+  gain.gain.value = volume;
+  source.connect(gain);
+  gain.connect(this._getAudioContext().destination);
+  source.start(0);
+  this._activeCount++;
+  source.onended = () => { this._activeCount = Math.max(0, this._activeCount - 1); };
+};
+
+SoundPlayer.prototype._getAudioContext = function() {
+  return window._soundMgr ? window._soundMgr._getAudioContext() : new (window.AudioContext || window.webkitAudioContext)();
+};
+
+// === UI Setup ===
+const mgr = new SoundManager();
+window._soundMgr = mgr;
+
+// Build groups
+const groups = {};
+for (const def of SOUND_DEFS) {
+  if (!groups[def.group]) groups[def.group] = [];
+  groups[def.group].push(def);
+}
+
+const groupsEl = document.getElementById("groups");
+for (const [groupName, defs] of Object.entries(groups)) {
+  const gDiv = document.createElement("div");
+  gDiv.className = "group";
+  gDiv.innerHTML = `<div class="group-title">${groupName}</div><div class="sfx-grid" id="grid-${groupName}"></div>`;
+  groupsEl.appendChild(gDiv);
+  const grid = gDiv.querySelector(".sfx-grid");
+
+  for (const def of defs) {
+    const btn = document.createElement("button");
+    btn.className = "sfx-btn";
+    btn.dataset.id = def.id;
+    btn.innerHTML = `<span class="play-icon">▶</span> ${def.id}<span class="error-dot" title="Ошибка загрузки"></span>`;
+    btn.addEventListener("click", () => mgr.play(def.id));
+    grid.appendChild(btn);
+  }
+}
+
+// Master volume
+const volSlider = document.getElementById("master-vol");
+const volVal = document.getElementById("master-vol-val");
+volSlider.addEventListener("input", () => {
+  const v = volSlider.value / 100;
+  volVal.textContent = `${volSlider.value}%`;
+  mgr.setMasterVolume(v);
+});
+
+// Mute
+document.getElementById("btn-mute").addEventListener("click", () => {
+  mgr.muted = !mgr.muted;
+  mgr.setMasterVolume(mgr.muted ? 0 : mgr.masterVolume || 0.7);
+});
+
+// Unlock
+document.getElementById("btn-unlock").addEventListener("click", () => mgr.unlock());
+
+// Play all
+document.getElementById("btn-play-all").addEventListener("click", () => {
+  mgr.unlock();
+  mgr.playAll();
+});
+
+// Stats ticker
+setInterval(() => mgr._updateStats(), 200);
+
+// Init
+mgr.log("Sound Test page loaded");
+mgr.log("Click 'Unlock Audio' if browser blocks autoplay");
+mgr.preloadAll();
+</script>
+
+</body>
+</html>
+
+
