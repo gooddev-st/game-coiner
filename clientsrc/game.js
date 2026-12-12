@@ -2,6 +2,8 @@ import ui from "./engine/ui/ui.js";
 
 import events from "./events.js";
 
+import netStatus from "./netstatus.js";
+
 import sceneChoice from "./scenes/choice"
 import sceneMain from "./scenes/main/index.js"
 
@@ -41,6 +43,8 @@ export default {run}
             // });
         });
 
+        // Индикатор связи с сервером и плашка при проблемах
+        netStatus.start();
 
 
     }

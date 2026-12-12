@@ -12,7 +12,7 @@ import signIn from "./scenes/signin";
 import account from "./account";
 
 
-export default {init, add, on, off, disconnect, isKicked}
+export default {init, add, on, off, disconnect, isKicked, ping, isConnected, onReconnectAttempt}
 
 // Подключение к серверу
 let serverSocket = null;
@@ -194,6 +194,29 @@ function runHandlers(eventName, data) {
 
 function disconnect() {
     serverSocket.close();
+}
+
+
+/**
+ * Проверка связи: сервер сразу отвечает на ping-check. callback(ошибка или null, время ответа в мс)
+ */
+function ping(timeout, callback) {
+    const started = performance.now();
+
+    serverSocket.timeout(timeout).emit('ping-check', (error) => {
+        callback(error || null, Math.round(performance.now() - started));
+    });
+}
+
+
+function isConnected() {
+    return !!serverSocket && serverSocket.connected;
+}
+
+
+// Номер попытки переподключения socket.io
+function onReconnectAttempt(callback) {
+    serverSocket.io.on('reconnect_attempt', callback);
 }
 
 

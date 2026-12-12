@@ -51,6 +51,11 @@ function run(io) {
         //Отправим приветствие (уведомление об ожидании логина)
         events.one(socket, "server", "hello", {version: 0.23, message: "Добро пожаловать на сервер игры в монеты"});
 
+        // Проверка связи клиентом: просто отвечаем, клиент меряет время ответа
+        socket.on('ping-check', (ack) => {
+            if (typeof ack === 'function') ack();
+        });
+
         //При получении логина. Повторные логины на том же сокете игнорируем: вход асинхронный и иначе создаст дубли
         socket.on('login', (account) => {
             if (user || chatLogin || loggingIn) return;

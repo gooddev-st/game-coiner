@@ -2362,3 +2362,70 @@ span.quest-claimed{
 .world-card li.done{
     color: #7ddc7d;
 }
+
+/* Связь с сервером: индикатор задержки в правом верхнем углу и плашка, когда со связью плохо */
+.net-status{
+    position: fixed;
+    z-index: 6;
+    top: calc(6px + env(safe-area-inset-top));
+    right: calc(8px + env(safe-area-inset-right));
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    font: 11px Arial, sans-serif;
+    color: #e8d9a8;
+    background: rgba(12,10,4,0.55);
+    border-radius: 9px;
+    pointer-events: auto;
+    cursor: default;
+}
+.touch .net-status{
+    /* справа сверху на телефоне - панель героя */
+    right: auto;
+    left: calc(8px + env(safe-area-inset-left));
+}
+.net-status i{
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #8a8a8a;
+}
+.net-status.good i{ background: #5fd35f; }
+.net-status.slow i{ background: #ffb800; }
+.net-status.bad i{ background: #ff4a3a; }
+.net-status.bad{ color: #ff9a8f; }
+.net-banner{
+    position: fixed;
+    z-index: 9;
+    left: 50%;
+    top: calc(40px + env(safe-area-inset-top));
+    -webkit-transform: translateX(-50%);
+    transform: translateX(-50%);
+    max-width: calc(100vw - 32px);
+    padding: 8px 16px;
+    font: 14px Arial, sans-serif;
+    color: #fff;
+    text-align: center;
+    background: rgba(150,30,20,0.9);
+    border-radius: 8px;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s, visibility 0.3s;
+}
+.net-banner.show{
+    opacity: 1;
+    visibility: visible;
+}
+@media (orientation: portrait){
+    /* в портрете панель героя во всю ширину: индикатор под ней, плашка ниже индикатора */
+    .touch .net-status{
+        top: calc(46px + env(safe-area-inset-top));
+    }
+    .touch .net-banner{
+        top: calc(72px + env(safe-area-inset-top));
+    }
+}
