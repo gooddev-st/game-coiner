@@ -12,13 +12,79 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Монеты">
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
-    <link rel="stylesheet" href="css/style.css?v=0.52">
-    <link rel="stylesheet" href="css/skills.css?v=0.21">
-    <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
-    <link rel="stylesheet" href="css/chat.css?v=0.28">
+    <!-- Экран загрузки рисуется сразу, поэтому его стили здесь, а остальные стили не держат первую отрисовку:
+         на медленной сети иначе долго белый экран. Скрипт игры запустится только после них -->
+    <style>
+        html, body { background: #313425; }
+        #loading.loader {
+            position: fixed; z-index: 50; inset: 0; left: 0; top: 0; right: 0; bottom: 0;
+            display: flex !important; align-items: center; justify-content: center;
+            background: #313425; font-family: Arial, sans-serif; color: #ffb800;
+        }
+        #loading.loader[style*="none"] { display: none !important; }
+        #loading.loader .loader-box {
+            width: 300px; max-width: calc(100vw - 32px); padding: 22px 20px 18px;
+            box-sizing: border-box; text-align: center; background: #1e2017; border-radius: 12px;
+        }
+        #loading.loader .loader-name { font-size: 15px; letter-spacing: 1px; color: #a8955a; margin-bottom: 14px; }
+        #loading.loader .title {
+            position: static; display: block; width: auto; height: auto; margin: 0;
+            transform: none; background: none; border-radius: 0;
+            font: 22px/1.3 Arial, sans-serif; color: #ff6000;
+        }
+        #loading.loader .loader-coin {
+            display: none; width: 44px; height: 44px; margin: 0 auto 14px; border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #ffe680, #ffb800 55%, #b07800);
+            box-shadow: inset 0 0 0 4px #d99a00, inset 0 0 0 7px #ffd34d;
+            animation: loader-coin 1.2s linear infinite;
+        }
+        #loading.loader.busy .loader-coin { display: block; }
+        @keyframes loader-coin { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+        #loading.loader .loader-progress { display: none; margin-top: 14px; }
+        #loading.loader.boot .loader-progress { display: block; }
+        #loading.loader .loader-bar {
+            position: relative; height: 8px; overflow: hidden; border-radius: 4px; background: rgba(255,184,0,0.18);
+        }
+        #loading.loader .loader-bar > div {
+            position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; background: #ffb800;
+            transition: width 0.2s;
+        }
+        #loading.loader .loader-bar.indeterminate > div { width: 30%; transition: none; animation: loader-run 1.2s ease-in-out infinite; }
+        @keyframes loader-run { from { left: -30%; } to { left: 100%; } }
+        #loading.loader .loader-status { margin-top: 8px; font-size: 13px; color: #c9b36d; min-height: 16px; }
+        #loading.loader .loader-slow { display: none; margin-top: 10px; font-size: 12px; line-height: 1.35; color: #8f8360; }
+        #loading.loader.slow .loader-slow { display: block; }
+        #loading.loader .loader-retry {
+            display: none; margin-top: 12px; padding: 8px 16px; border: none; border-radius: 4px;
+            background: #ffb800; color: #000; font-size: 14px; cursor: pointer;
+        }
+        #loading.loader.failed .loader-retry { display: inline-block; }
+        @media (prefers-reduced-motion: reduce) {
+            #loading.loader .loader-coin, #loading.loader .loader-bar.indeterminate > div { animation-duration: 3s; }
+        }
+        #login-panel, #login-form { z-index: 60; }
+    </style>
+    <link rel="stylesheet" href="css/style.css?v=0.52" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <title>Игра в монеты</title>
 </head>
 <body>
+
+<div id="loading" class="loader boot busy">
+    <div class="loader-box">
+        <div class="loader-name">ИГРА В МОНЕТЫ</div>
+        <div class="loader-coin"></div>
+        <div class="title">Загрузка игры</div>
+        <div class="loader-progress">
+            <div id="loader-bar" class="loader-bar indeterminate"><div></div></div>
+            <div id="loader-status" class="loader-status"></div>
+            <div class="loader-slow">Медленное соединение: первая загрузка может занять минуту-другую, потом игра откроется быстрее</div>
+        </div>
+        <button id="loader-retry" class="loader-retry" type="button">Попробовать ещё раз</button>
+    </div>
+</div>
 
 <div class="game-wrapper">
     <div id="skills-panel" class="skills-panel" style="display: none">
@@ -311,7 +377,6 @@
 <canvas id="canvas" width="1024" height="768">У вас староватый браузер</canvas>
 
 
-<div id="loading" style="display: none"><div class="title">Загрузка</div></div>
 
 
 <div id="login-panel" class="login-panel" style="display: none"></div>
@@ -354,6 +419,137 @@
 </div>
 
 <script src="config.js"></script>
-<script src="js/client.js?v=0.85"></script>
+<script>
+// Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
+(function () {
+    var CLIENT = 'js/client.js?v=0.86',
+        SIZE_KEY = 'boot-client-size',
+        RETRIES = 3;
+
+    var screen = document.getElementById('loading'),
+        bar = document.getElementById('loader-bar'),
+        barFill = bar.firstElementChild,
+        status = document.getElementById('loader-status'),
+        title = screen.querySelector('.title'),
+        retryButton = document.getElementById('loader-retry');
+
+    var loaded = 0, total = 0, script = null, started = false, failed = false;
+
+    // Размер скрипта с прошлого раза: сервер отдаёт его сжатым без длины, а так можно показать проценты
+    var knownSize = 0;
+    try { knownSize = +localStorage.getItem(SIZE_KEY) || 0; } catch (e) {}
+
+    var images = [].slice.call(document.querySelectorAll('.sprite-images img'));
+    var styles = [].slice.call(document.querySelectorAll('link[data-boot]'));
+
+    function mb(bytes) {
+        return (bytes / 1048576).toFixed(1).replace('.', ',');
+    }
+
+    function imagesDone() {
+        var n = 0;
+        images.forEach(function (img) { if (img.complete) n++; });
+        return n;
+    }
+
+    function stylesDone() {
+        // media станет all по onload или onerror ссылки: не загрузившийся стиль игру не держит
+        return styles.every(function (link) { return link.media === 'all'; });
+    }
+
+    function render() {
+        if (failed) return;
+
+        // Полоска - скрипт и картинки спрайтов по штуке: игра стартует, когда готово всё (событие load)
+        var size = total || knownSize,
+            scriptPart = script !== null ? 1 : (size ? Math.min(loaded / size, 0.99) : 0),
+            n = imagesDone(),
+            part = (scriptPart + n) / (1 + images.length),
+            text;
+
+        bar.classList.toggle('indeterminate', !size && script === null && !n);
+        barFill.style.width = Math.round(part * 100) + '%';
+
+        if (script !== null && n >= images.length) {
+            text = 'Запуск…';
+        }
+        else if (script !== null) {
+            text = Math.floor(part * 100) + '% · графика ' + n + ' из ' + images.length;
+        }
+        else if (size || n) {
+            text = Math.floor(part * 100) + '%' + (loaded ? ' · ' + mb(loaded) + ' МБ' : '');
+        }
+        else {
+            text = loaded ? mb(loaded) + ' МБ' : 'Соединяемся…';
+        }
+
+        status.textContent = text;
+    }
+
+    function start() {
+        if (started || script === null || !stylesDone()) return;
+        started = true;
+
+        var el = document.createElement('script');
+        el.text = script + '\n//# sourceURL=' + location.origin + '/' + CLIENT.split('?')[0];
+        script = '';
+        document.body.appendChild(el);
+    }
+
+    function fail() {
+        failed = true;
+        screen.classList.remove('busy');
+        screen.classList.add('failed');
+        title.textContent = 'Не удалось загрузить игру';
+        status.textContent = 'Проверьте интернет и попробуйте ещё раз';
+        bar.style.display = 'none';
+    }
+
+    function load(attempt) {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', CLIENT, true);
+
+        xhr.onprogress = function (e) {
+            loaded = e.loaded;
+            total = e.lengthComputable ? e.total : 0;
+            render();
+        };
+
+        xhr.onload = function () {
+            if (xhr.status !== 200) return xhr.onerror();
+
+            try { localStorage.setItem(SIZE_KEY, String(loaded || xhr.responseText.length)); } catch (e) {}
+
+            script = xhr.responseText;
+            render();
+            start();
+        };
+
+        xhr.onerror = xhr.ontimeout = function () {
+            if (attempt < RETRIES) {
+                status.textContent = 'Связь прервалась, пробуем снова…';
+                setTimeout(function () { load(attempt + 1); }, 1500 * attempt);
+            }
+            else {
+                fail();
+            }
+        };
+
+        xhr.send();
+    }
+
+    retryButton.addEventListener('click', function () { location.reload(); });
+
+    images.forEach(function (img) { img.addEventListener('load', render); img.addEventListener('error', render); });
+    styles.forEach(function (link) { link.addEventListener('load', start); link.addEventListener('error', start); });
+
+    setTimeout(function () {
+        if (screen.classList.contains('boot')) screen.classList.add('slow');
+    }, 6000);
+
+    render();
+    load(1);
+})();
+</script>
 </body>
 </html>

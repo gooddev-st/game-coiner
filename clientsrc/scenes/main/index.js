@@ -17,6 +17,7 @@ import entities from "./entities";
 import floaters from "./floaters";
 import projectiles from "./projectiles";
 import minimap from "./minimap";
+import roomLoading from "./roomloading";
 import help from "./ui/help";
 import netclock from "./netclock";
 import account from "../../account";
@@ -894,6 +895,8 @@ function draw(camera){
     floaters.draw(camera);
 
     minimap.draw({camera, units: units.toArray(), teleports, loots});
+
+    roomLoading.draw(camera, room);
 }
 
 

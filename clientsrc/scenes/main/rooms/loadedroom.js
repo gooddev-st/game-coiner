@@ -2,6 +2,7 @@
  * Загружаемая комнаа
  */
 
+import log from '../../../logs'
 import ImageManager from '../../../engine/image_manager'
 import TileManager from '../../../engine/tile_manager'
 import Tile from '../../../engine/tile'
@@ -40,9 +41,14 @@ export default class {
 
         this.loadFile(this.mapFile, (map)=>{
 
+            this.mapLoaded = true;
+
             this.loadMapProperties(map);
 
             this.loadTilesets(map);
+
+            // Карта без картинок - сразу готова
+            if (!this.imageManager.counter) this.imageManager.loaded = true;
 
             this.loadTiles(map);
 
@@ -51,24 +57,30 @@ export default class {
     }
 
 
-    loadFile(url, callback){
+    loadFile(url, callback, retries = 3){
         let req = new XMLHttpRequest();
 
         const path = '/maps/';
 
         req.open("GET", path+url, true);
-        req.onreadystatechange = function () {
-            if(req.readyState===4 && this.status===200){
-                let map;
-                try {
-                    map = JSON.parse(req.responseText);
-                }
-                catch (e){
-                    log("Ошибка разбора карты");
-                    return false;
-                }
-                callback(map);
+        req.onreadystatechange = () => {
+            if(req.readyState!==4) return;
+
+            // Сеть оборвалась или сервер ответил ошибкой - пробуем ещё, иначе комната так и останется пустой
+            if(req.status!==200){
+                if(retries > 0) setTimeout(() => this.loadFile(url, callback, retries - 1), 1500);
+                return;
             }
+
+            let map;
+            try {
+                map = JSON.parse(req.responseText);
+            }
+            catch (e){
+                log("Ошибка разбора карты");
+                return;
+            }
+            callback(map);
         };
         req.send();
     }
@@ -237,6 +249,15 @@ export default class {
             this.drawObjects(camera);
         }
 
+    }
+
+    /**
+     * Насколько загружена комната, 0..1: файл карты - первая десятая, дальше картинки
+     */
+    loadProgress(){
+        if (!this.mapLoaded) return 0;
+        if (this.imageManager.loaded) return 1;
+        return 0.1 + 0.9 * this.imageManager.progress();
     }
 
     drawTiles(camera, layer){

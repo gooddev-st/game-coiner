@@ -1,18 +1,4 @@
 /**
- * Экран загрузки
+ * Экран загрузки - общий с движком
  */
-
-
-const waitScreenElement = document.getElementById("loading");
-
-
-export default {show, hide}
-
-
-function show() {
-    waitScreenElement.style.display = 'block';
-}
-
-function hide() {
-    waitScreenElement.style.display = 'none'
-}
+export {default} from '../../../engine/ui/waitscreen'

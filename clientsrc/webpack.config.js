@@ -1,5 +1,9 @@
 const path = require("path");
 
+// Для прода (то, что коммитится и уходит в деплой) - npm run build: сжатый бандл без карт исходников.
+// npx webpack без WEBPACK_MODE - отладочная сборка с картами исходников и отслеживанием изменений
+const production = process.env.WEBPACK_MODE === "production";
+
 module.exports = {
 
     context: __dirname,
@@ -25,8 +29,8 @@ module.exports = {
             }
         ],
     },
-    devtool: "inline-source-map",
-    watch: process.env.WEBPACK_WATCH !== "0",
-    mode: "development"
-    // mode: "production"
+    devtool: production ? false : "inline-source-map",
+    watch: !production && process.env.WEBPACK_WATCH !== "0",
+    mode: production ? "production" : "development",
+    performance: {hints: false}
 };

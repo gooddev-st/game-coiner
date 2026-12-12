@@ -18,8 +18,8 @@ export default {run}
      */
     function run() {
 
-        // Пишем "Загрузка"
-        ui.waitScreen.show('Старт игры');
+        // Пока соединяемся и входим, экран загрузки остаётся
+        ui.waitScreen.show('Подключение к серверу');
 
 
         // Подключаемся к серверу
@@ -27,6 +27,9 @@ export default {run}
 
             //выбор персонажа, если не выбран
             // sceneChoice.start(_=>{
+
+                // Вошли: ждём героя и комнату от сервера
+                ui.waitScreen.show('Вход в игру');
 
                 // Стартуем основную сцену
                 sceneMain.start(_ => {
@@ -47,5 +50,6 @@ export default {run}
         // Выбитое другим окном сообщение не перетираем
         if (events.isKicked()) return;
 
-        ui.waitScreen.show('Game Over');
+        // Сцена останавливается при обрыве связи и при выходе: socket.io переподключится, и спросим вход заново
+        ui.waitScreen.show('Подключение к серверу');
     }

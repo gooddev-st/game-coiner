@@ -49,7 +49,7 @@ function init(callback, event) {
         if (type !== "hello" || logged) return;
 
         if(!(data.version && data.version <= 0.23)) {
-            ui.waitScreen.show('Жми Ctrl-F5');
+            ui.waitScreen.show('Вышла новая версия: обновите страницу (Ctrl-F5)', false);
             return;
         }
 
@@ -91,7 +91,7 @@ function init(callback, event) {
 
     on("another-coming", () => {
         kicked = true;
-        ui.waitScreen.show('Вы вошли в другом окне. Обновите страницу, чтобы играть здесь');
+        ui.waitScreen.show('Вы вошли в другом окне. Обновите страницу, чтобы играть здесь', false);
     });
 
     // Действия при серверных проблемах
@@ -106,7 +106,7 @@ function init(callback, event) {
 
         if (kicked) return;
 
-        ui.waitScreen.show();
+        ui.waitScreen.show('Связь потеряна, переподключаемся');
 
         // После обрыва сети socket.io переподключается сам, а после отключения сервером или клиентом (выход) - нет
         if (reason === 'io server disconnect' || reason === 'io client disconnect') {

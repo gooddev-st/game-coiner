@@ -40,13 +40,20 @@ GAME_SERVER_URL=http://192.168.1.10:3000 docker compose -f docker-compose.local.
 
 ### Сборка клиента
 
-Собранный `static/js/client.js` лежит в репозитории, пересобирать нужно только после правок в `clientsrc/`:
+Собранные `static/js/*.js` лежат в репозитории, пересобирать нужно только после правок в `clientsrc/`.
+
+Для коммита и деплоя — только production-сборка (сжатая, без карт исходников, `client.js` около 200 КБ):
+
+```bash
+./build-client.sh   # npm run build в clientsrc/; без Node.js собирает в контейнере node из .nvmrc
+```
+
+Для отладки — сборка с картами исходников и отслеживанием изменений. Её результат (около 2 МБ) не коммитить, перед коммитом запустить `./build-client.sh`:
 
 ```bash
 cd clientsrc
 npm ci
-WEBPACK_WATCH=0 npx webpack   # одна сборка
-npx webpack                   # сборка с отслеживанием изменений
+npm run watch                 # или WEBPACK_WATCH=0 npx webpack - одна отладочная сборка
 ```
 
 ### Полезные команды
@@ -178,7 +185,7 @@ git remote add prod root@game.good-dev.tech:/opt/game-coiner.git
 git push prod master
 ```
 
-Хук `deploy/post-receive` выкладывает код в `/opt/game-coiner`, запускает `npm ci` в `serversrc/`, если изменился `package-lock.json`, и перезапускает `game-coiner`. Результат выводится в консоль push. Push других веток код не выкладывает. Клиент собирается локально: перед деплоем закоммитить пересобранный `static/js/client.js` и поднять версию в `static/game.html`.
+Хук `deploy/post-receive` выкладывает код в `/opt/game-coiner`, запускает `npm ci` в `serversrc/`, если изменился `package-lock.json`, и перезапускает `game-coiner`. Результат выводится в консоль push. Push других веток код не выкладывает. Клиент собирается локально: перед деплоем собрать его в режиме production (`./build-client.sh`), закоммитить `static/js/` и поднять версию скрипта в `static/game.html` (и `static/chat.html`, если менялся чат).
 
 После правок самого хука в репозитории его нужно обновить на сервере:
 
