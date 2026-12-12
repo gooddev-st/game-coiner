@@ -60,8 +60,14 @@ let soundCtx = null,
 
 let currentUnit = null;
 
+// Сбои создания героя подряд: первый раз переподключаемся, второй - просим обновить страницу
+let heroCreateFailures = 0;
+
 
 function start(callback) {
+    // Сцена уже идёт: второй запуск продублировал бы обработчики и цикл отрисовки
+    if (started) return;
+
     finalCallback = callback;
 
     rooms = {};
@@ -209,6 +215,25 @@ function frame(now) {
     move();
     draw(camera);
 }
+
+/**
+ * Героя создать не удалось - иначе так и висел бы экран «Вход в игру».
+ * Сервер на повторный need-avatar не отвечает, пока герой в мире, поэтому повторяем переподключением:
+ * сервер уберёт героя и после входа пришлёт его заново. Не вышло и со второго раза - просим обновить страницу
+ */
+function onHeroCreateFailed() {
+    heroCreateFailures++;
+
+    if (heroCreateFailures === 1) {
+        // Отключение сразу останавливает сцену и пишет «Подключение к серверу» - наше сообщение после него
+        events.disconnect();
+        ui.waitScreen.show('Не удалось войти в игру, пробуем ещё раз');
+        return;
+    }
+
+    ui.waitScreen.show('Не удалось войти в игру. Обновите страницу (Ctrl+F5)', false);
+}
+
 
 /**
  * Звук - один раз за жизнь страницы: контекст, шины master → sfx, загрузка звуков и разблокировка первым жестом
@@ -695,10 +720,13 @@ function onHero(event, type, data) {
                 events.add('need-room', info.room_id);
             }
             camera && camera.setFollower(hero.unit);
+
+            heroCreateFailures = 0;
         }
         catch (e){
             log("Ошибка создания Героя. "+e);
             log(data);
+            onHeroCreateFailed();
         }
     }
 
