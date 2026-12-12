@@ -74,8 +74,19 @@ const CLASSIC = [
     { id: "weapon-sword2", src: "sound/hit/sword2.wav", volume: 0.4, group: "Мечи: Воин, Эльф, Орк, Пират, Тёмный" },
     { id: "weapon-sword3", src: "sound/hit/sword3.wav", volume: 0.4, group: "Мечи: Воин, Эльф, Орк, Пират, Тёмный" },
 
-    { id: "weapon-pistol1", src: "sound/hit/pistol.wav", volume: 0.4, group: "Огнестрел: Стрелок, Профессор, Доктор" },
-    { id: "weapon-shotgun1", src: "sound/hit/shotgun.wav", volume: 0.4, group: "Огнестрел: Стрелок, Профессор, Доктор" },
+    { id: "weapon-bow1", src: "sound/hit/pistol.wav", volume: 0.4, group: "Выстрел: герой Стрелок" },
+    { id: "weapon-bow2", src: "sound/hit/pistol.wav", volume: 0.4, group: "Выстрел: герой Стрелок" },
+    { id: "weapon-bow3", src: "sound/hit/pistol.wav", volume: 0.4, group: "Выстрел: герой Стрелок" },
+
+    { id: "weapon-pistol1", src: "sound/hit/pistol.wav", volume: 0.4, group: "Выстрел: моб Стрелок" },
+
+    { id: "weapon-prof1", src: "sound/hit/pistol.wav", volume: 0.4, group: "Выстрел: Профессор" },
+    { id: "weapon-prof2", src: "sound/hit/pistol.wav", volume: 0.4, group: "Выстрел: Профессор" },
+    { id: "weapon-prof3", src: "sound/hit/pistol.wav", volume: 0.4, group: "Выстрел: Профессор" },
+
+    { id: "weapon-doc1", src: "sound/hit/shotgun.wav", volume: 0.4, group: "Выстрел: Доктор" },
+    { id: "weapon-doc2", src: "sound/hit/shotgun.wav", volume: 0.4, group: "Выстрел: Доктор" },
+    { id: "weapon-doc3", src: "sound/hit/shotgun.wav", volume: 0.4, group: "Выстрел: Доктор" },
 
     // В классической теме смерть героя беззвучна
     { id: "hero_death", src: null, group: "Смерть героя" },
@@ -105,20 +116,32 @@ const FANTASY = {
     "weapon-paw3": { src: F + "shade9.mp3" },
     "weapon-paw4": { src: F + "shade13.mp3" },
 
-    "weapon-spell1": { src: F + "spell1.mp3" },
-    "weapon-spell2": { src: F + "spell2.mp3" },
-    "weapon-spell3": { src: F + "spell3.mp3" },
-    "weapon-spell4": { src: F + "spell4.mp3" },
+    // Маги бьют молнией: разряды и раскаты грома
+    "weapon-spell1": { src: F + "lightning-explode2.mp3" },
+    "weapon-spell2": { src: F + "lightning-explode4.mp3" },
+    "weapon-spell3": { src: F + "lightning-explode5.mp3" },
+    "weapon-spell4": { src: F + "lightning-shock.mp3" },
 
     "weapon-slime1": { src: F + "bone01.mp3" },
     "weapon-slime2": { src: F + "bone05.mp3" },
     "weapon-slime3": { src: F + "bone10.mp3" },
     "weapon-slime4": { src: F + "bone20.mp3" },
 
-    "weapon-bolt1": { src: F + "bolt1.mp3" },
-    "weapon-bolt2": { src: F + "bolt2.mp3" },
-    "weapon-bolt3": { src: F + "bolt3.mp3" },
-    "weapon-bolt4": { src: F + "bolt4.mp3" },
+    "weapon-bolt1": { src: F + "lightning-shock.mp3" },
+    "weapon-bolt2": { src: F + "lightning-zap6a.mp3" },
+    "weapon-bolt3": { src: F + "lightning-explode5.mp3" },
+    "weapon-bolt4": { src: F + "lightning-explode4.mp3" },
+
+    // Стрелок - лук, Профессор и Доктор - рогатки
+    "weapon-bow1": { src: F + "bow1.mp3" },
+    "weapon-bow2": { src: F + "bow2.mp3" },
+    "weapon-bow3": { src: F + "bow3.mp3" },
+    "weapon-prof1": { src: F + "sling1.mp3" },
+    "weapon-prof2": { src: F + "sling2.mp3" },
+    "weapon-prof3": { src: F + "sling3.mp3" },
+    "weapon-doc1": { src: F + "sling1.mp3" },
+    "weapon-doc2": { src: F + "sling2.mp3" },
+    "weapon-doc3": { src: F + "sling3.mp3" },
 
     "hero_death": { src: F + "death.mp3", volume: 0.3 },
 };
@@ -133,18 +156,61 @@ export const SOUND_THEMES = [
 ];
 
 export const DEFAULT_THEME = "classic",
-    THEME_KEY = "sound-theme";
+    THEME_KEY = "sound-theme",
+    // Своя тема из редактора на sound-test.html: { base: id темы-основы, changes: { id звука: { src, volume } } }
+    CUSTOM_THEME = "custom",
+    CUSTOM_KEY = "sound-theme-custom";
 
-/** Звуки темы; неизвестная тема - классическая */
-export function themeDefs(themeId) {
+/**
+ * Своя тема, сохранённая на этом устройстве, или null.
+ * Берём только известные события и только src/volume: данные приходят из localStorage или вставкой в редакторе
+ */
+export function loadCustomTheme() {
+    try {
+        const data = JSON.parse(localStorage.getItem(CUSTOM_KEY));
+        if (!data || typeof data.changes !== "object" || !data.changes) return null;
+        const ids = new Set(CLASSIC.map(def => def.id)),
+            changes = {};
+        for (const [id, change] of Object.entries(data.changes)) {
+            if (!ids.has(id) || !change || typeof change !== "object") continue;
+            // null - событие без звука; путь - только к своим файлам из static/sound
+            const src = change.src == null ? null : String(change.src);
+            if (src !== null && (!/^sound\/[\w\-\/.]+$/.test(src) || src.includes(".."))) continue;
+            changes[id] = {
+                src,
+                volume: Math.min(1, Math.max(0, Number(change.volume) || 0)),
+            };
+        }
+        return { base: SOUND_THEMES.some(t => t.id === data.base) ? data.base : DEFAULT_THEME, changes };
+    } catch (e) {
+        return null;
+    }
+}
+
+export function saveCustomTheme(custom) {
+    try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom)); } catch (e) {}
+}
+
+function builtinDefs(themeId) {
     const theme = SOUND_THEMES.find(t => t.id === themeId) || SOUND_THEMES.find(t => t.id === DEFAULT_THEME);
     return theme.defs;
+}
+
+/** Звуки темы; неизвестная тема - классическая, своя - правки поверх темы-основы */
+export function themeDefs(themeId) {
+    if (themeId === CUSTOM_THEME) {
+        const custom = loadCustomTheme();
+        if (!custom) return builtinDefs(DEFAULT_THEME);
+        return builtinDefs(custom.base).map(def => custom.changes[def.id] ? { ...def, ...custom.changes[def.id] } : def);
+    }
+    return builtinDefs(themeId);
 }
 
 /** Тема, выбранная на этом устройстве (общая для игры и sound-test.html) */
 export function savedTheme() {
     try {
         const id = localStorage.getItem(THEME_KEY);
+        if (id === CUSTOM_THEME && loadCustomTheme()) return id;
         return SOUND_THEMES.some(t => t.id === id) ? id : DEFAULT_THEME;
     } catch (e) {
         return DEFAULT_THEME;

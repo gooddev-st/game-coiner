@@ -12,4 +12,8 @@ else
         "node:$(cat ../.nvmrc)-alpine" sh -c '[ -d node_modules ] || npm ci; npm run build'
 fi
 
+# Список звуковых файлов для редактора тем на sound-test.html
+(cd ../static && find sound -type f \( -name '*.mp3' -o -name '*.wav' -o -name '*.ogg' \) | LC_ALL=C sort |
+    awk 'BEGIN { printf "[" } { printf "%s\"%s\"", (NR > 1 ? ",\n" : "\n"), $0 } END { print "\n]" }') > ../static/sound/files.json
+
 ls -l ../static/js/client.js ../static/js/chat.js

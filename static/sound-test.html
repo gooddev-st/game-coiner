@@ -38,6 +38,55 @@
     .controls select { padding: 4px 8px; font-size: 14px; background: #1e2017; color: #ffb800; border: 1px solid #a8955a; border-radius: 4px; }
     .hint { font-size: 12px; color: #8f8360; }
     .group.candidates .group-title { color: #c9a227; }
+    .cand { display: flex; align-items: stretch; gap: 4px; }
+    .cand .sfx-btn { flex: 1; min-width: 0; }
+    .cand .sfx-btn .sfx-id { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cand .reject { display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #2a2d20; border: 1px solid #3a3d30; border-radius: 4px; font-size: 12px; color: #8f8360; cursor: pointer; white-space: nowrap; }
+    .cand.rejected .sfx-btn { opacity: 0.4; text-decoration: line-through; }
+    .cand.rejected .reject { border-color: #c0392b; color: #e08070; }
+    .rejected-summary { margin: 8px 0 16px; padding: 10px 12px; background: #2a2d20; border-radius: 6px; font-size: 13px; }
+    .rejected-summary textarea { width: 100%; margin-top: 6px; background: #1e2017; color: #e0d8b0; border: 1px solid #3a3d30; border-radius: 4px; font: 12px monospace; padding: 6px; resize: vertical; }
+    .rejected-summary button { margin-top: 6px; padding: 5px 12px; border: none; border-radius: 4px; background: #3a3820; color: #ffb800; cursor: pointer; }
+    .editor { margin: 12px 0; padding: 12px; background: #24271b; border: 1px solid #3a3d30; border-radius: 8px; }
+    .editor > summary { cursor: pointer; color: #ffb800; font-size: 15px; font-weight: bold; }
+    .editor-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 10px 0; font-size: 13px; }
+    .editor-head select { background: #1e2017; color: #e0d8b0; border: 1px solid #3a3d30; border-radius: 4px; padding: 3px 6px; font-size: 13px; }
+    .editor-head button, .editor-io button { padding: 5px 12px; border: none; border-radius: 4px; background: #3a3820; color: #ffb800; cursor: pointer; font-size: 13px; }
+    .ed-group { margin-top: 10px; font-size: 12px; color: #a8955a; text-transform: uppercase; letter-spacing: 1px; }
+    .ed-row { display: grid; grid-template-columns: 150px minmax(200px, 1fr) 50px 34px 34px; gap: 8px; align-items: center; padding: 3px 0; font-size: 13px; }
+    .ed-row.changed .ed-id { color: #ffb800; }
+    .ed-row.changed .ed-id::after { content: " •"; }
+    .ed-row button { height: 28px; border: 1px solid #3a3d30; border-radius: 4px; background: #2a2d20; color: #d0c8a0; cursor: pointer; }
+    .ed-row .ed-pick { text-align: left; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ed-row .ed-pick::after { content: " ▾"; color: #8f8360; }
+    .ed-row .ed-pick:hover { border-color: #a8955a; }
+    .ed-row .ed-volume { color: #8f8360; text-align: right; }
+    .ed-row button.ed-reset { visibility: hidden; }
+    .ed-row.changed button.ed-reset { visibility: visible; }
+    .picker { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.6); }
+    .picker.open { display: flex; }
+    .pk-box { width: min(560px, 94vw); max-height: 88vh; display: flex; flex-direction: column; background: #24271b; border: 1px solid #a8955a; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
+    .pk-head { padding: 12px 14px; border-bottom: 1px solid #3a3d30; display: grid; gap: 8px; }
+    .pk-head-top { display: flex; align-items: center; gap: 10px; }
+    .pk-head-top b { color: #ffb800; font-size: 16px; }
+    .pk-head-top span { color: #8f8360; font-size: 12px; }
+    .pk-head-top .pk-x { margin-left: auto; background: none; border: none; color: #d0c8a0; font-size: 20px; cursor: pointer; }
+    .pk-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .pk-row input[type=range] { flex: 1; }
+    .pk-row button { padding: 5px 12px; border: none; border-radius: 4px; background: #3a3820; color: #ffb800; cursor: pointer; }
+    .pk-row input[type=search] { flex: 1; padding: 5px 8px; background: #1e2017; color: #e0d8b0; border: 1px solid #3a3d30; border-radius: 4px; }
+    .pk-list { overflow-y: auto; padding: 6px 14px 12px; }
+    .pk-dir { margin: 10px 0 4px; font-size: 11px; color: #a8955a; text-transform: uppercase; letter-spacing: 1px; }
+    .pk-item { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; font-size: 13px; }
+    .pk-item:hover { background: #2f3224; }
+    .pk-item.current { background: #3a3820; outline: 1px solid #ffb800; }
+    .pk-item .pk-name { flex: 1; cursor: pointer; }
+    .pk-item button { height: 26px; border: 1px solid #3a3d30; border-radius: 4px; background: #2a2d20; color: #d0c8a0; cursor: pointer; }
+    .pk-item .pk-play { width: 32px; }
+    .pk-item .pk-play:disabled { opacity: 0.3; cursor: default; }
+    .pk-item.current .pk-choose { visibility: hidden; }
+    .editor-io { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; font-size: 13px; }
+    .editor-io textarea { width: 100%; height: 120px; margin: 6px 0; background: #1e2017; color: #e0d8b0; border: 1px solid #3a3d30; border-radius: 4px; font: 12px monospace; padding: 6px; }
     .stats { display: flex; gap: 16px; font-size: 12px; color: #8f8360; margin-top: 8px; flex-wrap: wrap; }
     .stats span { background: #2a2d20; padding: 4px 8px; border-radius: 4px; }
   </style>
@@ -72,19 +121,60 @@
   <span>Контекст: <b id="stat-ctx">—</b></span>
 </div>
 
+<details class="editor" id="editor">
+  <summary>✏️ Редактор темы: какой звук на какое событие</summary>
+  <div class="editor-head">
+    <label>Основа: <select id="ed-base"></select></label>
+    <button type="button" id="ed-restart">Начать заново с основы</button>
+    <span class="hint">Правки сразу сохраняются в тему «Своя» на этом устройстве, и игра в этом браузере звучит с ними. Изменённые события отмечены •</span>
+  </div>
+  <div id="ed-rows"></div>
+  <div class="editor-io">
+    <div>Экспорт: пришли этот текст, чтобы сделать из него тему для всех
+      <textarea id="ed-export" readonly></textarea>
+      <button type="button" id="ed-copy">Скопировать</button>
+    </div>
+    <div>Импорт: вставь экспорт с другого устройства
+      <textarea id="ed-import" placeholder='{"base": "fantasy", "changes": {...}}'></textarea>
+      <button type="button" id="ed-load">Загрузить</button>
+    </div>
+  </div>
+</details>
+
+<div class="picker" id="picker">
+  <div class="pk-box">
+    <div class="pk-head">
+      <div class="pk-head-top"><b id="pk-title"></b><span id="pk-group"></span><button type="button" class="pk-x" id="pk-close" title="Закрыть (Esc)">✕</button></div>
+      <div class="pk-row">Громкость события: <input type="range" id="pk-volume" min="0" max="1" step="0.05"><b id="pk-volume-text"></b>
+        <button type="button" id="pk-play-event">▶ Как сейчас</button></div>
+      <div class="pk-row"><input type="search" id="pk-filter" placeholder="Поиск по имени файла"></div>
+      <div class="pk-row hint">Щелчок по имени - послушать, двойной щелчок или «Выбрать» - назначить событию. Громкость сразу применяется к событию</div>
+    </div>
+    <div class="pk-list" id="pk-list"></div>
+  </div>
+</div>
+
 <div id="groups"></div>
+<div class="rejected-summary">
+  Отмечено «не подходит»: <b id="rejected-count">0</b>. Список можно скопировать и прислать.
+  <textarea id="rejected-list" rows="3" readonly></textarea>
+  <button type="button" id="rejected-copy">Скопировать</button>
+  <button type="button" id="rejected-clear">Снять все отметки</button>
+</div>
 <div class="status" id="log"></div>
 
 <script type="module">
-  import { SoundEngine, SOUND_THEMES, themeDefs, savedTheme, saveTheme } from "/js/sound-engine.js?v=2";
+  import { SoundEngine, SOUND_THEMES, themeDefs, savedTheme, saveTheme,
+    CUSTOM_THEME, loadCustomTheme, saveCustomTheme } from "/js/sound-engine.js?v=5";
 
   // Кандидаты на замену: только для прослушивания, в игре не звучат. Файлы - static/sound/candidates
   const C = "sound/candidates/";
   const CANDIDATES = [
-    ["Кандидаты: телепорт", ["warp", "warp2", "teleport-soundpack"]],
     ["Кандидаты: умения", ["forcepulse", "frost-soundpack", "ice-attack", "pestilence"]],
-    ["Кандидаты: лечение", ["heal", "blessing2", "healspell2", "healspell3", "healing-full"]],
-    ["Кандидаты: магия", ["shock", "zap2", "zap12", "zap14"]],
+    ["Кандидаты: лечение", ["healing-full"]],
+    ["Кандидаты: лук (Стрелок)", ["bow", "bow-missing-arrow", "bow-arrowhit01", "bow-arrowhit02", "bow-arrowhit06", "bow-shot-hit"]],
+    ["Кандидаты: рогатка (Профессор, Доктор)", ["sling-swing", "sling-swing2", "sling-swing3", "sling-swing-soundpack",
+      "sling-snap-swing", "sling-snap-swing2", "sling-swing-hit"]],
     ["Кандидаты: мобы", ["giant-bee", "giant1", "ogre1", "goblin0", "goblin2", "hit-soundpack"]],
     ["Кандидаты: монеты и уровень", ["pickup-gold00", "pickup-gold01", "pickup-gold02", "jingle-achievement"]],
   ].flatMap(([group, names]) => names.map(name => ({ id: "cand-" + name, src: C + name + ".mp3", volume: 0.4, group })));
@@ -137,6 +227,32 @@
   });
   document.getElementById("btn-unlock").addEventListener("click", unlockAudio);
 
+  // Отметки «не подходит» у кандидатов - хранятся в браузере
+  const REJECT_KEY = "sound-test-rejected";
+  let rejected = new Set();
+  try { rejected = new Set(JSON.parse(localStorage.getItem(REJECT_KEY) || "[]")); } catch (e) {}
+  // Отметки убранных со страницы кандидатов не считаем
+  rejected = new Set([...rejected].filter(id => CANDIDATES.some(def => def.id === id)));
+  function saveRejected() {
+    try { localStorage.setItem(REJECT_KEY, JSON.stringify([...rejected])); } catch (e) {}
+    const byGroup = {};
+    for (const def of CANDIDATES) if (rejected.has(def.id)) (byGroup[def.group] ||= []).push(def.src.split("/").pop());
+    document.getElementById("rejected-count").textContent = rejected.size;
+    document.getElementById("rejected-list").value = Object.entries(byGroup)
+      .map(([group, files]) => group.replace(/^Кандидаты: /, "") + ": " + files.join(", ")).join("\n");
+  }
+  document.getElementById("rejected-copy").addEventListener("click", () => {
+    const area = document.getElementById("rejected-list");
+    area.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(area.value) : Promise.reject())
+      .then(() => log("Список скопирован", "ok"), () => { document.execCommand("copy"); log("Список скопирован", "ok"); });
+  });
+  document.getElementById("rejected-clear").addEventListener("click", () => {
+    rejected.clear();
+    saveRejected();
+    document.querySelectorAll(".cand").forEach(c => { c.classList.remove("rejected"); c.querySelector("input").checked = false; });
+  });
+
   const groupsEl = document.getElementById("groups");
   const btnById = new Map();
   let currentDefs = [];
@@ -159,8 +275,10 @@
         btn.dataset.id = def.id;
         const file = def.src ? def.src.split("/").pop() : "без звука";
         btn.innerHTML = `<span class="play-icon">▶</span> <span class="sfx-id"></span><small></small><span class="error-dot" title="Ошибка загрузки"></span>`;
-        btn.querySelector(".sfx-id").textContent = def.id.replace(/^cand-/, "");
+        // У кандидатов имя - это имя файла: подпись с файлом не нужна, префикс группы тоже
+        btn.querySelector(".sfx-id").textContent = def.id.replace(/^cand-(lightning-|bow-|sling-)?/, "");
         btn.querySelector("small").textContent = file;
+        if (def.id.startsWith("cand-")) btn.querySelector("small").remove();
         btn.title = def.src || "в этой теме событие беззвучное";
         btn.addEventListener("click", () => {
           unlockAudio();
@@ -169,8 +287,27 @@
           btn.classList.add("playing");
           setTimeout(() => btn.classList.remove("playing"), 180);
         });
-        grid.appendChild(btn);
         btnById.set(def.id, btn);
+        if (!def.id.startsWith("cand-")) {
+          grid.appendChild(btn);
+          continue;
+        }
+        const wrap = document.createElement("div");
+        wrap.className = "cand" + (rejected.has(def.id) ? " rejected" : "");
+        wrap.appendChild(btn);
+        const label = document.createElement("label");
+        label.className = "reject";
+        label.title = "Совсем не подходит";
+        label.innerHTML = `<input type="checkbox"> не то`;
+        const box = label.querySelector("input");
+        box.checked = rejected.has(def.id);
+        box.addEventListener("change", () => {
+          box.checked ? rejected.add(def.id) : rejected.delete(def.id);
+          wrap.classList.toggle("rejected", box.checked);
+          saveRejected();
+        });
+        wrap.appendChild(label);
+        grid.appendChild(wrap);
       }
     }
   }
@@ -198,17 +335,257 @@
         btnById.get(id)?.classList.add("error");
         log(`ERR: ${id} — ${err?.message || err}`, "err");
       }
-    }).then(() => log(`Тема «${SOUND_THEMES.find(t => t.id === themeId).title}»: загружено ${statLoaded.textContent}/${statTotal.textContent}`, "ok"));
+    }).then(() => log(`Тема «${themeTitle(themeId)}»: загружено ${statLoaded.textContent}/${statTotal.textContent}`, "ok"));
+  }
+
+  function themeTitle(themeId) {
+    return themeId === CUSTOM_THEME ? "Своя" : SOUND_THEMES.find(t => t.id === themeId).title;
   }
 
   const themeSelect = document.getElementById("theme");
   for (const t of SOUND_THEMES) themeSelect.add(new Option(t.title, t.id));
+  themeSelect.add(new Option("Своя (из редактора)", CUSTOM_THEME));
   themeSelect.value = savedTheme();
   themeSelect.addEventListener("change", () => {
+    // Своя тема без правок - копия основы
+    if (themeSelect.value === CUSTOM_THEME && !loadCustomTheme()) saveCustom();
     saveTheme(themeSelect.value);
     applyTheme(themeSelect.value);
   });
+
+  // ---------- Редактор темы ----------
+  let custom = loadCustomTheme() || { base: savedTheme() === CUSTOM_THEME ? "fantasy" : savedTheme(), changes: {} };
+  let soundFiles = [];
+  const edBase = document.getElementById("ed-base"),
+    edRows = document.getElementById("ed-rows"),
+    edExport = document.getElementById("ed-export");
+  for (const t of SOUND_THEMES) edBase.add(new Option(t.title, t.id));
+  edBase.value = custom.base;
+
+  function baseDef(id) {
+    return themeDefs(custom.base).find(d => d.id === id);
+  }
+  function currentDef(id) {
+    const def = baseDef(id);
+    return custom.changes[id] ? { ...def, ...custom.changes[id] } : def;
+  }
+
+  function saveCustom() {
+    saveCustomTheme(custom);
+    edExport.value = JSON.stringify({ base: custom.base, changes: custom.changes }, null, 1);
+  }
+
+  // Правка включает тему «Своя» на странице и в игре; true - тема только что включилась и грузится целиком
+  function useCustom() {
+    if (themeSelect.value === CUSTOM_THEME) return false;
+    themeSelect.value = CUSTOM_THEME;
+    saveTheme(CUSTOM_THEME);
+    applyTheme(CUSTOM_THEME);
+    return true;
+  }
+
+  const volumeOf = def => def.volume != null ? def.volume : 0.4;
+  const fileName = src => src ? src.split("/").pop() : "— без звука —";
+  const rowById = new Map();
+
+  // Записать выбор события: в свою тему, в движок, в строку редактора и кнопку в списке звуков
+  let pending = Promise.resolve();
+  function applyChange(id, next) {
+    const b = baseDef(id);
+    if (next.src === (b.src || null) && next.volume === volumeOf(b)) delete custom.changes[id];
+    else custom.changes[id] = next;
+    saveCustom();
+    pending = useCustom() ? Promise.resolve()
+      : engine.update(currentDef(id)).catch(e => log(`ERR: ${id} — ${e.message}`, "err"));
+    updateRow(id);
+    const btn = btnById.get(id);
+    if (btn) {
+      btn.querySelector("small").textContent = next.src ? fileName(next.src) : "без звука";
+      btn.classList.toggle("silent", !next.src);
+    }
+  }
+
+  function playEvent(id) {
+    unlockAudio();
+    pending.then(() => {
+      if (!currentDef(id).src) return;
+      engine.active.delete(id);   // слушаем без ожидания cooldown
+      if (!engine.play(id)) log(`${id}: ещё загружается`, "warn");
+    });
+  }
+
+  function updateRow(id) {
+    const row = rowById.get(id);
+    if (!row) return;
+    const def = currentDef(id);
+    row.classList.toggle("changed", !!custom.changes[id]);
+    row.querySelector(".ed-pick").textContent = fileName(def.src);
+    row.querySelector(".ed-volume").textContent = volumeOf(def).toFixed(2);
+  }
+
+  function renderEditor() {
+    edRows.innerHTML = "";
+    rowById.clear();
+    let lastGroup = null;
+    for (const base of themeDefs(custom.base)) {
+      if (base.group !== lastGroup) {
+        lastGroup = base.group;
+        const title = document.createElement("div");
+        title.className = "ed-group";
+        title.textContent = base.group;
+        edRows.appendChild(title);
+      }
+      const id = base.id,
+        row = document.createElement("div");
+      row.className = "ed-row";
+      row.dataset.id = id;
+      row.innerHTML = `<span class="ed-id"></span>
+        <button type="button" class="ed-pick" title="Выбрать звук и громкость"></button>
+        <span class="ed-volume" title="Громкость"></span>
+        <button type="button" class="ed-play" title="Послушать">▶</button>
+        <button type="button" class="ed-reset" title="Вернуть как в основе">↺</button>`;
+      row.querySelector(".ed-id").textContent = id;
+      row.querySelector(".ed-pick").addEventListener("click", () => openPicker(id));
+      row.querySelector(".ed-play").addEventListener("click", () => playEvent(id));
+      row.querySelector(".ed-reset").addEventListener("click", () => {
+        const b = baseDef(id);
+        applyChange(id, { src: b.src || null, volume: volumeOf(b) });
+      });
+      edRows.appendChild(row);
+      rowById.set(id, row);
+      updateRow(id);
+    }
+  }
+
+  // ---------- Окно выбора звука для события ----------
+  const picker = document.getElementById("picker"),
+    pkTitle = document.getElementById("pk-title"),
+    pkGroup = document.getElementById("pk-group"),
+    pkVolume = document.getElementById("pk-volume"),
+    pkVolumeText = document.getElementById("pk-volume-text"),
+    pkFilter = document.getElementById("pk-filter"),
+    pkList = document.getElementById("pk-list");
+  let pickerId = null;
+
+  function openPicker(id) {
+    pickerId = id;
+    const def = currentDef(id);
+    pkTitle.textContent = id;
+    pkGroup.textContent = def.group || "";
+    pkVolume.value = volumeOf(def);
+    pkVolumeText.textContent = volumeOf(def).toFixed(2);
+    pkFilter.value = "";
+    renderPickerList();
+    picker.classList.add("open");
+    pkFilter.focus();
+    picker.querySelector(".pk-item.current")?.scrollIntoView({ block: "center" });
+  }
+
+  function closePicker() {
+    picker.classList.remove("open");
+    engine.stopPreview();
+    pickerId = null;
+  }
+
+  function renderPickerList() {
+    const current = currentDef(pickerId).src || null,
+      filter = pkFilter.value.trim().toLowerCase();
+    pkList.innerHTML = "";
+    const byDir = { "": [null] };
+    for (const file of soundFiles) {
+      if (filter && !file.toLowerCase().includes(filter)) continue;
+      (byDir[file.slice(0, file.lastIndexOf("/"))] ||= []).push(file);
+    }
+    if (filter) delete byDir[""];
+    for (const [dir, list] of Object.entries(byDir)) {
+      if (!list.length) continue;
+      if (dir) {
+        const title = document.createElement("div");
+        title.className = "pk-dir";
+        title.textContent = dir.replace(/^sound\/?/, "") || "sound";
+        pkList.appendChild(title);
+      }
+      for (const src of list) {
+        const item = document.createElement("div");
+        item.className = "pk-item" + (src === current ? " current" : "");
+        item.innerHTML = `<button type="button" class="pk-play" title="Послушать">▶</button><span class="pk-name"></span><button type="button" class="pk-choose">Выбрать</button>`;
+        item.querySelector(".pk-name").textContent = fileName(src);
+        const play = item.querySelector(".pk-play");
+        if (src) {
+          // Послушать - кнопкой или щелчком по имени; двойной щелчок по имени - выбрать
+          const listen = () => {
+            unlockAudio();
+            engine.preview(src, Number(pkVolume.value)).catch(e => log(`ERR: ${src} — ${e.message}`, "err"));
+          };
+          play.addEventListener("click", listen);
+          item.querySelector(".pk-name").addEventListener("click", listen);
+        } else {
+          play.disabled = true;
+        }
+        const choose = () => {
+          applyChange(pickerId, { src, volume: Number(pkVolume.value) });
+          pkList.querySelectorAll(".pk-item.current").forEach(el => el.classList.remove("current"));
+          item.classList.add("current");
+        };
+        item.querySelector(".pk-choose").addEventListener("click", choose);
+        item.querySelector(".pk-name").addEventListener("dblclick", choose);
+        pkList.appendChild(item);
+      }
+    }
+    if (!pkList.children.length) pkList.textContent = "Ничего не найдено";
+  }
+
+  pkVolume.addEventListener("input", () => {
+    pkVolumeText.textContent = Number(pkVolume.value).toFixed(2);
+    const def = currentDef(pickerId);
+    applyChange(pickerId, { src: def.src || null, volume: Number(pkVolume.value) });
+  });
+  pkVolume.addEventListener("change", () => playEvent(pickerId));
+  pkFilter.addEventListener("input", renderPickerList);
+  document.getElementById("pk-play-event").addEventListener("click", () => playEvent(pickerId));
+  document.getElementById("pk-close").addEventListener("click", closePicker);
+  picker.addEventListener("click", e => { if (e.target === picker) closePicker(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && picker.classList.contains("open")) closePicker(); });
+
+  function customChanged() {
+    saveCustom();
+    renderEditor();
+    if (!useCustom()) applyTheme(CUSTOM_THEME);
+  }
+  edBase.addEventListener("change", () => {
+    custom.base = edBase.value;
+    customChanged();
+  });
+  document.getElementById("ed-restart").addEventListener("click", () => {
+    custom.changes = {};
+    customChanged();
+  });
+  document.getElementById("ed-copy").addEventListener("click", () => {
+    edExport.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(edExport.value) : Promise.reject())
+      .then(() => log("Тема скопирована", "ok"), () => { document.execCommand("copy"); log("Тема скопирована", "ok"); });
+  });
+  document.getElementById("ed-load").addEventListener("click", () => {
+    try {
+      const data = JSON.parse(document.getElementById("ed-import").value);
+      if (!data || typeof data.changes !== "object" || !data.changes) throw new Error("нет поля changes");
+      saveCustomTheme({ base: data.base, changes: data.changes });
+      custom = loadCustomTheme();
+      edBase.value = custom.base;
+      customChanged();
+      log("Тема загружена", "ok");
+    } catch (e) {
+      log("Импорт не удался: " + e.message, "err");
+    }
+  });
+
+  saveCustom();
   applyTheme(themeSelect.value);
+  fetch("/sound/files.json?" + Date.now())
+    .then(res => res.json())
+    .then(list => { soundFiles = list; renderEditor(); })
+    .catch(e => log("Список файлов не загружен: " + e.message, "err"));
+  saveRejected();
 
   setInterval(() => {
     let active = 0;

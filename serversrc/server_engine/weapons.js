@@ -194,7 +194,7 @@ function Shotgun(hitPoints, increment) {
     this.type = 'gun';
     this.hitPoints = hitPoints || 100;
     this.increment = increment || 100.0;
-    this.sound = ['weapon-shotgun1'];
+    this.sound = ['weapon-doc1'];
 }
 Shotgun.prototype = Object.create(Weapon.prototype);
 

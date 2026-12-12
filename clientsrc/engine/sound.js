@@ -61,6 +61,20 @@ export default class SoundEngine {
         return this.load(defs, onProgress);
     }
 
+    /** Поменять один звук (редактор темы): файл берётся из памяти, если уже загружался */
+    async update(def) {
+        this.defs.set(def.id, def);
+        if (!def.src) {
+            this.buffers.delete(def.id);
+            return;
+        }
+        const generation = this._generation,
+            buf = await this.decode(def.src);
+        // За время загрузки звук могли поменять ещё раз
+        if (this._disposed || generation !== this._generation || this.defs.get(def.id) !== def) return;
+        this.buffers.set(def.id, buf);
+    }
+
     decode(src) {
         let promise = this.decoded.get(src);
         if (!promise) {
@@ -154,6 +168,35 @@ export default class SoundEngine {
         this.playing.add(src);
         src.start(0);
         return true;
+    }
+
+    /**
+     * Прослушать файл, не назначая его событию (редактор темы). Новое прослушивание обрывает предыдущее.
+     */
+    async preview(src, volume) {
+        const buf = await this.decode(src);
+        if (this._disposed || this.ctx.state !== 'running') return;
+        this.stopPreview();
+        const source = this.ctx.createBufferSource(),
+            gain = this.ctx.createGain();
+        source.buffer = buf;
+        gain.gain.value = volume != null ? volume : 0.4;
+        source.connect(gain);
+        gain.connect(this.output);
+        source.onended = () => {
+            this.playing.delete(source);
+            if (this._preview === source) this._preview = null;
+        };
+        this._preview = source;
+        this.playing.add(source);
+        source.start(0);
+    }
+
+    stopPreview() {
+        if (!this._preview) return;
+        try { this._preview.stop(); } catch (e) {}
+        this.playing.delete(this._preview);
+        this._preview = null;
     }
 
     /** Заглушить всё звучащее (при выходе из сцены). */

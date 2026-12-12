@@ -31,7 +31,12 @@ const CLASSES = {
         characters: {m: 'mage_m', f: 'mage_f'},
     },
     shooter: {
-        weapon: () => new Pistol(50, 200),
+        weapon: () => {
+            // Стреляет как пистолет, звучит по-своему (лук в новой звуковой теме)
+            const weapon = new Pistol(50, 200);
+            weapon.sound = ['weapon-bow1', 'weapon-bow2', 'weapon-bow3'];
+            return weapon;
+        },
         attackDistance: 200,
         health: 90,
         speed: 220,

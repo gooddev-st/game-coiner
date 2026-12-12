@@ -48,6 +48,8 @@ GAME_SERVER_URL=http://192.168.1.10:3000 docker compose -f docker-compose.local.
 ./build-client.sh   # npm run build в clientsrc/; без Node.js собирает в контейнере node из .nvmrc
 ```
 
+Заодно `build-client.sh` обновляет `static/sound/files.json` — список звуковых файлов для редактора тем на `sound-test.html`. Новый звук: положить файл в `static/sound/`, запустить сборку.
+
 Для отладки — сборка с картами исходников и отслеживанием изменений. Её результат (около 2 МБ) не коммитить, перед коммитом запустить `./build-client.sh`:
 
 ```bash

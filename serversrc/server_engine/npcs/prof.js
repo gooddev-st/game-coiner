@@ -39,6 +39,8 @@ function Prof(ID, x, y, room_id, population_id) {
     this.attackDistance = ATTACK_DISTANCE;
 
     this.weapons['weapon1'] = new Weapon();
+    // Свой звук выстрела (рогатка в новой звуковой теме)
+    this.weapons['weapon1'].sound = ['weapon-prof1', 'weapon-prof2', 'weapon-prof3'];
 
 }
 
