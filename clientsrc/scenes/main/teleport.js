@@ -1,6 +1,20 @@
 import characters from "../../characters";
 import {getHeroLevel} from "./unit";
 
+// Пятно в центре телепорта - цвет комнаты, куда он ведет; тем же цветом свечение вокруг (atmosphere.js)
+const ROOM_COLORS = {
+    'start': '255, 255, 0',
+    'forest': '150, 220, 20',
+    'hell': '255, 0, 57',
+    'paradise': '0, 150, 255',
+    'pandora': '0, 150, 0',
+    'tartar': '55, 55, 0',
+    'sea': '170, 45, 210',
+    'glade': '234, 116, 31',
+    'labirint': '3, 0, 181',
+    'desert': '155, 155, 0',
+};
+
 /**
  * @class Teleport
  */
@@ -107,27 +121,24 @@ export default class {
         this.character.draw(camera.context, x, y, this.state, null, this.currentSpriteNum, this.width, this.height);
     }
 
+    // Центр пятна в координатах мира - там же свечение
+    glowPoint(){
+        return {
+            x: this.x - (this.character.width - this.width) / 2 + this.width / 2 + 10,
+            y: this.y - 31,
+        };
+    }
+
+    glowColor(){
+        return ROOM_COLORS[this.target.room_id] || null;
+    }
+
     drawSpot(camera, x, y){
         x = x - (this.character.width-this.width)/2;
         y = y;
 
-        //Пятно цвета соответствующее комнате
-        const rooms_colors = {
-            'start': 'rgba(255, 255, 0, 0.8)',
-            'forest': 'rgba(150, 220, 20, 0.8)',
-            'hell': 'rgba(255, 0, 57, 0.8)',
-            'paradise': 'rgba(0, 150, 255, 0.8)',
-            'pandora': 'rgba(0, 150, 0, 0.8)',
-            'tartar': 'rgba(55, 55, 0, 0.8)',
-            'sea': 'rgba(170, 45, 210, 0.8)',
-            'glade': 'rgba(234, 116, 31, 0.8)',
-            'labirint': 'rgba(3, 0, 181, 0.8)',
-            'desert': 'rgba(155, 155, 0, 0.8)',
-        };
-
-
-        let color = rooms_colors[this.target.room_id];
-        if(color == undefined) color = 'rgba(0, 0, 0, 0.0)';
+        let color = ROOM_COLORS[this.target.room_id];
+        color = color ? 'rgba(' + color + ', 0.8)' : 'rgba(0, 0, 0, 0.0)';
 
         camera.context.save();
         camera.context.beginPath();

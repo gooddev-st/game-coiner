@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=0.57" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=0.58" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -193,6 +193,7 @@
                 <div id="hero-menu" class="hero-menu">
                     <button id="menu_inventory" type="button">Вещи</button>
                     <button id="menu_top10" type="button">Топ-10</button>
+                    <button id="menu_settings" type="button">Настройки</button>
                     <button id="menu_help" type="button">Как играть</button>
                     <button id="menu_signout" type="button">Выйти</button>
                 </div>
@@ -253,8 +254,25 @@
     <div id="desk-menu" class="desk-menu">
         <button id="inventory_button" type="button" title="Вещи (I)">🎒</button>
         <button id="top10_desk_button" type="button" title="Топ-10 (T)">🏆</button>
+        <button id="settings_button" type="button" title="Настройки">⚙️</button>
         <button id="help_button" type="button" title="Как играть">❔</button>
         <button id="signout_button" type="button" title="Выйти">🚪</button>
+    </div>
+
+    <div id="settings-panel" style="display: none">
+        <div>
+            <header>
+                Настройки <button id="settings_close" type="button" class="side-close" title="Закрыть">✕</button>
+                <div class="hr"></div>
+            </header>
+            <div class="settings-group">
+                <div class="settings-title">Эффекты комнат</div>
+                <label><input type="radio" name="effects" value="full"> Полные <span class="small">свет и частицы</span></label>
+                <label><input type="radio" name="effects" value="simple"> Простые <span class="small">только оттенок</span></label>
+                <label><input type="radio" name="effects" value="off"> Выключены</label>
+                <div id="settings-effects-note" class="settings-note" style="display: none"></div>
+            </div>
+        </div>
     </div>
 
     <div id="top10-panel" style="display: none">
@@ -425,7 +443,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=1.00',
+    var CLIENT = 'js/client.js?v=1.02',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

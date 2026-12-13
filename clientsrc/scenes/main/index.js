@@ -12,6 +12,7 @@ import Loot from "./loot";
 import ui from "./ui/ui";
 import controller from "./controller";
 import touch from "./touch";
+import atmosphere from "./atmosphere";
 import { themeDefs, savedTheme, THEME_KEY, CUSTOM_THEME, CUSTOM_KEY } from "../../sounds";
 import SoundEngine from "../../engine/sound";
 import entities from "./entities";
@@ -47,6 +48,8 @@ let started = false;
 
 let rooms = {},
     room_id = null,
+    // Костры комнаты - источники света
+    fireLights = [],
     room = null,
 
     // Камера. Совмещена со въюпортом
@@ -182,6 +185,7 @@ function start(callback) {
     ui.journal.start();
     ui.side.start();
     ui.potion.start();
+    ui.settings.start();
 
     ui.top10.start();
 
@@ -970,6 +974,13 @@ function draw(camera){
 
     projectiles.draw(camera);
 
+    // Свет и частицы комнаты - поверх мира, под надписями
+    atmosphere.draw(camera, {
+        hero: hero.unit,
+        teleports,
+        lights: room && room.lights ? fireLights.concat(room.lights) : fireLights,
+    });
+
     // Надписи поверх всего
     floaters.draw(camera);
 
@@ -999,6 +1010,7 @@ function roomInit(settings, players, heroUnit){
 
 
     room_id = settings.ID;
+    atmosphere.setRoom(room_id);
 
     // Сделаем комнату или возмем из кеша
     if(settings.ID in rooms){
@@ -1015,9 +1027,12 @@ function roomInit(settings, players, heroUnit){
         rooms[settings.ID] = room;
     }
 
+    fireLights = [];
     if('cartoons' in settings){
         for(const item of settings.cartoons){
             entities.addFromSet(item.ID, item.x, item.y, item.spriteset_id, item.sprite_id, 0, Math.random());
+            // Костры светятся (atmosphere.js): спрайт 64×64 рисуется вверх от точки
+            if (item.spriteset_id === 'campfire') fireLights.push({x: item.x + 32, y: item.y - 22});
         }
     }
 

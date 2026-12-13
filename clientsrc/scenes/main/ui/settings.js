@@ -1,0 +1,164 @@
+/**
+ * Окно «⚙ Настройки» (TODO.md, этап 10а): качество эффектов комнаты. В 10г сюда же добавится звук.
+ * Выбор хранится в браузере; не выбран - на телефоне «простые», на ПК «полные».
+ * Если при полных эффектах кадров меньше 40 в секунду - до перезагрузки страницы работают «простые»
+ */
+
+import {register, opened} from "./modal";
+import {isTouchDevice} from "../touch";
+
+export default {start, show, hide, isActive, effects, reducedMotion, isLowered};
+
+const EFFECTS_KEY = 'coiner_effects',
+    LEVELS = ['full', 'simple', 'off'],
+    // Автоснижение: окно замера и порог
+    FPS_WINDOW = 5,
+    FPS_MIN = 40,
+    // Сколько плохих окон подряд нужно и сколько секунд после старта не замеряем (загрузка комнаты)
+    FPS_BAD_WINDOWS = 2,
+    FPS_WARMUP = 10,
+    // Кадр дольше - пауза (вкладка была скрыта, сборка мусора), в замер не идет
+    FRAME_GAP = 0.25;
+
+const panel = document.getElementById('settings-panel'),
+    heroMenu = document.getElementById('hero-menu'),
+    note = document.getElementById('settings-effects-note'),
+    motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+let started = false,
+    active = false,
+    lowered = false,
+    measureTime = 0,
+    measureFrames = 0,
+    badWindows = 0,
+    warmup = FPS_WARMUP;
+
+register('settings', () => hide());
+
+
+function start() {
+    if (started || !panel) return;
+    started = true;
+
+    ['settings_button', 'menu_settings'].forEach((id) => {
+        const button = document.getElementById(id);
+        button && button.addEventListener('click', (e) => {
+            // Иначе этот же клик закроет меню и окно
+            e.stopPropagation();
+            heroMenu && heroMenu.classList.remove('open');
+            active ? hide() : show();
+        }, false);
+    });
+
+    const close = document.getElementById('settings_close');
+    close && close.addEventListener('click', hide, false);
+
+    for (const input of panel.querySelectorAll('input[name="effects"]')) {
+        input.addEventListener('change', () => {
+            if (!input.checked) return;
+            try { localStorage.setItem(EFFECTS_KEY, input.value); } catch (e) {}
+            // Выбрал сам - автоснижение больше не вмешивается до перезагрузки
+            lowered = false;
+            measureTime = measureFrames = 0;
+            render();
+        }, false);
+    }
+
+    // Клики в окне не должны уходить в игру (ходьба, выбор цели)
+    for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) {
+        panel.addEventListener(type, (e) => e.stopPropagation(), false);
+    }
+
+    document.addEventListener('keyup', (e) => {
+        if (active && e.key === 'Escape') hide();
+    }, false);
+}
+
+
+function show() {
+    if (!panel) return;
+    opened('settings');
+    render();
+    panel.style.display = 'block';
+    active = true;
+}
+
+function hide() {
+    if (!panel) return;
+    panel.style.display = 'none';
+    active = false;
+}
+
+function isActive() {
+    return active;
+}
+
+
+function chosen() {
+    let value = null;
+    try { value = localStorage.getItem(EFFECTS_KEY); } catch (e) {}
+    if (LEVELS.includes(value)) return value;
+    return isTouchDevice ? 'simple' : 'full';
+}
+
+
+/**
+ * Уровень эффектов на этот кадр; dt - секунд с прошлого кадра (для замера скорости)
+ */
+function effects(dt) {
+    const level = chosen();
+    if (level !== 'full') return level;
+    if (lowered) return 'simple';
+
+    if (warmup > 0) {
+        warmup -= Math.min(dt, FRAME_GAP);
+    }
+    else if (dt > 0 && dt < FRAME_GAP) {
+        measureTime += dt;
+        measureFrames++;
+        if (measureTime >= FPS_WINDOW) {
+            badWindows = measureFrames / measureTime < FPS_MIN ? badWindows + 1 : 0;
+            if (badWindows >= FPS_BAD_WINDOWS) {
+                lowered = true;
+                active && render();
+            }
+            measureTime = measureFrames = 0;
+        }
+    }
+    return lowered ? 'simple' : 'full';
+}
+
+
+function isLowered() {
+    return lowered;
+}
+
+
+/**
+ * Новая комната грузится - первые секунды скорость не замеряем
+ */
+export function warmUp() {
+    warmup = FPS_WARMUP;
+    measureTime = measureFrames = 0;
+    badWindows = 0;
+}
+
+
+function reducedMotion() {
+    return !!(motionQuery && motionQuery.matches);
+}
+
+
+function render() {
+    const level = chosen();
+    for (const input of panel.querySelectorAll('input[name="effects"]')) {
+        input.checked = input.value === level;
+    }
+    if (note) {
+        const notes = [];
+        if (lowered) notes.push('Игра идет медленно - пока работают простые эффекты.');
+        if (reducedMotion()) notes.push('В системе включено «Уменьшить движение» - частиц нет.');
+        note.textContent = notes.join(' ');
+        note.style.display = notes.length ? '' : 'none';
+    }
+}

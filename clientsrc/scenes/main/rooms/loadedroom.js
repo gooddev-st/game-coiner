@@ -33,6 +33,8 @@ export default class {
         this.objects = [];
 
         this.cartoons = [];
+        // Источники света (костры) для atmosphere.js
+        this.lights = [];
 
         this.load();
     }
@@ -96,8 +98,21 @@ export default class {
 
     loadTilesets(map){
 
+        // Плитки костров - для свечения (atmosphere.js)
+        this.fireGids = new Set();
+
         for(let i in map.tilesets){
             let tileset = map.tilesets[i];
+
+            const firstGid = parseInt(tileset.firstgid);
+            if (/camp_fire/.test(tileset.image || '')) {
+                for (let g = 0; g < tileset.tilecount; g++) this.fireGids.add(firstGid + g);
+            }
+            if (tileset.tiles) {
+                for (let j in tileset.tiles) {
+                    if (/camp_fire/.test(tileset.tiles[j].image || '')) this.fireGids.add(firstGid + parseInt(j));
+                }
+            }
 
             //Если пофайловый тип
             if(tileset.columns===0){
@@ -217,6 +232,12 @@ export default class {
 
                     let x = obj.x, y = obj.y;
 
+                    // У объектов-плиток Tiled точка - левый нижний угол
+                    if (this.fireGids && this.fireGids.has(obj.gid)) {
+                        const tile = this.tiles.get(obj.gid);
+                        if (tile) this.lights.push({x: x + tile.width / 2, y: y - tile.height * 0.35, kind: 'fire'});
+                    }
+
                     if(it.name==='cartoons') {
 
                         this.cartoons.push(
@@ -243,8 +264,15 @@ export default class {
         camera.context.restore();
 
         if(this.imageManager.loaded) {
+            // Масштаб холста почти всегда дробный (масштаб экрана, отдаление камеры): без этого между плитками щели,
+            // а сглаживание подмешивает соседние плитки из картинки набора (TODO.md, этап 10а)
+            const context = camera.context;
+            this.pixelScale = context.getTransform ? context.getTransform().a : 1;
+            context.save();
+            context.imageSmoothingEnabled = false;
             this.drawTiles(camera, this.layer);
             this.drawTiles(camera, this.decorLayer);
+            context.restore();
 
             this.drawObjects(camera);
         }
@@ -369,7 +397,16 @@ export default class {
 
         if(!image || sw <=0 || sh <=0 || dw <=0 || dh <=0) return;
 
-        camera.context.drawImage(image, x, y, sw, sh, dx, dy, dw, dh);
+        // Края - по пикселям экрана: у соседних плиток общая граница, без щелей и наложений
+        const k = this.pixelScale || 1,
+            left = Math.round(dx * k) / k,
+            top = Math.round(dy * k) / k,
+            right = Math.round((dx + dw) * k) / k,
+            bottom = Math.round((dy + dh) * k) / k;
+
+        if (right > left && bottom > top) {
+            camera.context.drawImage(image, x, y, sw, sh, left, top, right - left, bottom - top);
+        }
     }
 
     drawObjects(camera){
