@@ -108,6 +108,7 @@ const FANTASY = {
     "eat_coin1": { volume: 0.1 },
     "eat_coin2": { volume: 0.1 },
     "eat_coin3": { volume: 0.25 },
+    "eat_coin4": { volume: 0.1 },
 
     // Маги бьют молнией
     "weapon-bolt1": { src: F + "lightning-explode4.mp3" },
