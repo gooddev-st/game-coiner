@@ -7,7 +7,9 @@
  */
 // Затухание по расстоянию по умолчанию, px мира: примерно полэкрана слышно в полную силу
 const REF_DISTANCE = 300,
-    MAX_DISTANCE = 1200;
+    MAX_DISTANCE = 1200,
+    // Сколько файлов грузим одновременно
+    LOAD_PARALLEL = 6;
 
 export default class SoundEngine {
     /**
@@ -33,20 +35,26 @@ export default class SoundEngine {
      */
     async load(defs, onProgress) {
         const generation = this._generation;
-        for (const def of defs) {
-            this.defs.set(def.id, def);
-            // Звука нет намеренно (например, в теме событие беззвучное)
-            if (!def.src) continue;
-            try {
-                const buf = await this.decode(def.src);
-                if (this._disposed || generation !== this._generation) return;
-                this.buffers.set(def.id, buf);
-                onProgress && onProgress(def.id, true);
-            } catch (e) {
-                if (generation !== this._generation) return;
-                onProgress && onProgress(def.id, false, e);
+        for (const def of defs) this.defs.set(def.id, def);
+
+        // Звука нет намеренно (например, в теме событие беззвучное) - грузить нечего
+        const queue = defs.filter(def => def.src);
+        // Несколько файлов сразу: по одному на сервере с задержкой загрузка шла десятки секунд
+        const worker = async () => {
+            while (queue.length) {
+                const def = queue.shift();
+                try {
+                    const buf = await this.decode(def.src);
+                    if (this._disposed || generation !== this._generation) return;
+                    this.buffers.set(def.id, buf);
+                    onProgress && onProgress(def.id, true);
+                } catch (e) {
+                    if (generation !== this._generation) return;
+                    onProgress && onProgress(def.id, false, e);
+                }
             }
-        }
+        };
+        await Promise.all(Array.from({ length: LOAD_PARALLEL }, worker));
     }
 
     /**
