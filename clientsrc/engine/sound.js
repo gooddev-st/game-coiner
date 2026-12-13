@@ -9,7 +9,9 @@
 const REF_DISTANCE = 300,
     MAX_DISTANCE = 1200,
     // Сколько файлов грузим одновременно
-    LOAD_PARALLEL = 6;
+    LOAD_PARALLEL = 6,
+    // За сколько секунд гаснет прежняя копия перезапускаемого звука
+    RESTART_FADE = 0.03;
 
 export default class SoundEngine {
     /**
@@ -23,6 +25,7 @@ export default class SoundEngine {
         this.defs = new Map();      // id → { src, volume, max, cooldown, rate }
         this.active = new Map();    // id → { count, last }
         this.playing = new Set();   // звучащие сейчас источники - для stopAll
+        this.restarting = new Map(); // id → звучащая копия звука с restart: новый запуск гасит её
         this.decoded = new Map();   // src → Promise<AudioBuffer>: один файл грузим один раз, в какой бы теме он ни был
         this._generation = 0;       // смена набора звуков отменяет недогруженный прежний
         this._disposed = false;
@@ -123,7 +126,24 @@ export default class SoundEngine {
         const max = def.max != null ? def.max : 4;
 
         if (now - st.last < cooldown) return false;
-        if (st.count >= max) return false;
+        // Перезапускаемый звук не копится: прежняя копия сейчас затихнет
+        if (!def.restart && st.count >= max) return false;
+
+        let vol = (opts && opts.volume != null) ? opts.volume
+            : (def.volume != null ? def.volume : 0.4);
+
+        // Затухание по расстоянию, если переданы координаты (смещение от героя):
+        // до refDistance - полная громкость, дальше линейно до нуля на maxDistance, ещё дальше - не играем.
+        // Проверяем до учёта копии: иначе неслышные далёкие звуки занимали бы места до конца жизни страницы
+        if (opts && opts.x != null && opts.y != null) {
+            const d = Math.hypot(opts.x, opts.y),
+                ref = def.refDistance != null ? def.refDistance : REF_DISTANCE,
+                maxDistance = def.maxDistance != null ? def.maxDistance : MAX_DISTANCE;
+            if (d > maxDistance) return false;
+            if (d > ref) vol *= 1 - (d - ref) / (maxDistance - ref);
+        }
+
+        if (def.restart) this.fadeOut(id);
 
         st.last = now;
         st.count++;
@@ -141,19 +161,6 @@ export default class SoundEngine {
         }
 
         const gain = this.ctx.createGain();
-        let vol = (opts && opts.volume != null) ? opts.volume
-            : (def.volume != null ? def.volume : 0.4);
-
-        // Затухание по расстоянию, если переданы координаты (смещение от героя):
-        // до refDistance - полная громкость, дальше линейно до нуля на maxDistance, ещё дальше - не играем
-        if (opts && opts.x != null && opts.y != null) {
-            const d = Math.hypot(opts.x, opts.y),
-                ref = def.refDistance != null ? def.refDistance : REF_DISTANCE,
-                maxDistance = def.maxDistance != null ? def.maxDistance : MAX_DISTANCE;
-            if (d > maxDistance) return false;
-            if (d > ref) vol *= 1 - (d - ref) / (maxDistance - ref);
-        }
-
         gain.gain.value = vol;
         src.connect(gain);
         gain.connect(this.output);
@@ -163,6 +170,7 @@ export default class SoundEngine {
             if (released) return;
             released = true;
             this.playing.delete(src);
+            if (this.restarting.get(id) && this.restarting.get(id).src === src) this.restarting.delete(id);
             st.count = Math.max(0, st.count - 1);
         };
 
@@ -174,8 +182,23 @@ export default class SoundEngine {
         };
 
         this.playing.add(src);
+        if (def.restart) this.restarting.set(id, { src, gain });
         src.start(0);
         return true;
+    }
+
+    /** Быстро погасить звучащую копию перезапускаемого звука: обрыв без затухания щёлкает */
+    fadeOut(id) {
+        const prev = this.restarting.get(id);
+        if (!prev) return;
+        this.restarting.delete(id);
+        const t = this.ctx.currentTime;
+        try {
+            prev.gain.gain.cancelScheduledValues(t);
+            prev.gain.gain.setValueAtTime(prev.gain.gain.value, t);
+            prev.gain.gain.linearRampToValueAtTime(0, t + RESTART_FADE);
+            prev.src.stop(t + RESTART_FADE + 0.01);
+        } catch (e) {}
     }
 
     /**
@@ -214,6 +237,7 @@ export default class SoundEngine {
         }
         this.playing.clear();
         this.active.clear();
+        this.restarting.clear();
     }
 
     /** Полный сброс (при выходе из игры). */

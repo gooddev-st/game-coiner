@@ -10,6 +10,7 @@
  *   max       — максимум одновременных экземпляров (по умолчанию 4)
  *   cooldown  — минимальный интервал между запусками, мс (по умолчанию 60)
  *   randomRate— рандомизация высоты ±N (для частых SFX)
+ *   restart   — новый запуск гасит звучащую копию и начинает звук заново (для повторяющихся длинных звуков)
  *   refDistance / maxDistance — для затухания по расстоянию
  *
  * Звуковые темы: у каждой темы тот же набор id, меняются только файлы и громкость.
@@ -36,7 +37,8 @@ const CLASSIC = [
     { id: "freeze-effect", src: "sound/hit/frost.mp3", volume: 0.4, group: "Умения" },
     { id: "holera-effect", src: "sound/hit/holera.mp3", volume: 0.4, group: "Умения" },
     { id: "shield-effect", src: "sound/shield.mp3", volume: 0.4, group: "Умения" },
-    { id: "heal-up", src: "sound/hit/insect.mp3", volume: 1.0, group: "Умения" },
+    // Лечение тикает каждые ~0,5 с, а звук длиннее: каждый тик начинает его заново, без наслоения копий
+    { id: "heal-up", src: "sound/hit/insect.mp3", volume: 1.0, group: "Умения", restart: true },
 
     { id: "weapon-claws1", src: "sound/hit/claws1.mp3", volume: 0.4, group: "Когти: Гоблин" },
     { id: "weapon-claws2", src: "sound/hit/claws2.mp3", volume: 0.4, group: "Когти: Гоблин" },
