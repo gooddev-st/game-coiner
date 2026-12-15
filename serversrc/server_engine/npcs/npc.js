@@ -39,6 +39,8 @@ const
     SEPARATION_FACTOR = 0.8, // мобы расходятся, если ближе этой доли от своего размера
     SEPARATION_SPEED = 60, // пикселей в секунду
     HOME_MARGIN = 100, // px: насколько моб может выйти за свое место обитания в погоне
+    LEASH = 600, // px: дальше этого от центра стойбища моб бросает погоню и возвращается
+    LEASH_HEAL = 0.25, // доля здоровья в секунду, пока моб возвращается в стойбище
     IGNORE_TARGET_TIME = 5, // в секундах, сколько не выбирать игрока или моба, к которому нет пути
     MOB_LEVEL_POWER_BONUS = 0.15, // здоровье и урон моба за уровень прибавки комнаты
     MOB_LEVEL_EXP_BONUS = 0.2; // опыт за моба за уровень прибавки комнаты
@@ -428,6 +430,10 @@ Npc.prototype.calculateTarget = function() {
     this.targetLootId = null;
     this.targetEntityId = null;
 
+    // Ушел дальше поводка от стойбища - бросаем всех и идем домой
+    const home = this.leashHome();
+    if (home) return {x: home.x, y: home.y};
+
     /*// Эффекты движения
     target = this.targetEffects();
     if(target) return target;*/
@@ -447,7 +453,7 @@ Npc.prototype.calculateTarget = function() {
     this.targetEntityId = null;
 
     // Иначе - шляемся
-    if(!this.target || !this.inHome(this.target) || this.inCampPoint(this.target)) return this.targetRandom();
+    if(!this.target || !this.inWander(this.target) || this.inCampPoint(this.target)) return this.targetRandom();
 
     return null;
 
@@ -658,9 +664,12 @@ Npc.prototype.targetNpc = function() {
  * @param pos
  */
 Npc.prototype.inHome = function (pos) {
-    const room = rooms.get(this.room_id),
-        population = room && room.populations && room.populations[this.population_id],
+    const population = this.population(),
+        home = population && population.home,
         location = population && population.stayHome && population.location;
+
+    // Стойбище: цель в пределах поводка
+    if (home) return Math.hypot(pos.x - home.x, pos.y - home.y) <= (population.leash || LEASH);
 
     if (!location) return true;
 
@@ -669,16 +678,73 @@ Npc.prototype.inHome = function (pos) {
 };
 
 
-Npc.prototype.targetRandom = function () {
-
+/**
+ * Популяция, к которой относится моб
+ */
+Npc.prototype.population = function () {
     const room = rooms.get(this.room_id);
 
-    let location = room.populations[this.population_id].location,
-        pos = room.randomPos(this.width, this.height, location);
+    return room && room.populations && room.populations[this.population_id] || null;
+};
+
+
+/**
+ * Точка для блуждания: у мобов стойбища - в радиусе стойбища (с запасом), у остальных - в месте обитания
+ */
+Npc.prototype.inWander = function (pos) {
+    const population = this.population(),
+        home = population && population.home;
+
+    if (home) return Math.hypot(pos.x - home.x, pos.y - home.y) <= home.radius + HOME_MARGIN;
+
+    return this.inHome(pos);
+};
+
+
+/**
+ * Моб стойбища дальше поводка: возвращается домой и лечится, пока не войдет в радиус стойбища
+ * @returns {{x, y}|null} - куда идти, null если вести себя как обычно
+ */
+Npc.prototype.leashHome = function () {
+    const population = this.population(),
+        home = population && population.home;
+
+    if (!home) return null;
+
+    const distance = Math.hypot(this.x - home.x, this.y - home.y);
+
+    if (distance > (population.leash || LEASH)) this.returning = true;
+    else if (distance <= home.radius) this.returning = false;
+
+    if (!this.returning) return null;
+
+    this.health = Math.min(this.maxHealth, this.health + this.maxHealth * LEASH_HEAL * STEP);
+    this.speed = this.normalSpeed;
+
+    return home;
+};
+
+
+Npc.prototype.targetRandom = function () {
+
+    const room = rooms.get(this.room_id),
+        population = this.population(),
+        home = population && population.home;
+
+    const random = () => {
+        if (!home) return room.randomPos(this.width, this.height, population && population.location);
+
+        const angle = Math.random() * Math.PI * 2,
+            distance = home.radius * Math.sqrt(Math.random());
+
+        return {x: home.x + Math.cos(angle) * distance, y: home.y + Math.sin(angle) * distance};
+    };
+
+    let pos = random();
 
     // Точка в лагере недостижима: пробуем другую
     for (let i = 0; i < 10 && this.inCampPoint(pos); i++) {
-        pos = room.randomPos(this.width, this.height, location);
+        pos = random();
     }
 
     return pos;

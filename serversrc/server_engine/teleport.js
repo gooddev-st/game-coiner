@@ -77,6 +77,8 @@ Teleport.prototype.randomizeTarget = function(){
     let room = rooms.get(room_id),
         pos = room.randomPos(this.width, this.height);
 
+    if (room.avoidLairs) room.avoidLairs(pos);
+
     // В загружаемых комнатах не выходим внутри препятствия
     if (room.correctPosition) {
         room.correctPosition(pos, this.width, this.height);

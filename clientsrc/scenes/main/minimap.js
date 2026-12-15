@@ -2,6 +2,7 @@ import ENVIRONMENTS from './rooms/environments';
 import {getHeroLevel, getQuestsReady} from './unit';
 import {roomName} from './ui/roomname';
 import {ROOM_COLORS} from './teleport';
+import lairZones from './lairs';
 import {addTab, isOpen as isSideOpen} from './ui/side';
 
 /**
@@ -180,6 +181,23 @@ class MapView {
             ctx.strokeStyle = 'rgba(255,170,80,0.6)';
             ctx.stroke();
             this.label('🔥', camp.x, camp.y, 0, '#ffb060');
+        }
+
+        // Стойбища мобов: красноватое пятно, значок и подпись
+        for (const lair of state.lairs || []) {
+            ctx.beginPath();
+            ctx.arc(lair.x * this.scale, lair.y * this.scale, 250 * this.scale, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(210,60,50,0.14)';
+            ctx.fill();
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(230,90,70,0.45)';
+            ctx.stroke();
+
+            const icon = lairZones.ICONS[lair.kind] || '',
+                name = lairZones.NAMES[lair.kind] || '';
+
+            // На радаре тесно - только значок, на большой карте с названием
+            this.label(zoom > 1 && name ? icon + ' ' + name : icon, lair.x, lair.y, 0, '#ff9a8a');
         }
 
         let hero = null;

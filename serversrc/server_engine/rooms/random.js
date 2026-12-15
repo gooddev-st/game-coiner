@@ -9,6 +9,9 @@ const ENVIRONMENTS = require("./environments");
 const camps = require("../camps");
 const characters = require("../characters");
 
+// px: ближе этого к центру стойбища игрока по телепорту не сажаем
+const LANDING_CLEARANCE = 300;
+
 
 function RandomRoom(settings) {
     Room.call(this, settings);
@@ -76,6 +79,42 @@ RandomRoom.prototype.randomPos = function(width, height, location){
 };
 
 
+/**
+ * Где рождается моб популяции: в круге стойбища (home), в заданном участке (location) или где угодно
+ */
+RandomRoom.prototype.populationPos = function(population, width, height){
+    return population.home ? homePoint(population.home) : this.randomPos(width, height, population.location);
+};
+
+
+/**
+ * Случайная точка в круге стойбища
+ */
+function homePoint(home){
+    const angle = Math.random() * Math.PI * 2,
+        distance = home.radius * Math.sqrt(Math.random());
+
+    return {x: home.x + Math.cos(angle) * distance, y: home.y + Math.sin(angle) * distance};
+}
+
+
+/**
+ * Не сажаем в стойбище: игрок, попавший в лагерь мобов, сразу в бою
+ * @param pos - {x, y}, меняется на месте
+ */
+RandomRoom.prototype.avoidLairs = function(pos){
+    const lairs = Object.values(this.populations || {}).map((population) => population.home).filter(Boolean);
+
+    for (let i = 0; i < 20 && lairs.some((home) => Math.hypot(pos.x - home.x, pos.y - home.y) < LANDING_CLEARANCE); i++) {
+        const fresh = this.randomPos(70, 30);
+        pos.x = fresh.x;
+        pos.y = fresh.y;
+    }
+
+    return pos;
+};
+
+
 // Костер в центре каждого лагеря; спрайт 64x64 рисуется вверх от точки
 RandomRoom.prototype.campfires = function(){
     for (const camp of this.camps) {
@@ -135,6 +174,8 @@ RandomRoom.prototype.randomTeleports = function(num){
                 y: room.dead_zone_top + Math.random()*(room.height - room.dead_zone_top - room.dead_zone_bottom),
             };
 
+        if (room.avoidLairs) room.avoidLairs(target);
+
         this.addTeleport(pos.x, pos.y, null, target)
     }
 };
@@ -159,13 +200,13 @@ RandomRoom.prototype.generateNpcs = function (){
 
     if(!this.populations) return;
 
-    //Все виды мобов
+    //Все популяции мобов
     for(let character_id in this.populations){
 
         //До максимального количества
         for(let i=0; i<this.populations[character_id].maxNum;i++){
-            let pos = this.randomPos(100, 100, this.populations[character_id].location);
-            this.npcs.add(this.ID, character_id, pos.x, pos.y, character_id);
+            let pos = this.populationPos(this.populations[character_id], 100, 100);
+            this.npcs.add(this.ID, character_id, pos.x, pos.y, this.populations[character_id].monster || character_id);
         }
 
         //Отметим сколько их теперь
@@ -217,8 +258,8 @@ RandomRoom.prototype.genNpcs = function () {
             if (character.num < character.maxNum) {
 
                 //Создаем моба
-                let pos = this.randomPos(44, 22, character.location),
-                    npc = this.npcs.add(this.ID, character_id, pos.x, pos.y, character_id);
+                let pos = this.populationPos(character, 44, 22),
+                    npc = this.npcs.add(this.ID, character_id, pos.x, pos.y, character.monster || character_id);
                 character.num++;
 
                 events.room(this.ID, "room", "npc-create", {info: npc.info()});
@@ -232,5 +273,9 @@ RandomRoom.prototype.genNpcs = function () {
 RandomRoom.prototype.info = function(){
     const infoData = Room.prototype.info.call(this);
     infoData.entities_num = this.entities_num;
+    // Стойбища: клиент рисует вокруг них декорации и подписывает на миникарте
+    infoData.lairs = Object.values(this.populations || {})
+        .filter((population) => population.home && population.lair)
+        .map((population) => ({x: population.home.x, y: population.home.y, kind: population.lair}));
     return infoData;
 };

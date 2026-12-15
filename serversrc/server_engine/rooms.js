@@ -43,8 +43,10 @@ const roomsSettings = [
         // Лагерь у точки появления новичков
         camps: [{x: 500, y: 500, radius: 160}],
 
+        // Стойбища (этап 10в): home - центр и радиус блуждания, leash - поводок: дальше моб возвращается
         populations: {
-            'gob': {maxNum:5, interval: 20.0},
+            'gob-east': {monster: 'gob', lair: 'goblin', maxNum: 3, interval: 20.0, home: {x: 1600, y: 420, radius: 250}, leash: 600},
+            'gob-south': {monster: 'gob', lair: 'goblin', maxNum: 3, interval: 20.0, home: {x: 1600, y: 1600, radius: 250}, leash: 600},
             // Профессор держится лагеря: у него меняют класс
             'prof': {maxNum:1, interval: 10.0, stayHome: true, location: {left: 360, top: 360, right: 640, bottom: 640}},
         },
@@ -76,8 +78,9 @@ const roomsSettings = [
         camps: [{x: 600, y: 600, radius: 160}],
 
         populations: {
-            'gob': {maxNum:2, interval: 10.0},
-            'skeleton': {maxNum:6, interval: 10.0},
+            'gob-camp': {monster: 'gob', lair: 'goblin', maxNum: 2, interval: 10.0, home: {x: 1050, y: 950, radius: 250}, leash: 600},
+            'skeleton-north': {monster: 'skeleton', lair: 'graveyard', maxNum: 3, interval: 10.0, home: {x: 1700, y: 1200, radius: 250}, leash: 600},
+            'skeleton-south': {monster: 'skeleton', lair: 'graveyard', maxNum: 3, interval: 10.0, home: {x: 1600, y: 1650, radius: 250}, leash: 600},
             'doc': {maxNum:1, interval: 30.0, stayHome: true, location: {left: 460, top: 460, right: 740, bottom: 740}},
         },
     },

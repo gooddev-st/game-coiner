@@ -53,7 +53,7 @@ function today() {
 function mobTypes(room) {
     const list = Array.isArray(room.populations) ?
         room.populations.map((population) => population.monster) :
-        Object.keys(room.populations || {});
+        Object.entries(room.populations || {}).map(([id, population]) => population.monster || id);
 
     return [...new Set(list)].filter((type) => type && !PEACEFUL.has(type) && MOB_NAMES[type]);
 }
