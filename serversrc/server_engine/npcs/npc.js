@@ -41,6 +41,7 @@ const
     HOME_MARGIN = 100, // px: насколько моб может выйти за свое место обитания в погоне
     LEASH = 600, // px: дальше этого от центра стойбища моб бросает погоню и возвращается
     LEASH_HEAL = 0.25, // доля здоровья в секунду, пока моб возвращается в стойбище
+    LEASH_HEAL_DELAY = 10000, // мс: столько моб не лечится после последнего урона (иначе толчком за поводок его вылечить)
     IGNORE_TARGET_TIME = 5, // в секундах, сколько не выбирать игрока или моба, к которому нет пути
     MOB_LEVEL_POWER_BONUS = 0.15, // здоровье и урон моба за уровень прибавки комнаты
     MOB_LEVEL_EXP_BONUS = 0.2; // опыт за моба за уровень прибавки комнаты
@@ -277,6 +278,7 @@ Npc.prototype.teleport = function (teleport) {
  */
 Npc.prototype.hit = function (hitPoints, attacker) {
     this.damage += hitPoints;
+    if (hitPoints > 0) this.lastDamagedAt = Date.now();
 
     if (hitPoints > 0 && attacker && attacker.type === 'player') {
         this.damageByPlayer.set(attacker, (this.damageByPlayer.get(attacker) || 0) + hitPoints);
@@ -718,7 +720,10 @@ Npc.prototype.leashHome = function () {
 
     if (!this.returning) return null;
 
-    this.health = Math.min(this.maxHealth, this.health + this.maxHealth * LEASH_HEAL * STEP);
+    // Лечится только тот, кого давно не били: оттолкнуть моба за поводок и вылечить его нельзя
+    if (Date.now() - (this.lastDamagedAt || 0) > LEASH_HEAL_DELAY) {
+        this.health = Math.min(this.maxHealth, this.health + this.maxHealth * LEASH_HEAL * STEP);
+    }
     this.speed = this.normalSpeed;
 
     return home;
