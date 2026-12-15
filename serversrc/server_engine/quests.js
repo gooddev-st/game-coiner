@@ -9,6 +9,9 @@ const events = require('./events.js');
 const sound_event = require('./sound_event.js');
 const journal = require('./journal.js');
 
+// Проверка пещер: у каждого героя всегда есть задание на пещеру, после сдачи появляется новое (docker-compose.local.yml)
+const TEST_CAVE = process.env.DUNGEON_TEST === '1';
+
 const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
 
 const MOB_NAMES = {
@@ -113,11 +116,17 @@ function makeReach(allowed, roomId) {
  * @param roomId - где герой сейчас
  * @param levelExp - сколько опыта всего нужно до следующего уровня
  */
-function generate(level, roomId, levelExp) {
+function allowedRooms(level) {
     const allowed = [];
     rooms.each((id, room) => {
         if (room.ID !== 'finish' && !room.instance && room.min_level <= level) allowed.push(room);
     });
+    return allowed;
+}
+
+
+function generate(level, roomId, levelExp) {
+    const allowed = allowedRooms(level);
 
     // Две верхние ступени из доступных
     const tops = [...new Set(allowed.map((room) => room.min_level))].sort((a, b) => b - a).slice(0, 2),
@@ -134,7 +143,17 @@ function generate(level, roomId, levelExp) {
         coins: REWARD_COINS * level,
     };
 
-    return [first, second, third].map((quest, slot) => Object.assign(quest, {
+    const list = [first, second, third];
+    // Для проверки пещер: пещера есть всегда, отдельным заданием
+    const cave = TEST_CAVE && makeTestDungeon(allowed);
+    if (cave) list.push(cave);
+
+    return list.map((quest, slot) => finish(quest, slot, reward));
+}
+
+
+function finish(quest, slot, reward) {
+    return Object.assign(quest, {
         day: today(),
         slot,
         progress: 0,
@@ -144,7 +163,45 @@ function generate(level, roomId, levelExp) {
             // Сама добыча - в сундуке пещеры; награда за задание растет с глубиной
             {exp: reward.exp * (1 + quest.params.depth), coins: reward.coins * (1 + quest.params.depth)} :
             Object.assign({}, reward, slot === 0 ? {item: true} : {}),
-    }));
+    });
+}
+
+
+// Проверка пещер (DUNGEON_TEST=1 у игрового сервера): любая комната со входом, не только верхней ступени
+function makeTestDungeon(allowed) {
+    const caves = allowed.filter((room) => room.cave);
+    if (!caves.length) return null;
+
+    const room = pick(caves);
+    return {kind: 'dungeon', params: {room: room.ID, depth: require('./dungeon.js').depthOf(room)}, need: 1};
+}
+
+
+/**
+ * Проверка пещер: у героя всегда есть несданное задание на пещеру; сдал - тут же новое
+ */
+function refreshCave(player) {
+    if (!TEST_CAVE || !player.quests || !player.db_id) return;
+    if (player.quests.some((quest) => quest.kind === 'dungeon' && quest.state !== 'claimed')) return;
+
+    const cave = makeTestDungeon(allowedRooms(player.level));
+    if (!cave) return;
+
+    const levelExp = player.expForNextLevel(),
+        reward = {
+            exp: Math.max(REWARD_EXP_MIN, Math.round(levelExp * REWARD_EXP)),
+            coins: REWARD_COINS * player.level,
+        },
+        slot = Math.max(-1, ...player.quests.map((quest) => quest.slot)) + 1,
+        quest = finish(cave, slot, reward);
+
+    player.quests.push(quest);
+    db.createQuest(player.db_id, quest)
+        .then((id) => {
+            quest.id = id;
+            send(player);
+        })
+        .catch((err) => console.log("Ошибка записи задания на пещеру героя " + player.name, err));
 }
 
 
@@ -203,7 +260,10 @@ function load(player, rows) {
  */
 function ensureDay(player) {
     const day = today();
-    if (player.questsDay === day && player.quests.length) return;
+    if (player.questsDay === day && player.quests.length) {
+        refreshCave(player);
+        return;
+    }
 
     const unclaimed = player.quests.filter((quest) => quest.state === 'done');
     unclaimed.forEach((quest) => giveReward(player, quest));
@@ -353,6 +413,8 @@ function claim(player, id) {
     journal.add(player, 'quest-claim', Object.assign({text: text(quest)}, quest.reward));
     sound_event.add('eat_coin_gold', player.room_id, player.x, player.y);
     send(player);
+
+    if (quest.kind === 'dungeon') refreshCave(player);
 }
 
 

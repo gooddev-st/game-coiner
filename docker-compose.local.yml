@@ -24,6 +24,8 @@ services:
             MYSQL_DATABASE: games
             MYSQL_USER: games
             MYSQL_PASSWORD: games
+            # Проверка пещер: у героя всегда есть задание на пещеру, после сдачи появляется новое
+            DUNGEON_TEST: "1"
         ports:
             - "3000:3000"
         command: sh -c "npm ci && node server.js"
