@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=0.58" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=0.59" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -369,8 +369,8 @@
                 <canvas id="map-canvas" class="map-canvas"></canvas>
                 <div class="map-legend">
                     <span><i class="map-hero">➤</i>Вы</span>
-                    <span><i style="background:#4fc3f7"></i>Телепорт</span>
-                    <span><i style="background:#8a8a8a"></i>🔒 Закрыт до уровня</span>
+                    <span><i style="background:#4fc3f7"></i>Телепорт: цвет комнаты, куда ведет; нажмите на точку - подпись</span>
+                    <span>🔒 Закрыт до уровня</span>
                     <span><i style="background:#ffb800"></i>Квестодатель</span>
                     <span><i style="background:#64b5f6"></i>Игрок</span>
                     <span><i style="background:#c77dff"></i>Вещь</span>
@@ -443,7 +443,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=1.02',
+    var CLIENT = 'js/client.js?v=1.03',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

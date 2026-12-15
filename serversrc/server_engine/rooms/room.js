@@ -39,6 +39,9 @@ function Room(settings) {
     this.awake = false;
 
     this.environment_id = settings.environment_id;
+
+    // Лагеря - круги безопасности с костром: [{x, y, radius}]
+    this.camps = settings.camps || [];
 }
 
 
@@ -233,5 +236,6 @@ Room.prototype.info = function(){
         teleports: this.teleportsInfo(),
         npcs: this.npcs.listInfo(),
         environment_id: this.environment_id,
+        camps: this.camps,
     };
 };

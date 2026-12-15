@@ -19,6 +19,7 @@ const findpath = require('../lib/findpath'),
 
 const Claws = require("../weapons").Claws;
 const balance = require("../balance.js");
+const camps = require("../camps.js");
 const items = require("../items.js");
 const shop = require("../shop.js");
 
@@ -381,6 +382,9 @@ Npc.prototype.correctPosition = function () {
         }
     }
 
+    // Моб не остается в лагере
+    if (this.avoidsCamp() && camps.pushOut(room, this)) this.resetPath();
+
     // Если уперлись в границу карты
     collisions.correctByRoomBorder(this, room);
 };
@@ -438,12 +442,12 @@ Npc.prototype.calculateTarget = function() {
 
     // Иначе пойдем за ближайшей монетой
     target = this.targetLoot(lootId);
-    if(target && this.inHome(target)) return target;
+    if(target && this.inHome(target) && !this.inCampPoint(target)) return target;
 
     this.targetEntityId = null;
 
     // Иначе - шляемся
-    if(!this.target || !this.inHome(this.target)) return this.targetRandom();
+    if(!this.target || !this.inHome(this.target) || this.inCampPoint(this.target)) return this.targetRandom();
 
     return null;
 
@@ -550,8 +554,8 @@ Npc.prototype.isIgnoredTarget = function (id) {
  * @returns {boolean}
  */
 const playerCondition = function (target, self) {
-    //По умолчанию - годятся все из другой фракции
-    return (target.fraction!==self.fraction);
+    //По умолчанию - годятся все из другой фракции, кроме тех, кто в лагере
+    return (target.fraction!==self.fraction) && !self.avoidsCampOf(target);
 };
 
 /**
@@ -561,8 +565,8 @@ const playerCondition = function (target, self) {
  * @returns {boolean}
  */
 const npcCondition = function(target, self) {
-    //По умолчанию - годятся все которые не он же и из другой фракции
-    return (target.ID!==self.ID && target.fraction!==self.fraction);
+    //По умолчанию - годятся все которые не он же и из другой фракции, кроме тех, кто в лагере
+    return (target.ID!==self.ID && target.fraction!==self.fraction) && !self.avoidsCampOf(target);
 };
 
 Npc.prototype.targetPlayerCondition = playerCondition;
@@ -669,9 +673,44 @@ Npc.prototype.targetRandom = function () {
 
     const room = rooms.get(this.room_id);
 
-    let location = room.populations[this.population_id].location;
+    let location = room.populations[this.population_id].location,
+        pos = room.randomPos(this.width, this.height, location);
 
-    return room.randomPos(this.width, this.height, location);
+    // Точка в лагере недостижима: пробуем другую
+    for (let i = 0; i < 10 && this.inCampPoint(pos); i++) {
+        pos = room.randomPos(this.width, this.height, location);
+    }
+
+    return pos;
+};
+
+
+/**
+ * Мобы чужой фракции в лагерь не заходят, мирные (human) - свои в лагере
+ */
+Npc.prototype.avoidsCamp = function () {
+    return this.fraction !== 'human';
+};
+
+
+/**
+ * Цель в лагере и недоступна этому мобу
+ * @param target - игрок или моб
+ */
+Npc.prototype.avoidsCampOf = function (target) {
+    if (!this.avoidsCamp()) return false;
+
+    return camps.contains(rooms.get(this.room_id), target);
+};
+
+
+/**
+ * Точка (цель движения, лут) в лагере и недоступна этому мобу
+ */
+Npc.prototype.inCampPoint = function (point) {
+    if (!this.avoidsCamp()) return false;
+
+    return !!camps.find(rooms.get(this.room_id), point.x, point.y);
 };
 
 

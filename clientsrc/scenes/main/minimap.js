@@ -1,6 +1,7 @@
 import ENVIRONMENTS from './rooms/environments';
 import {getHeroLevel, getQuestsReady} from './unit';
 import {roomName} from './ui/roomname';
+import {ROOM_COLORS} from './teleport';
 import {addTab, isOpen as isSideOpen} from './ui/side';
 
 /**
@@ -14,9 +15,26 @@ export default {setRoom, draw, reset};
 // Менять при пересоздании PNG, чтобы браузер не брал старые из кэша
 const MAP_VERSION = 1;
 
-const REDRAW_EVERY = 4,
+const SELECT_TIME = 6000, // мс: сколько держится выбранный телепорт
+    TELEPORT_HIT = 14, // px: насколько близко к точке считается попаданием по ней
+    MIN_LIGHT = 120, // яркость подписи: темные цвета комнат (Тартар, Лабиринт) подсветляем, иначе не читаются
+    TELEPORT_DEFAULT = [79, 195, 247],
+    REDRAW_EVERY = 4,
     RARITY_COLORS = {item_common: '#e0e0e0', item_rare: '#4da3ff', item_epic: '#c77dff'},
     ANGLES = {north: -Math.PI / 2, south: Math.PI / 2, east: 0, west: Math.PI};
+
+
+/**
+ * Цвет телепорта по комнате, куда он ведет: точка - как пятно в центре телепорта, подпись - он же, но не темнее MIN_LIGHT
+ */
+function teleportColors(room_id) {
+    const rgb = ROOM_COLORS[room_id] ? ROOM_COLORS[room_id].split(',').map(Number) : TELEPORT_DEFAULT,
+        light = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2],
+        mix = light >= MIN_LIGHT ? 0 : (MIN_LIGHT - light) / (255 - light),
+        text = rgb.map((c) => Math.round(c + (255 - c) * mix));
+
+    return {dot: 'rgb(' + rgb.join(',') + ')', text: 'rgb(' + text.join(',') + ')'};
+}
 
 
 class MapView {
@@ -34,6 +52,34 @@ class MapView {
         this.height = 0;
         this.box = null;
         this.labels = [];
+        // Точки телепортов последней отрисовки (для кликов) и выбранный телепорт: его подпись показываем всегда
+        this.hits = [];
+        this.selected = null;
+
+        canvas && canvas.addEventListener('click', (e) => this.onClick(e));
+    }
+
+    /**
+     * Нажатие (тап) на карту: ближайший телепорт получает подпись, нажатие мимо снимает выбор
+     */
+    onClick(e) {
+        const rect = this.canvas.getBoundingClientRect(),
+            x = (e.clientX - rect.left) * this.width / rect.width,
+            y = (e.clientY - rect.top) * this.height / rect.height;
+
+        let best = null,
+            bestDistance = TELEPORT_HIT;
+
+        for (const hit of this.hits) {
+            const distance = Math.hypot(hit.x - x, hit.y - y);
+            if (distance <= bestDistance) {
+                best = hit;
+                bestDistance = distance;
+            }
+        }
+
+        this.selected = best && !(this.selected && this.selected.id === best.id) ? {id: best.id, until: Date.now() + SELECT_TIME} : null;
+        lastState && this.draw(lastState);
     }
 
     /**
@@ -95,19 +141,45 @@ class MapView {
             if (color) this.dot(loot.x + loot.width / 2, loot.y + loot.height / 2, 2 * zoom, color);
         }
 
-        // Телепорты с подписью, куда ведут; рано - замок с уровнем
+        // Телепорты цветом комнаты, куда ведут, и подписью того же цвета; рано - замок с уровнем.
+        // Выбранный нажатием рисуем первым с полной подписью: она вытесняет соседние, не поместившиеся рядом
         ctx.font = 'bold ' + Math.round(9 * zoom) + 'px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
-        for (const id in state.teleports) {
+
+        if (this.selected && this.selected.until < Date.now()) this.selected = null;
+
+        const selectedId = this.selected && this.selected.id,
+            ids = Object.keys(state.teleports).sort((a, b) => (b === selectedId) - (a === selectedId));
+
+        this.hits = [];
+        for (const id of ids) {
             const teleport = state.teleports[id],
                 x = teleport.x + teleport.width / 2,
                 y = teleport.y + teleport.height / 2,
                 target = teleport.target || {},
-                locked = target.min_level > getHeroLevel();
+                locked = target.min_level > getHeroLevel(),
+                colors = teleportColors(target.room_id),
+                chosen = id === selectedId,
+                name = roomName(target.room_id);
 
-            this.dot(x, y, 3.5 * zoom, locked ? '#8a8a8a' : '#4fc3f7', '#0b2a3a');
-            this.label(locked ? '🔒' + target.min_level : roomName(target.room_id), x, y, 4 * zoom, locked ? '#d0d0d0' : '#bfefff');
+            this.hits.push({id, x: x * this.scale, y: y * this.scale});
+
+            this.dot(x, y, 3.5 * zoom, colors.dot, 'rgba(255,255,255,0.9)');
+            if (chosen) this.ring(x, y, 6.5 * zoom, colors.text);
+            this.label(locked ? '🔒' + target.min_level + (chosen ? ' ' + name : '') : name, x, y, 4 * zoom, colors.text, chosen);
+        }
+
+        // Лагеря: круг безопасности и костер
+        for (const camp of state.camps || []) {
+            ctx.beginPath();
+            ctx.arc(camp.x * this.scale, camp.y * this.scale, camp.radius * this.scale, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,150,60,0.18)';
+            ctx.fill();
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(255,170,80,0.6)';
+            ctx.stroke();
+            this.label('🔥', camp.x, camp.y, 0, '#ffb060');
         }
 
         let hero = null;
@@ -145,10 +217,20 @@ class MapView {
         }
     }
 
+    // Кольцо вокруг выбранной точки
+    ring(worldX, worldY, radius, color) {
+        const ctx = this.context;
+        ctx.beginPath();
+        ctx.arc(worldX * this.scale, worldY * this.scale, radius, 0, Math.PI * 2);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+    }
+
     /**
      * Подпись над точкой, внутри карты; перекрывающую уже нарисованную пропускаем
      */
-    label(text, worldX, worldY, gap, color) {
+    label(text, worldX, worldY, gap, color, force) {
         const ctx = this.context,
             size = Math.round(9 * this.zoom),
             half = ctx.measureText(text).width / 2 + 1,
@@ -156,7 +238,7 @@ class MapView {
             y = Math.max(size + 1, worldY * this.scale - gap),
             box = {left: x - half, right: x + half, top: y - size - 1, bottom: y};
 
-        if (this.labels.some((it) => it.left < box.right && box.left < it.right && it.top < box.bottom && box.top < it.bottom)) return;
+        if (!force && this.labels.some((it) => it.left < box.right && box.left < it.right && it.top < box.bottom && box.top < it.bottom)) return;
         this.labels.push(box);
 
         ctx.lineWidth = 3;

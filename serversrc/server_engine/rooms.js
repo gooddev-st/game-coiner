@@ -40,10 +40,13 @@ const roomsSettings = [
         teleports_num: 6,
         cartoons_num: 20,
 
+        // Лагерь у точки появления новичков
+        camps: [{x: 500, y: 500, radius: 160}],
+
         populations: {
             'gob': {maxNum:5, interval: 20.0},
-            // Профессор держится у левого верхнего угла: у него меняют класс
-            'prof': {maxNum:1, interval: 10.0, stayHome: true, location: {left: 40, top: 130, right: 450, bottom: 450}},
+            // Профессор держится лагеря: у него меняют класс
+            'prof': {maxNum:1, interval: 10.0, stayHome: true, location: {left: 360, top: 360, right: 640, bottom: 640}},
         },
     },
 
@@ -70,10 +73,12 @@ const roomsSettings = [
         teleports_num: 4,
         cartoons_num: 100,
 
+        camps: [{x: 600, y: 600, radius: 160}],
+
         populations: {
             'gob': {maxNum:2, interval: 10.0},
             'skeleton': {maxNum:6, interval: 10.0},
-            'doc': {maxNum:1, interval: 30.0},
+            'doc': {maxNum:1, interval: 30.0, stayHome: true, location: {left: 460, top: 460, right: 740, bottom: 740}},
         },
     },
 

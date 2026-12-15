@@ -24,6 +24,7 @@ const shop = require('./shop.js');
 const balance = require('./balance.js');
 
 const sound_event = require('./sound_event.js');//звуковые события
+const camps = require('./camps.js');
 
 const findpath = require('./lib/findpath'),
     collisions = require('./lib/collisions'),
@@ -1111,6 +1112,30 @@ Player.prototype.hit = function (hitPoints, attacker) {
 
     // Кто ударил последним - в журнал при смерти
     if (hitPoints > 0 && attacker && attacker !== this) this.lastAttacker = attacker;
+
+    if (hitPoints > 0) this.combatAt = Date.now();
+};
+
+
+/**
+ * Отдых в лагере: вне боя восстанавливает здоровье
+ */
+Player.prototype.updateCamp = function () {
+    const rest = this.die || this.health >= this.maxHealth ||
+        Date.now() - (this.combatAt || 0) < camps.REST_DELAY * 1000 ||
+        !camps.contains(rooms.get(this.room_id), this);
+
+    if (rest) {
+        this.restTime = 0;
+        return;
+    }
+
+    this.restTime = (this.restTime || 0) + STEP;
+
+    if (this.restTime >= 1) {
+        this.restTime -= 1;
+        this.health = Math.min(this.maxHealth, this.health + Math.max(1, Math.round(this.maxHealth * camps.REST_HEAL)));
+    }
 };
 
 
@@ -1122,6 +1147,8 @@ Player.prototype.bah = function (target) {
     if(!this.currentWeapon || !this.weapons[this.currentWeapon]) return;
 
     const weapon = this.weapons[this.currentWeapon];
+
+    this.combatAt = Date.now();
 
     weapon.bah(target, this);
 };
@@ -1148,6 +1175,8 @@ Player.prototype.update = function () {
     this.updateSkillsValues();
 
     this.updateTalk();
+
+    this.updateCamp();
 
     quests.update(this, STEP);
 
@@ -1584,6 +1613,9 @@ Player.prototype.targetOfAttackNpc = function() {
 
     let room = rooms.get(this.room_id),
         npcs = room.npcs;
+
+    // Из лагеря герой не атакует
+    if (camps.contains(room, this)) return null;
 
     let nearest = npcs.nearest(this.room_id, this.x, this.y, this.targetOfAttackNpcCondition, this);
 

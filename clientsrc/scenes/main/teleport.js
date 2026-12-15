@@ -2,7 +2,7 @@ import characters from "../../characters";
 import {getHeroLevel} from "./unit";
 
 // Пятно в центре телепорта - цвет комнаты, куда он ведет; тем же цветом свечение вокруг (atmosphere.js)
-const ROOM_COLORS = {
+export const ROOM_COLORS = {
     'start': '255, 255, 0',
     'forest': '150, 220, 20',
     'hell': '255, 0, 57',

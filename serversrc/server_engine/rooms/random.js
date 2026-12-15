@@ -6,6 +6,8 @@ const Cartoon = require("../cartoon");
 const rooms = require("../rooms");
 const events = require('../events.js');
 const ENVIRONMENTS = require("./environments");
+const camps = require("../camps");
+const characters = require("../characters");
 
 
 function RandomRoom(settings) {
@@ -28,6 +30,7 @@ function RandomRoom(settings) {
 
     this.randomLoot(this.coins_num);
     this.randomCartoons(this.cartoons_num);
+    this.campfires();
 
     this.generateNpcs();
 }
@@ -43,6 +46,7 @@ RandomRoom.prototype.initialize = function () {
 
     if (this.ID === 'start') {
         this.addTeleport(250, 100, null, {room_id: 'maze', x: 100, y: 220}, 'normal');
+        this.addTeleport(350, 100, null, {room_id: 'forest', x: 300, y: 300}, 'normal');
     }
 };
 
@@ -56,9 +60,26 @@ RandomRoom.prototype.randomPos = function(width, height, location){
     // Участок комнаты (например, место обитания моба)
     if (location) return Room.prototype.randomPos.call(this, width, height, location);
 
-    return {
-        x: this.dead_zone_left + Math.random() * (this.width - this.dead_zone_left - this.dead_zone_right - width),
-        y: this.dead_zone_top + Math.random() * (this.height - this.dead_zone_top - this.dead_zone_bottom - height),
+    let pos;
+
+    // Лагерь пустой: ни монет, ни декораций, ни телепортов
+    for (let i = 0; i < 20; i++) {
+        pos = {
+            x: this.dead_zone_left + Math.random() * (this.width - this.dead_zone_left - this.dead_zone_right - width),
+            y: this.dead_zone_top + Math.random() * (this.height - this.dead_zone_top - this.dead_zone_bottom - height),
+        };
+
+        if (!camps.find(this, pos.x + width / 2, pos.y - height / 2)) break;
+    }
+
+    return pos;
+};
+
+
+// Костер в центре каждого лагеря; спрайт 64x64 рисуется вверх от точки
+RandomRoom.prototype.campfires = function(){
+    for (const camp of this.camps) {
+        this.cartoons.push(new Cartoon(this.ID, camp.x - 32, camp.y + 20, characters.SPRITESET_CAMPFIRE.ID, 0));
     }
 };
 

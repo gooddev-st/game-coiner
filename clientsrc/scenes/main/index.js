@@ -13,6 +13,7 @@ import ui from "./ui/ui";
 import controller from "./controller";
 import touch from "./touch";
 import atmosphere from "./atmosphere";
+import campZones from "./camps";
 import { themeDefs, savedTheme, THEME_KEY, CUSTOM_THEME, CUSTOM_KEY } from "../../sounds";
 import SoundEngine from "../../engine/sound";
 import entities from "./entities";
@@ -50,6 +51,8 @@ let rooms = {},
     room_id = null,
     // Костры комнаты - источники света
     fireLights = [],
+    // Лагеря комнаты (круги безопасности) для миникарты
+    camps = [],
     room = null,
 
     // Камера. Совмещена со въюпортом
@@ -897,6 +900,7 @@ function animate(){
     }
 
     floaters.update(constants.STEP);
+    campZones.update(hero.unit, constants.STEP);
     projectiles.update(constants.STEP);
 
     //Телепорты
@@ -933,6 +937,9 @@ function draw(camera){
         teleports[i].draw(camera);
     }
 
+    // Круги лагерей - на земле, под юнитами
+    campZones.drawGround(camera);
+
     // Свечение лечения - на земле, под юнитами
     projectiles.drawGround(camera);
 
@@ -964,6 +971,9 @@ function draw(camera){
         });
     };
 
+    // Камни по границе лагерей
+    renderArray.push(...campZones.stones());
+
     renderArray.sort((a, b)=>{
         return a.y - b.y;
     });
@@ -984,7 +994,7 @@ function draw(camera){
     // Надписи поверх всего
     floaters.draw(camera);
 
-    minimap.draw({camera, units: units.toArray(), teleports, loots});
+    minimap.draw({camera, units: units.toArray(), teleports, loots, camps});
 
     roomLoading.draw(camera, room);
 }
@@ -1027,6 +1037,8 @@ function roomInit(settings, players, heroUnit){
         rooms[settings.ID] = room;
     }
 
+    camps = settings.camps || [];
+    campZones.set(camps);
     fireLights = [];
     if('cartoons' in settings){
         for(const item of settings.cartoons){

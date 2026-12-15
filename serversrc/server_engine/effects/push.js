@@ -2,6 +2,9 @@ const rooms = require("../rooms");
 const {damageMultiplier} = require("../weapons");
 
 module.exports = Push;
+
+const PUSH_STEP_MAX = 8; // px за один шаг толчка, меньше самой тонкой стены
+
 /**
  * Эффект толчка
  * @param from
@@ -88,8 +91,14 @@ Push.prototype.run = function (target) {
             x_increment = increment * x / l,
             y_increment = increment * y / l;
 
-        target.x += x_increment;
-        target.y += y_increment;
+        // Мелкими шагами с проверкой препятствий: иначе на скорости толчка тонкая стена пропускается
+        const steps = Math.ceil(increment / PUSH_STEP_MAX);
+
+        for (let i = 0; i < steps; i++) {
+            target.x += x_increment / steps;
+            target.y += y_increment / steps;
+            target.correctPosition && target.correctPosition();
+        }
         target.changed = true;
         return null;
     }
