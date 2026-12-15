@@ -104,7 +104,7 @@ docker compose -f docker-compose.local.yml down -v
 
 Рассчитано на VPS с 1 ГБ ОЗУ и Debian 12 или Ubuntu 24.04. Сервер занимает около 100 МБ, MariaDB с профилем из `deploy/` — около 70 МБ. Игровой сервер слушает `127.0.0.1:3000`, наружу открыт только веб-сервер (nginx или Caddy): он отдаёт `static/` и проксирует `/socket.io/` на игровой сервер. Клиент подключается к тому же домену (`static/config.js`).
 
-A-запись домена `game.good-dev.tech` должна указывать на VPS.
+A-запись домена `game.good-dev.tech` должна указывать на VPS. Игра открывается по этому домену, а SSH-доступ к серверу (деплой, логи, миграции) — по хосту `a.good-dev.tech`.
 
 Код лежит в bare-репозитории `/opt/game-coiner.git`, рабочая копия — `/opt/game-coiner`. Деплой — `git push` в этот репозиторий, см. [Деплой](#деплой).
 
@@ -178,10 +178,16 @@ A-запись домена `game.good-dev.tech` должна указывать
 Один раз добавить VPS как remote (нужен SSH-доступ по ключу):
 
 ```bash
-git remote add prod root@game.good-dev.tech:/opt/game-coiner.git
+git remote add prod root@a.good-dev.tech:/opt/game-coiner.git
 ```
 
-Выкладка — push ветки `master`:
+Код на GitHub пушится от аккаунта `gooddev-st` (`origin`). Если в `gh` активен другой аккаунт, не переключать его, а подставить токен на один пуш:
+
+```bash
+git -c credential.helper= -c credential.helper='!f() { echo username=gooddev-st; echo "password=$(gh auth token -u gooddev-st)"; }; f' push origin master
+```
+
+Выкладка на сервер — push ветки `master`:
 
 ```bash
 git push prod master
@@ -192,13 +198,13 @@ git push prod master
 После правок самого хука в репозитории его нужно обновить на сервере:
 
 ```bash
-ssh root@game.good-dev.tech install -m 755 /opt/game-coiner/deploy/post-receive /opt/game-coiner.git/hooks/
+ssh root@a.good-dev.tech install -m 755 /opt/game-coiner/deploy/post-receive /opt/game-coiner.git/hooks/
 ```
 
 Логи:
 
 ```bash
-ssh root@game.good-dev.tech journalctl -u game-coiner -f
+ssh root@a.good-dev.tech journalctl -u game-coiner -f
 ```
 
 ## Чат
@@ -206,49 +212,49 @@ ssh root@game.good-dev.tech journalctl -u game-coiner -f
 Общий чат на весь сервер: панель в игре и отдельная страница `chat.html`. Пишут и читают только пользователи с флагом `user.chat_allowed`:
 
 ```bash
-ssh root@game.good-dev.tech "mariadb games -e \"UPDATE user SET chat_allowed=1 WHERE login='Логин'\""
+ssh root@a.good-dev.tech "mariadb games -e \"UPDATE user SET chat_allowed=1 WHERE login='Логин'\""
 ```
 
 Миграции базы лежат в `deploy/migrations/`, их можно запускать повторно. Перед деплоем кода, которому они нужны:
 
 ```bash
-ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/002-chat-push.sql
+ssh root@a.good-dev.tech 'mariadb games' < deploy/migrations/002-chat-push.sql
 ```
 
 Опыт героев (этап 1 RPG) — три миграции по порядку, до перезапуска сервера с новым кодом. 004 сбрасывает уровни только тем, кого еще не сбрасывали, поэтому повторный запуск безопасен:
 
 ```bash
-for f in 003-avatar-exp 004-avatar-reset-levels 005-avatar-exp-not-null; do ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
+for f in 003-avatar-exp 004-avatar-reset-levels 005-avatar-exp-not-null; do ssh root@a.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
 ```
 
 Классы героев (этап 2 RPG):
 
 ```bash
-ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/006-avatar-class.sql
+ssh root@a.good-dev.tech 'mariadb games' < deploy/migrations/006-avatar-class.sql
 ```
 
 Вещи героев (этап 5а RPG):
 
 ```bash
-for f in 007-item 008-item-index; do ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
+for f in 007-item 008-item-index; do ssh root@a.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
 ```
 
 Лавка и зелья (этап 5б RPG):
 
 ```bash
-ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/009-avatar-potions.sql
+ssh root@a.good-dev.tech 'mariadb games' < deploy/migrations/009-avatar-potions.sql
 ```
 
 Задания (этап 7б RPG):
 
 ```bash
-for f in 010-quest 011-quest-index; do ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
+for f in 010-quest 011-quest-index; do ssh root@a.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
 ```
 
 Журнал героя:
 
 ```bash
-for f in 012-journal 013-journal-index; do ssh root@game.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
+for f in 012-journal 013-journal-index; do ssh root@a.good-dev.tech 'mariadb games' < deploy/migrations/$f.sql; done
 ```
 
 ### Пуши
@@ -258,7 +264,7 @@ for f in 012-journal 013-journal-index; do ssh root@game.good-dev.tech 'mariadb 
 Нужны ключи VAPID. Локально сервер создает их сам в `serversrc/.vapid.json` (файл не в git). На проде - один раз сгенерировать и вписать в `/etc/game-coiner.env` (см. `deploy/game-coiner.env.example`), затем перезапустить сервис:
 
 ```bash
-ssh root@game.good-dev.tech 'cd /opt/game-coiner/serversrc && node -e "console.log(require(\"web-push\").generateVAPIDKeys())"'
+ssh root@a.good-dev.tech 'cd /opt/game-coiner/serversrc && node -e "console.log(require(\"web-push\").generateVAPIDKeys())"'
 ```
 
 Если ключи сменить, старые подписки перестанут работать - пользователям придется включить уведомления заново.
