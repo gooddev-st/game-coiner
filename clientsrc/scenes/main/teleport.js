@@ -16,7 +16,11 @@ export const ROOM_COLORS = {
     // Вход в пещеру и выход из нее (dungeon.js): свой цвет вместо цвета комнаты
     'cave': '150, 90, 220',
     'cave-exit': '90, 220, 160',
+    'cave-back': '150, 90, 220',
 };
+
+// Вход в пещеру, победный выход из нее и выход обратно наружу (за зельями)
+export const CAVE_KINDS = ['cave', 'cave-exit', 'cave-back'];
 
 /**
  * @class Teleport
@@ -137,7 +141,7 @@ export default class {
 
     // Ключ цвета и названия: вход и выход пещеры - свои, остальные по комнате цели
     get roomKey(){
-        return this.kind === 'cave' || this.kind === 'cave-exit' ? this.kind : this.target.room_id;
+        return CAVE_KINDS.includes(this.kind) ? this.kind : this.target.room_id;
     }
 
     glowColor(){

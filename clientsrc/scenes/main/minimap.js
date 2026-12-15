@@ -1,7 +1,7 @@
 import ENVIRONMENTS from './rooms/environments';
 import {getHeroLevel, getQuestsReady} from './unit';
 import {roomName} from './ui/roomname';
-import {ROOM_COLORS} from './teleport';
+import {ROOM_COLORS, CAVE_KINDS} from './teleport';
 import lairZones from './lairs';
 import {addTab, isOpen as isSideOpen} from './ui/side';
 
@@ -167,12 +167,12 @@ class MapView {
             this.hits.push({id, x: x * this.scale, y: y * this.scale});
 
             // Вход и выход пещеры - темный круг с цветной каймой и значком, чтобы не спутать с телепортом
-            const cave = teleport.kind === 'cave' || teleport.kind === 'cave-exit';
+            const cave = CAVE_KINDS.includes(teleport.kind);
 
             if (cave) {
                 this.dot(x, y, 5.5 * zoom, '#150d1f', colors.dot);
                 this.ring(x, y, 5.5 * zoom, colors.text);
-                this.label(teleport.kind === 'cave' ? '🕳️' : '🚪', x, y, -3 * zoom, colors.text, true);
+                this.label({cave: '🕳️', 'cave-exit': '🚪', 'cave-back': '↩️'}[teleport.kind], x, y, -3 * zoom, colors.text, true);
             }
             else {
                 this.dot(x, y, 3.5 * zoom, colors.dot, 'rgba(255,255,255,0.9)');

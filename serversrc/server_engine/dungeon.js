@@ -13,13 +13,17 @@ const DIR = path.resolve(__dirname, '../../static/maps/dungeons'),
     TILE = 64,
     // Пустая пещера живет еще столько после ухода героя (смерть, закрытие вкладки): потом удаляется
     EMPTY_GRACE = 10 * 1000,
-    // Предохранитель: пещера живет не дольше
+    // Герой вышел обратно через вход, чтобы вернуться (зелья, лавка): пещера ждет его столько
+    RESUME_LIFE = 15 * 60 * 1000,
+    // Предохранитель: герой в пещере не дольше (с последнего входа)
     MAX_LIFE = 30 * 60 * 1000;
 
 // Глубина -> шаблоны карт
 const templates = {1: [], 2: [], 3: []};
 
 const instances = new Map();
+// Герой -> его пещера
+const byOwner = new Map();
 let counter = 0;
 
 
@@ -106,6 +110,16 @@ function enter(player, mouth) {
         return false;
     }
 
+    // Вернулся в пещеру, из которой выходил: все как было (убитые мобы, открытые ворота)
+    const existing = byOwner.get(player.ID);
+    if (existing && rooms.get(existing.ID) === existing) {
+        existing.resumable = false;
+        existing.enteredAt = Date.now();
+        existing.emptySince = null;
+        enterRoom(player, mouth, existing);
+        return true;
+    }
+
     const origin = rooms.get(mouth.room_id),
         depth = Math.max(1, Math.min(3, quest.params.depth || depthOf(origin))),
         pool = templates[depth];
@@ -123,6 +137,7 @@ function enter(player, mouth) {
             template,
             depth,
             origin: origin.ID,
+            mouth: {x: mouth.x, y: mouth.y},
             mob_level: origin.mob_level,
             ownerId: player.ID,
         });
@@ -130,17 +145,35 @@ function enter(player, mouth) {
     rooms.add(room);
     room.initialize();
     instances.set(room.ID, room);
+    byOwner.set(player.ID, room);
 
-    const spot = template.markers.entry,
-        // Точка - низ слева: герой стоит на центре метки
-        x = (spot.left + spot.right) / 2 - player.width / 2,
-        y = (spot.top + spot.bottom) / 2 + player.height / 2;
-
-    player.teleport({type: 'cave', room_id: mouth.room_id, x: mouth.x, y: mouth.y, target: {room_id: room.ID, x, y}});
+    enterRoom(player, mouth, room);
     player.journal('cave-enter', {room: origin.ID, depth});
     log('[dungeon] ' + room.ID + ' для ' + player.name + ': глубина ' + depth + ', карта ' + template.file + ', тема ' + room.theme.name);
 
     return true;
+}
+
+
+function enterRoom(player, mouth, room) {
+    const spawn = room.spawnPoint(player.width, player.height);
+
+    player.teleport({type: 'cave', room_id: mouth.room_id, x: mouth.x, y: mouth.y, target: {room_id: room.ID, x: spawn.x, y: spawn.y}});
+}
+
+
+/**
+ * Герой вышел обратно через вход: пещера ждет его возвращения
+ */
+function leave(player, teleport) {
+    const room = rooms.get(teleport.room_id);
+
+    if (room && room.instance) {
+        room.resumable = true;
+        room.emptySince = null;
+    }
+
+    player.teleport(teleport);
 }
 
 
@@ -151,6 +184,8 @@ function exit(player, teleport) {
     const room = rooms.get(teleport.room_id);
 
     player.teleport(teleport);
+
+    if (room && room.instance) room.resumable = false;
 
     if (room && room.instance && room.finalDone) {
         player.questProgress('dungeon', {room: room.origin});
@@ -180,7 +215,10 @@ function tick() {
     instances.forEach((room, id) => {
         const inside = playersInside(id);
 
-        if (inside && now - room.createdAt > MAX_LIFE) {
+        if (inside) room.emptySince = null;
+        else if (room.emptySince == null) room.emptySince = now;
+
+        if (inside && now - room.enteredAt > MAX_LIFE) {
             const players = require('./players.js');
             players.each((playerId, player) => {
                 if (player.room_id !== id) return;
@@ -190,8 +228,9 @@ function tick() {
             return;
         }
 
-        if (!inside && now - room.createdAt > EMPTY_GRACE) {
+        if (!inside && now - room.emptySince > (room.resumable ? RESUME_LIFE : EMPTY_GRACE)) {
             instances.delete(id);
+            if (byOwner.get(room.ownerId) === room) byOwner.delete(room.ownerId);
             rooms.remove(id);
             log('[dungeon] ' + id + ' удалена');
         }
@@ -201,4 +240,4 @@ function tick() {
 
 load();
 
-module.exports = {enter, exit, tick, depthOf};
+module.exports = {enter, exit, leave, tick, depthOf};

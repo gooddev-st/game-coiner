@@ -26,6 +26,7 @@ export function roomName(id) {
     if (String(id).startsWith('dungeon:')) return 'Пещера';
     if (id === 'cave') return 'Пещера';
     if (id === 'cave-exit') return 'Выход';
+    if (id === 'cave-back') return 'Наружу';
     return ROOM_NAMES[id] || id || '';
 }
 

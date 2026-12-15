@@ -18,7 +18,9 @@ require('../constants')();
 const TILE = 64;
 // Выход: размер телепорта
 const EXIT_WIDTH = 70,
-    EXIT_HEIGHT = 50;
+    EXIT_HEIGHT = 50,
+    TELEPORT_WIDTH = 70,
+    TELEPORT_HEIGHT = 50;
 
 // Заслоны: сколько мобов на тайл площади зала и границы числа
 const HALL_MOBS_PER_TILE = 1 / 14,
@@ -56,6 +58,8 @@ function DungeonRoom(settings) {
     this.template = settings.template;
     this.depth = settings.depth;
     this.origin = settings.origin;
+    // Где вход в комнате мира: сюда возвращает телепорт «наружу»
+    this.mouth = settings.mouth;
     this.ownerId = settings.ownerId;
     this.theme = THEMES[Math.floor(Math.random() * THEMES.length)];
     this.createdAt = Date.now();
@@ -73,6 +77,11 @@ function DungeonRoom(settings) {
     this.gates = [];
     this.finalDone = false;
     this.exitTeleport = null;
+
+    // Герой вышел обратно через вход (за зельями): пещеру держим, пока он не вернется
+    this.resumable = false;
+    this.emptySince = null;
+    this.enteredAt = Date.now();
 }
 
 DungeonRoom.prototype = Object.create(LoadedRoom.prototype);
@@ -90,6 +99,32 @@ DungeonRoom.prototype.initialize = function () {
     });
 
     findpath.invalidate(this);
+
+    // Телепорт наружу - в центре метки входа; герой появляется чуть ниже, чтобы не выйти сразу же обратно
+    const entry = this.entrySpot();
+    this.addTeleport(entry.x - TELEPORT_WIDTH / 2, entry.y + TELEPORT_HEIGHT / 2, null, this.backTarget(), 'cave-back');
+};
+
+
+DungeonRoom.prototype.entrySpot = function () {
+    const entry = this.template.markers.entry;
+    return {x: (entry.left + entry.right) / 2, y: (entry.top + entry.bottom) / 2};
+};
+
+
+// Куда ставим героя при входе: ниже телепорта наружу (x, y - левый край и низ героя)
+DungeonRoom.prototype.spawnPoint = function (width, height) {
+    const entry = this.entrySpot();
+
+    return {x: entry.x - width / 2, y: entry.y + 2 * TILE + height / 2};
+};
+
+
+// Куда ведет телепорт наружу: ниже входа в комнате мира, вне зоны касания
+DungeonRoom.prototype.backTarget = function () {
+    const mouth = this.mouth || {x: 0, y: 0};
+
+    return {room_id: this.origin, x: mouth.x + 13, y: mouth.y + 22 + 40};
 };
 
 

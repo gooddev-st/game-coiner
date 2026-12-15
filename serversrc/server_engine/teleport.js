@@ -152,6 +152,9 @@ Teleport.prototype.touch = function(players){
             else if (this.type === 'cave-exit') {
                 require('./dungeon.js').exit(touchers[i], this);
             }
+            else if (this.type === 'cave-back') {
+                require('./dungeon.js').leave(touchers[i], this);
+            }
             else {
                 // Переместим
                 touchers[i].teleport(this);
