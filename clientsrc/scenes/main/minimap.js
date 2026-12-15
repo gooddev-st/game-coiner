@@ -166,9 +166,19 @@ class MapView {
 
             this.hits.push({id, x: x * this.scale, y: y * this.scale});
 
-            this.dot(x, y, 3.5 * zoom, colors.dot, 'rgba(255,255,255,0.9)');
-            if (chosen) this.ring(x, y, 6.5 * zoom, colors.text);
-            this.label(locked ? '🔒' + target.min_level + (chosen ? ' ' + name : '') : name, x, y, 4 * zoom, colors.text, chosen);
+            // Вход и выход пещеры - темный круг с цветной каймой и значком, чтобы не спутать с телепортом
+            const cave = teleport.kind === 'cave' || teleport.kind === 'cave-exit';
+
+            if (cave) {
+                this.dot(x, y, 5.5 * zoom, '#150d1f', colors.dot);
+                this.ring(x, y, 5.5 * zoom, colors.text);
+                this.label(teleport.kind === 'cave' ? '🕳️' : '🚪', x, y, -3 * zoom, colors.text, true);
+            }
+            else {
+                this.dot(x, y, 3.5 * zoom, colors.dot, 'rgba(255,255,255,0.9)');
+            }
+            if (chosen) this.ring(x, y, 6.5 * zoom + (cave ? 2 * zoom : 0), colors.text);
+            this.label(locked ? '🔒' + target.min_level + (chosen ? ' ' + name : '') : name, x, y, (cave ? 9 : 4) * zoom, colors.text, chosen);
         }
 
         // Лагеря: круг безопасности и костер
