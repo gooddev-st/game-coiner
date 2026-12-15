@@ -9,6 +9,7 @@ User=game
 Group=game
 WorkingDirectory=/opt/game-coiner/serversrc
 Environment=NODE_ENV=production
+Environment=BALANCE_LOG_DIR=/var/lib/game-coiner
 EnvironmentFile=/etc/game-coiner.env
 ExecStart=/usr/bin/node --max-old-space-size=192 server.js
 Restart=always
@@ -19,6 +20,8 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
+# /var/lib/game-coiner: замеры баланса (переживают переустановку кода и ротацию журнала)
+StateDirectory=game-coiner
 
 [Install]
 WantedBy=multi-user.target

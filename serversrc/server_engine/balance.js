@@ -2,10 +2,14 @@
  * Замер баланса: раз в минуту в лог - по классам игроки онлайн, опыт, убийства, смерти, средний уровень;
  * убийства по комнатам - где на самом деле качаются; выпавшие вещи по редкости
  */
+const fs = require('fs');
+const path = require('path');
 const log = require('./log');
 const players = require('./players.js');
 
 const INTERVAL = 60 * 1000;
+// Куда писать замеры, чтобы они переживали переустановку и ротацию журнала (на проде - StateDirectory юнита)
+const DIR = process.env.BALANCE_LOG_DIR || path.join(__dirname, '../.balance');
 
 let counters = {};
 let roomKills = {};
@@ -15,6 +19,8 @@ let shop = {spent: 0, sold: 0};
 // Сданные задания по видам
 let questsClaimed = {};
 let timer = null;
+// Итоги суток (по UTC), пишутся при смене даты и при остановке
+let day = {date: null, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, drops: {}, quests: {}, shop: {spent: 0, sold: 0}, peakOnline: 0};
 
 
 function counter(className) {
@@ -60,39 +66,106 @@ function addDeath(player) {
 }
 
 
+function append(file, record) {
+    try {
+        fs.mkdirSync(DIR, {recursive: true});
+        fs.appendFileSync(path.join(DIR, file), JSON.stringify(record) + '\n');
+    } catch (e) {
+        log('[balance] не удалось записать ' + file + ': ' + e.message);
+    }
+}
+
+
+function sum(target, source) {
+    Object.keys(source).forEach((key) => {
+        target[key] = (target[key] || 0) + source[key];
+    });
+}
+
+
+function newDay(date) {
+    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, drops: {}, quests: {}, shop: {spent: 0, sold: 0}, peakOnline: 0};
+}
+
+
+function flushDay() {
+    if (day.date && day.minutes) append('daily.jsonl', day);
+}
+
+
 function report() {
     const online = {};
+    let onlineTotal = 0;
 
     players.each((id, player) => {
         const key = player.className || 'none';
         if (!online[key]) online[key] = {count: 0, levels: 0};
         online[key].count++;
         online[key].levels += player.level;
+        onlineTotal++;
     });
 
-    const classes = new Set([...Object.keys(online), ...Object.keys(counters)]);
-    if (!classes.size) return;
+    // Холостые минуты (никто ничего не сделал) в лог не пишем
+    const active = Object.keys(counters).length || Object.keys(roomKills).length || Object.keys(itemDrops).length ||
+        shop.spent || shop.sold || Object.keys(questsClaimed).length;
 
-    const parts = [...classes].sort().map((key) => {
-        const c = counters[key] || {exp: 0, kills: 0, deaths: 0},
-            o = online[key] || {count: 0, levels: 0},
-            avgLevel = o.count ? (o.levels / o.count).toFixed(1) : '-',
-            expPerPlayer = o.count ? Math.round(c.exp / o.count) : c.exp;
+    if (active) {
+        const classes = new Set([...Object.keys(online), ...Object.keys(counters)]);
 
-        return key + ': online ' + o.count + ', exp/min ' + c.exp + ' (' + expPerPlayer + ' per player), kills ' + c.kills + ', deaths ' + c.deaths + ', avg level ' + avgLevel;
-    });
+        const parts = [...classes].sort().map((key) => {
+            const c = counters[key] || {exp: 0, kills: 0, deaths: 0},
+                o = online[key] || {count: 0, levels: 0},
+                avgLevel = o.count ? (o.levels / o.count).toFixed(1) : '-',
+                expPerPlayer = o.count ? Math.round(c.exp / o.count) : c.exp;
 
-    const rooms = Object.keys(roomKills).sort().map((room_id) => room_id + ' ' + roomKills[room_id]);
-    if (rooms.length) parts.push('kills by room: ' + rooms.join(', '));
+            return key + ': online ' + o.count + ', exp/min ' + c.exp + ' (' + expPerPlayer + ' per player), kills ' + c.kills + ', deaths ' + c.deaths + ', avg level ' + avgLevel;
+        });
 
-    const drops = Object.keys(itemDrops).sort().map((rarity) => rarity + ' ' + itemDrops[rarity]);
-    if (drops.length) parts.push('items dropped: ' + drops.join(', '));
-    if (shop.spent || shop.sold) parts.push('shop: spent ' + shop.spent + ', sold ' + shop.sold);
+        const rooms = Object.keys(roomKills).sort().map((room_id) => room_id + ' ' + roomKills[room_id]);
+        if (rooms.length) parts.push('kills by room: ' + rooms.join(', '));
 
-    const claimed = Object.keys(questsClaimed).sort().map((kind) => kind + ' ' + questsClaimed[kind]);
-    if (claimed.length) parts.push('quests claimed: ' + claimed.join(', '));
+        const drops = Object.keys(itemDrops).sort().map((rarity) => rarity + ' ' + itemDrops[rarity]);
+        if (drops.length) parts.push('items dropped: ' + drops.join(', '));
+        if (shop.spent || shop.sold) parts.push('shop: spent ' + shop.spent + ', sold ' + shop.sold);
 
-    log('[balance] ' + parts.join(' | '));
+        const claimed = Object.keys(questsClaimed).sort().map((kind) => kind + ' ' + questsClaimed[kind]);
+        if (claimed.length) parts.push('quests claimed: ' + claimed.join(', '));
+
+        log('[balance] ' + parts.join(' | '));
+
+        const now = new Date(),
+            date = now.toISOString().slice(0, 10),
+            classStats = {};
+
+        classes.forEach((key) => {
+            const c = counters[key] || {exp: 0, kills: 0, deaths: 0},
+                o = online[key] || {count: 0, levels: 0};
+            classStats[key] = {online: o.count, avgLevel: o.count ? +(o.levels / o.count).toFixed(1) : null, exp: c.exp, kills: c.kills, deaths: c.deaths};
+        });
+
+        append('minutes-' + date + '.jsonl', {
+            t: now.toISOString(), online: onlineTotal, classes: classStats,
+            rooms: roomKills, drops: itemDrops, shop, quests: questsClaimed,
+        });
+
+        if (day.date !== date) {
+            flushDay();
+            day = newDay(date);
+        }
+        day.minutes++;
+        day.peakOnline = Math.max(day.peakOnline, onlineTotal);
+        Object.values(counters).forEach((c) => {
+            day.kills += c.kills;
+            day.deaths += c.deaths;
+            day.exp += c.exp;
+        });
+        sum(day.rooms, roomKills);
+        sum(day.drops, itemDrops);
+        sum(day.quests, questsClaimed);
+        day.shop.spent += shop.spent;
+        day.shop.sold += shop.sold;
+    }
+
     counters = {};
     roomKills = {};
     itemDrops = {};
@@ -107,6 +180,8 @@ function start() {
 
 
 function stop() {
+    flushDay();
+    day = newDay(null);
     clearInterval(timer);
     timer = null;
 }

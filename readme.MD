@@ -207,6 +207,16 @@ ssh root@a.good-dev.tech install -m 755 /opt/game-coiner/deploy/post-receive /op
 ssh root@a.good-dev.tech journalctl -u game-coiner -f
 ```
 
+Замеры баланса: раз в минуту сервер пишет в журнал строку `[balance]`, но только если за минуту что-то произошло (убийства, опыт, лавка, задания), холостые минуты пропускаются. Кроме журнала, замеры пишутся в `/var/lib/game-coiner` (локально — `serversrc/.balance`, путь меняет `BALANCE_LOG_DIR`) и переживают переустановку кода и ротацию журнала:
+- `minutes-ГГГГ-ММ-ДД.jsonl` — по строке на активную минуту: онлайн, по классам опыт/убийства/смерти/средний уровень, убийства по комнатам, вещи, лавка, задания;
+- `daily.jsonl` — итог суток (UTC), пишется при смене даты и при остановке сервера (после перезапуска за сутки может быть несколько строк — их надо складывать).
+
+```bash
+ssh root@a.good-dev.tech "cat /var/lib/game-coiner/daily.jsonl"
+```
+
+После правок юнита: `cp /opt/game-coiner/deploy/game-coiner.service /etc/systemd/system/ && systemctl daemon-reload && systemctl restart game-coiner`.
+
 ## Чат
 
 Общий чат на весь сервер: панель в игре и отдельная страница `chat.html`. Пишут и читают только пользователи с флагом `user.chat_allowed`:
