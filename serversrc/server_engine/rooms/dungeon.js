@@ -1,0 +1,277 @@
+/**
+ * Пещера-подземелье (TODO.md, этап 11): комната-экземпляр на одного героя из заранее сгенерированной карты
+ * (tools/generate-dungeon.js). Мобы стоят заслонами по меткам spawn, ворота закрыты, пока в зале есть заслон,
+ * после победы над финальной группой выпадает добыча из сундука и открывается выход.
+ */
+module.exports = DungeonRoom;
+
+const LoadedRoom = require('./loaded');
+const Room = require('./room');
+const events = require('../events.js');
+const items = require('../items.js');
+const findpath = require('../lib/findpath');
+const sound_event = require('../sound_event.js');
+const players = require('../players.js');
+
+require('../constants')();
+
+const TILE = 64;
+// Выход: размер телепорта
+const EXIT_WIDTH = 70,
+    EXIT_HEIGHT = 50;
+
+// Заслоны: сколько мобов на тайл площади зала и границы числа
+const HALL_MOBS_PER_TILE = 1 / 14,
+    HALL_MOBS_MIN = 2,
+    HALL_MOBS_MAX = 5;
+
+// Финальная группа: на глубине 1 - 4, дальше по одному больше; уровень +2 сверх комнаты, здоровье в 2 раза
+const FINAL_MOBS = 4,
+    FINAL_LEVEL_BONUS = 2,
+    FINAL_HEALTH_MULTIPLIER = 2;
+
+// Темы: чем населена пещера (по глубине берется один из наборов)
+const THEMES = [
+    {name: 'crypt', mobs: ['skeleton', 'dead'], boss: 'dead'},
+    {name: 'lair', mobs: ['gob', 'ork'], boss: 'ork'},
+    {name: 'dark', mobs: ['darka', 'mag'], boss: 'darka'},
+];
+
+
+/**
+ * @param settings {ID, template, depth, origin, mob_level, ownerId}
+ */
+function DungeonRoom(settings) {
+    LoadedRoom.call(this, {
+        ID: settings.ID,
+        type: 'loaded',
+        file: settings.template.file,
+        mob_level: settings.mob_level,
+        min_level: 1,
+        coins_num: 0,
+        coins_max_limit: 0,
+    });
+
+    this.instance = true;
+    this.template = settings.template;
+    this.depth = settings.depth;
+    this.origin = settings.origin;
+    this.ownerId = settings.ownerId;
+    this.theme = THEMES[Math.floor(Math.random() * THEMES.length)];
+    this.createdAt = Date.now();
+
+    this.width = this.template.width;
+    this.height = this.template.height;
+    this.tileWidth = TILE;
+    this.tileHeight = TILE;
+
+    // Карта уже разобрана шаблоном; преграды копируем - ворота добавляются и убираются в экземпляре
+    this.bariers = this.template.bariers.slice();
+    this.isLoaded = true;
+
+    this.populations = [];
+    this.gates = [];
+    this.finalDone = false;
+    this.exitTeleport = null;
+}
+
+DungeonRoom.prototype = Object.create(LoadedRoom.prototype);
+
+
+DungeonRoom.prototype.initialize = function () {
+    const markers = this.template.markers;
+
+    markers.spawns.forEach((spawn) => this.addPopulation(spawn));
+
+    markers.gates.forEach((gate, index) => {
+        const bar = {left: gate.left, top: gate.top, right: gate.right, bottom: gate.bottom, gate: index};
+        this.bariers.push(bar);
+        this.gates.push({id: index, hall: gate.properties.hall, bar, open: false, rect: gate});
+    });
+
+    findpath.invalidate(this);
+};
+
+
+// Население по метке: группа мобов темы, привязанная к своему месту (поводок возвращает домой)
+DungeonRoom.prototype.addPopulation = function (spawn) {
+    const kind = spawn.properties.kind,
+        width = spawn.right - spawn.left,
+        height = spawn.bottom - spawn.top,
+        tiles = (width / TILE) * (height / TILE);
+
+    let count, monster;
+    if (kind === 'final') {
+        count = FINAL_MOBS + this.depth - 1;
+        monster = this.theme.boss;
+    } else if (kind === 'hall') {
+        count = Math.max(HALL_MOBS_MIN, Math.min(HALL_MOBS_MAX, Math.round(tiles * HALL_MOBS_PER_TILE)));
+    } else if (kind === 'branch') {
+        count = 2;
+    } else {
+        count = this.depth >= 2 ? 2 : 1;
+    }
+
+    const population = {
+        kind,
+        hall: spawn.properties.hall,
+        monster,
+        location: {left: spawn.left, top: spawn.top, right: spawn.right, bottom: spawn.bottom},
+        // Держатся своего места: возвращаются, если увлеклись погоней
+        home: {x: (spawn.left + spawn.right) / 2, y: (spawn.top + spawn.bottom) / 2, radius: Math.min(width, height) / 2},
+        leash: Math.max(Math.max(width, height) * 1.2, 360),
+        maxNum: count,
+        num: count,
+        spawnTime: Infinity,
+        faza: 0,
+        // Все рождены сразу, новые не рождаются
+        done: false,
+    };
+    const index = this.populations.push(population) - 1;
+
+    for (let i = 0; i < count; i++) {
+        const pos = this.randomPos(UNIT_WIDTH, UNIT_HEIGHT, population.location),
+            type = population.monster || this.theme.mobs[Math.floor(Math.random() * this.theme.mobs.length)];
+
+        this.correctPosition(pos, UNIT_WIDTH, UNIT_HEIGHT);
+
+        const npc = this.npcs.add(this.ID, index, pos.x, pos.y, type);
+
+        if (kind === 'final') {
+            npc.applyRoomLevel(FINAL_LEVEL_BONUS);
+            npc.maxHealth = Math.round(npc.maxHealth * FINAL_HEALTH_MULTIPLIER);
+            npc.health = npc.maxHealth;
+        }
+    }
+};
+
+
+DungeonRoom.prototype.update = function () {
+    // Мобы идут сами; ворот, победы и выхода касается только этот цикл. Монет и пополнения мобов в пещере нет
+    Room.prototype.update.call(this);
+
+    this.gates.forEach((gate) => {
+        if (gate.open) return;
+
+        const population = this.populations.find((it) => it.kind === 'hall' && it.hall === gate.hall);
+        if (!population || population.num === 0) this.openGate(gate);
+    });
+
+    this.populations.forEach((population) => {
+        if (population.done || population.num > 0) return;
+        population.done = true;
+
+        if (population.kind === 'final') this.finish();
+        if (population.kind === 'branch') this.miniChest(population);
+    });
+};
+
+
+DungeonRoom.prototype.openGate = function (gate) {
+    gate.open = true;
+
+    const index = this.bariers.indexOf(gate.bar);
+    if (index >= 0) this.bariers.splice(index, 1);
+    findpath.invalidate(this);
+
+    events.room(this.ID, 'room', 'gate-open', {id: gate.id});
+    sound_event.add('teleport', this.ID, (gate.rect.left + gate.rect.right) / 2, (gate.rect.top + gate.rect.bottom) / 2);
+};
+
+
+DungeonRoom.prototype.owner = function () {
+    return players.get(this.ownerId) || null;
+};
+
+
+// Центр метки в пикселях: добыча падает на него
+function center(rect) {
+    return {x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2};
+}
+
+
+// Монеты вокруг точки
+DungeonRoom.prototype.scatterCoins = function (point, count, radius) {
+    for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2,
+            pos = {x: point.x + Math.cos(angle) * radius, y: point.y + Math.sin(angle) * radius * 0.6};
+
+        this.correctPosition(pos, 44, 22);
+        this.addCoin(pos.x, pos.y, 3 + Math.floor(Math.random() * 3));
+    }
+};
+
+
+DungeonRoom.prototype.dropItem = function (point, minRarity) {
+    const owner = this.owner(),
+        item = items.generate(owner ? owner.level : 1 + this.depth * 2, owner && owner.className, minRarity);
+
+    this.addItem(point.x, point.y, item);
+};
+
+
+// Финальная группа побеждена: сундук и выход
+DungeonRoom.prototype.finish = function () {
+    if (this.finalDone) return;
+    this.finalDone = true;
+
+    const chest = center(this.template.markers.chests.find((it) => it.properties.kind === 'final'));
+
+    this.dropItem(chest, this.depth >= 3 ? 2 : 1);
+    if (this.depth >= 2) this.dropItem({x: chest.x + 30, y: chest.y + 10}, 0);
+    this.scatterCoins(chest, 8 + 4 * this.depth, 70);
+
+    const spot = center(this.template.markers.exit),
+        target = this.exitTarget();
+
+    this.addTeleport(spot.x - EXIT_WIDTH / 2, spot.y + EXIT_HEIGHT / 2, null, target, 'cave-exit');
+    this.exitTeleport = this.teleports[this.teleports.length - 1];
+
+    const owner = this.owner();
+    if (owner) owner.notice('Пещера пройдена. Выход открыт');
+    events.room(this.ID, 'room', 'cave-cleared', {});
+};
+
+
+// Мини-сундук тупика: монеты и вещь с небольшим шансом
+DungeonRoom.prototype.miniChest = function (population) {
+    const chest = this.template.markers.chests.find((it) => it.properties.kind === 'mini' &&
+        it.left >= population.location.left && it.right <= population.location.right &&
+        it.top >= population.location.top && it.bottom <= population.location.bottom);
+    if (!chest) return;
+
+    const point = center(chest);
+
+    this.scatterCoins(point, 6 + 2 * this.depth, 50);
+    if (Math.random() < 0.3 + 0.1 * this.depth) this.dropItem(point, 0);
+};
+
+
+// Куда выходит герой: случайная безопасная точка в комнате, где вошел
+DungeonRoom.prototype.exitTarget = function () {
+    const rooms = require('../rooms.js'),
+        origin = rooms.get(this.origin) || rooms.get('start'),
+        pos = origin.randomPos(EXIT_WIDTH, EXIT_HEIGHT);
+
+    if (origin.avoidLairs) origin.avoidLairs(pos);
+    if (origin.correctPosition) origin.correctPosition(pos, EXIT_WIDTH, EXIT_HEIGHT);
+
+    return {room_id: origin.ID, x: pos.x, y: pos.y};
+};
+
+
+DungeonRoom.prototype.info = function () {
+    const info = LoadedRoom.prototype.info.call(this);
+
+    info.dungeon = {
+        depth: this.depth,
+        theme: this.theme.name,
+        gates: this.gates.map((gate) => ({
+            id: gate.id, open: gate.open,
+            x: gate.rect.left, y: gate.rect.top, width: gate.rect.right - gate.rect.left, height: gate.rect.bottom - gate.rect.top,
+        })),
+        cleared: this.finalDone,
+    };
+
+    return info;
+};

@@ -25,6 +25,9 @@ const KILL_MIN = 8,
     KILL_MAX = 12,
     KILL_ANY = 20,
     COINS_PER_TIER = 40,
+    // Пещера вместо «дойти»: с какого уровня и как часто
+    DUNGEON_MIN_LEVEL = 3,
+    DUNGEON_CHANCE = 1 / 3,
     // Награда: доля опыта до следующего уровня (накопленного, TO_LEVELS) и монеты за уровень героя
     REWARD_EXP = 0.15,
     REWARD_EXP_MIN = 20,
@@ -83,6 +86,18 @@ function makeCoins(near) {
 
 
 // Комната верхней доступной ступени, кроме той, где герой сейчас
+// Пещера в комнате верхней доступной ступени с входом; глубина - по ступени комнаты
+function makeDungeon(allowed) {
+    const caves = allowed.filter((room) => room.cave);
+    if (!caves.length) return null;
+
+    const top = Math.max(...caves.map((room) => room.min_level)),
+        room = pick(caves.filter((it) => it.min_level === top));
+
+    return {kind: 'dungeon', params: {room: room.ID, depth: require('./dungeon.js').depthOf(room)}, need: 1};
+}
+
+
 function makeReach(allowed, roomId) {
     const targets = allowed.filter((room) => room.ID !== roomId && room.ID !== 'start');
     if (!targets.length) return null;
@@ -101,7 +116,7 @@ function makeReach(allowed, roomId) {
 function generate(level, roomId, levelExp) {
     const allowed = [];
     rooms.each((id, room) => {
-        if (room.ID !== 'finish' && room.min_level <= level) allowed.push(room);
+        if (room.ID !== 'finish' && !room.instance && room.min_level <= level) allowed.push(room);
     });
 
     // Две верхние ступени из доступных
@@ -110,7 +125,9 @@ function generate(level, roomId, levelExp) {
 
     const first = makeKill(near, null) || {kind: 'killAny', params: {}, need: KILL_ANY},
         second = (Math.random() < 0.5 && makeKill(near, first.params.mob)) || makeCoins(near),
-        third = makeReach(allowed, roomId) || {kind: 'killAny', params: {}, need: KILL_ANY};
+        // С 3 уровня примерно в трети случаев вместо «дойти» - пещера
+        third = (level >= DUNGEON_MIN_LEVEL && Math.random() < DUNGEON_CHANCE && makeDungeon(allowed)) ||
+            makeReach(allowed, roomId) || {kind: 'killAny', params: {}, need: KILL_ANY};
 
     const reward = {
         exp: Math.max(REWARD_EXP_MIN, Math.round(levelExp * REWARD_EXP)),
@@ -123,7 +140,10 @@ function generate(level, roomId, levelExp) {
         progress: 0,
         state: 'active',
         // Вещь - за первое задание («убить»)
-        reward: Object.assign({}, reward, slot === 0 ? {item: true} : {}),
+        reward: quest.kind === 'dungeon' ?
+            // Сама добыча - в сундуке пещеры; награда за задание растет с глубиной
+            {exp: reward.exp * (1 + quest.params.depth), coins: reward.coins * (1 + quest.params.depth)} :
+            Object.assign({}, reward, slot === 0 ? {item: true} : {}),
     }));
 }
 
@@ -140,6 +160,8 @@ function text(quest) {
             return 'Собери ' + quest.need + ' монет (' + room + ')';
         case 'reach':
             return 'Дойди до комнаты «' + room + '»';
+        case 'dungeon':
+            return 'Пройди пещеру (' + room + ')';
     }
     return '';
 }
@@ -215,7 +237,7 @@ function ensureDay(player) {
 /**
  * Событие героя: убил моба, подобрал монеты, вошел в комнату
  * @param player
- * @param event - 'kill' {mob, room}, 'coins' {room, amount}, 'reach' {room}
+ * @param event - 'kill' {mob, room}, 'coins' {room, amount}, 'reach' {room}, 'dungeon' {room}
  * @param data
  */
 function progress(player, event, data) {
@@ -231,6 +253,7 @@ function progress(player, event, data) {
         if (event === 'kill' && quest.kind === 'killAny') add = 1;
         if (event === 'coins' && quest.kind === 'coins' && quest.params.room === data.room) add = data.amount;
         if (event === 'reach' && quest.kind === 'reach' && quest.params.room === data.room) add = 1;
+        if (event === 'dungeon' && quest.kind === 'dungeon' && quest.params.room === data.room) add = 1;
         if (!add) return;
 
         quest.progress = Math.min(quest.need, quest.progress + add);

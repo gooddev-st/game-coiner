@@ -1058,8 +1058,12 @@ Player.prototype.teleport = function (teleport) {
     if(this.room_id !== teleport.target.room_id){
 
         this.changeRoom(teleport.target.room_id);
-        this.questProgress('reach', {room: teleport.target.room_id});
-        journal.add(this, 'room', Object.assign({room: teleport.target.room_id}, mobLevels(teleport.target.room_id)));
+
+        // Вход в пещеру-экземпляр не комната мира: ни «дойти», ни записи в журнал
+        if (!String(teleport.target.room_id).startsWith('dungeon:')) {
+            this.questProgress('reach', {room: teleport.target.room_id});
+            journal.add(this, 'room', Object.assign({room: teleport.target.room_id}, mobLevels(teleport.target.room_id)));
+        }
     }
 
     //sound

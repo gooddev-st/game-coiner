@@ -22,6 +22,10 @@ let timer = null;
 
 
 export function roomName(id) {
+    // Пещеры-экземпляры называются dungeon:<номер>; 'cave' и 'cave-exit' - вход и выход на карте
+    if (String(id).startsWith('dungeon:')) return 'Пещера';
+    if (id === 'cave') return 'Пещера';
+    if (id === 'cave-exit') return 'Выход';
     return ROOM_NAMES[id] || id || '';
 }
 

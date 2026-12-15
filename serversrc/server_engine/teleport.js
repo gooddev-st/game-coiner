@@ -103,6 +103,7 @@ Teleport.prototype.info = function(){
         state: this.state,
         touched: this.changed,
         character_id: this.character_id,
+        type: this.type,
         target: {...this.target, min_level: minLevel(this.target.room_id)}
     }
 };
@@ -144,8 +145,17 @@ Teleport.prototype.touch = function(players){
                 continue;
             }
 
-            // Переместим
-            touchers[i].teleport(this);
+            // Вход в пещеру работает только с заданием; выход из пещеры засчитывает задание
+            if (this.type === 'cave') {
+                if (!require('./dungeon.js').enter(touchers[i], this)) continue;
+            }
+            else if (this.type === 'cave-exit') {
+                require('./dungeon.js').exit(touchers[i], this);
+            }
+            else {
+                // Переместим
+                touchers[i].teleport(this);
+            }
             this.standing.delete(touchers[i].ID);
 
             this.workTime = 3.0; //деактивируем на 3 секунды

@@ -1,0 +1,204 @@
+/**
+ * Пещеры-подземелья для заданий «Пройди пещеру» (TODO.md, этап 11): шаблоны карт, вход, выход, уборка комнат-экземпляров.
+ * Вход - телепорт типа 'cave' в комнате (rooms/room.js addCave), работает только с активным заданием kind 'dungeon'.
+ * Выход - телепорт 'cave-exit' в пещере, появляется после победы над финальной группой.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const rooms = require('./rooms.js');
+const log = require('./log');
+
+const DIR = path.resolve(__dirname, '../../static/maps/dungeons'),
+    TILE = 64,
+    // Пустая пещера живет еще столько после ухода героя (смерть, закрытие вкладки): потом удаляется
+    EMPTY_GRACE = 10 * 1000,
+    // Предохранитель: пещера живет не дольше
+    MAX_LIFE = 30 * 60 * 1000;
+
+// Глубина -> шаблоны карт
+const templates = {1: [], 2: [], 3: []};
+
+const instances = new Map();
+let counter = 0;
+
+
+function rect(object) {
+    return {
+        left: object.x, top: object.y, right: object.x + object.width, bottom: object.y + object.height,
+        id: object.id, type: object.type, properties: object.properties || {},
+    };
+}
+
+
+// Карта из файла в то, что нужно серверу: размеры, преграды и метки по видам
+function parse(file, map) {
+    const layer = (name) => map.layers.find((it) => it.name === name),
+        markers = layer('markers').objects.map(rect),
+        of = (type) => markers.filter((m) => m.type === type);
+
+    return {
+        file: 'dungeons/' + file,
+        depth: Number(map.properties.depth),
+        width: map.width * TILE,
+        height: map.height * TILE,
+        bariers: layer('bariers').objects.map((o) => ({left: o.x, top: o.y, right: o.x + o.width, bottom: o.y + o.height})),
+        markers: {
+            entry: of('entry')[0],
+            exit: of('exit')[0],
+            chests: of('chest'),
+            spawns: of('spawn'),
+            gates: of('gate'),
+            traps: of('trap'),
+        },
+    };
+}
+
+
+function load() {
+    let files = [];
+    try {
+        files = fs.readdirSync(DIR).filter((file) => file.endsWith('.json'));
+    } catch (e) {
+        log('[dungeon] нет каталога карт ' + DIR);
+    }
+
+    files.forEach((file) => {
+        try {
+            const template = parse(file, JSON.parse(fs.readFileSync(path.join(DIR, file), 'utf8')));
+            if (templates[template.depth]) templates[template.depth].push(template);
+        } catch (e) {
+            log('[dungeon] карта ' + file + ' не прочитана: ' + e.message);
+        }
+    });
+
+    log('[dungeon] карт пещер: ' + Object.keys(templates).map((depth) => depth + ': ' + templates[depth].length).join(', '));
+}
+
+
+/**
+ * Глубина пещеры по комнате входа: ступень комнаты (как tier() в quests.js) -> 1..3
+ */
+function depthOf(room) {
+    const tier = Math.max(1, Math.round((room.min_level + 1) / 2));
+
+    return tier <= 2 ? 1 : tier <= 4 ? 2 : 3;
+}
+
+
+function questFor(player, room_id) {
+    return (player.quests || []).find((quest) => quest.kind === 'dungeon' && quest.state === 'active' && quest.params.room === room_id);
+}
+
+
+/**
+ * Герой встал на вход в пещеру
+ * @returns {boolean} - вошел ли
+ */
+function enter(player, mouth) {
+    const quest = questFor(player, mouth.room_id);
+
+    if (!quest) {
+        if (mouth.refused.get(player.ID) !== 'cave') {
+            mouth.refused.set(player.ID, 'cave');
+            player.notice('Нужно задание «Пройди пещеру»');
+        }
+        return false;
+    }
+
+    const origin = rooms.get(mouth.room_id),
+        depth = Math.max(1, Math.min(3, quest.params.depth || depthOf(origin))),
+        pool = templates[depth];
+
+    if (!pool.length) {
+        player.notice('Пещера закрыта');
+        return false;
+    }
+
+    const template = pool[Math.floor(Math.random() * pool.length)],
+        DungeonRoom = require('./rooms/dungeon.js'),
+        room = new DungeonRoom({
+            // Время в имени: после перезапуска сервера клиент не должен взять из кэша карту прошлой пещеры с тем же номером
+            ID: 'dungeon:' + Date.now().toString(36) + (++counter),
+            template,
+            depth,
+            origin: origin.ID,
+            mob_level: origin.mob_level,
+            ownerId: player.ID,
+        });
+
+    rooms.add(room);
+    room.initialize();
+    instances.set(room.ID, room);
+
+    const spot = template.markers.entry,
+        // Точка - низ слева: герой стоит на центре метки
+        x = (spot.left + spot.right) / 2 - player.width / 2,
+        y = (spot.top + spot.bottom) / 2 + player.height / 2;
+
+    player.teleport({type: 'cave', room_id: mouth.room_id, x: mouth.x, y: mouth.y, target: {room_id: room.ID, x, y}});
+    player.journal('cave-enter', {room: origin.ID, depth});
+    log('[dungeon] ' + room.ID + ' для ' + player.name + ': глубина ' + depth + ', карта ' + template.file + ', тема ' + room.theme.name);
+
+    return true;
+}
+
+
+/**
+ * Герой вышел через открытый выход: задание засчитывается
+ */
+function exit(player, teleport) {
+    const room = rooms.get(teleport.room_id);
+
+    player.teleport(teleport);
+
+    if (room && room.instance && room.finalDone) {
+        player.questProgress('dungeon', {room: room.origin});
+        player.journal('cave-exit', {room: room.origin, depth: room.depth});
+    }
+}
+
+
+function playersInside(room_id) {
+    const players = require('./players.js');
+    let count = 0;
+
+    players.each((id, player) => {
+        if (player.room_id === room_id) count++;
+    });
+
+    return count;
+}
+
+
+// Раз в тик: пустые пещеры удаляются, слишком долгие - выгоняют героя
+function tick() {
+    if (!instances.size) return;
+
+    const now = Date.now();
+
+    instances.forEach((room, id) => {
+        const inside = playersInside(id);
+
+        if (inside && now - room.createdAt > MAX_LIFE) {
+            const players = require('./players.js');
+            players.each((playerId, player) => {
+                if (player.room_id !== id) return;
+                player.notice('Время в пещере вышло');
+                player.teleport({type: 'cave-exit', room_id: id, x: 0, y: 0, target: room.exitTarget()});
+            });
+            return;
+        }
+
+        if (!inside && now - room.createdAt > EMPTY_GRACE) {
+            instances.delete(id);
+            rooms.remove(id);
+            log('[dungeon] ' + id + ' удалена');
+        }
+    });
+}
+
+
+load();
+
+module.exports = {enter, exit, tick, depthOf};

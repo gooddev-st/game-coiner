@@ -461,6 +461,12 @@ function onRoom(event, type, data) {
     }
 
 
+    // Ворота пещеры открылись
+    if (type === "gate-open") {
+        const room = rooms[room_id];
+        if (room && room.openGate) room.openGate(data.id);
+    }
+
     // Создание лута
     if(type==="loot-create") {
         try {
@@ -553,6 +559,12 @@ function onRoom(event, type, data) {
 
                         if (id in teleports) {
                             teleports[id].set(info.teleports[id]);
+                        }
+                        // Новый телепорт появился в комнате (выход из пещеры после победы)
+                        else if (info.teleports[id].x !== undefined) {
+                            const item = info.teleports[id];
+                            teleports[id] = new Teleport(room_id, item.x, item.y, item.character_id, id, item.target, item.state, item.width, item.height);
+                            teleports[id].kind = item.type || null;
                         }
                     }
                 }
@@ -1065,6 +1077,7 @@ function roomInit(settings, players, heroUnit){
         for(const item of settings.teleports){
 
             teleports[item.ID] = new Teleport(room_id, item.x, item.y, item.character_id, item.ID, item.target, item.state, item.width, item.height);
+            teleports[item.ID].kind = item.type || null;
         }
     }
 

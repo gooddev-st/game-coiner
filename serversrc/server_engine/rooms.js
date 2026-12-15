@@ -4,6 +4,8 @@
 module.exports.get = get;
 module.exports.each = each;
 module.exports.toArray = toArray;
+module.exports.add = add;
+module.exports.remove = remove;
 
 
 const Room = require("./rooms/room");
@@ -19,6 +21,8 @@ require('./constants.js')();
 const roomsSettings = [
     {
         ID: 'start',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
+        cave: true,
         mob_level: 0,
         min_level: 1,
         type: 'random',
@@ -54,6 +58,8 @@ const roomsSettings = [
 
     {
         ID: 'forest',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
+        cave: true,
         mob_level: 1,
         min_level: 3,
         type: 'random',
@@ -87,6 +93,8 @@ const roomsSettings = [
 
     {
         ID: 'hell',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
+        cave: true,
         mob_level: 6,
         min_level: 9,
         type: 'random',
@@ -117,6 +125,8 @@ const roomsSettings = [
 
     {
         ID: 'paradise',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
+        cave: true,
         mob_level: 2,
         min_level: 5,
         type: 'random',
@@ -145,6 +155,8 @@ const roomsSettings = [
 
     {
         ID: 'pandora',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
+        cave: true,
         mob_level: 2,
         min_level: 5,
         type: 'random',
@@ -173,6 +185,8 @@ const roomsSettings = [
 
     {
         ID: 'tartar',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
+        cave: true,
         mob_level: 4,
         min_level: 7,
         type: 'random',
@@ -203,6 +217,8 @@ const roomsSettings = [
 
     {
         ID: 'sea',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
+        cave: true,
         mob_level: 6,
         min_level: 9,
         type: 'random',
@@ -367,10 +383,25 @@ function each(callback) {
 }
 
 
+// Постоянные комнаты мира: без пещер-экземпляров (в них нельзя попасть телепортом и случайным выбором)
 function toArray() {
     const roomsArray = [];
     for(const i in rooms){
+        if (rooms[i].instance) continue;
         roomsArray.push(rooms[i]);
     }
     return roomsArray;
+}
+
+
+/**
+ * Комната-экземпляр (пещера): появляется на время прохождения
+ */
+function add(room) {
+    rooms[room.ID] = room;
+}
+
+
+function remove(room_id) {
+    if (rooms[room_id] && rooms[room_id].instance) delete rooms[room_id];
 }

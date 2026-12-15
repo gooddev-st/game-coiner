@@ -13,6 +13,9 @@ export const ROOM_COLORS = {
     'glade': '234, 116, 31',
     'labirint': '3, 0, 181',
     'desert': '155, 155, 0',
+    // Вход в пещеру и выход из нее (dungeon.js): свой цвет вместо цвета комнаты
+    'cave': '150, 90, 220',
+    'cave-exit': '90, 220, 160',
 };
 
 /**
@@ -31,6 +34,8 @@ export default class {
         this.character = characters.get(character_id) || characters.get('teleport');
 
         this.state = state;
+        // 'cave' - вход в пещеру, 'cave-exit' - выход из нее; у остальных цвет по комнате цели
+        this.kind = null;
 
         this.animateSpeed = 14;
         this.faza = 0;
@@ -45,6 +50,7 @@ export default class {
     }
 
     set(info){
+        if (info.type) this.kind = info.type;
 
         if(this.state !== info.state){
             this.faza = 0;
@@ -129,15 +135,20 @@ export default class {
         };
     }
 
+    // Ключ цвета и названия: вход и выход пещеры - свои, остальные по комнате цели
+    get roomKey(){
+        return this.kind === 'cave' || this.kind === 'cave-exit' ? this.kind : this.target.room_id;
+    }
+
     glowColor(){
-        return ROOM_COLORS[this.target.room_id] || null;
+        return ROOM_COLORS[this.roomKey] || null;
     }
 
     drawSpot(camera, x, y){
         x = x - (this.character.width-this.width)/2;
         y = y;
 
-        let color = ROOM_COLORS[this.target.room_id];
+        let color = ROOM_COLORS[this.roomKey];
         color = color ? 'rgba(' + color + ', 0.8)' : 'rgba(0, 0, 0, 0.0)';
 
         camera.context.save();

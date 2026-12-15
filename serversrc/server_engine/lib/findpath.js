@@ -2,10 +2,15 @@
  * Поиск пути с обходом препятствий
  */
 const collisions = require('./collisions');
-module.exports = {findPath, prepareGraph: getGraph, check};
+module.exports = {findPath, prepareGraph: getGraph, check, invalidate};
 
 // Графы видимости: комната -> размер объекта -> граф
 const graphs = new WeakMap();
+
+// Граф комнаты устарел (например, открылись ворота в пещере): построить заново при следующем поиске
+function invalidate(room) {
+    graphs.delete(room);
+}
 
 // Шаг поиска свободной точки вместо недоступной цели, px
 const FREE_POINT_STEP = 4;

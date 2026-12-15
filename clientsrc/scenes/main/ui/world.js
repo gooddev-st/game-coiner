@@ -11,7 +11,7 @@ export default {setRooms, stop};
 
 const content = document.getElementById('world-content');
 
-const QUEST_ICONS = {kill: '⚔️', coins: '🪙', reach: '🧭'};
+const QUEST_ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️'};
 
 let rooms = [],
     current = null;

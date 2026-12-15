@@ -33,6 +33,8 @@ export default class {
         this.objects = [];
 
         this.cartoons = [];
+        // Ворота пещеры (dungeon.js): закрытые рисуем решеткой, открытые не рисуем
+        this.gates = (map.dungeon && map.dungeon.gates) || [];
         // Источники света (костры) для atmosphere.js
         this.lights = [];
 
@@ -244,8 +246,8 @@ export default class {
                             new EntityTiled(this.imageManager, this.tiles.get(obj.gid), x, y)
                         );
                     }
-                    //Кроме преград и популяций
-                    else if(it.name!=='bariers' && it.name!=='populations') {
+                    //Кроме преград, популяций и меток пещер (markers - для сервера)
+                    else if(it.name!=='bariers' && it.name!=='populations' && it.name!=='markers') {
                         this.objects.push({tileGid: obj.gid, x: x, y: y});
                     }
                 }
@@ -274,6 +276,8 @@ export default class {
             this.drawTiles(camera, this.decorLayer);
             context.restore();
 
+            this.drawGates(camera);
+
             this.drawObjects(camera);
         }
 
@@ -286,6 +290,44 @@ export default class {
         if (!this.mapLoaded) return 0;
         if (this.imageManager.loaded) return 1;
         return 0.1 + 0.9 * this.imageManager.progress();
+    }
+
+    openGate(id){
+        const gate = this.gates.find((it) => it.id === id);
+        if (gate) gate.open = true;
+    }
+
+    // Закрытые ворота: темный проем с железными прутьями
+    drawGates(camera){
+        const context = camera.context;
+
+        for (const gate of this.gates) {
+            if (gate.open) continue;
+
+            const x = gate.x - camera.x, y = gate.y - camera.y;
+            if (x > camera.width || y > camera.height || x + gate.width < 0 || y + gate.height < 0) continue;
+
+            context.save();
+            context.fillStyle = '#2b2622';
+            context.fillRect(x, y, gate.width, gate.height);
+            context.strokeStyle = '#9a9a9a';
+            context.lineWidth = 3;
+            context.beginPath();
+
+            const bars = gate.width > gate.height ? Math.round(gate.width / 16) : Math.round(gate.height / 16);
+            for (let i = 0; i <= bars; i++) {
+                if (gate.width > gate.height) {
+                    context.moveTo(x + i * gate.width / bars, y);
+                    context.lineTo(x + i * gate.width / bars, y + gate.height);
+                } else {
+                    context.moveTo(x, y + i * gate.height / bars);
+                    context.lineTo(x + gate.width, y + i * gate.height / bars);
+                }
+            }
+
+            context.stroke();
+            context.restore();
+        }
     }
 
     drawTiles(camera, layer){

@@ -37,7 +37,9 @@ function addExp(player, value) {
 
 function addKill(player, room_id) {
     counter(player.className).kills++;
-    roomKills[room_id] = (roomKills[room_id] || 0) + 1;
+    // Пещеры-экземпляры (dungeon:N) считаем одной строкой
+    const key = String(room_id).startsWith('dungeon:') ? 'dungeon' : room_id;
+    roomKills[key] = (roomKills[key] || 0) + 1;
 }
 
 

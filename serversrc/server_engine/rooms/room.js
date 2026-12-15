@@ -42,6 +42,9 @@ function Room(settings) {
 
     // Лагеря - круги безопасности с костром: [{x, y, radius}]
     this.camps = settings.camps || [];
+
+    // Есть вход в пещеру (этап 11)
+    this.cave = !!settings.cave;
 }
 
 
@@ -87,6 +90,27 @@ Room.prototype.randomPos = function(width, height, location){
 Room.prototype.addTeleport = function(x, y, character_id, target, type){
 
     this.teleports.push(new Teleport(this.ID, x, y, character_id || characters.CHARACTER_TELEPORT, target, type));
+};
+
+
+/**
+ * Вход в пещеру: телепорт-«ловушка» вдали от лагерей и стойбищ, срабатывает только с заданием «Пройди пещеру» (dungeon.js)
+ */
+Room.prototype.addCave = function(){
+    const width = 70, height = 50;
+    let pos = this.randomPos(width, height);
+
+    for (let i = 0; i < 30; i++) {
+        const nearCamp = (this.camps || []).some((camp) => Math.hypot(pos.x - camp.x, pos.y - camp.y) < camp.radius + 200);
+        if (!nearCamp) break;
+        pos = this.randomPos(width, height);
+    }
+
+    if (this.avoidLairs) this.avoidLairs(pos);
+    if (this.correctPosition) this.correctPosition(pos, width, height);
+
+    this.addTeleport(pos.x, pos.y, null, {room_id: this.ID, x: pos.x, y: pos.y}, 'cave');
+    log('[cave] вход в пещеру: ' + this.ID + ' (' + Math.round(pos.x) + ', ' + Math.round(pos.y) + ')');
 };
 
 

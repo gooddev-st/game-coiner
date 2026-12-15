@@ -12,6 +12,7 @@ const User = require('./user');
 const events = require('./events.js');
 const sound_event = require('./sound_event.js');//звуковые события
 const balance = require('./balance.js');
+const dungeon = require('./dungeon.js');
 
 const world = require('./world.js');
 const rooms = require('./rooms.js');
@@ -337,6 +338,9 @@ function start(){
                 loot.touch(loot.changed ? roomTargets : changedTargets);
             });
         });
+
+        // Пещеры: пустые удаляем
+        dungeon.tick();
 
         //Проверим как там телепорты
         rooms.each((room_id, room)=>{

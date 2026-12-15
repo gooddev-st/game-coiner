@@ -74,8 +74,9 @@ function rollDrop(mobLevel) {
  * Случайная вещь
  * @param level - уровень (уровень моба, с которого упала)
  * @param heroClass - класс для оружия (кто нанес больше урона)
+ * @param minRarity - редкость не ниже (0 обычная, 1 редкая, 2 эпическая), например в сундуке пещеры
  */
-function generate(level, heroClass) {
+function generate(level, heroClass, minRarity) {
     level = Math.max(1, level || 1);
 
     const slot = pick(SLOTS),
@@ -85,6 +86,7 @@ function generate(level, heroClass) {
     let rarity = 0;
     if (roll < EPIC_CHANCE + bonusUp) rarity = 2;
     else if (roll < EPIC_CHANCE + RARE_CHANCE + 2 * bonusUp) rarity = 1;
+    rarity = Math.max(rarity, minRarity || 0);
 
     // Бонусы - разные, не повторяются
     const bonuses = {},

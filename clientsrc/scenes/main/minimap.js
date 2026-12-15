@@ -160,9 +160,9 @@ class MapView {
                 y = teleport.y + teleport.height / 2,
                 target = teleport.target || {},
                 locked = target.min_level > getHeroLevel(),
-                colors = teleportColors(target.room_id),
+                colors = teleportColors(teleport.roomKey || target.room_id),
                 chosen = id === selectedId,
-                name = roomName(target.room_id);
+                name = roomName(teleport.roomKey || target.room_id);
 
             this.hits.push({id, x: x * this.scale, y: y * this.scale});
 

@@ -51,6 +51,8 @@ RandomRoom.prototype.initialize = function () {
         this.addTeleport(250, 100, null, {room_id: 'maze', x: 100, y: 220}, 'normal');
         this.addTeleport(350, 100, null, {room_id: 'forest', x: 300, y: 300}, 'normal');
     }
+
+    if (this.cave) this.addCave();
 };
 
 /**

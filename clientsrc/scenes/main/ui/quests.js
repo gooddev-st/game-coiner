@@ -15,7 +15,7 @@ const panel = document.getElementById('side-tab-quests'),
     tracker = document.getElementById('quest-tracker'),
     backButton = document.getElementById('quests_back');
 
-const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭'};
+const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️'};
 
 let started = false,
     list = [],
