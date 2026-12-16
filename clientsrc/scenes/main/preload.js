@@ -1,9 +1,10 @@
 /**
  * Фоновая предзагрузка карт и картинок комнат, куда герой еще не заходил: чтобы вход в комнату не ждал сеть.
- * На экономии трафика и сети медленнее 4G не грузим впрок - там комнату догружаем перед входом (сервер ждет
+ * Если канал плох (linkquality.js: подсказки браузера, задержка до сервера, скорость загрузок, недавние обрывы), впрок не грузим - там комнату догружаем перед входом (сервер ждет
  * 'room-ready', player.js), а вживую это видно по плашке «Загрузка комнаты»
  */
 import {preloadRoomFiles} from './rooms/loadedroom';
+import linkQuality from '../../linkquality';
 
 export default {start, stop};
 
@@ -16,11 +17,7 @@ let timer = null,
 
 
 function allowed() {
-    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    if (!connection) return true;
-
-    // Только на быстрой сети: на 3G фоновая загрузка забивает канал, и игра теряет связь с сервером
-    return !connection.saveData && (!connection.effectiveType || connection.effectiveType === '4g');
+    return linkQuality.good();
 }
 
 

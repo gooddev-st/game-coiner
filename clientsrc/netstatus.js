@@ -4,6 +4,7 @@
  */
 import events from './events';
 import ui from './engine/ui/ui';
+import linkQuality from './linkquality';
 
 export default {start};
 
@@ -66,6 +67,8 @@ function tick() {
         // Остальные сглаживаем, чтобы цифра не прыгала от одного медленного ответа
         if (time > NO_ANSWER) rtt = null;
         else rtt = rtt === null ? time : Math.round(rtt * 0.6 + time * 0.4);
+        // Долгий ответ - тоже плохой канал, хотя бы для фоновых загрузок
+        linkQuality.setRtt(time > NO_ANSWER ? time : rtt);
         update();
     });
 }

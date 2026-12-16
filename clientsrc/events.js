@@ -11,6 +11,8 @@ import signIn from "./scenes/signin";
 
 import account from "./account";
 
+import linkQuality from "./linkquality";
+
 
 export default {init, add, on, off, disconnect, isKicked, ping, isConnected, onReconnectAttempt}
 
@@ -103,6 +105,9 @@ function init(callback, event) {
         important('Вы отключены от сервера');
 
         logged = false;
+
+        // Обрыв из-за сети (не выход и не отключение сервером): канал плох, фоновые загрузки отложим
+        if (reason !== 'io server disconnect' && reason !== 'io client disconnect') linkQuality.markBad();
 
         if (kicked) return;
 

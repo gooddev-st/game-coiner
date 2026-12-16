@@ -3,6 +3,7 @@
  */
 
 import log from '../../../logs'
+import linkQuality from '../../../linkquality'
 import ImageManager, {preloadImage} from '../../../engine/image_manager'
 import TileManager from '../../../engine/tile_manager'
 import Tile from '../../../engine/tile'
@@ -11,6 +12,8 @@ import EntityTiled from '../entity_tiled'
 
 const MAPS_PATH = '/maps/';
 const TILESETS_PATH = '/i/tilesets/';
+// Атлас (~600 КБ) дольше этого - скорость ниже ~1 Мбит/с
+const SLOW_IMAGE_MS = 6000;
 
 // Файлы карт, полученные заранее (preload.js) или уже виденные: url -> разобранная карта
 const mapCache = {};
@@ -43,7 +46,15 @@ export function preloadRoomFiles(url, shouldStop) {
         // По одной картинке: на мобильной сети параллельные загрузки забивают канал сокета игры
         for (const image of mapImages(map)) {
             if (shouldStop && shouldStop()) return;
+
+            const started = performance.now();
             await preloadImage(TILESETS_PATH + image);
+
+            // Картинка грузилась слишком долго - канал плохой, дальше впрок не качаем
+            if (performance.now() - started > SLOW_IMAGE_MS) {
+                linkQuality.markBad();
+                return;
+            }
         }
     });
 }
