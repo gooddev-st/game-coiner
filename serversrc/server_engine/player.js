@@ -1118,8 +1118,18 @@ Player.prototype.updateSkillsValues = function () {
         }
     }
 
-    if(changed) events.one(this.socket, "skills", "update", this.skills);
+    // Подзарядка меняет значения каждый тик: шлем не чаще SKILLS_SEND_MS, но последнее изменение не теряем
+    if (changed) this.skillsDirty = true;
+
+    const now = Date.now();
+    if (this.skillsDirty && now - (this.skillsSentAt || 0) >= SKILLS_SEND_MS) {
+        this.skillsDirty = false;
+        this.skillsSentAt = now;
+        events.one(this.socket, "skills", "update", this.skills);
+    }
 };
+
+const SKILLS_SEND_MS = 250;
 
 // Сколько максимум ждем клиента с загрузкой комнаты (медленная сеть), потом играем как есть
 const ROOM_LOADING_MAX = 40000;

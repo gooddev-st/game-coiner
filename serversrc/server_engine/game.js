@@ -391,6 +391,25 @@ function wakeRooms() {
 }
 
 
+// Моб дальше этого от всех героев комнаты - за экраном, обновляем его реже (с запасом на отдаленную камеру)
+const NEAR_RANGE = 1800,
+    FAR_EVERY_MS = 1000;
+
+
+function playersPositions(roomId) {
+    const list = [];
+    players.each((id, player) => {
+        if (player.room_id === roomId) list.push(player);
+    });
+    return list;
+}
+
+
+function isNear(npc, watchers) {
+    return watchers.some((player) => Math.abs(player.x - npc.x) < NEAR_RANGE && Math.abs(player.y - npc.y) < NEAR_RANGE);
+}
+
+
 function sendGameState(){
 
     // Время рассылки: клиент по нему плавно ведет юнитов между снимками
@@ -421,6 +440,8 @@ function sendGameState(){
         }
     });
 
+    const now = Date.now();
+
     //Шлем информацию о комнатах: только комнатам с игроками и только если есть изменения
     const watchedRooms = new Set();
     players.each((playerID, player) => watchedRooms.add(player.room_id));
@@ -430,7 +451,8 @@ function sendGameState(){
         // В спящей комнате ничего не меняется
         if (!room.awake) return;
 
-        const watched = watchedRooms.has(room.ID);
+        const watched = watchedRooms.has(room.ID),
+            watchers = watched ? playersPositions(room.ID) : [];
         let room_info = {room_id: room.ID, npcs: {}, loot: {}, teleports: {}},
             hasChanges = false;
 
@@ -447,6 +469,11 @@ function sendGameState(){
         // Мобов - только изменившимися полями. Пока комнату никто не видит, следующую рассылку начнем с полной
         room.npcs.each((id, npc) => {
             if (!npc.changed) return;
+
+            // Далекого от всех героев комнаты моба шлем раз в FAR_EVERY_MS (флаг changed остается, разница накопится),
+            // иначе на мобильной сети поток позиций забивает канал: ping не проходит, связь рвется
+            if (watched && watchers.length && now - (npc.farSentAt || 0) < FAR_EVERY_MS && !isNear(npc, watchers)) return;
+
             npc.changed = false;
 
             if (!watched) {
@@ -454,6 +481,7 @@ function sendGameState(){
                 return;
             }
 
+            npc.farSentAt = now;
             const info = npc.info(),
                 npcDelta = delta(npc.sentInfo, info);
 
