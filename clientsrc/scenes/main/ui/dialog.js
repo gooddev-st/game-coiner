@@ -8,7 +8,7 @@ import quests from './quests';
  * Разговор с NPC: кнопка 💬, пока рядом тот, с кем можно говорить (talk от сервера),
  * окно с портретом и вариантами - задания, лавка, смена класса. Что дает NPC, решает сервер (shop.js TALKERS)
  */
-export default {start, stop, update};
+export default {start, stop, update, talkTo, cancelTalkTo, isWalking};
 
 const OPTIONS = {
     quests: {label: () => '📜 Задания' + (quests.readyCount() ? ' (' + quests.readyCount() + ' ✔)' : '') + (quests.offerCount() ? ' · новых: ' + quests.offerCount() : ''), open: () => quests.open()},
@@ -33,8 +33,12 @@ const panel = document.getElementById('dialog-panel'),
     optionsElement = document.getElementById('dialog-options'),
     portrait = document.getElementById('dialog-portrait');
 
+// К кому герой идет по клику: открыть разговор, когда подойдет; через PENDING_MS забываем
+const PENDING_MS = 12000;
+
 let started = false,
-    talk = null;
+    talk = null,
+    pending = null;
 
 const images = {};
 
@@ -72,10 +76,39 @@ function update(info) {
 }
 
 
+/**
+ * Клик по NPC. Рядом - открывает разговор и возвращает true; далеко - запоминает, герой идет, разговор откроется по приходу
+ */
+function talkTo(id) {
+    if (talk && talk.npc === id) {
+        pending = null;
+        isOpen() || show();
+        return true;
+    }
+
+    pending = {id, until: Date.now() + PENDING_MS};
+    return false;
+}
+
+
+// Герой еще идет к NPC, к которому его послал клик
+function isWalking() {
+    return !!pending && pending.until > Date.now();
+}
+
+
+function cancelTalkTo() {
+    pending = null;
+}
+
+
 function setTalk(value) {
     if ((value && value.npc) === (talk && talk.npc)) return;
 
     talk = value || null;
+
+    const arrived = !!(talk && pending && pending.id === talk.npc && pending.until > Date.now());
+    if (arrived) pending = null;
 
     if (talkButton) {
         talkButton.style.display = talk ? '' : 'none';
@@ -83,6 +116,7 @@ function setTalk(value) {
     }
 
     if (!talk) hide();
+    else if (arrived) show();
     else render();
 }
 

@@ -8,6 +8,7 @@ import events from '../../events.js'
 import ui from './ui/ui'
 import {isUiTarget} from './touch.js'
 import followTarget from './follow_target.js'
+import units from './units.js'
 
 
 const keys = {
@@ -247,11 +248,59 @@ function onClick(e) {
     if(clickPad) {
         let x = worldX(e.clientX),
             y = worldY(e.clientY);
+
+        // Клик по квестодателю или его облачку: разговор (издалека - сначала подойти)
+        const talker = findTalker(x, y);
+        if (talker) {
+            if (!ui.dialog.talkTo(talker.ID)) walkToTalker(talker);
+            return;
+        }
+        ui.dialog.cancelTalkTo();
+
         events.add('target', {x: x, y: y});
         events.add('click', {x: x, y: y});
 
     }
 }
+
+let walkTimer = null;
+
+// Идем к NPC, как при зажатой мыши, пока не откроется разговор (ui.dialog.isWalking) или не выйдет время
+function walkToTalker(unit) {
+    stopWalkToTalker();
+    events.add('mouse-down-left', {x: unit.x, y: unit.y});
+
+    const step = () => {
+        if (!ui.dialog.isWalking() || !clickPad) return stopWalkToTalker();
+        followTarget.send({x: unit.x + unit.width / 2, y: unit.y + unit.height / 2});
+    };
+
+    step();
+    walkTimer = setInterval(step, 250);
+}
+
+
+function stopWalkToTalker() {
+    if (walkTimer === null) return;
+    clearInterval(walkTimer);
+    walkTimer = null;
+    events.add('mouse-up-left', {x: 0, y: 0});
+}
+
+
+// NPC, с которым можно говорить, под точкой: спрайт целиком, облачко над ним и запас по краям
+function findTalker(x, y) {
+    const pad = 14;
+    return units.toArray().find((unit) => {
+        if (unit.talk !== 1 || unit.isHero || !unit.character) return false;
+
+        const half = Math.max(unit.width, unit.character.width) / 2 + pad,
+            cx = unit.x + unit.width / 2;
+
+        return Math.abs(x - cx) <= half && y >= unit.y - unit.character.height - 40 && y <= unit.y + unit.height + pad;
+    });
+}
+
 
 //Мышь нажали
 function onMouseDown(e) {
