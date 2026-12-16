@@ -246,6 +246,9 @@ export default class {
         ctx.ellipse(cx, base + 1, outerRadius + 8, 8, 0, 0, Math.PI * 2);
         ctx.fill();
 
+        // Нагромождение камней за входом
+        this.drawRocks(ctx, cx, base);
+
         // Каменная арка
         const rock = ctx.createLinearGradient(0, arcY - outerRadius, 0, base);
         rock.addColorStop(0, '#8a8070');
@@ -343,7 +346,89 @@ export default class {
 
         ctx.restore();
 
-        this.drawCaveLabel(camera, cx, arcY - outerRadius - 6, open);
+        this.drawCaveLabel(camera, cx, base - 128, open);
+    }
+
+    /**
+     * Завал из валунов за аркой: от высоты арки вверх, четыре ряда, нижние перекрывают верхние.
+     * Форма не меняется между кадрами (случайность от положения входа). Сервер делает эту область преградой (room.js addCave)
+     */
+    drawRocks(ctx, cx, base){
+        let seed = Math.floor(this.x * 7 + this.y * 13) % 2147483647 || 1;
+        const random = () => {
+            seed = (seed * 16807) % 2147483647;
+            return seed / 2147483647;
+        };
+
+        // ряд: высота от основания, полуширина ряда, шаг, радиус валуна
+        const rows = [
+            {y: 112, half: 12, step: 18, radius: 12},
+            {y: 94, half: 34, step: 22, radius: 15},
+            {y: 76, half: 50, step: 24, radius: 18},
+            {y: 58, half: 58, step: 26, radius: 20},
+        ];
+
+        ctx.save();
+
+        // Темная земля под завалом
+        ctx.fillStyle = 'rgba(15,12,10,0.5)';
+        ctx.beginPath();
+        ctx.ellipse(cx, base - 58, 74, 40, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        rows.forEach((row) => {
+            for (let dx = -row.half; dx <= row.half; dx += row.step) {
+                const radius = row.radius * (0.85 + random() * 0.4),
+                    x = cx + dx + (random() - 0.5) * 8,
+                    y = base - row.y + (random() - 0.5) * 6;
+
+                this.drawBoulder(ctx, x, y, radius, random);
+            }
+        });
+
+        // Мелкие камни у подножия
+        for (let i = 0; i < 6; i++) {
+            const side = i % 2 ? 1 : -1,
+                x = cx + side * (52 + random() * 24),
+                y = base - 40 + random() * 26;
+
+            this.drawBoulder(ctx, x, y, 3 + random() * 4, random);
+        }
+
+        ctx.restore();
+    }
+
+    // Один валун: неровный многоугольник с освещением сверху слева
+    drawBoulder(ctx, x, y, radius, random){
+        const points = 8,
+            shades = ['#8d8576', '#7a7264', '#6c6558'],
+            shade = shades[Math.floor(random() * shades.length)];
+
+        ctx.beginPath();
+        for (let i = 0; i < points; i++) {
+            const angle = i * Math.PI * 2 / points + random() * 0.3,
+                r = radius * (0.8 + random() * 0.3);
+            const px = x + Math.cos(angle) * r,
+                py = y + Math.sin(angle) * r * 0.85;
+            i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        ctx.closePath();
+
+        const light = ctx.createLinearGradient(x - radius, y - radius, x + radius, y + radius);
+        light.addColorStop(0, '#b0a898');
+        light.addColorStop(0.45, shade);
+        light.addColorStop(1, '#3d372e');
+        ctx.fillStyle = light;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(25,21,16,0.85)';
+        ctx.stroke();
+
+        // Блик
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.beginPath();
+        ctx.ellipse(x - radius * 0.3, y - radius * 0.35, radius * 0.32, radius * 0.18, -0.5, 0, Math.PI * 2);
+        ctx.fill();
     }
 
     // Подпись над входом, а вблизи - подробная подсказка
@@ -351,7 +436,7 @@ export default class {
         const ctx = camera.context,
             near = heroUnit && Math.hypot(
                 heroUnit.x + heroUnit.width / 2 - cx,
-                heroUnit.y + heroUnit.height / 2 - (topY + 40)
+                heroUnit.y + heroUnit.height / 2 - (topY + 98)
             ) < HINT_DISTANCE,
             depth = open ? caveQuestDepth(this.room_id) : (this.depth || 1);
 

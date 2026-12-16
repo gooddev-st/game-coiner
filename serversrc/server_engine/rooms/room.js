@@ -96,6 +96,10 @@ Room.prototype.addTeleport = function(x, y, character_id, target, type){
 /**
  * Вход в пещеру: телепорт-«ловушка» вдали от лагерей и стойбищ, срабатывает только с заданием «Пройди пещеру» (dungeon.js)
  */
+// Размеры завала за входом в пещеру: на сколько выше входа и на сколько шире по бокам
+const CAVE_ROCKS_HEIGHT = 70,
+    CAVE_ROCKS_SIDE = 24;
+
 Room.prototype.addCave = function(){
     const width = 70, height = 50;
     let pos = this.randomPos(width, height);
@@ -109,7 +113,19 @@ Room.prototype.addCave = function(){
     if (this.avoidLairs) this.avoidLairs(pos);
     if (this.correctPosition) this.correctPosition(pos, width, height);
 
+    // За входом - нагромождение камней (рисует клиент, teleport.js drawCave): места над ним должно хватать
+    pos.y = Math.max(pos.y, CAVE_ROCKS_HEIGHT + height);
+
     this.addTeleport(pos.x, pos.y, null, {room_id: this.ID, x: pos.x, y: pos.y}, 'cave');
+
+    // Камни - сплошная преграда для героев и мобов, вход виден только спереди
+    this.bariers = this.bariers || [];
+    this.bariers.push({
+        left: pos.x - CAVE_ROCKS_SIDE,
+        right: pos.x + width + CAVE_ROCKS_SIDE,
+        top: pos.y - height - CAVE_ROCKS_HEIGHT,
+        bottom: pos.y - height,
+    });
     log('[cave] вход в пещеру: ' + this.ID + ' (' + Math.round(pos.x) + ', ' + Math.round(pos.y) + ')');
 };
 
