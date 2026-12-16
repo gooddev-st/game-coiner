@@ -29,6 +29,9 @@ export function setHeroPoint(unit) {
     heroUnit = unit || null;
 }
 
+// Во сколько раз скала у входа в пещеру крупнее нарисованной (сервер считает по ней стены, rooms/room.js)
+const CAVE_ROCK_SCALE = 1.5;
+
 // Ближе этого к входу в пещеру - вместо короткой подписи подробная подсказка
 const HINT_DISTANCE = 140;
 
@@ -232,12 +235,12 @@ export default class {
         ctx.save();
 
         // Затемнение земли вокруг
-        const aura = ctx.createRadialGradient(cx, base - 20, 6, cx, base - 20, 120);
+        const aura = ctx.createRadialGradient(cx, base - 30, 6, cx, base - 30, 160);
         aura.addColorStop(0, open ? 'rgba(20,8,36,0.6)' : 'rgba(8,6,10,0.55)');
         aura.addColorStop(1, 'rgba(8,6,10,0)');
         ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.ellipse(cx, base - 20, 120, 80, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, base - 30, 160, 115, 0, 0, Math.PI * 2);
         ctx.fill();
 
         // Тень у основания
@@ -349,7 +352,7 @@ export default class {
 
         ctx.restore();
 
-        this.drawCaveLabel(camera, cx, base - 118, open);
+        this.drawCaveLabel(camera, cx, base - 180, open);
     }
 
     // Предсказуемый «случайный» ряд чисел от положения входа: форма завала не меняется между кадрами
@@ -368,8 +371,14 @@ export default class {
      */
     drawRocks(ctx, cx, base){
         const random = this.caveRandom(1),
+            // Размеры скалы - в teleport рисуем 62x108, показываем в SCALE раза крупнее (сервер: rooms/room.js, CAVE_ROCK_*)
             half = 62,
             height = 108;
+
+        ctx.save();
+        ctx.translate(cx, base);
+        ctx.scale(CAVE_ROCK_SCALE, CAVE_ROCK_SCALE);
+        ctx.translate(-cx, -base);
 
         // Силуэт: купол с неровной вершиной
         const top = [];
@@ -510,6 +519,7 @@ export default class {
         }
 
         ctx.restore();
+        ctx.restore();
     }
 
     // Камни у опор арки поверх них: вход вдавлен в скалу
@@ -562,7 +572,7 @@ export default class {
         const ctx = camera.context,
             near = heroUnit && Math.hypot(
                 heroUnit.x + heroUnit.width / 2 - cx,
-                heroUnit.y + heroUnit.height / 2 - (topY + 90)
+                heroUnit.y + heroUnit.height / 2 - (topY + 150)
             ) < HINT_DISTANCE,
             depth = open ? caveQuestDepth(this.room_id) : (this.depth || 1);
 
