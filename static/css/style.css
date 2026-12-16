@@ -501,6 +501,16 @@ html.touch,
 .touch.playing .joystick{
     display: block;
 }
+.settings-touch-only{
+    display: none;
+}
+.touch .settings-touch-only{
+    display: block;
+}
+/* Джойстик выключен в настройках */
+.no-joystick .joystick{
+    display: none !important;
+}
 .touch .joystick{
     position: fixed;
     z-index: 5;

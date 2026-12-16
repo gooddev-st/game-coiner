@@ -5,7 +5,7 @@
  */
 
 import {register, opened} from "./modal";
-import {isTouchDevice} from "../touch";
+import {isTouchDevice, isJoystickOn, setJoystickEnabled} from "../touch";
 
 export default {start, show, hide, isActive, effects, reducedMotion, isLowered};
 
@@ -63,6 +63,9 @@ function start() {
             render();
         }, false);
     }
+
+    const joystick = document.getElementById('settings-joystick');
+    joystick && joystick.addEventListener('change', () => setJoystickEnabled(joystick.checked), false);
 
     // Клики в окне не должны уходить в игру (ходьба, выбор цели)
     for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) {
@@ -150,6 +153,9 @@ function reducedMotion() {
 
 
 function render() {
+    const joystick = document.getElementById('settings-joystick');
+    if (joystick) joystick.checked = isJoystickOn();
+
     const level = chosen();
     for (const input of panel.querySelectorAll('input[name="effects"]')) {
         input.checked = input.value === level;

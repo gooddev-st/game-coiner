@@ -11,6 +11,9 @@ import followTarget from './follow_target.js'
 
 export default {start, stop, setClickPad};
 
+// Джойстик можно выключить в настройках: тогда любое касание - «идти в точку / за пальцем»
+const JOYSTICK_KEY = 'coiner_joystick';
+
 // Телефон или планшет: под них раскладка интерфейса (класс touch на <html>)
 export const isTouchDevice = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
@@ -21,6 +24,25 @@ const root = document.documentElement,
     canFullscreen = !!(root.requestFullscreen || root.webkitRequestFullscreen);
 
 if (canFullscreen) root.classList.add('can-fullscreen');
+
+let joystickOn = true;
+try { joystickOn = localStorage.getItem(JOYSTICK_KEY) !== 'off'; } catch (e) {}
+root.classList.toggle('no-joystick', !joystickOn);
+
+
+export function isJoystickOn() {
+    return joystickOn;
+}
+
+
+export function setJoystickEnabled(value) {
+    joystickOn = !!value;
+    try { localStorage.setItem(JOYSTICK_KEY, joystickOn ? 'on' : 'off'); } catch (e) {}
+    root.classList.toggle('no-joystick', !joystickOn);
+
+    // Палец, который сейчас вел джойстик, отпускаем
+    if (!joystickOn && stick) releaseStick();
+}
 
 
 // Зона джойстика: от левого нижнего угла экрана до стольких px вправо и вверх от центра круга - больше самого круга
@@ -124,7 +146,7 @@ function onStart(e) {
     for (const touch of e.changedTouches) {
         const center = stickCenter();
 
-        if (!stick && touch.clientX < center.x + STICK_ZONE && touch.clientY > center.y - STICK_ZONE) {
+        if (joystickOn && !stick && touch.clientX < center.x + STICK_ZONE && touch.clientY > center.y - STICK_ZONE) {
             stick = {id: touch.identifier, x: center.x, y: center.y};
             base.classList.add('active');
             moveKnob(touch.clientX - stick.x, touch.clientY - stick.y);
