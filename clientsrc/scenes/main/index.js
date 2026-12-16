@@ -389,7 +389,7 @@ function onRoom(event, type, data) {
             ui.roomName.show(room.ID, data.mobs);
             rooms[room.ID] && minimap.setRoom(room, rooms[room.ID], data.mobs);
             ui.world.setRooms(data.world, room.ID);
-            if (Array.isArray(data.world)) preload.start(data.world.map((it) => it.map_file).filter(Boolean), () => roomReady(rooms[room_id]));
+            if (Array.isArray(data.world)) preload.start(data.world.map((it) => it.map_file).filter(Boolean), () => roomReady(rooms[room_id]) && events.isConnected());
         }
         catch (e){
             log("Ошибка получения Комнаты. "+e);

@@ -18,11 +18,11 @@ const pending = {};
  * @returns {Promise<boolean>} - получилась ли
  */
 export function preloadImage(src, retries = RETRIES) {
-    return new Promise((resolve) => fetchImage(src, retries, (image) => resolve(!!image)));
+    return new Promise((resolve) => fetchImage(src, retries, (image) => resolve(!!image), true));
 }
 
 
-function fetchImage(src, retries, callback) {
+function fetchImage(src, retries, callback, background = false) {
     if (cache[src]) return callback(cache[src]);
 
     if (pending[src]) return pending[src].push(callback);
@@ -42,6 +42,8 @@ function fetchImage(src, retries, callback) {
         };
         // Не загрузилась - пробуем ещё, а потом отдаем пусто, чтобы комната не висела
         image.onerror = () => left > 0 ? setTimeout(() => attempt(left - 1), RETRY_DELAY) : finish(null);
+        // Фоновая загрузка не должна отбирать канал у игры
+        if (background) image.fetchPriority = 'low';
         image.src = src;
     };
 

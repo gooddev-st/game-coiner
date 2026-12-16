@@ -36,8 +36,16 @@ export function mapImages(map) {
  * Скачать карту и все ее картинки в кеш, не создавая комнаты
  * @returns {Promise}
  */
-export function preloadRoomFiles(url) {
-    return fetchMap(url).then((map) => map && Promise.all(mapImages(map).map((image) => preloadImage(TILESETS_PATH + image))));
+export function preloadRoomFiles(url, shouldStop) {
+    return fetchMap(url).then(async (map) => {
+        if (!map) return;
+
+        // По одной картинке: на мобильной сети параллельные загрузки забивают канал сокета игры
+        for (const image of mapImages(map)) {
+            if (shouldStop && shouldStop()) return;
+            await preloadImage(TILESETS_PATH + image);
+        }
+    });
 }
 
 
