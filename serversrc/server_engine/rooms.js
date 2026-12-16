@@ -93,8 +93,6 @@ const roomsSettings = [
 
     {
         ID: 'hell',
-        // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
-        cave: true,
         mob_level: 6,
         min_level: 9,
         type: 'random',
@@ -148,7 +146,11 @@ const roomsSettings = [
         teleports_num: 4,
         cartoons_num: 10,
 
+        // Лагерь с Доктором: здесь сдают задания (этап 11)
+        camps: [{x: 500, y: 1500, radius: 160}],
+
         populations: {
+            'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 360, top: 1360, right: 640, bottom: 1640}},
             'juk': {maxNum:6, interval: 10.0},
         },
     },
@@ -178,7 +180,11 @@ const roomsSettings = [
         teleports_num: 4,
         cartoons_num: 10,
 
+        // Лагерь с Доктором: здесь сдают задания (этап 11)
+        camps: [{x: 1500, y: 200, radius: 160}],
+
         populations: {
+            'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 1360, top: 100, right: 1640, bottom: 300}},
             'gunner': {maxNum:8, interval: 10.0},
         },
     },
@@ -208,7 +214,11 @@ const roomsSettings = [
         teleports_num: 15,
         cartoons_num: 130,
 
+        // Лагерь с Доктором: здесь сдают задания (этап 11)
+        camps: [{x: 1500, y: 1500, radius: 160}],
+
         populations: {
+            'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 1360, top: 1360, right: 1640, bottom: 1640}},
             'skeleton': {maxNum:5, interval: 5.0},
             'dead': {maxNum:5, interval: 5.0},
             'mag': {maxNum:5, interval: 5.0},
@@ -240,7 +250,11 @@ const roomsSettings = [
         teleports_num: 15,
         cartoons_num: 0,
 
+        // Лагерь с Доктором: здесь сдают задания (этап 11)
+        camps: [{x: 1500, y: 1500, radius: 160}],
+
         populations: {
+            'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 1360, top: 1360, right: 1640, bottom: 1640}},
             'darka': {maxNum: 15, interval: 5.0},
             'ork': {maxNum: 5, interval: 5.0},
             'elf': {maxNum: 5, interval: 5.0},

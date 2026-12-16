@@ -231,7 +231,7 @@ function itemRow(item) {
  * @returns {Promise<Array>}
  */
 module.exports.getQuests = function (avatarId) {
-    return query("SELECT id, DATE_FORMAT(day, '%Y-%m-%d') AS day, slot, kind, params, need, progress, reward, state FROM quest WHERE avatar_id=? ORDER BY slot", [avatarId])
+    return query("SELECT id, DATE_FORMAT(day, '%Y-%m-%d') AS day, slot, kind, params, need, progress, reward, state FROM quest WHERE avatar_id=? ORDER BY id", [avatarId])
         .then((rows) => rows.map((row) => Object.assign(row, {params: parseJson(row.params), reward: parseJson(row.reward)})));
 };
 
@@ -258,6 +258,17 @@ module.exports.updateQuest = function (quest) {
     return query("UPDATE quest SET progress=?, state=? WHERE id=?", [quest.progress, quest.state, quest.id])
         .catch((err) => {
             log("Ошибка записи задания " + quest.id);
+            log(err);
+        });
+};
+
+
+module.exports.deleteQuestRows = function (ids) {
+    if (!ids.length) return Promise.resolve();
+
+    return query("DELETE FROM quest WHERE id IN (?)", [ids])
+        .catch((err) => {
+            log("Ошибка удаления заданий " + ids.join(','));
             log(err);
         });
 };

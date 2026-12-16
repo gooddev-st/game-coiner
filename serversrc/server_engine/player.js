@@ -378,6 +378,7 @@ Player.prototype.init = function () {
     this.socket.on('shop-sell', (id) => this.shopSell(id));
     this.socket.on('potion-use', () => this.usePotion());
     this.socket.on('quest-claim', (id) => quests.claim(this, id));
+    this.socket.on('quest-accept', (kind) => quests.accept(this, kind));
 
     this.socket.on('skill-change',(skill_id)=>{
         if(this.skills[skill_id]){
@@ -832,12 +833,16 @@ Player.prototype.updateTalk = function () {
 
     if (id === (this.talk && this.talk.npc)) return;
 
-    const talker = npc && shop.talker(this.room_id, npc.character_id);
+    const talker = npc && shop.talker(this.room_id, npc.character_id),
+        hadQuests = !!(this.talk && this.talk.options.includes('quests'));
 
     this.talk = npc ? {npc: npc.ID, name: talker.name, character_id: npc.character_id, options: talker.options} : null;
     this.canShop = !!talker && talker.options.includes('shop');
     this.canChangeClass = !!talker && talker.options.includes('class');
     this.changed = true;
+
+    // Квестодатель рядом: показываем его предложения, отошел - убираем
+    if (hadQuests || (talker && talker.options.includes('quests'))) quests.send(this);
 };
 
 

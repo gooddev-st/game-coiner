@@ -1488,6 +1488,11 @@ html.touch,
 }
 
 /* Задания (этап 7б) */
+.quest-offers-title{
+    margin: 14px 0 4px;
+    font-size: 14px;
+    color: #ffb800;
+}
 .quest-card{
     display: -webkit-flex;
     display: flex;

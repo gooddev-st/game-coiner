@@ -1,5 +1,6 @@
 /**
- * Задания героя (этап 7б): 3 в сутки, считаются сразу, сдаются любому квестодателю
+ * Задания героя (этап 7б): берутся у квестодателя (у каждого - задания его комнаты и «дойди»), сдаются любому квестодателю.
+ * Выданное на сутки доживает до конца суток: начатое, но не сделанное, проваливается, нетронутое пропадает
  */
 const db = require('./db.js');
 const rooms = require('./rooms.js');
@@ -8,9 +9,6 @@ const balance = require('./balance.js');
 const events = require('./events.js');
 const sound_event = require('./sound_event.js');
 const journal = require('./journal.js');
-
-// Проверка пещер: у каждого героя всегда есть задание на пещеру, после сдачи появляется новое (docker-compose.local.yml)
-const TEST_CAVE = process.env.DUNGEON_TEST === '1';
 
 const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
 
@@ -26,11 +24,11 @@ const ROOM_NAMES = {
 
 const KILL_MIN = 8,
     KILL_MAX = 12,
-    KILL_ANY = 20,
     COINS_PER_TIER = 40,
-    // Пещера вместо «дойти»: с какого уровня и как часто
+    // Пещеру предлагают с этого уровня
     DUNGEON_MIN_LEVEL = 3,
-    DUNGEON_CHANCE = 1 / 3,
+    // Сколько сданных и проваленных заданий помним
+    HISTORY_MAX = 30,
     // Награда: доля опыта до следующего уровня (накопленного, TO_LEVELS) и монеты за уровень героя
     REWARD_EXP = 0.15,
     REWARD_EXP_MIN = 20,
@@ -71,51 +69,11 @@ function tier(room) {
 }
 
 
-function makeKill(near, exceptMob) {
-    const pairs = [];
-    near.forEach((room) => mobTypes(room).forEach((mob) => {
-        if (mob !== exceptMob) pairs.push({room: room.ID, mob});
-    }));
-    if (!pairs.length) return null;
-
-    return {kind: 'kill', params: pick(pairs), need: random(KILL_MIN, KILL_MAX)};
-}
+// Виды заданий, которые предлагает квестодатель: по одному каждого вида
+const OFFER_KINDS = ['kill', 'coins', 'reach', 'dungeon'];
 
 
-function makeCoins(near) {
-    const room = pick(near);
-    return {kind: 'coins', params: {room: room.ID}, need: COINS_PER_TIER * tier(room)};
-}
-
-
-// Комната верхней доступной ступени, кроме той, где герой сейчас
-// Пещера в комнате верхней доступной ступени с входом; глубина - по ступени комнаты
-function makeDungeon(allowed) {
-    const caves = allowed.filter((room) => room.cave);
-    if (!caves.length) return null;
-
-    const top = Math.max(...caves.map((room) => room.min_level)),
-        room = pick(caves.filter((it) => it.min_level === top));
-
-    return {kind: 'dungeon', params: {room: room.ID, depth: require('./dungeon.js').depthOf(room)}, need: 1};
-}
-
-
-function makeReach(allowed, roomId) {
-    const targets = allowed.filter((room) => room.ID !== roomId && room.ID !== 'start');
-    if (!targets.length) return null;
-
-    const top = Math.max(...targets.map((room) => room.min_level));
-    return {kind: 'reach', params: {room: pick(targets.filter((room) => room.min_level === top)).ID}, need: 1};
-}
-
-
-/**
- * Три задания под уровень героя
- * @param level - уровень героя
- * @param roomId - где герой сейчас
- * @param levelExp - сколько опыта всего нужно до следующего уровня
- */
+// Комнаты, куда герою можно попасть по уровню
 function allowedRooms(level) {
     const allowed = [];
     rooms.each((id, room) => {
@@ -125,83 +83,110 @@ function allowedRooms(level) {
 }
 
 
-function generate(level, roomId, levelExp) {
-    const allowed = allowedRooms(level);
+// Предложение вида kind от квестодателя комнаты room; null - в этой комнате такого задания нет
+function buildOffer(kind, room, level) {
+    switch (kind) {
+        case 'kill': {
+            const mobs = mobTypes(room);
+            return mobs.length ? {kind, params: {room: room.ID, mob: pick(mobs)}, need: random(KILL_MIN, KILL_MAX)} : null;
+        }
+        case 'coins':
+            return room.coins_num || room.coins_max_limit ? {kind, params: {room: room.ID}, need: COINS_PER_TIER * tier(room)} : null;
+        case 'reach': {
+            const targets = allowedRooms(level).filter((it) => it.ID !== room.ID);
+            return targets.length ? {kind, params: {room: pick(targets).ID, from: room.ID}, need: 1} : null;
+        }
+        case 'dungeon':
+            return room.cave && level >= DUNGEON_MIN_LEVEL ?
+                {kind, params: {room: room.ID, depth: require('./dungeon.js').depthOf(room)}, need: 1} : null;
+    }
+    return null;
+}
 
-    // Две верхние ступени из доступных
-    const tops = [...new Set(allowed.map((room) => room.min_level))].sort((a, b) => b - a).slice(0, 2),
-        near = allowed.filter((room) => tops.includes(room.min_level));
 
-    const first = makeKill(near, null) || {kind: 'killAny', params: {}, need: KILL_ANY},
-        second = (Math.random() < 0.5 && makeKill(near, first.params.mob)) || makeCoins(near),
-        // С 3 уровня примерно в трети случаев вместо «дойти» - пещера
-        third = (level >= DUNGEON_MIN_LEVEL && Math.random() < DUNGEON_CHANCE && makeDungeon(allowed)) ||
-            makeReach(allowed, roomId) || {kind: 'killAny', params: {}, need: KILL_ANY};
+// Такое задание у героя уже взято и не сдано: второго пока не предлагаем
+function isTaken(player, kind, room) {
+    return player.quests.some((quest) => (quest.state === 'active' || quest.state === 'done') && quest.kind === kind &&
+        (kind === 'reach' ? quest.params.from === room.ID : quest.params.room === room.ID));
+}
 
-    const reward = {
-        exp: Math.max(REWARD_EXP_MIN, Math.round(levelExp * REWARD_EXP)),
-        coins: REWARD_COINS * level,
+
+function rewardFor(player) {
+    return {
+        exp: Math.max(REWARD_EXP_MIN, Math.round(player.expForNextLevel() * REWARD_EXP)),
+        coins: REWARD_COINS * player.level,
     };
-
-    const list = [first, second, third];
-    // Для проверки пещер: пещера есть всегда, отдельным заданием
-    const cave = TEST_CAVE && makeTestDungeon(allowed);
-    if (cave) list.push(cave);
-
-    return list.map((quest, slot) => finish(quest, slot, reward));
 }
 
 
-function finish(quest, slot, reward) {
-    return Object.assign(quest, {
-        day: today(),
-        slot,
-        progress: 0,
-        state: 'active',
-        // Вещь - за первое задание («убить»)
-        reward: quest.kind === 'dungeon' ?
-            // Сама добыча - в сундуке пещеры; награда за задание растет с глубиной
-            {exp: reward.exp * (1 + quest.params.depth), coins: reward.coins * (1 + quest.params.depth)} :
-            Object.assign({}, reward, slot === 0 ? {item: true} : {}),
-    });
-}
-
-
-// Проверка пещер (DUNGEON_TEST=1 у игрового сервера): любая комната со входом, не только верхней ступени
-function makeTestDungeon(allowed) {
-    const caves = allowed.filter((room) => room.cave);
-    if (!caves.length) return null;
-
-    const room = pick(caves);
-    return {kind: 'dungeon', params: {room: room.ID, depth: require('./dungeon.js').depthOf(room)}, need: 1};
+// Награда задания: за пещеру растет с глубиной, вещь - за «убей»
+function rewardOf(quest, reward) {
+    if (quest.kind === 'dungeon') return {exp: reward.exp * (1 + quest.params.depth), coins: reward.coins * (1 + quest.params.depth)};
+    return Object.assign({}, reward, quest.kind === 'kill' ? {item: true} : {});
 }
 
 
 /**
- * Проверка пещер: у героя всегда есть несданное задание на пещеру; сдал - тут же новое
+ * Что предлагает квестодатель рядом: список {key, kind, text, ...}. Предложение живет, пока его не взяли
  */
-function refreshCave(player) {
-    if (!TEST_CAVE || !player.quests || !player.db_id) return;
-    if (player.quests.some((quest) => quest.kind === 'dungeon' && quest.state !== 'claimed')) return;
+function offersFor(player) {
+    const room = rooms.get(player.room_id);
+    if (!room || !player.talk || !player.talk.options.includes('quests')) return [];
 
-    const cave = makeTestDungeon(allowedRooms(player.level));
-    if (!cave) return;
+    player.offers = player.offers || {};
+    const slots = player.offers[room.ID] = player.offers[room.ID] || {},
+        reward = rewardFor(player);
 
-    const levelExp = player.expForNextLevel(),
-        reward = {
-            exp: Math.max(REWARD_EXP_MIN, Math.round(levelExp * REWARD_EXP)),
-            coins: REWARD_COINS * player.level,
-        },
-        slot = Math.max(-1, ...player.quests.map((quest) => quest.slot)) + 1,
-        quest = finish(cave, slot, reward);
+    return OFFER_KINDS.filter((kind) => !isTaken(player, kind, room)).map((kind) => {
+        if (!slots[kind]) slots[kind] = buildOffer(kind, room, player.level);
+        const offer = slots[kind];
 
+        return offer && Object.assign(info({id: null, kind, params: offer.params, need: offer.need, progress: 0, state: 'offered',
+            reward: rewardOf(offer, reward)}), {key: kind});
+    }).filter(Boolean);
+}
+
+
+/**
+ * Взять предложенное задание у квестодателя рядом
+ */
+function accept(player, kind) {
+    if (!player.quests || !player.findTalker('quests')) return;
+
+    const room = rooms.get(player.room_id),
+        slots = player.offers && player.offers[room.ID],
+        offer = slots && slots[kind];
+
+    if (!offer || isTaken(player, kind, room)) return;
+
+    // На его месте через время встанет новое случайное
+    delete slots[kind];
+
+    const quest = finish(Object.assign({}, offer), rewardFor(player));
     player.quests.push(quest);
+    player.notice('Задание взято');
+    send(player);
+
     db.createQuest(player.db_id, quest)
         .then((id) => {
             quest.id = id;
+            // Прогресс, набранный до записи в БД
+            if (quest.progress || quest.state !== 'active') db.updateQuest(quest);
             send(player);
         })
-        .catch((err) => console.log("Ошибка записи задания на пещеру героя " + player.name, err));
+        .catch((err) => console.log("Ошибка записи задания героя " + player.name, err));
+}
+
+
+function finish(quest, reward) {
+    return Object.assign(quest, {
+        day: today(),
+        // Порядок заданий - по id, колонка slot не нужна (TINYINT, заданий без лимита)
+        slot: 0,
+        progress: 0,
+        state: 'active',
+        reward: rewardOf(quest, reward),
+    });
 }
 
 
@@ -240,57 +225,66 @@ function info(quest) {
 
 
 function send(player) {
-    events.one(player.socket, "quests", "update", {list: player.quests.map(info)});
+    events.one(player.socket, "quests", "update", {list: player.quests.map(info), offers: offersFor(player)});
 }
 
 
 /**
- * Задания из БД при входе: сегодняшние - в игру, старые - до ensureDay
+ * Задания героя из БД при входе: все, включая сданные и проваленные (история)
  */
 function load(player, rows) {
     player.quests = rows || [];
-    player.questsDay = player.quests.length ? player.quests[0].day : null;
+    player.offers = {};
     player.questTimer = 0;
     player.questSaveTimer = 0;
 }
 
 
+// Из истории оставляем последние HISTORY_MAX сданных и проваленных
+function prune(player) {
+    const closed = player.quests.filter((quest) => quest.state === 'claimed' || quest.state === 'failed')
+            .sort((a, b) => (a.id || 0) - (b.id || 0)),
+        extra = closed.slice(0, Math.max(0, closed.length - HISTORY_MAX));
+
+    if (!extra.length) return;
+
+    player.quests = player.quests.filter((quest) => !extra.includes(quest));
+    db.deleteQuestRows(extra.map((quest) => quest.id).filter(Boolean));
+}
+
+
 /**
- * Наступили новые сутки (или заданий еще нет): выданные вчера и не сданные - награду сразу, новые три
+ * Конец суток: невзятое пропало само, а взятое вчера - несданное выполненное награждается, начатое проваливается,
+ * нетронутое (прогресс 0) просто пропадает
  */
 function ensureDay(player) {
-    const day = today();
-    if (player.questsDay === day && player.quests.length) {
-        refreshCave(player);
-        return;
-    }
+    const day = today(),
+        old = player.quests.filter((quest) => quest.day !== day && (quest.state === 'active' || quest.state === 'done'));
 
-    const unclaimed = player.quests.filter((quest) => quest.state === 'done');
+    if (!old.length) return;
+
+    const unclaimed = old.filter((quest) => quest.state === 'done');
     unclaimed.forEach((quest) => giveReward(player, quest));
     if (unclaimed.length) {
         player.notice('Награда за вчерашние задания');
         journal.add(player, 'quests-offline', sumRewards(unclaimed));
     }
 
-    const levelExp = player.expForNextLevel();
+    const failed = old.filter((quest) => quest.state === 'active' && quest.progress > 0),
+        untouched = old.filter((quest) => quest.state === 'active' && !quest.progress);
 
-    player.quests = generate(player.level, player.room_id, levelExp);
-    player.questsDay = day;
+    failed.forEach((quest) => {
+        quest.state = 'failed';
+        save(quest);
+        journal.add(player, 'quest-fail', {text: text(quest)});
+    });
+    if (failed.length) player.notice('Не выполнено заданий: ' + failed.length);
+
+    player.quests = player.quests.filter((quest) => !untouched.includes(quest));
+    db.deleteQuestRows(untouched.map((quest) => quest.id).filter(Boolean));
+
+    prune(player);
     send(player);
-    journal.add(player, 'quests-new', {});
-
-    const list = player.quests;
-    db.deleteQuests(player.db_id)
-        .then(() => Promise.all(list.map((quest) => db.createQuest(player.db_id, quest).then((id) => quest.id = id))))
-        .then(() => {
-            if (player.quests !== list) return;
-            // Прогресс, набранный до записи в БД
-            list.forEach((quest) => quest.progress && db.updateQuest(quest));
-            send(player);
-        })
-        .catch((err) => {
-            console.log("Ошибка записи заданий героя " + player.name, err);
-        });
 }
 
 
@@ -412,10 +406,9 @@ function claim(player, id) {
     giveReward(player, quest);
     journal.add(player, 'quest-claim', Object.assign({text: text(quest)}, quest.reward));
     sound_event.add('eat_coin_gold', player.room_id, player.x, player.y);
+    prune(player);
     send(player);
-
-    if (quest.kind === 'dungeon') refreshCave(player);
 }
 
 
-module.exports = {load, ensureDay, progress, update, flush, claim, send, generate, info, today};
+module.exports = {load, ensureDay, progress, update, flush, claim, accept, send, info, today};

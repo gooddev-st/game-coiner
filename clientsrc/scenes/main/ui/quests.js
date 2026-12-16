@@ -5,10 +5,10 @@ import {setQuestsReady} from "../unit";
 import {drawPreview} from "./preview";
 
 /**
- * Задания (этап 7б): 3 на сутки от сервера, вкладка панели героя; из разговора с квестодателем (dialog.js)
- * открывается она же. Сдать можно, пока он рядом. Трекер на экране - на ПК, пока панель закрыта
+ * Задания (этап 7б): берутся у квестодателя, вкладка панели героя; из разговора с квестодателем (dialog.js)
+ * открывается она же. Взять и сдать можно, пока он рядом. Трекер на экране - на ПК, пока панель закрыта
  */
-export default {start, stop, update, open: show, readyCount, subscribe, list: () => list};
+export default {start, stop, update, open: show, readyCount, offerCount, subscribe, list: () => list};
 
 const panel = document.getElementById('side-tab-quests'),
     content = document.getElementById('quests-content'),
@@ -18,7 +18,9 @@ const panel = document.getElementById('side-tab-quests'),
 const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️'};
 
 let started = false,
+    loaded = false,
     list = [],
+    offers = [],
     canClaim = false;
 
 const listeners = [];
@@ -26,6 +28,13 @@ const listeners = [];
 backButton && backButton.addEventListener('click', () => back(), false);
 
 content && content.addEventListener('click', (e) => {
+    const accept = e.target.closest('button[data-accept]');
+    if (accept && !accept.disabled) {
+        accept.disabled = true;
+        events.add('quest-accept', accept.dataset.accept);
+        return;
+    }
+
     const button = e.target.closest('button[data-claim]');
     if (!button || button.disabled) return;
     button.disabled = true;
@@ -46,7 +55,9 @@ function stop() {
     if (!started) return;
     started = false;
     events.off('quests');
+    loaded = false;
     list = [];
+    offers = [];
     canClaim = false;
     setQuestsReady(false);
     setDot('quests', false);
@@ -67,6 +78,18 @@ function readyCount() {
 }
 
 
+// Сколько заданий предлагает квестодатель рядом
+function offerCount() {
+    return offers.length;
+}
+
+
+// Взятые и выполненные: сданные и проваленные в списке не показываем
+function current() {
+    return list.filter((quest) => quest.state === 'active' || quest.state === 'done');
+}
+
+
 /**
  * Данные героя: рядом ли тот, кому можно сдать
  * @param info
@@ -84,9 +107,11 @@ function update(info) {
 function onQuests(eventName, type, data) {
     if (!data || !data.list) return;
 
+    loaded = true;
     list = data.list;
+    offers = data.offers || [];
     setQuestsReady(readyCount() > 0);
-    setDot('quests', readyCount() > 0);
+    setDot('quests', readyCount() > 0 || offers.length > 0);
     render();
     renderTracker();
     listeners.forEach((fn) => fn());
@@ -117,53 +142,66 @@ function rewardText(reward) {
 }
 
 
+function card(quest, action) {
+    const percent = Math.round(100 * quest.progress / quest.need);
+
+    return '<div class="quest-card quest-' + quest.state + '">' +
+        (quest.mob ? '<canvas class="quest-mob" width="48" height="48" data-mob="' + escape(quest.mob) + '"></canvas>' :
+            '<span class="quest-icon">' + (ICONS[quest.kind] || '📜') + '</span>') +
+        '<div class="quest-body">' +
+            '<b>' + escape(quest.text) + '</b>' +
+            (quest.state === 'offered' ? '' : '<div class="quest-bar"><div style="width:' + percent + '%"></div></div>') +
+            '<div class="quest-info">' + (quest.state === 'offered' ? '' : '<span>' + quest.progress + ' / ' + quest.need + '</span>') +
+                '<span>' + rewardText(quest.reward || {}) + '</span></div>' +
+        '</div>' +
+        (action || '') +
+    '</div>';
+}
+
+
 function render() {
     if (!isOpen()) return;
 
     backButton && (backButton.style.display = canClaim ? '' : 'none');
 
-    if (!list.length) {
+    if (!loaded) {
         content.innerHTML = '<p class="inventory-hint">Загрузка…</p>';
         return;
     }
 
-    content.innerHTML = list.map((quest) => {
-        const percent = Math.round(100 * quest.progress / quest.need);
-        let action = '';
+    const mine = current();
+    let html = '';
 
-        if (quest.state === 'done') {
-            action = '<button type="button" data-claim="' + quest.id + '"' + (canClaim && quest.id ? '' : ' disabled') + '>Сдать</button>';
-        }
-        else if (quest.state === 'claimed') {
-            action = '<span class="quest-claimed">✔ Сдано</span>';
-        }
+    if (!canClaim && readyCount()) {
+        html += '<p class="inventory-warning shop-away">Чтобы сдать, подойди к Профессору, Доктору или Наставнику.</p>';
+    }
 
-        return '<div class="quest-card quest-' + quest.state + '">' +
-            (quest.mob ? '<canvas class="quest-mob" width="48" height="48" data-mob="' + escape(quest.mob) + '"></canvas>' :
-                '<span class="quest-icon">' + (ICONS[quest.kind] || '📜') + '</span>') +
-            '<div class="quest-body">' +
-                '<b>' + escape(quest.text) + '</b>' +
-                '<div class="quest-bar"><div style="width:' + percent + '%"></div></div>' +
-                '<div class="quest-info"><span>' + quest.progress + ' / ' + quest.need + '</span><span>' + rewardText(quest.reward || {}) + '</span></div>' +
-            '</div>' +
-            action +
-        '</div>';
-    }).join('') +
-        '<p class="inventory-hint">Новые задания — каждый день. Сдать можно Профессору, Доктору или Наставнику.</p>';
+    html += mine.map((quest) => card(quest, quest.state === 'done' ?
+        '<button type="button" data-claim="' + quest.id + '"' + (canClaim && quest.id ? '' : ' disabled') + '>Сдать</button>' : '')).join('');
+
+    if (!mine.length) {
+        html += '<p class="inventory-hint">Взятых заданий нет.</p>';
+    }
+
+    if (canClaim && offers.length) {
+        html += '<h4 class="quest-offers-title">Можно взять</h4>' +
+            offers.map((offer) => card(offer, '<button type="button" data-accept="' + escape(offer.key) + '">Взять</button>')).join('');
+    }
+    else if (!canClaim) {
+        html += '<p class="inventory-hint">Задания выдают Профессор, Доктор и Наставник. Подойди к одному из них. Невыполненное к концу суток пропадает.</p>';
+    }
+
+    content.innerHTML = html;
 
     // Кого убить - портрет моба
     content.querySelectorAll('canvas.quest-mob').forEach((canvas) => drawPreview(canvas, canvas.dataset.mob, render));
-
-    if (!canClaim && readyCount()) {
-        content.insertAdjacentHTML('afterbegin', '<p class="inventory-warning shop-away">Чтобы сдать, подойди к Профессору, Доктору или Наставнику.</p>');
-    }
 }
 
 
 function renderTracker() {
     if (!tracker) return;
 
-    const active = list.filter((quest) => quest.state !== 'claimed');
+    const active = current();
     tracker.style.display = active.length ? '' : 'none';
     tracker.innerHTML = active.map((quest) => '<div class="quest-line' + (quest.state === 'done' ? ' quest-line-done' : '') + '">' +
         (quest.state === 'done' ? '✔ ' : '') + escape(quest.text) + ' <b>' + quest.progress + '/' + quest.need + '</b></div>').join('');

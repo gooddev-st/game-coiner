@@ -7,6 +7,10 @@
 const TALKERS = [
     {room: 'start', npc: 'prof', name: 'Профессор', options: ['quests', 'shop', 'class']},
     {room: 'forest', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'paradise', npc: 'doc', name: 'Доктор', options: ['quests']},
+    {room: 'pandora', npc: 'doc', name: 'Доктор', options: ['quests']},
+    {room: 'tartar', npc: 'doc', name: 'Доктор', options: ['quests']},
+    {room: 'sea', npc: 'doc', name: 'Доктор', options: ['quests']},
     {room: 'finish', npc: 'mentor', name: 'Наставник', options: ['quests', 'class']},
 ];
 const TALK_DISTANCE = 150;

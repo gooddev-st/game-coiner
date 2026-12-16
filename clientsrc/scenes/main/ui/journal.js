@@ -148,6 +148,8 @@ function describe(entry) {
             return {icon: '✔', color: COLORS.good, html: 'Выполнено: ' + escape(d.text || '')};
         case 'quest-claim':
             return {icon: '🏅', color: COLORS.gold, html: 'Сдано: ' + escape(d.text || '') + ' — ' + reward(d)};
+        case 'quest-fail':
+            return {icon: '✖', color: COLORS.dim, html: 'Не выполнено до конца суток: ' + escape(d.text || '')};
         case 'quests-offline':
             return {icon: '🏅', color: COLORS.gold, html: 'Награда за вчерашние задания: ' + reward(d)};
         case 'room':

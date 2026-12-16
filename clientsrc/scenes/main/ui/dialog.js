@@ -11,7 +11,7 @@ import quests from './quests';
 export default {start, stop, update};
 
 const OPTIONS = {
-    quests: {label: () => '📜 Задания' + (quests.readyCount() ? ' (' + quests.readyCount() + ' ✔)' : ''), open: () => quests.open()},
+    quests: {label: () => '📜 Задания' + (quests.readyCount() ? ' (' + quests.readyCount() + ' ✔)' : '') + (quests.offerCount() ? ' · новых: ' + quests.offerCount() : ''), open: () => quests.open()},
     shop: {label: '🏪 Лавка', open: () => shop.open()},
     class: {label: '🛡 Сменить класс', open: () => classPanel.open()},
 };
