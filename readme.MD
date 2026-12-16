@@ -10,7 +10,7 @@
 | `nginx/` | шаблон конфига nginx для `static-web` |
 | `local/init.sql` | схема БД |
 | `deploy/` | конфиги и хук деплоя для запуска на VPS без Docker |
-| `tools/` | генераторы и утилиты: лабиринт (`generate-maze.js`), пещеры (`generate-dungeon.js`, `validate-dungeon.js`), подложки миникарты, спрайты |
+| `tools/` | генераторы и утилиты: лабиринт (`generate-maze.js`), пещеры (`generate-dungeon.js`, `validate-dungeon.js`, `decorate-dungeon.js`, страница просмотра `dungeon-preview/`), подложки миникарты, спрайты |
 
 ## Карты пещер (этап 11)
 
@@ -23,6 +23,10 @@ docker run --rm -v "$PWD":/w -w /w node:26-alpine node tools/generate-dungeon.js
 # проверка готовых карт, включая игровой поиск пути от входа до всех меток
 docker run --rm -v "$PWD":/w -w /w node:26-alpine node tools/validate-dungeon.js --deep static/maps/dungeons/*.json
 ```
+
+Декор слоя `decor` (камешки, грибы, валуны у стен) расставляет `node tools/decorate-dungeon.js static/maps/dungeons/d1-01.json --seed 1`; метки он не закрывает.
+
+Страница просмотра карт — подбор тайлов без игры: `node tools/dungeon-preview/serve.js`, затем http://localhost:8766. Нужен только Node; карты и атлас `terrain_atlas.png` берутся из `static/`. В странице выбираются группы тайлов из атласа (скала, пол, узкие стены), в атласе справа видны номера тайлов, клик по тайлу вписывает номер в поле. Группа — блок 3×3 из соседних тайлов атласа (край, угол, центр) плюс внутренние углы и обрыв; подробности — в `tools/dungeon-preview/index.html`. В генератор выбранные группы пока не встроены.
 
 Валидатор проверяет: метки на полу, проходы не уже 3 тайлов, весь пол достижим от входа, выход достижим, каждые ворота нельзя обойти, длина пути не короче минимума для глубины. После правок генератора пул нужно пересоздать и закоммитить.
 

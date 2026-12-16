@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Просмотр пещер</title>
+<style>
+    body {margin: 0; background: #1b1b1f; color: #ddd; font: 13px/1.4 system-ui, sans-serif; display: flex; height: 100vh}
+    #side {width: 340px; flex: none; overflow: auto; padding: 10px; box-sizing: border-box; border-right: 1px solid #333}
+    #view {flex: 1; overflow: auto; background: #000}
+    h3 {margin: 14px 0 6px; font-size: 13px; color: #fff}
+    label {display: block; margin: 4px 0}
+    input[type=text], select {width: 100%; box-sizing: border-box; background: #2a2a30; color: #eee; border: 1px solid #444; padding: 3px 5px}
+    input.active {border-color: #f90; box-shadow: 0 0 0 1px #f90}
+    button {background: #38384a; color: #eee; border: 1px solid #555; padding: 3px 8px; margin: 2px 2px 2px 0; cursor: pointer}
+    #atlasbox {height: 340px; overflow: auto; border: 1px solid #444; margin-top: 4px}
+    #atlas {display: block; cursor: crosshair}
+    #hint {color: #aaa; font-size: 12px}
+    #hover {color: #f90; min-height: 18px}
+</style></head>
+<body>
+<div id="side">
+    <div style="color:#f90;font-weight:600">Версия 5: группы стены и пола, узкие стены</div>
+    <h3>Карта</h3>
+    <select id="map"></select>
+    <label>Масштаб <input type="range" id="zoom" min="0.2" max="1" step="0.05" value="0.5"></label>
+    <label><input type="checkbox" id="decor" checked> декор</label>
+    <label><input type="checkbox" id="markers"> метки (вход, выход, заслоны, ворота)</label>
+
+    <h3>Пол</h3>
+    <div>
+        <button data-floor="stone">Камень</button>
+        <button data-floor="earth">Земля</button>
+        <button data-floor="sand">Песок</button>
+    </div>
+    <label>Тайлы пола без группы (id через запятую)<input type="text" id="floor" data-target></label>
+    <div style="margin-top:6px">
+        <button data-fgroup="16">Светлая земля (16)</button>
+        <button data-fgroup="19">Тёмная земля (19)</button>
+        <button data-fgroup="211">Тёмный камень (211)</button>
+        <button data-fgroup="0">Без группы</button>
+    </div>
+    <label>Группа пола: первый тайл (16 или 19, 0 - не использовать)<input type="text" id="fgroup" data-target></label>
+
+    <h3>Скала: группа тайлов</h3>
+    <div>
+        <button data-group="1">Тёмный верх (1)</button>
+        <button data-group="6">Жёлтый верх (6)</button>
+        <button data-group="0">Без группы</button>
+    </div>
+    <label>Левый верхний тайл группы (0 - не использовать)<input type="text" id="group" data-target></label>
+    <label>Внутренние углы
+        <select id="inner">
+            <option value="a">4 = нет тайла слева сверху, 5 = справа сверху, 36 = слева снизу, 37 = справа снизу</option>
+            <option value="b">наоборот: 37 = слева сверху, 36 = справа сверху, 5 = слева снизу, 4 = справа снизу</option>
+        </select>
+    </label>
+
+    <h3>Узкие стены (каменная преграда)</h3>
+    <label>Узкой считается стена тоньше (клеток, 0 - выключить)<input type="text" id="thin"></label>
+    <label>Горизонтальная: левый конец, тело, правый конец<input type="text" id="hwall" data-target></label>
+    <label>Вертикальная: верх, тело, низ<input type="text" id="vwall" data-target></label>
+    <div id="hint">Поле можно заполнить кликом по атласу: id добавляются по очереди. Двойной клик очищает.</div>
+
+    <h3>Скала без группы (вместо чёрного)</h3>
+    <div>
+        <button data-rock="black">Чёрная</button>
+        <button data-rock="rubble">Нагромождение</button>
+        <button data-rock="dark">Тёмная</button>
+        <button data-rock="cracked">Трещины</button>
+    </div>
+    <label>Тайлы скалы<input type="text" id="rock" data-target></label>
+
+    <h3>Фасад стены (над полом)</h3>
+    <label>Тайлы фасада<input type="text" id="face" data-target></label>
+
+    <h3>Атлас тайлов</h3>
+    <div id="hint">Выберите поле выше (оно подсветится), нажмите тайл в атласе — id добавится в конец списка. Двойной клик по полю очищает его.</div>
+    <div id="hover"></div>
+    <div id="atlasbox"><canvas id="atlas"></canvas></div>
+</div>
+<div id="view"><canvas id="c"></canvas></div>
+
+<script>
+const T = 64, COLS = 32;
+// Как сейчас в генераторе
+const FLOOR_OLD = [640, 672], ROCK_OLD = 125, FACE_OLD = 882;
+
+// Подборки по атласу; уточняются по самому атласу справа
+const PRESETS = {
+    floor: {stone: [640, 672], earth: [682, 683, 714], sand: [449, 450, 451]},
+    rock: {black: [125], rubble: [185, 186, 187], dark: [371, 372, 308], cracked: [377, 378, 379]},
+};
+
+const el = (id) => document.getElementById(id);
+const fields = {hwall: el('hwall'), vwall: el('vwall'), floor: el('floor'), fgroup: el('fgroup'), group: el('group'), rock: el('rock'), face: el('face')};
+fields.floor.value = PRESETS.floor.stone.join(', ');
+fields.rock.value = PRESETS.rock.black.join(', ');
+fields.face.value = String(FACE_OLD);
+fields.group.value = '1';
+fields.fgroup.value = '16';
+fields.hwall.value = '888, 854, 889';
+fields.vwall.value = '858, 890, 859';
+el('thin').value = '3';
+
+const atlas = new Image();
+atlas.src = '/i/tilesets/terrain_atlas.png';
+let map = null, active = fields.floor;
+
+const ids = (field) => field.value.split(/[,\s]+/).map(Number).filter(Boolean);
+const pick = (list, r, c) => list[(r * 7 + c * 13 + ((r * c) % 3)) % list.length];
+
+function drawTile(ctx, id, x, y) {
+    const i = id - 1;
+    ctx.drawImage(atlas, (i % COLS) * T, Math.floor(i / COLS) * T, T, T, x, y, T, T);
+}
+
+function render() {
+    if (!map || !atlas.complete) return;
+    const size = map.width, scale = +el('zoom').value, c = el('c'), ctx = c.getContext('2d');
+    const layer = (name) => map.layers.find((l) => l.name === name);
+    const floor = ids(fields.floor), rock = ids(fields.rock), face = ids(fields.face);
+
+    c.width = size * T * scale; c.height = size * T * scale;
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, size * T, size * T);
+
+    const base = layer('baseTiles').data;
+    const group = +fields.group.value || 0;
+    const isFloor = (r, c) => r >= 0 && c >= 0 && r < size && c < size && FLOOR_OLD.includes(base[r * size + c]);
+    // Группа: стена - все, что не пол; за краем карты скала продолжается
+    const wall = (r, c) => !isFloor(r, c);
+    // d - сколько клеток стены от клетки до пола внизу (0 - пол сразу под ней)
+    const dist = [];
+    if (group) {
+        for (let r = size - 1; r >= 0; r--) {
+            dist[r] = [];
+            for (let col = 0; col < size; col++) {
+                dist[r][col] = !wall(r, col) ? -1 : isFloor(r + 1, col) ? 0 : r + 1 >= size ? 99 : dist[r + 1][col] + 1;
+            }
+        }
+    }
+    // Узкие стены: тоньше N клеток по горизонтали или вертикали (у края карты стена считается длинной)
+    const N = +el('thin').value || 0;
+    const run = (r, col, dr, dc) => {
+        let len = 1, rr = r + dr, cc = col + dc;
+        while (rr >= 0 && cc >= 0 && rr < size && cc < size && wall(rr, cc)) { len++; rr += dr; cc += dc; if (len >= 99) break; }
+        const edge = rr < 0 || cc < 0 || rr >= size || cc >= size;
+        let back = 0; rr = r - dr; cc = col - dc;
+        while (rr >= 0 && cc >= 0 && rr < size && cc < size && wall(rr, cc)) { back++; rr -= dr; cc -= dc; if (back >= 99) break; }
+        const edge2 = rr < 0 || cc < 0 || rr >= size || cc >= size;
+        return edge || edge2 ? 99 : len + back;
+    };
+    const hRun = [], vRun = [];
+    if (group && N) {
+        for (let r = 0; r < size; r++) { hRun[r] = []; vRun[r] = []; for (let col = 0; col < size; col++) if (wall(r, col)) { hRun[r][col] = run(r, col, 0, 1); vRun[r][col] = run(r, col, 1, 0); } }
+    }
+    const thin = (r, col) => !!(group && N && r >= 0 && col >= 0 && r < size && col < size && wall(r, col) && Math.min(hRun[r][col], vRun[r][col]) < N);
+    // Горизонтальная стена: тонкая по вертикали (и она не короче по этой оси, чем по другой)
+    const thinH = (r, col) => thin(r, col) && vRun[r][col] <= hRun[r][col];
+    const thinV = (r, col) => thin(r, col) && !thinH(r, col);
+    const area = (r, col) => r < 0 || col < 0 || r >= size || col >= size || (wall(r, col) && !thin(r, col) && dist[r][col] >= 2);
+    const innerMap = el('inner').value === 'a' ? {nw: 4, ne: 5, sw: 36, se: 37} : {nw: 37, ne: 36, sw: 5, se: 4};
+
+    // Группа пола: o - первый тайл; россыпь камней o и o+32, внутренние углы o+1, o+2, o+33, o+34, блок 3x3 с o+64, центр o+97
+    const fg = +fields.fgroup.value || 0;
+    const floorArea = (r, col) => r < 0 || col < 0 || r >= size || col >= size || !!group || isFloor(r, col);
+    const groundTile = (r, col) => {
+        const n = floorArea(r - 1, col), s = floorArea(r + 1, col), w = floorArea(r, col - 1), e = floorArea(r, col + 1);
+        let row = !n ? 0 : !s ? 2 : 1, cp = !w ? 0 : !e ? 2 : 1;
+        if (!n && !s) row = 2;
+        if (!w && !e) cp = 0;
+        if (row === 1 && cp === 1) {
+            return !floorArea(r - 1, col - 1) ? fg + 34 : !floorArea(r - 1, col + 1) ? fg + 33 :
+                !floorArea(r + 1, col - 1) ? fg + 2 : !floorArea(r + 1, col + 1) ? fg + 1 : fg + 97;
+        }
+        return fg + 64 + row * 32 + cp;
+    };
+    const drawGround = (r, col, withDecor) => {
+        // Рваный край пятна лежит на скале, если стен-группы нет
+        if (!group) drawTile(ctx, pick(rock.length ? rock : [ROCK_OLD], r, col), col * T, r * T);
+        drawTile(ctx, groundTile(r, col), col * T, r * T);
+        if (withDecor && (((r * 73856093) ^ (col * 19349663)) >>> 0) % 100 < 7) drawTile(ctx, ((r + col) & 1) ? fg : fg + 32, col * T, r * T);
+    };
+
+    for (let r = 0; r < size; r++) for (let col = 0; col < size; col++) {
+        let id = base[r * size + col];
+        if (FLOOR_OLD.includes(id) && fg) { drawGround(r, col, true); continue; }
+        if (FLOOR_OLD.includes(id) && floor.length) { drawTile(ctx, pick(floor, r, col), col * T, r * T); continue; }
+        if (group && wall(r, col)) {
+            if (fg) drawGround(r, col, false);
+            else if (floor.length) drawTile(ctx, pick(floor, r, col), col * T, r * T);
+            if (thin(r, col)) {
+                const hw = ids(fields.hwall), vw = ids(fields.vwall);
+                let t;
+                if (thinH(r, col)) t = !thinH(r, col - 1) ? hw[0] : !thinH(r, col + 1) ? hw[2] : hw[1];
+                else t = !thinV(r - 1, col) ? vw[0] : !thinV(r + 1, col) ? vw[2] : vw[1];
+                if (t) drawTile(ctx, t, col * T, r * T);
+                continue;
+            }
+            const d = dist[r][col], cl = !wall(r, col - 1) ? 0 : !wall(r, col + 1) ? 2 : 1;
+            let tile;
+            if (d === 0) tile = group + 128 + cl;
+            else if (d === 1) tile = group + 96 + cl;
+            else {
+                const n = area(r - 1, col), s = area(r + 1, col), w = area(r, col - 1), e = area(r, col + 1);
+                let row = !n ? 0 : !s ? 2 : 1, cp = !w ? 0 : !e ? 2 : 1;
+                if (!n && !s) row = 2;
+                if (!w && !e) cp = 0;
+                if (row === 1 && cp === 1) {
+                    tile = !area(r - 1, col - 1) ? group + innerMap.nw - 1 : !area(r - 1, col + 1) ? group + innerMap.ne - 1 :
+                        !area(r + 1, col - 1) ? group + innerMap.sw - 1 : !area(r + 1, col + 1) ? group + innerMap.se - 1 : group + 33;
+                } else {
+                    tile = group + row * 32 + cp;
+                    // Сбоку стоит обрыв (его лицо или низ): 68/69 и 100/101 вместо обычного бокового края
+                    if (row === 1 && cp === 0 && wall(r, col - 1) && dist[r][col - 1] < 2) tile = group + (dist[r][col - 1] === 1 ? 67 : 99);
+                    if (row === 1 && cp === 2 && wall(r, col + 1) && dist[r][col + 1] < 2) tile = group + (dist[r][col + 1] === 1 ? 68 : 100);
+                }
+            }
+            drawTile(ctx, tile, col * T, r * T);
+            continue;
+        }
+        if (id === ROCK_OLD && rock.length) id = pick(rock, r, col);
+        else if (id === FACE_OLD && face.length) id = pick(face, r, col);
+        if (id) drawTile(ctx, id, col * T, r * T);
+    }
+    if (el('decor').checked) {
+        const decor = layer('decor').data;
+        for (let r = 0; r < size; r++) for (let col = 0; col < size; col++) {
+            const id = decor[r * size + col];
+            if (id) drawTile(ctx, id, col * T, r * T);
+        }
+    }
+    if (el('markers').checked) {
+        const colors = {entry: '#0f0', exit: '#0ff', chest: '#ff0', spawn: '#f00', gate: '#f0f', trap: '#f80'};
+        for (const o of layer('markers').objects) {
+            ctx.fillStyle = (colors[o.type] || '#fff') + '66';
+            ctx.fillRect(o.x, o.y, o.width || 16, o.height || 16);
+            ctx.strokeStyle = colors[o.type] || '#fff';
+            ctx.lineWidth = 3 / scale;
+            ctx.strokeRect(o.x, o.y, o.width || 16, o.height || 16);
+        }
+    }
+}
+
+async function loadMap() {
+    map = await (await fetch('/maps/dungeons/' + el('map').value, {cache: 'no-store'})).json();
+    render();
+}
+
+// Атлас с сеткой и номерами при наведении
+function drawAtlas() {
+    const a = el('atlas');
+    a.width = atlas.width; a.height = atlas.height;
+    const ctx = a.getContext('2d');
+    ctx.fillStyle = '#222';
+    ctx.fillRect(0, 0, a.width, a.height);
+    ctx.drawImage(atlas, 0, 0);
+    ctx.strokeStyle = 'rgba(255,255,255,.18)';
+    ctx.beginPath();
+    for (let i = 0; i <= COLS; i++) {
+        ctx.moveTo(i * T, 0); ctx.lineTo(i * T, a.height);
+        ctx.moveTo(0, i * T); ctx.lineTo(a.width, i * T);
+    }
+    ctx.stroke();
+}
+const atlasId = (e) => {
+    const rect = el('atlas').getBoundingClientRect();
+    return Math.floor((e.clientY - rect.top) / T) * COLS + Math.floor((e.clientX - rect.left) / T) + 1;
+};
+el('atlas').addEventListener('mousemove', (e) => {
+    const id = atlasId(e);
+    el('hover').textContent = 'тайл ' + id + ' (ряд ' + Math.floor((id - 1) / COLS) + ', колонка ' + ((id - 1) % COLS) + ')';
+});
+el('atlas').addEventListener('click', (e) => {
+    const id = atlasId(e), list = ids(active);
+    list.push(id);
+    active.value = (active === fields.group || active === fields.fgroup) ? String(id) : list.join(', ');
+    render();
+});
+
+for (const f of Object.values(fields)) {
+    f.addEventListener('focus', () => {
+        active.classList.remove('active');
+        active = f;
+        f.classList.add('active');
+    });
+    f.addEventListener('input', render);
+    f.addEventListener('dblclick', () => { f.value = ''; render(); });
+}
+fields.floor.classList.add('active');
+document.querySelectorAll('[data-floor]').forEach((b) => b.onclick = () => {
+    fields.floor.value = PRESETS.floor[b.dataset.floor].join(', ');
+    render();
+});
+document.querySelectorAll('[data-fgroup]').forEach((b) => b.onclick = () => {
+    fields.fgroup.value = b.dataset.fgroup;
+    render();
+});
+document.querySelectorAll('[data-group]').forEach((b) => b.onclick = () => {
+    fields.group.value = b.dataset.group;
+    render();
+});
+el('inner').addEventListener('change', render);
+el('thin').addEventListener('input', render);
+document.querySelectorAll('[data-rock]').forEach((b) => b.onclick = () => {
+    fields.rock.value = PRESETS.rock[b.dataset.rock].join(', ');
+    render();
+});
+['zoom', 'decor', 'markers'].forEach((id) => el(id).addEventListener('input', render));
+el('map').addEventListener('change', loadMap);
+
+(async () => {
+    const maps = await (await fetch('/api/maps')).json();
+    el('map').innerHTML = maps.map((m) => '<option>' + m + '</option>').join('');
+    if (!atlas.complete) await new Promise((ok) => atlas.addEventListener('load', ok));
+    drawAtlas();
+    await loadMap();
+})();
+</script>
+</body></html>
