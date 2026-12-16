@@ -96,11 +96,11 @@ Room.prototype.addTeleport = function(x, y, character_id, target, type){
 /**
  * Вход в пещеру: телепорт-«ловушка» вдали от лагерей и стойбищ, срабатывает только с заданием «Пройди пещеру» (dungeon.js)
  */
-// Размеры завала за входом в пещеру: на сколько выше входа и на сколько шире по бокам
-const CAVE_ROCKS_HEIGHT = 120,
-    CAVE_ROCKS_SIDE = 46,
-    // Валуны у опор арки: вплотную к ней не подойти
-    CAVE_FLANK = 26;
+// Размеры скалы за входом в пещеру: на сколько выше входа и на сколько шире по бокам
+const CAVE_ROCKS_HEIGHT = 56,
+    CAVE_ROCKS_SIDE = 22,
+    // Камни у опор арки: вплотную к ней не подойти
+    CAVE_FLANK = 20;
 
 Room.prototype.addCave = function(){
     const width = 70, height = 50;
@@ -120,7 +120,7 @@ Room.prototype.addCave = function(){
 
     this.addTeleport(pos.x, pos.y, null, {room_id: this.ID, x: pos.x, y: pos.y}, 'cave');
 
-    // Груда - сплошная преграда для героев и мобов: к входу можно подойти только спереди
+    // Скала - сплошная преграда для героев и мобов: к входу можно подойти только спереди
     this.bariers = this.bariers || [];
     this.bariers.push(
         {
