@@ -29,6 +29,8 @@ let started = false,
     loaded = false,
     list = [],
     offers = [],
+    // Прошлые значения заданий (id -> {state, progress}): по ним видим, что изменилось, и подсвечиваем
+    seen = null,
     canClaim = false;
 
 const listeners = [];
@@ -71,6 +73,7 @@ function stop() {
     started = false;
     events.off('quests');
     loaded = false;
+    seen = null;
     list = [];
     offers = [];
     canClaim = false;
@@ -122,14 +125,68 @@ function update(info) {
 function onQuests(eventName, type, data) {
     if (!data || !data.list) return;
 
+    const changes = diffQuests(data.list);
+
     loaded = true;
     list = data.list;
     offers = data.offers || [];
     setQuestsReady(readyCount() > 0);
     setDot('quests', readyCount() > 0 || offers.length > 0);
     render();
-    renderTracker();
+    renderTracker(changes);
+    changes.done.forEach(showDoneBanner);
     listeners.forEach((fn) => fn());
+}
+
+
+/**
+ * Что изменилось с прошлого списка: {bumped: id с новым прогрессом, done: задания, ставшие выполненными}.
+ * Первый список после входа ничего не отмечает - иначе при входе всплыли бы старые выполненные
+ */
+function diffQuests(next) {
+    const changes = {bumped: new Set(), done: []},
+        before = seen;
+
+    seen = {};
+    next.forEach((quest) => {
+        if (quest.id) seen[quest.id] = {state: quest.state, progress: quest.progress};
+        const old = before && quest.id && before[quest.id];
+        if (!old) return;
+
+        if (quest.progress > old.progress) changes.bumped.add(quest.id);
+        if (quest.state === 'done' && old.state === 'active') changes.done.push(quest);
+    });
+
+    return changes;
+}
+
+
+let bannerTimer = null;
+
+// Крупная плашка «Задание выполнено» по центру: видно, что делать дальше. На телефоне еще и вибрация
+function showDoneBanner(quest) {
+    let banner = document.getElementById('quest-banner');
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'quest-banner';
+        banner.className = 'quest-banner';
+        document.body.appendChild(banner);
+    }
+
+    banner.innerHTML = '<b>✔ Задание выполнено</b><span>' + escape(quest.text) + '</span><em>Сдай Профессору или Доктору</em>';
+    // Перезапуск анимации, если уже показывалась
+    banner.classList.remove('show');
+    void banner.offsetWidth;
+    banner.classList.add('show');
+
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => banner.classList.remove('show'), 3500);
+
+    try {
+        navigator.vibrate && navigator.vibrate([90, 50, 90]);
+    }
+    catch (e) {
+    }
 }
 
 
@@ -223,11 +280,34 @@ function render() {
 }
 
 
-function renderTracker() {
+// Строк в трекере на телефоне: остальное сворачивается в «ещё N»
+const TRACKER_LINES_TOUCH = 2;
+
+
+function renderTracker(changes) {
     if (!tracker) return;
 
-    const active = current();
+    const bumped = (changes && changes.bumped) || new Set(),
+        touch = document.documentElement.classList.contains('touch');
+
+    // Сначала выполненные (их надо сдать), потом по близости к концу
+    const active = current().sort((a, b) => (b.state === 'done') - (a.state === 'done') ||
+        b.progress / b.need - a.progress / a.need);
+
     tracker.style.display = active.length ? '' : 'none';
-    tracker.innerHTML = active.map((quest) => '<div class="quest-line' + (quest.state === 'done' ? ' quest-line-done' : '') + '">' +
-        (quest.state === 'done' ? '✔ ' : '') + escape(quest.text) + ' <b>' + quest.progress + '/' + quest.need + '</b></div>').join('');
+
+    const shown = touch ? active.slice(0, TRACKER_LINES_TOUCH) : active,
+        hidden = active.length - shown.length;
+
+    tracker.innerHTML = shown.map((quest) => {
+        const done = quest.state === 'done',
+            percent = Math.min(100, Math.round(100 * quest.progress / quest.need));
+
+        return '<div class="quest-line' + (done ? ' quest-line-done' : '') + (bumped.has(quest.id) ? ' quest-line-bump' : '') + '">' +
+            '<div class="quest-line-head"><span class="quest-line-text">' + escape(quest.text) + '</span>' +
+            '<b>' + (done ? '✔' : quest.progress + '/' + quest.need) + '</b></div>' +
+            (done ? '<div class="quest-line-hint">Сдай Профессору или Доктору</div>' :
+                '<div class="quest-line-bar"><div style="width:' + percent + '%"></div></div>') +
+        '</div>';
+    }).join('') + (hidden > 0 ? '<div class="quest-line-more">и ещё ' + hidden + '</div>' : '');
 }
