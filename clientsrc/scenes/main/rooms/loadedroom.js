@@ -3,11 +3,86 @@
  */
 
 import log from '../../../logs'
-import ImageManager from '../../../engine/image_manager'
+import ImageManager, {preloadImage} from '../../../engine/image_manager'
 import TileManager from '../../../engine/tile_manager'
 import Tile from '../../../engine/tile'
 import AnimatedTile from '../../../engine/animated_tile'
 import EntityTiled from '../entity_tiled'
+
+const MAPS_PATH = '/maps/';
+const TILESETS_PATH = '/i/tilesets/';
+
+// Файлы карт, полученные заранее (preload.js) или уже виденные: url -> разобранная карта
+const mapCache = {};
+const mapPending = {};
+
+
+/**
+ * Картинки, которые нужны карте
+ */
+export function mapImages(map) {
+    const list = new Set();
+    (map.tilesets || []).forEach((tileset) => {
+        if (tileset.image) list.add(tileset.image);
+        for (const j in (tileset.tiles || {})) {
+            if (tileset.tiles[j].image) list.add(tileset.tiles[j].image);
+        }
+    });
+    return [...list];
+}
+
+
+/**
+ * Скачать карту и все ее картинки в кеш, не создавая комнаты
+ * @returns {Promise}
+ */
+export function preloadRoomFiles(url) {
+    return fetchMap(url).then((map) => map && Promise.all(mapImages(map).map((image) => preloadImage(TILESETS_PATH + image))));
+}
+
+
+function fetchMap(url, retries = 3) {
+    if (mapCache[url]) return Promise.resolve(mapCache[url]);
+    if (mapPending[url]) return mapPending[url];
+
+    mapPending[url] = new Promise((resolve) => {
+        const attempt = (left) => {
+            const req = new XMLHttpRequest();
+            req.open("GET", MAPS_PATH + url, true);
+            req.onreadystatechange = () => {
+                if (req.readyState !== 4) return;
+
+                let map = null;
+                if (req.status === 200) {
+                    try {
+                        map = JSON.parse(req.responseText);
+                    }
+                    catch (e) {
+                        log("Ошибка разбора карты");
+                    }
+                }
+
+                if (map) {
+                    mapCache[url] = map;
+                    delete mapPending[url];
+                    resolve(map);
+                }
+                else if (left > 0) {
+                    setTimeout(() => attempt(left - 1), 1500);
+                }
+                else {
+                    delete mapPending[url];
+                    resolve(null);
+                }
+            };
+            req.send();
+        };
+        attempt(retries);
+    });
+
+    return mapPending[url];
+}
+
 
 /**
  * @class LoadedRoom
@@ -61,32 +136,8 @@ export default class {
     }
 
 
-    loadFile(url, callback, retries = 3){
-        let req = new XMLHttpRequest();
-
-        const path = '/maps/';
-
-        req.open("GET", path+url, true);
-        req.onreadystatechange = () => {
-            if(req.readyState!==4) return;
-
-            // Сеть оборвалась или сервер ответил ошибкой - пробуем ещё, иначе комната так и останется пустой
-            if(req.status!==200){
-                if(retries > 0) setTimeout(() => this.loadFile(url, callback, retries - 1), 1500);
-                return;
-            }
-
-            let map;
-            try {
-                map = JSON.parse(req.responseText);
-            }
-            catch (e){
-                log("Ошибка разбора карты");
-                return;
-            }
-            callback(map);
-        };
-        req.send();
+    loadFile(url, callback){
+        fetchMap(url).then((map) => map && callback(map));
     }
 
     loadMapProperties(map){

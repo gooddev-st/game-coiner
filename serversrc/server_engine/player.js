@@ -232,6 +232,8 @@ Player.prototype.init = function () {
         room = rooms.get(this.room_id);
     }
 
+    this.startRoomLoading();
+
     events.one(this.socket, "room", "change", {
         room: room.info(),
         players: players.listInRoom(room.ID, this.ID),
@@ -340,6 +342,11 @@ Player.prototype.init = function () {
 
         this.controller.click = target;
 
+    });
+
+    // Клиент загрузил карту и картинки комнаты
+    this.socket.on('room-ready', () => {
+        this.loadingUntil = 0;
     });
 
     this.socket.on('mouse-down-left', (target) => {
@@ -971,6 +978,8 @@ Player.prototype.changeRoom = function (room_id) {
 
     let room = rooms.get(room_id);
 
+    this.startRoomLoading();
+
     events.one(this.socket, "room", "change", {
         room: room.info(),
         players: players.listInRoom(room.ID, this.ID),
@@ -1012,7 +1021,8 @@ function mobLevels(room_id) {
  * Все комнаты для вкладки «Мир»: с какого уровня пускают и уровни мобов сейчас
  */
 function worldInfo() {
-    return rooms.toArray().map((room) => ({ID: room.ID, min_level: room.min_level, mobs: mobLevels(room.ID)}));
+    // map_file - чтобы клиент заранее загрузил карты комнат (preload.js)
+    return rooms.toArray().map((room) => ({ID: room.ID, min_level: room.min_level, mobs: mobLevels(room.ID), map_file: room.mapFile}));
 }
 
 
@@ -1111,11 +1121,31 @@ Player.prototype.updateSkillsValues = function () {
     if(changed) events.one(this.socket, "skills", "update", this.skills);
 };
 
+// Сколько максимум ждем клиента с загрузкой комнаты (медленная сеть), потом играем как есть
+const ROOM_LOADING_MAX = 40000;
+
+
+/**
+ * Вход в комнату: пока клиент ее грузит (до 'room-ready'), герой стоит и неуязвим
+ */
+Player.prototype.startRoomLoading = function () {
+    this.loadingUntil = Date.now() + ROOM_LOADING_MAX;
+};
+
+
+Player.prototype.isRoomLoading = function () {
+    return Date.now() < (this.loadingUntil || 0);
+};
+
+
 /**
  * Удар по игроку
  * @param hitPoints
  */
 Player.prototype.hit = function (hitPoints, attacker) {
+    // Клиент еще грузит комнату: урон не проходит
+    if (hitPoints > 0 && this.isRoomLoading()) return;
+
     //TODO: Защита, щиты и пр.
     this.damage += hitPoints;
 
@@ -1195,6 +1225,12 @@ Player.prototype.update = function () {
     //Посчитаем цель движения
     let target = this.calculateTarget();
     if(target) this.target = target;
+
+    // Комната у клиента еще грузится: стоим
+    if (this.isRoomLoading()) {
+        this.target = false;
+        this.path = [];
+    }
 
     //Посчитаем цель атаки
     this.targetOfAttack = this.calculateTargetOfAttack();

@@ -6,6 +6,49 @@
 const RETRIES = 3;
 const RETRY_DELAY = 1500;
 
+// Загруженные картинки на всю игру: комнаты делят атласы, а предзагрузка (preload.js) кладет сюда заранее
+const cache = {};
+// Что грузится прямо сейчас: src -> список функций, которым сообщить итог
+const pending = {};
+
+
+/**
+ * Загрузить картинку заранее (или дождаться уже идущей загрузки)
+ * @param src
+ * @returns {Promise<boolean>} - получилась ли
+ */
+export function preloadImage(src, retries = RETRIES) {
+    return new Promise((resolve) => fetchImage(src, retries, (image) => resolve(!!image)));
+}
+
+
+function fetchImage(src, retries, callback) {
+    if (cache[src]) return callback(cache[src]);
+
+    if (pending[src]) return pending[src].push(callback);
+    pending[src] = [callback];
+
+    const finish = (image) => {
+        const list = pending[src];
+        delete pending[src];
+        list.forEach((fn) => fn(image));
+    };
+
+    const attempt = (left) => {
+        const image = new Image();
+        image.onload = () => {
+            cache[src] = image;
+            finish(image);
+        };
+        // Не загрузилась - пробуем ещё, а потом отдаем пусто, чтобы комната не висела
+        image.onerror = () => left > 0 ? setTimeout(() => attempt(left - 1), RETRY_DELAY) : finish(null);
+        image.src = src;
+    };
+
+    attempt(retries);
+}
+
+
 export default class {
     constructor(base_url){
 
@@ -33,24 +76,10 @@ export default class {
     }
 
     load(gid, src, retries){
-        let image = new Image();
-
-        image.onload = () => {
-            this.images[gid] = image;
+        fetchImage(src, retries, (image) => {
+            if (image) this.images[gid] = image;
             this.done();
-        };
-
-        // Не загрузилась - пробуем ещё, а потом считаем готовой без неё, чтобы комната не висела пустой
-        image.onerror = () => {
-            if (retries > 0) {
-                setTimeout(() => this.load(gid, src, retries - 1), RETRY_DELAY);
-            }
-            else {
-                this.done();
-            }
-        };
-
-        image.src = src;
+        });
     }
 
     done(){

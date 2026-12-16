@@ -22,6 +22,7 @@ import floaters from "./floaters";
 import projectiles from "./projectiles";
 import minimap from "./minimap";
 import roomLoading from "./roomloading";
+import preload from "./preload";
 import help from "./ui/help";
 import netclock from "./netclock";
 import account from "../../account";
@@ -50,6 +51,8 @@ let started = false;
 
 let rooms = {},
     room_id = null,
+    // Сообщили серверу, что комната текущего входа загружена
+    roomReadySent = false,
     // Костры комнаты - источники света
     fireLights = [],
     // Лагеря комнаты (круги безопасности) для миникарты
@@ -285,6 +288,7 @@ function stop() {
     // При выходе stop вызывается дважды: из signout и из disconnect
     if (!started) return;
     started = false;
+    preload.stop();
 
     cancelAnimationFrame(frameRequest);
 
@@ -385,6 +389,7 @@ function onRoom(event, type, data) {
             ui.roomName.show(room.ID, data.mobs);
             rooms[room.ID] && minimap.setRoom(room, rooms[room.ID], data.mobs);
             ui.world.setRooms(data.world, room.ID);
+            if (Array.isArray(data.world)) preload.start(data.world.map((it) => it.map_file).filter(Boolean), () => roomReady(rooms[room_id]));
         }
         catch (e){
             log("Ошибка получения Комнаты. "+e);
@@ -1013,6 +1018,22 @@ function draw(camera){
     minimap.draw({camera, units: units.toArray(), teleports, loots, camps, lairs});
 
     roomLoading.draw(camera, room);
+    reportRoomReady(room);
+}
+
+
+// Комната загружена (у обычной комнаты loadProgress нет - она готова сразу)
+function roomReady(current) {
+    return !!current && (!current.loadProgress || current.loadProgress() >= 1);
+}
+
+
+// Сервер держит героя неподвижным и неуязвимым, пока не сообщим, что комната готова
+function reportRoomReady(current) {
+    if (roomReadySent || !roomReady(current)) return;
+
+    roomReadySent = true;
+    events.add('room-ready', room_id);
 }
 
 
@@ -1036,6 +1057,7 @@ function roomInit(settings, players, heroUnit){
 
 
     room_id = settings.ID;
+    roomReadySent = false;
     atmosphere.setRoom(room_id);
 
     // Сделаем комнату или возмем из кеша
