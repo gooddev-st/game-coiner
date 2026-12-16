@@ -97,8 +97,10 @@ Room.prototype.addTeleport = function(x, y, character_id, target, type){
  * Вход в пещеру: телепорт-«ловушка» вдали от лагерей и стойбищ, срабатывает только с заданием «Пройди пещеру» (dungeon.js)
  */
 // Размеры завала за входом в пещеру: на сколько выше входа и на сколько шире по бокам
-const CAVE_ROCKS_HEIGHT = 70,
-    CAVE_ROCKS_SIDE = 24;
+const CAVE_ROCKS_HEIGHT = 120,
+    CAVE_ROCKS_SIDE = 46,
+    // Валуны у опор арки: вплотную к ней не подойти
+    CAVE_FLANK = 26;
 
 Room.prototype.addCave = function(){
     const width = 70, height = 50;
@@ -118,14 +120,18 @@ Room.prototype.addCave = function(){
 
     this.addTeleport(pos.x, pos.y, null, {room_id: this.ID, x: pos.x, y: pos.y}, 'cave');
 
-    // Камни - сплошная преграда для героев и мобов, вход виден только спереди
+    // Груда - сплошная преграда для героев и мобов: к входу можно подойти только спереди
     this.bariers = this.bariers || [];
-    this.bariers.push({
-        left: pos.x - CAVE_ROCKS_SIDE,
-        right: pos.x + width + CAVE_ROCKS_SIDE,
-        top: pos.y - height - CAVE_ROCKS_HEIGHT,
-        bottom: pos.y - height,
-    });
+    this.bariers.push(
+        {
+            left: pos.x - CAVE_ROCKS_SIDE,
+            right: pos.x + width + CAVE_ROCKS_SIDE,
+            top: pos.y - height - CAVE_ROCKS_HEIGHT,
+            bottom: pos.y - height,
+        },
+        {left: pos.x - CAVE_FLANK, right: pos.x, top: pos.y - height, bottom: pos.y},
+        {left: pos.x + width, right: pos.x + width + CAVE_FLANK, top: pos.y - height, bottom: pos.y}
+    );
     log('[cave] вход в пещеру: ' + this.ID + ' (' + Math.round(pos.x) + ', ' + Math.round(pos.y) + ')');
 };
 

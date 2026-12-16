@@ -232,12 +232,12 @@ export default class {
         ctx.save();
 
         // Затемнение земли вокруг
-        const aura = ctx.createRadialGradient(cx, base - 8, 6, cx, base - 8, 120);
+        const aura = ctx.createRadialGradient(cx, base - 30, 6, cx, base - 30, 150);
         aura.addColorStop(0, open ? 'rgba(20,8,36,0.6)' : 'rgba(8,6,10,0.55)');
         aura.addColorStop(1, 'rgba(8,6,10,0)');
         ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.ellipse(cx, base - 8, 120, 70, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, base - 30, 150, 110, 0, 0, Math.PI * 2);
         ctx.fill();
 
         // Тень у основания
@@ -312,6 +312,9 @@ export default class {
         }
         ctx.restore();
 
+        // Валуны по бокам арки
+        this.drawFlankRocks(ctx, cx, base, outerRadius);
+
         // Холодный туман поднимается из провала
         const wisps = open ? 5 : 3;
         for (let i = 0; i < wisps; i++) {
@@ -346,56 +349,86 @@ export default class {
 
         ctx.restore();
 
-        this.drawCaveLabel(camera, cx, base - 128, open);
+        this.drawCaveLabel(camera, cx, base - 190, open);
     }
 
-    /**
-     * Завал из валунов за аркой: от высоты арки вверх, четыре ряда, нижние перекрывают верхние.
-     * Форма не меняется между кадрами (случайность от положения входа). Сервер делает эту область преградой (room.js addCave)
-     */
-    drawRocks(ctx, cx, base){
-        let seed = Math.floor(this.x * 7 + this.y * 13) % 2147483647 || 1;
-        const random = () => {
+    // Предсказуемый «случайный» ряд чисел от положения входа: форма завала не меняется между кадрами
+    caveRandom(salt){
+        let seed = Math.floor(this.x * 7 + this.y * 13 + salt * 101) % 2147483647 || 1;
+
+        return () => {
             seed = (seed * 16807) % 2147483647;
             return seed / 2147483647;
         };
+    }
 
-        // ряд: высота от основания, полуширина ряда, шаг, радиус валуна
+    /**
+     * Груда валунов, в которую вход вдавлен: ряды от вершины к подножию, нижние самые массивные и перекрывают верхние.
+     * Сервер делает эту область преградой (rooms/room.js addCave)
+     */
+    drawRocks(ctx, cx, base){
+        const random = this.caveRandom(1);
+
+        // ряд: высота центра над основанием, полуширина ряда, шаг, радиус валуна
         const rows = [
-            {y: 112, half: 12, step: 18, radius: 12},
-            {y: 94, half: 34, step: 22, radius: 15},
-            {y: 76, half: 50, step: 24, radius: 18},
-            {y: 58, half: 58, step: 26, radius: 20},
+            {y: 152, half: 14, step: 20, radius: 15},
+            {y: 132, half: 38, step: 25, radius: 19},
+            {y: 110, half: 56, step: 28, radius: 24},
+            {y: 86, half: 70, step: 31, radius: 28},
+            {y: 60, half: 80, step: 34, radius: 31},
+            {y: 34, half: 86, step: 36, radius: 30},
         ];
 
         ctx.save();
 
-        // Темная земля под завалом
+        // Темная земля под грудой
         ctx.fillStyle = 'rgba(15,12,10,0.5)';
         ctx.beginPath();
-        ctx.ellipse(cx, base - 58, 74, 40, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, base - 62, 108, 84, 0, 0, Math.PI * 2);
         ctx.fill();
 
         rows.forEach((row) => {
-            for (let dx = -row.half; dx <= row.half; dx += row.step) {
-                const radius = row.radius * (0.85 + random() * 0.4),
-                    x = cx + dx + (random() - 0.5) * 8,
-                    y = base - row.y + (random() - 0.5) * 6;
+            const count = Math.max(1, Math.round(2 * row.half / row.step)),
+                step = count > 1 ? 2 * row.half / count : 0;
+
+            for (let i = 0; i <= count; i++) {
+                const radius = row.radius * (0.88 + random() * 0.32),
+                    x = cx - row.half + i * step + (random() - 0.5) * 8,
+                    y = base - row.y + (random() - 0.5) * 8;
 
                 this.drawBoulder(ctx, x, y, radius, random);
             }
         });
 
-        // Мелкие камни у подножия
-        for (let i = 0; i < 6; i++) {
-            const side = i % 2 ? 1 : -1,
-                x = cx + side * (52 + random() * 24),
-                y = base - 40 + random() * 26;
+        // Россыпь камней помельче по склону груды
+        for (let i = 0; i < 16; i++) {
+            const angle = Math.PI + random() * Math.PI,
+                reach = 0.35 + random() * 0.6;
 
-            this.drawBoulder(ctx, x, y, 3 + random() * 4, random);
+            this.drawBoulder(ctx, cx + Math.cos(angle) * 84 * reach, base - 60 + Math.sin(angle) * 80 * reach,
+                6 + random() * 6, random);
+        }
+
+        // Мелкие камни у подножия
+        for (let i = 0; i < 8; i++) {
+            const side = i % 2 ? 1 : -1;
+
+            this.drawBoulder(ctx, cx + side * (72 + random() * 30), base - 26 + random() * 30, 3 + random() * 5, random);
         }
 
         ctx.restore();
+    }
+
+    // Валуны по бокам арки поверх опор: вход выглядит вдавленным в груду
+    drawFlankRocks(ctx, cx, base, outerRadius){
+        const random = this.caveRandom(2);
+
+        [-1, 1].forEach((side) => {
+            [{y: 16, radius: 15}, {y: 40, radius: 14}, {y: 62, radius: 12}].forEach((rock) => {
+                this.drawBoulder(ctx, cx + side * (outerRadius + 2 + random() * 4), base - rock.y + (random() - 0.5) * 4,
+                    rock.radius * (0.9 + random() * 0.25), random);
+            });
+        });
     }
 
     // Один валун: неровный многоугольник с освещением сверху слева
@@ -436,7 +469,7 @@ export default class {
         const ctx = camera.context,
             near = heroUnit && Math.hypot(
                 heroUnit.x + heroUnit.width / 2 - cx,
-                heroUnit.y + heroUnit.height / 2 - (topY + 98)
+                heroUnit.y + heroUnit.height / 2 - (topY + 160)
             ) < HINT_DISTANCE,
             depth = open ? caveQuestDepth(this.room_id) : (this.depth || 1);
 
