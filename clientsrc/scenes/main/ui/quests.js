@@ -17,7 +17,15 @@ const panel = document.getElementById('side-tab-quests'),
 
 const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️'};
 
+// Вкладки списка: взятые (в работе), выполненные (ждут сдачи и сданные), проваленные
+const TABS = [
+    {id: 'taken', label: 'Взятые', states: ['active']},
+    {id: 'done', label: 'Выполненные', states: ['done', 'claimed']},
+    {id: 'failed', label: 'Проваленные', states: ['failed']},
+];
+
 let started = false,
+    tab = 'taken',
     loaded = false,
     list = [],
     offers = [],
@@ -28,6 +36,13 @@ const listeners = [];
 backButton && backButton.addEventListener('click', () => back(), false);
 
 content && content.addEventListener('click', (e) => {
+    const tabButton = e.target.closest('button[data-tab]');
+    if (tabButton) {
+        tab = tabButton.dataset.tab;
+        render();
+        return;
+    }
+
     const accept = e.target.closest('button[data-accept]');
     if (accept && !accept.disabled) {
         accept.disabled = true;
@@ -84,7 +99,7 @@ function offerCount() {
 }
 
 
-// Взятые и выполненные: сданные и проваленные в списке не показываем
+// В работе и ждущие сдачи: их показываем в трекере
 function current() {
     return list.filter((quest) => quest.state === 'active' || quest.state === 'done');
 }
@@ -169,26 +184,36 @@ function render() {
         return;
     }
 
-    const mine = current();
-    let html = '';
+    const active = TABS.find((it) => it.id === tab),
+        mine = list.filter((quest) => active.states.includes(quest.state)).sort((a, b) => b.id - a.id);
+    let html = '<div class="quest-tabs">' + TABS.map((it) => {
+        const count = list.filter((quest) => it.states.includes(quest.state)).length;
+        return '<button type="button" data-tab="' + it.id + '"' + (it.id === tab ? ' class="active"' : '') + '>' + it.label + (count ? '<b>' + count + '</b>' : '') + '</button>';
+    }).join('') + '</div>';
 
     if (!canClaim && readyCount()) {
-        html += '<p class="inventory-warning shop-away">Чтобы сдать, подойди к Профессору, Доктору или Наставнику.</p>';
+        html += '<p class="inventory-warning shop-away">Чтобы сдать, подойди к Профессору или Доктору.</p>';
     }
 
     html += mine.map((quest) => card(quest, quest.state === 'done' ?
-        '<button type="button" data-claim="' + quest.id + '"' + (canClaim && quest.id ? '' : ' disabled') + '>Сдать</button>' : '')).join('');
+        '<button type="button" data-claim="' + quest.id + '"' + (canClaim && quest.id ? '' : ' disabled') + '>Сдать</button>' :
+        quest.state === 'claimed' ? '<span class="quest-claimed">✔ Сдано</span>' : '')).join('');
 
     if (!mine.length) {
-        html += '<p class="inventory-hint">Взятых заданий нет.</p>';
+        html += '<p class="inventory-hint">' + ({taken: 'Взятых заданий нет.', done: 'Выполненных заданий пока нет.', failed: 'Проваленных заданий нет.'}[tab]) + '</p>';
     }
 
-    if (canClaim && offers.length) {
-        html += '<h4 class="quest-offers-title">Можно взять</h4>' +
-            offers.map((offer) => card(offer, '<button type="button" data-accept="' + escape(offer.key) + '">Взять</button>')).join('');
+    if (tab === 'taken') {
+        if (canClaim && offers.length) {
+            html += '<h4 class="quest-offers-title">Можно взять</h4>' +
+                offers.map((offer) => card(offer, '<button type="button" data-accept="' + escape(offer.key) + '">Взять</button>')).join('');
+        }
+        else if (!canClaim) {
+            html += '<p class="inventory-hint">Задания выдают Профессор и Доктора. Подойди к одному из них. Начатое и не сделанное к концу суток считается проваленным.</p>';
+        }
     }
-    else if (!canClaim) {
-        html += '<p class="inventory-hint">Задания выдают Профессор, Доктор и Наставник. Подойди к одному из них. Невыполненное к концу суток пропадает.</p>';
+    if (tab === 'failed' && mine.length) {
+        html += '<p class="inventory-hint">Хранятся последние проваленные и сданные задания.</p>';
     }
 
     content.innerHTML = html;

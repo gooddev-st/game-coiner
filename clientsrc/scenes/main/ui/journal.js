@@ -143,7 +143,7 @@ function describe(entry) {
         case 'sell':
             return {icon: '💰', color: COLORS.info, html: 'Продано: ' + item(d.item) + ' +' + d.price + ' 🪙'};
         case 'quests-new':
-            return {icon: '📜', color: COLORS.gold, html: 'Новые задания на день — у Профессора, Доктора или Наставника'};
+            return {icon: '📜', color: COLORS.gold, html: 'Новые задания на день — у Профессора или Доктора'};
         case 'quest-done':
             return {icon: '✔', color: COLORS.good, html: 'Выполнено: ' + escape(d.text || '')};
         case 'quest-claim':

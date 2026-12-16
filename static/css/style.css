@@ -1488,6 +1488,47 @@ html.touch,
 }
 
 /* Задания (этап 7б) */
+#quests-content .quest-tabs{
+    display: flex;
+    margin: 4px 0 10px;
+    border: 1px solid #ffb800;
+    border-radius: 6px;
+    overflow: hidden;
+}
+#quests-content .quest-tabs button{
+    flex: 1;
+    margin: 0;
+    padding: 8px 4px;
+    font: bold 13px sans-serif;
+    color: #ffb800;
+    background: rgba(0,0,0,.45);
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+    white-space: nowrap;
+}
+#quests-content .quest-tabs button + button{
+    border-left: 1px solid #ffb800;
+}
+#quests-content .quest-tabs button.active{
+    color: #000;
+    background: #ffb800;
+}
+#quests-content .quest-tabs b{
+    margin-left: 4px;
+    padding: 1px 6px;
+    font-size: 11px;
+    color: #000;
+    background: #ffb800;
+    border-radius: 9px;
+}
+#quests-content .quest-tabs button.active b{
+    color: #ffb800;
+    background: #000;
+}
+.quest-failed .quest-bar div{
+    background: #8a3a3a;
+}
 .quest-offers-title{
     margin: 14px 0 4px;
     font-size: 14px;

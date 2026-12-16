@@ -11,7 +11,7 @@ const TALKERS = [
     {room: 'pandora', npc: 'doc', name: 'Доктор', options: ['quests']},
     {room: 'tartar', npc: 'doc', name: 'Доктор', options: ['quests']},
     {room: 'sea', npc: 'doc', name: 'Доктор', options: ['quests']},
-    {room: 'finish', npc: 'mentor', name: 'Наставник', options: ['quests', 'class']},
+    {room: 'finish', npc: 'mentor', name: 'Наставник', options: ['class']},
 ];
 const TALK_DISTANCE = 150;
 // NPC бродит: начатый разговор обрывается, только когда отошли дальше этого
