@@ -240,4 +240,10 @@ function tick() {
 
 load();
 
-module.exports = {enter, exit, leave, tick, depthOf};
+// Можно ли герою войти в пещеру комнаты: есть активное задание «Пройди пещеру»
+function canEnter(player, room_id) {
+    return !!questFor(player, room_id);
+}
+
+
+module.exports = {enter, exit, leave, tick, depthOf, canEnter};

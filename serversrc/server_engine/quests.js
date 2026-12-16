@@ -215,6 +215,7 @@ function info(quest) {
         kind: quest.kind,
         text: text(quest),
         room: quest.params.room || null,
+        depth: quest.params.depth || null,
         mob: quest.params.mob || null,
         need: quest.need,
         progress: quest.progress,

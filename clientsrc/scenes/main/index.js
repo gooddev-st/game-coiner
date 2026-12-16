@@ -5,7 +5,7 @@ import units from "./units";
 import events from "../../events";
 import hero from './hero';
 import Unit, {setHeroLevel} from "./unit";
-import Teleport from "./teleport";
+import Teleport, {setHeroPoint} from "./teleport";
 import LightRoom from "./rooms/lightroom";
 import LoadedRoom from "./rooms/loadedroom";
 import Loot from "./loot";
@@ -570,6 +570,7 @@ function onRoom(event, type, data) {
                             const item = info.teleports[id];
                             teleports[id] = new Teleport(room_id, item.x, item.y, item.character_id, id, item.target, item.state, item.width, item.height);
                             teleports[id].kind = item.type || null;
+                            teleports[id].depth = item.depth || null;
                         }
                     }
                 }
@@ -953,6 +954,7 @@ function draw(camera){
     room && room.draw(camera);
 
     // Телепорты
+    setHeroPoint(hero.unit);
     for (let i in teleports) {
         teleports[i].draw(camera);
     }
@@ -1100,6 +1102,7 @@ function roomInit(settings, players, heroUnit){
 
             teleports[item.ID] = new Teleport(room_id, item.x, item.y, item.character_id, item.ID, item.target, item.state, item.width, item.height);
             teleports[item.ID].kind = item.type || null;
+            teleports[item.ID].depth = item.depth || null;
         }
     }
 

@@ -1388,6 +1388,18 @@ Player.prototype.correctPosition = function(){
         }
     }
 
+    // Вход в пещеру без задания «Пройди пещеру» закрыт физически: стена
+    if (room.teleports && room.teleports.some((it) => it.type === 'cave')) {
+        const dungeon = require('./dungeon.js');
+
+        room.teleportsEach((i, teleport) => {
+            if (teleport.type !== 'cave' || dungeon.canEnter(this, teleport.room_id)) return;
+
+            const wall = {left: teleport.x, right: teleport.x + teleport.width, top: teleport.y - teleport.height, bottom: teleport.y};
+            if (collisions.touchBar(this, wall)) collisions.correctBarTouch(this, wall);
+        });
+    }
+
     // Если уперлись в границу карты
     collisions.correctByRoomBorder(this, room);
 };

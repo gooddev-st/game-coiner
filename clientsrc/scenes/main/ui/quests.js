@@ -1,7 +1,7 @@
 import events from "../../../events";
 import {back} from "./modal";
 import {addTab, open as openSide, isOpen as isSideOpen, setDot} from "./side";
-import {setQuestsReady} from "../unit";
+import {setQuestsReady, setCaveQuests} from "../unit";
 import {drawPreview} from "./preview";
 
 /**
@@ -77,6 +77,7 @@ function stop() {
     offers = [];
     canClaim = false;
     setQuestsReady(false);
+    setCaveQuests([]);
     setDot('quests', false);
     renderTracker();
 }
@@ -130,6 +131,7 @@ function onQuests(eventName, type, data) {
     list = data.list;
     offers = data.offers || [];
     setQuestsReady(readyCount() > 0);
+    setCaveQuests(list);
     setDot('quests', readyCount() > 0 || offers.length > 0);
     render();
     renderTracker(changes);
