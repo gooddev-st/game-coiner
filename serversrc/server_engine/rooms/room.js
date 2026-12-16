@@ -96,13 +96,15 @@ Room.prototype.addTeleport = function(x, y, character_id, target, type){
 /**
  * Вход в пещеру: телепорт-«ловушка» вдали от лагерей и стойбищ, срабатывает только с заданием «Пройди пещеру» (dungeon.js)
  */
-// Скала, в которую вдавлен вход (клиент рисует ее в teleport.js drawRocks: те же полуширина и высота и профиль купола).
-// Стены - вертикальные полосы по силуэту скалы, чтобы нельзя было зайти на нее ни сверху, ни по бокам
-const CAVE_ROCK_HALF = 93,
-    CAVE_ROCK_HEIGHT = 162,
+// Груда камней, в которую ведет вход (клиент рисует ее в teleport.js drawRocks: те же полуширина и высота).
+// Стены - вертикальные полосы по силуэту груды, чтобы нельзя было зайти на нее ни сверху, ни по бокам
+const CAVE_ROCK_HALF = 84,
+    CAVE_ROCK_HEIGHT = 124,
+    // Профиль: 1 - (расстояние / полуширина) ^ степень; у груды бока крутые, поэтому степень выше, чем у купола
+    CAVE_ROCK_POWER = 3,
     CAVE_ROCK_STRIP = 10,
-    // Запас вниз от вершины силуэта: в полосе все равно есть неровность
-    CAVE_ROCK_MARGIN = 6;
+    // Запас вниз от вершины силуэта: у груды неровный верх
+    CAVE_ROCK_MARGIN = 4;
 
 function caveRockWalls(x, y, width, height) {
     const walls = [],
@@ -110,7 +112,7 @@ function caveRockWalls(x, y, width, height) {
         side = CAVE_ROCK_HALF - width / 2,
         add = (from, to) => {
             const far = Math.max(Math.abs(from - cx), Math.abs(to - cx)),
-                top = y + 4 - CAVE_ROCK_HEIGHT * (1 - Math.pow(far / CAVE_ROCK_HALF, 2.3)) + CAVE_ROCK_MARGIN,
+                top = y + 4 - CAVE_ROCK_HEIGHT * (1 - Math.pow(far / CAVE_ROCK_HALF, CAVE_ROCK_POWER)) + CAVE_ROCK_MARGIN,
                 // Над самим входом (между опорами арки) стена только сверху: вход открыт спереди
                 bottom = from >= x && to <= x + width ? y - height : y;
 
@@ -142,12 +144,12 @@ Room.prototype.addCave = function(){
     if (this.avoidLairs) this.avoidLairs(pos);
     if (this.correctPosition) this.correctPosition(pos, width, height);
 
-    // За входом - скала (рисует клиент): места над ним должно хватать
+    // За входом - груда камней (рисует клиент): места над ним должно хватать
     pos.y = Math.max(pos.y, CAVE_ROCK_HEIGHT + 8);
 
     this.addTeleport(pos.x, pos.y, null, {room_id: this.ID, x: pos.x, y: pos.y}, 'cave');
 
-    // Скала - сплошная преграда для героев и мобов: к входу можно подойти только спереди
+    // Груда - сплошная преграда для героев и мобов: к входу можно подойти только спереди
     this.bariers = this.bariers || [];
     caveRockWalls(pos.x, pos.y, width, height).forEach((wall) => this.bariers.push(wall));
     log('[cave] вход в пещеру: ' + this.ID + ' (' + Math.round(pos.x) + ', ' + Math.round(pos.y) + ')');
