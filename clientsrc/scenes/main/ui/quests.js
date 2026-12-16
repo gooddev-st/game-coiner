@@ -17,15 +17,14 @@ const panel = document.getElementById('side-tab-quests'),
 
 const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️'};
 
-// Вкладки списка: взятые (в работе), выполненные (ждут сдачи и сданные), проваленные
+// Вкладки: текущие (сверху выполненные, ждущие сдачи; затем взятые; затем то, что можно взять) и завершенные (сданные и проваленные)
 const TABS = [
-    {id: 'taken', label: 'Взятые', states: ['active']},
-    {id: 'done', label: 'Выполненные', states: ['done', 'claimed']},
-    {id: 'failed', label: 'Проваленные', states: ['failed']},
+    {id: 'current', label: 'Текущие'},
+    {id: 'closed', label: 'Завершённые'},
 ];
 
 let started = false,
-    tab = 'taken',
+    tab = 'current',
     loaded = false,
     list = [],
     offers = [],
@@ -241,26 +240,30 @@ function render() {
         return;
     }
 
-    const active = TABS.find((it) => it.id === tab),
-        mine = list.filter((quest) => active.states.includes(quest.state)).sort((a, b) => b.id - a.id);
+    const ready = list.filter((quest) => quest.state === 'done').sort((a, b) => a.id - b.id),
+        taken = list.filter((quest) => quest.state === 'active')
+            .sort((a, b) => b.progress / b.need - a.progress / a.need || a.id - b.id),
+        // Новые сверху: по времени закрытия, у старых записей - по порядку взятия
+        closed = list.filter((quest) => quest.state === 'claimed' || quest.state === 'failed')
+            .sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0) || b.id - a.id);
+
     let html = '<div class="quest-tabs">' + TABS.map((it) => {
-        const count = list.filter((quest) => it.states.includes(quest.state)).length;
-        return '<button type="button" data-tab="' + it.id + '"' + (it.id === tab ? ' class="active"' : '') + '>' + it.label + (count ? '<b>' + count + '</b>' : '') + '</button>';
+        const badge = it.id === 'current' ? (ready.length ? '✔' + ready.length : (taken.length || '')) : '';
+        return '<button type="button" data-tab="' + it.id + '"' + (it.id === tab ? ' class="active"' : '') + '>' + it.label + (badge ? '<b>' + badge + '</b>' : '') + '</button>';
     }).join('') + '</div>';
 
-    if (!canClaim && readyCount()) {
-        html += '<p class="inventory-warning shop-away">Чтобы сдать, подойди к Профессору или Доктору.</p>';
-    }
+    if (tab === 'current') {
+        if (!canClaim && ready.length) {
+            html += '<p class="inventory-warning shop-away">Чтобы сдать, подойди к Профессору или Доктору.</p>';
+        }
 
-    html += mine.map((quest) => card(quest, quest.state === 'done' ?
-        '<button type="button" data-claim="' + quest.id + '"' + (canClaim && quest.id ? '' : ' disabled') + '>Сдать</button>' :
-        quest.state === 'claimed' ? '<span class="quest-claimed">✔ Сдано</span>' : '')).join('');
+        html += ready.concat(taken).map((quest) => card(quest, quest.state === 'done' ?
+            '<button type="button" data-claim="' + quest.id + '"' + (canClaim && quest.id ? '' : ' disabled') + '>Сдать</button>' : '')).join('');
 
-    if (!mine.length) {
-        html += '<p class="inventory-hint">' + ({taken: 'Взятых заданий нет.', done: 'Выполненных заданий пока нет.', failed: 'Проваленных заданий нет.'}[tab]) + '</p>';
-    }
+        if (!ready.length && !taken.length) {
+            html += '<p class="inventory-hint">Взятых заданий нет.</p>';
+        }
 
-    if (tab === 'taken') {
         if (canClaim && offers.length) {
             html += '<h4 class="quest-offers-title">Можно взять</h4>' +
                 offers.map((offer) => card(offer, '<button type="button" data-accept="' + escape(offer.key) + '">Взять</button>')).join('');
@@ -269,8 +272,12 @@ function render() {
             html += '<p class="inventory-hint">Задания выдают Профессор и Доктора. Подойди к одному из них. Начатое и не сделанное к концу суток считается проваленным.</p>';
         }
     }
-    if (tab === 'failed' && mine.length) {
-        html += '<p class="inventory-hint">Хранятся последние проваленные и сданные задания.</p>';
+    else {
+        html += closed.map((quest) => card(quest, quest.state === 'claimed' ? '<span class="quest-claimed">✔ Сдано</span>' :
+            '<span class="quest-failed-mark">✖ Провалено</span>')).join('');
+
+        html += closed.length ? '<p class="inventory-hint">Хранятся последние сданные и проваленные задания.</p>' :
+            '<p class="inventory-hint">Завершённых заданий пока нет.</p>';
     }
 
     content.innerHTML = html;
@@ -281,7 +288,12 @@ function render() {
 
 
 // Строк в трекере на телефоне: остальное сворачивается в «ещё N»
-const TRACKER_LINES_TOUCH = 2;
+const TRACKER_LINES_TOUCH = 1,
+    TRACKER_LINES_DESKTOP = 4,
+    // Сколько секунд без изменений плашка остается яркой, потом бледнеет
+    TRACKER_IDLE_MS = 6000;
+
+let trackerIdleTimer = null;
 
 
 function renderTracker(changes) {
@@ -296,7 +308,12 @@ function renderTracker(changes) {
 
     tracker.style.display = active.length ? '' : 'none';
 
-    const shown = touch ? active.slice(0, TRACKER_LINES_TOUCH) : active,
+    // Изменилось - снова яркая, через TRACKER_IDLE_MS без перемен бледнеет, чтобы не мешать
+    tracker.classList.remove('idle');
+    clearTimeout(trackerIdleTimer);
+    trackerIdleTimer = setTimeout(() => tracker.classList.add('idle'), TRACKER_IDLE_MS);
+
+    const shown = active.slice(0, touch ? TRACKER_LINES_TOUCH : TRACKER_LINES_DESKTOP),
         hidden = active.length - shown.length;
 
     tracker.innerHTML = shown.map((quest) => {

@@ -231,8 +231,12 @@ function itemRow(item) {
  * @returns {Promise<Array>}
  */
 module.exports.getQuests = function (avatarId) {
-    return query("SELECT id, DATE_FORMAT(day, '%Y-%m-%d') AS day, slot, kind, params, need, progress, reward, state FROM quest WHERE avatar_id=? ORDER BY id", [avatarId])
-        .then((rows) => rows.map((row) => Object.assign(row, {params: parseJson(row.params), reward: parseJson(row.reward)})));
+    return query("SELECT id, DATE_FORMAT(day, '%Y-%m-%d') AS day, slot, kind, params, need, progress, reward, state, closed_at FROM quest WHERE avatar_id=? ORDER BY id", [avatarId])
+        .then((rows) => rows.map((row) => Object.assign(row, {
+            params: parseJson(row.params),
+            reward: parseJson(row.reward),
+            closedAt: row.closed_at === null ? null : Number(row.closed_at),
+        })));
 };
 
 
@@ -255,7 +259,7 @@ module.exports.createQuest = function (avatarId, quest) {
 
 
 module.exports.updateQuest = function (quest) {
-    return query("UPDATE quest SET progress=?, state=? WHERE id=?", [quest.progress, quest.state, quest.id])
+    return query("UPDATE quest SET progress=?, state=?, closed_at=? WHERE id=?", [quest.progress, quest.state, quest.closedAt || null, quest.id])
         .catch((err) => {
             log("Ошибка записи задания " + quest.id);
             log(err);

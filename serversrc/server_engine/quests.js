@@ -220,6 +220,7 @@ function info(quest) {
         progress: quest.progress,
         state: quest.state,
         reward: quest.reward,
+        closedAt: quest.closedAt || null,
     };
 }
 
@@ -243,7 +244,7 @@ function load(player, rows) {
 // Из истории оставляем последние HISTORY_MAX сданных и проваленных
 function prune(player) {
     const closed = player.quests.filter((quest) => quest.state === 'claimed' || quest.state === 'failed')
-            .sort((a, b) => (a.id || 0) - (b.id || 0)),
+            .sort((a, b) => (a.closedAt || 0) - (b.closedAt || 0) || (a.id || 0) - (b.id || 0)),
         extra = closed.slice(0, Math.max(0, closed.length - HISTORY_MAX));
 
     if (!extra.length) return;
@@ -275,6 +276,7 @@ function ensureDay(player) {
 
     failed.forEach((quest) => {
         quest.state = 'failed';
+        quest.closedAt = Date.now();
         save(quest);
         journal.add(player, 'quest-fail', {text: text(quest)});
     });
@@ -390,6 +392,7 @@ function giveReward(player, quest) {
     player.addExp(reward.exp || 0);
 
     quest.state = 'claimed';
+    quest.closedAt = Date.now();
     save(quest);
     balance.addQuest(quest.kind);
 }

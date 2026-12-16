@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS `quest` (
     `progress` INT NOT NULL DEFAULT 0,
     `reward` TEXT NOT NULL,
     `state` VARCHAR(8) NOT NULL DEFAULT 'active',
+    `closed_at` BIGINT NULL,
     PRIMARY KEY (`id`),
     KEY `quest_avatar` (`avatar_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

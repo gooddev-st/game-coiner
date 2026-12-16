@@ -10,6 +10,7 @@ import {isTouchDevice, isJoystickOn, setJoystickEnabled} from "../touch";
 export default {start, show, hide, isActive, effects, reducedMotion, isLowered};
 
 const EFFECTS_KEY = 'coiner_effects',
+    TRACKER_KEY = 'coiner_quest_tracker',
     LEVELS = ['full', 'simple', 'off'],
     // Автоснижение: окно замера и порог
     FPS_WINDOW = 5,
@@ -63,6 +64,9 @@ function start() {
             render();
         }, false);
     }
+
+    const tracker = document.getElementById('settings-tracker');
+    tracker && tracker.addEventListener('change', () => setTracker(tracker.checked), false);
 
     const joystick = document.getElementById('settings-joystick');
     joystick && joystick.addEventListener('change', () => setJoystickEnabled(joystick.checked), false);
@@ -152,7 +156,24 @@ function reducedMotion() {
 }
 
 
+function trackerOn() {
+    try { return localStorage.getItem(TRACKER_KEY) !== 'off'; } catch (e) { return true; }
+}
+
+
+function setTracker(value) {
+    try { localStorage.setItem(TRACKER_KEY, value ? 'on' : 'off'); } catch (e) {}
+    document.documentElement.classList.toggle('no-quest-tracker', !value);
+}
+
+// Выбор прошлого раза применяем при загрузке, до входа в игру
+setTracker(trackerOn());
+
+
 function render() {
+    const tracker = document.getElementById('settings-tracker');
+    if (tracker) tracker.checked = trackerOn();
+
     const joystick = document.getElementById('settings-joystick');
     if (joystick) joystick.checked = isJoystickOn();
 

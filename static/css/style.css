@@ -1605,6 +1605,12 @@ html.touch,
 .quest-claimed{
     opacity: .55;
 }
+span.quest-failed-mark{
+    -webkit-flex: none;
+    flex: none;
+    color: #d46a6a;
+    font-size: 12px;
+}
 span.quest-claimed{
     -webkit-flex: none;
     flex: none;
@@ -1618,13 +1624,22 @@ span.quest-claimed{
     /* левее иконок панели героя */
     right: 48px;
     top: 200px;
-    max-width: 260px;
-    padding: 6px 10px;
+    max-width: 220px;
+    padding: 5px 8px;
     background-color: rgba(0,0,0,0.4);
-    border-radius: 10px;
+    border-radius: 8px;
     color: #f3ead2;
-    font: 12px sans-serif;
+    font: 11px sans-serif;
     pointer-events: none;
+    transition: opacity .6s;
+}
+/* Давно ничего не менялось - бледнеет, чтобы не мешать игре */
+.quest-tracker.idle{
+    opacity: .45;
+}
+/* Выключен в настройках */
+.no-quest-tracker .quest-tracker{
+    display: none !important;
 }
 .quest-line{
     margin: 2px 0;
@@ -1691,13 +1706,14 @@ span.quest-claimed{
     0%, 100%{ opacity: 1; }
     50%{ opacity: .45; }
 }
-/* На телефоне: компактная плашка справа сверху, под полосой героя; касания проходят сквозь нее */
+/* На телефоне: узкая плашка справа сверху, под полосой героя; касания проходят сквозь нее */
 .touch .quest-tracker{
-    right: calc(8px + env(safe-area-inset-right));
+    right: calc(6px + env(safe-area-inset-right));
     top: calc(34px + env(safe-area-inset-top));
-    max-width: 210px;
-    padding: 4px 8px;
-    font-size: 11px;
+    max-width: 160px;
+    padding: 3px 6px;
+    font-size: 10px;
+    background-color: rgba(0,0,0,0.32);
 }
 @media (orientation: portrait){
     .touch .quest-tracker{
