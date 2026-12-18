@@ -18,7 +18,9 @@ const panel = document.getElementById('circle-panel'),
 
 let started = false,
     // Выбранная комната: отправляет кнопка «Отправиться» на ее карточке
-    expanded = null;
+    expanded = null,
+    // Комната круга, который только что открыт: пока не нажали кнопку, вместо списка поздравление
+    celebrate = null;
 
 closeButton && closeButton.addEventListener('click', hide, false);
 
@@ -72,18 +74,32 @@ function isOpen() {
 }
 
 
-function show() {
+/**
+ * @param info - {discovered, room}: круг только что открыт - сначала поздравление
+ */
+function show(info) {
     if (!panel) return;
     opened('circle');
     expanded = null;
+    celebrate = info && info.discovered ? info.room : null;
     panel.style.display = 'block';
     render();
+
+    if (celebrate) {
+        try {
+            navigator.vibrate && navigator.vibrate([90, 50, 90]);
+        }
+        catch (e) {
+        }
+    }
 }
 
 
 function hide() {
     if (!panel) return;
     expanded = null;
+    celebrate = null;
+    panel.classList.remove('circle-celebrate');
     panel.style.display = 'none';
 }
 
@@ -100,16 +116,48 @@ function refresh() {
 
 
 function render() {
+    panel.classList.toggle('circle-celebrate', !!celebrate);
+
+    if (celebrate) {
+        renderCelebrate();
+        return;
+    }
+
     const level = getHeroLevel(),
         questRooms = questsByRoom();
 
     // Все комнаты мира, кроме финиша: от легких к трудным
     // Только открытые круги: мир открывается постепенно
-    const list = getRooms().filter((room) => room.ID !== 'finish' && isOpened(room.ID)).sort((a, b) => a.min_level - b.min_level);
+    const list = getRooms().filter((room) => room.ID !== 'finish' && (isOpened(room.ID) || room.ID === 'start')).sort((a, b) => a.min_level - b.min_level);
 
     content.innerHTML = list.length > 1 ? list.map((room) => cardHtml(room, level, questRooms)).join('') :
         '<p class="inventory-hint">Других кругов ты пока не открыл. Иди пешком через проходы — встань на круг в новой комнате, и он откроется.</p>';
     bindOnce();
+}
+
+
+// Круг только что открыт: радость, затем кнопка к списку
+function renderCelebrate() {
+    content.classList.remove('has-open');
+
+    // Первый круг в игре (старт): объясняем, что это и как пользоваться
+    if (celebrate === 'start') {
+        content.innerHTML = '<div class="circle-joy">' +
+            '<div class="circle-joy-icon">⭕</div>' +
+            '<h3>Каменные круги</h3>' +
+            '<p>У костра в каждой комнате стоит такой круг. Встань на него — и он откроется.</p>' +
+            '<p>С открытого круга можно перенестись к любому другому открытому, а новые круги ищи пешком: проходы между комнатами ведут вперёд.</p>' +
+            '<div class="circle-joy-buttons"><button type="button" data-joy-stay>Понятно</button></div></div>';
+        return;
+    }
+
+    content.innerHTML = '<div class="circle-joy">' +
+        '<div class="circle-joy-icon">⭕</div>' +
+        '<h3>Каменный круг открыт!</h3>' +
+        '<p class="circle-joy-room">' + escape(roomName(celebrate)) + '</p>' +
+        '<p>Теперь сюда можно вернуться из любого открытого круга.</p>' +
+        '<div class="circle-joy-buttons"><button type="button" data-joy-go>Выбрать, куда отправиться</button>' +
+        '<button type="button" data-joy-stay class="circle-joy-stay">Остаться тут</button></div></div>';
 }
 
 
@@ -180,6 +228,16 @@ function bindOnce() {
     bound = true;
 
     content.addEventListener('click', (e) => {
+        if (e.target.closest('[data-joy-go]')) {
+            celebrate = null;
+            render();
+            return;
+        }
+        if (e.target.closest('[data-joy-stay]')) {
+            hide();
+            return;
+        }
+
         const card = e.target.closest('.circle-card');
         if (!card || !e.target.closest('[data-toggle]')) return;
 

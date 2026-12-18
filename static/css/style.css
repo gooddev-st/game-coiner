@@ -2680,6 +2680,66 @@ span.quest-claimed{
 .inventory-panel .circle-card.here{
     border-color: #ffb800;
 }
+/* Круг только что открыт: поздравление вместо списка */
+.circle-panel.circle-celebrate .inventory-hint,
+.circle-panel.circle-celebrate .panel-buttons{
+    display: none;
+}
+.circle-joy{
+    grid-column: 1 / -1;
+    padding: 6px 4px 2px;
+    text-align: center;
+}
+.circle-joy-icon{
+    font-size: 54px;
+    line-height: 1.1;
+    -webkit-animation: circle-joy-glow 1.6s ease-in-out infinite;
+    animation: circle-joy-glow 1.6s ease-in-out infinite;
+}
+.circle-joy h3{
+    margin: 4px 0 2px;
+    color: #ffb800;
+    font-size: 20px;
+}
+.circle-joy p{
+    margin: 4px 0;
+}
+.circle-joy .circle-joy-room{
+    color: #a0d7ff;
+    font-size: 18px;
+    font-weight: bold;
+}
+.circle-joy-buttons{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+.circle-joy-buttons button{
+    min-height: 44px;
+}
+.circle-joy-buttons .circle-joy-stay{
+    background: transparent;
+    color: #f3ead2;
+    border: 1px solid rgba(243,234,210,0.4);
+}
+@-webkit-keyframes circle-joy-glow{
+    0%, 100%{ text-shadow: 0 0 6px rgba(120,200,255,.4); -webkit-transform: scale(1); }
+    50%{ text-shadow: 0 0 22px rgba(120,200,255,.95); -webkit-transform: scale(1.08); }
+}
+@keyframes circle-joy-glow{
+    0%, 100%{ text-shadow: 0 0 6px rgba(120,200,255,.4); transform: scale(1); }
+    50%{ text-shadow: 0 0 22px rgba(120,200,255,.95); transform: scale(1.08); }
+}
+@media (max-height: 420px){
+    .circle-joy-icon{ font-size: 32px; }
+    .circle-joy h3{ font-size: 16px; }
+    .circle-joy-buttons{ -webkit-flex-direction: row; flex-direction: row; margin-top: 8px; }
+    .circle-joy-buttons button{ -webkit-flex: 1; flex: 1; }
+}
+
 /* Выбранная комната: на карточке кнопка «Отправиться» */
 .inventory-panel .circle-card.selected{
     border-color: #ffb800;

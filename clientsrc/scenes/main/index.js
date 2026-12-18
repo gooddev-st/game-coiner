@@ -705,7 +705,7 @@ function onHero(event, type, data) {
 
     // Встали на каменный круг: окно выбора комнаты
     if(type=="circle-open") {
-        ui.circle.open();
+        ui.circle.open(data);
         return;
     }
 

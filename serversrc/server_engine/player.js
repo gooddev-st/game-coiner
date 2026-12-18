@@ -143,8 +143,8 @@ function Player(id, name, socket, data) {
     this.canShop = false;
     // Стоит на каменном круге: можно выбрать комнату (этап 13)
     this.nearCircle = false;
-    // Открытые круги: старт открыт всегда, остальные герой открывает, встав на круг
-    this.circles = new Set(['start'].concat(data.circles || []));
+    // Круги, на которые герой вставал (в том числе стартовый: первый раз ему там объясняют, что это). Вернуться на старт круг позволяет и без этого
+    this.circles = new Set(data.circles || []);
 
     this.score = data.score ? data.score : 0;
     this.exp = data.exp ? data.exp : 0;
@@ -1136,27 +1136,30 @@ Player.prototype.sendCircles = function () {
 };
 
 
-// Первый раз встал на круг комнаты: он открыт насовсем
+// Первый раз встал на круг комнаты: он открыт насовсем; true - открыт только что
 Player.prototype.discoverCircle = function () {
     const room_id = this.room_id;
-    if (this.circles.has(room_id)) return;
+    if (this.circles.has(room_id)) return false;
 
     this.circles.add(room_id);
-    this.notice('Каменный круг открыт');
     journal.add(this, 'circle', {room: room_id});
+    sound_event.add('level_up', room_id, this.x, this.y);
     this.sendCircles();
 
     db.addCircle(this.db_id, room_id)
         .catch((err) => console.log("Ошибка записи круга героя " + this.name, err));
+
+    return true;
 };
 
 
 // Встал на круг: открываем его, если еще не открыт, клиент показывает окно со списком комнат
 Player.prototype.openCircle = function () {
-    this.discoverCircle();
+    const discovered = this.discoverCircle();
     this.nearCircle = true;
     this.changed = true;
-    events.one(this.socket, "hero", "circle-open", {});
+    // Первый раз: окно сначала поздравляет с открытием, потом показывает список
+    events.one(this.socket, "hero", "circle-open", discovered ? {discovered: true, room: this.room_id} : {});
 };
 
 
@@ -1173,7 +1176,7 @@ Player.prototype.circleGo = function (data) {
 
     if (!room || room.instance || room_id === 'finish' || room_id === this.room_id) return;
 
-    if (!this.circles.has(room_id)) {
+    if (room_id !== 'start' && !this.circles.has(room_id)) {
         this.notice('Этот круг еще не открыт');
         return;
     }
