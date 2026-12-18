@@ -32,7 +32,10 @@ function Room(settings) {
 
     this.min_level = settings.min_level || 1;
 
-    this.npcs = new NpcsList(this.mob_level);
+    // Уровни мобов по типам (этап 16): {тип: {level, elite, health, maxNum, off}}
+    this.mobs = settings.mobs || {};
+
+    this.npcs = new NpcsList(this.mob_level, this.mobs);
 
     // Когда в комнате последний раз был активный игрок; 0 - с запуска сервера не было, комната спит
     this.lastActiveTime = 0;

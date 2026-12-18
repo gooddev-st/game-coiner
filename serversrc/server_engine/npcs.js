@@ -35,10 +35,12 @@ const getName = function () {
 
 /**
  * @param mobLevel - прибавка комнаты к уровню рожденных в ней мобов
+ * @param mobs - уровни мобов комнаты по типам {тип: {level, elite, health}} (этап 16); типа нет - прибавка комнаты
  */
-function NpcsList(mobLevel) {
+function NpcsList(mobLevel, mobs) {
     this.npcs = {};
     this.mobLevel = mobLevel || 0;
+    this.mobs = mobs || {};
 
 }
 
@@ -105,7 +107,9 @@ NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id) {
     this.npcs[ID].kind = npc_id;
 
     // Одна точка на все рождения: уровень от комнаты считается один раз и после телепорта не меняется
-    this.npcs[ID].applyRoomLevel(this.mobLevel);
+    const tuned = this.mobs[npc_id];
+    if (tuned && tuned.level) this.npcs[ID].applyLevel(tuned.level, tuned);
+    else this.npcs[ID].applyRoomLevel(this.mobLevel);
 
     return this.npcs[ID];
 };

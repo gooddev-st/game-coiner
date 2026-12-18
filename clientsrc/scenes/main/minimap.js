@@ -3,7 +3,7 @@ import {getHeroLevel, getQuestsReady, caveQuestDepth} from './unit';
 import {roomName} from './ui/roomname';
 import {ROOM_COLORS, CAVE_KINDS} from './teleport';
 import lairZones from './lairs';
-import {isOpened as isCircleOpened} from './circles';
+import {isOpened as isCircleOpened, gateClaimed} from './circles';
 import {addTab, isOpen as isSideOpen} from './ui/side';
 
 /**
@@ -161,6 +161,8 @@ class MapView {
                 y = teleport.y + teleport.height / 2,
                 target = teleport.target || {},
                 locked = target.min_level > getHeroLevel(),
+                // Уровня хватает, но не сданы задания предела
+                questLocked = !locked && target.quests > gateClaimed(teleport.room_id),
                 // Вход в пещеру: золотой с заданием «Пройди пещеру», серый - закрыт
                 caveClosed = teleport.kind === 'cave' && !caveQuestDepth(teleport.room_id),
                 circleClosed = teleport.kind === 'circle' && !isCircleOpened(teleport.room_id),
@@ -185,7 +187,8 @@ class MapView {
                 this.dot(x, y, 3.5 * zoom, colors.dot, 'rgba(255,255,255,0.9)');
             }
             if (chosen) this.ring(x, y, 6.5 * zoom + (cave ? 2 * zoom : 0), colors.text);
-            this.label(locked ? '🔒' + target.min_level + (chosen ? ' ' + name : '') : name, x, y, (cave ? 9 : 4) * zoom, colors.text, chosen);
+            this.label(locked ? '🔒' + target.min_level + (chosen ? ' ' + name : '') :
+                questLocked ? '📜' + gateClaimed(teleport.room_id) + '/' + target.quests + (chosen ? ' ' + name : '') : name, x, y, (cave ? 9 : 4) * zoom, colors.text, chosen);
         }
 
         // Лагеря: круг безопасности и костер

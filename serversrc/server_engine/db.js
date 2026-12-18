@@ -310,6 +310,21 @@ module.exports.getCircles = function (avatarId) {
 };
 
 
+/**
+ * Сколько заданий сдано в каждом пределе, чей проход вперед ими открывается
+ * @returns {Promise<Object>} {room_id: claimed}
+ */
+module.exports.getGates = function (avatarId) {
+    return query("SELECT room_id, claimed FROM avatar_gate WHERE avatar_id=?", [avatarId])
+        .then((rows) => rows.reduce((all, row) => Object.assign(all, {[row.room_id]: row.claimed}), {}));
+};
+
+
+module.exports.addGateClaim = function (avatarId, roomId) {
+    return query("INSERT INTO avatar_gate (avatar_id, room_id, claimed) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE claimed = claimed + 1", [avatarId, roomId]);
+};
+
+
 module.exports.addCircle = function (avatarId, roomId) {
     return query("INSERT IGNORE INTO avatar_circle SET ?", {avatar_id: avatarId, room_id: roomId});
 };

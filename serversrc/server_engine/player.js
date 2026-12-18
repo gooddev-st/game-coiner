@@ -145,6 +145,8 @@ function Player(id, name, socket, data) {
     this.nearCircle = false;
     // Круги, на которые герой вставал (в том числе стартовый: первый раз ему там объясняют, что это). Вернуться на старт круг позволяет и без этого
     this.circles = new Set(data.circles || []);
+    // Сданные задания по пределам: открывают проход вперед в первых пределах (gatequests.js)
+    this.gateClaims = Object.assign({}, data.gates);
 
     this.score = data.score ? data.score : 0;
     this.exp = data.exp ? data.exp : 0;
@@ -225,6 +227,7 @@ Player.prototype.init = function () {
     quests.ensureDay(this);
     quests.send(this);
     this.sendCircles();
+    this.sendGates();
 
     //Отправим комнату, в которой герой
     let room = rooms.get(this.room_id);
@@ -1128,6 +1131,21 @@ Player.prototype.updateCircle = function () {
         this.nearCircle = near;
         this.changed = true;
     }
+};
+
+
+Player.prototype.sendGates = function () {
+    events.one(this.socket, "hero", "gates", {claimed: this.gateClaims});
+};
+
+
+// Сдано задание предела room_id: считаем для прохода вперед
+Player.prototype.addGateClaim = function (room_id) {
+    this.gateClaims[room_id] = (this.gateClaims[room_id] || 0) + 1;
+    this.sendGates();
+
+    db.addGateClaim(this.db_id, room_id)
+        .catch((err) => console.log("Ошибка записи сданных заданий героя " + this.name, err));
 };
 
 

@@ -9,6 +9,7 @@ const balance = require('./balance.js');
 const events = require('./events.js');
 const sound_event = require('./sound_event.js');
 const journal = require('./journal.js');
+const GATE_QUESTS = require('./gatequests.js');
 
 const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
 
@@ -65,7 +66,10 @@ function mobTypes(room) {
         room.populations.map((population) => population.monster) :
         Object.entries(room.populations || {}).map(([id, population]) => population.monster || id);
 
-    return [...new Set(list)].filter((type) => type && !PEACEFUL.has(type) && MOB_NAMES[type]);
+    // Элит и выключенные типы в заданиях «убей» не предлагаем: их мало, десяток не набрать
+    const tuned = room.mobs || {};
+
+    return [...new Set(list)].filter((type) => type && !PEACEFUL.has(type) && MOB_NAMES[type] && !(tuned[type] && (tuned[type].elite || tuned[type].off)));
 }
 
 
@@ -420,6 +424,8 @@ function claim(player, id) {
     if (quest.params.giver && quest.params.giver !== player.room_id) return;
 
     giveReward(player, quest);
+    // Первые задания предела открывают проход вперед (gatequests.js)
+    if (quest.params.giver && GATE_QUESTS[quest.params.giver]) player.addGateClaim(quest.params.giver);
     journal.add(player, 'quest-claim', Object.assign({text: text(quest)}, quest.reward));
     sound_event.add('eat_coin_gold', player.room_id, player.x, player.y);
     prune(player);
@@ -427,4 +433,4 @@ function claim(player, id) {
 }
 
 
-module.exports = {load, ensureDay, progress, update, flush, claim, accept, send, info, today};
+module.exports = {load, ensureDay, progress, update, flush, claim, accept, send, info, today, offersFor};

@@ -49,6 +49,8 @@ function LoadedRoom(settings) {
     this.populations = [];
     // Сверх населения из карты (слой populations)
     this.extraPopulations = settings.populations || [];
+    // Квестодатель, которого карта не содержит: встает у лагеря (этап 16)
+    this.questGiver = settings.quest_giver || null;
 }
 
 LoadedRoom.prototype = Object.create(Room.prototype);
@@ -124,6 +126,10 @@ LoadedRoom.prototype.parseMap = function (map) {
         for(let i in populationsLayer.objects){
             let population = populationsLayer.objects[i];
 
+            // Настройка мобов комнаты (этап 16): выключенные типы пропускаем, у элит свое число
+            const tuned = this.mobs[population.properties.monster || 'skeleton'];
+            if (tuned && tuned.off) continue;
+
             this.populations.push({
                 location: {
                     left: population.x,
@@ -131,7 +137,7 @@ LoadedRoom.prototype.parseMap = function (map) {
                     right: population.x + population.width,
                     bottom: population.y + population.height
                 },
-                maxNum: population.properties.maxNum || 1,
+                maxNum: (tuned && tuned.maxNum) || population.properties.maxNum || 1,
                 monster: population.properties.monster || 'skeleton',
                 spawnTime: population.properties.spawnTime || 1.0,
 
@@ -155,6 +161,19 @@ LoadedRoom.prototype.initialize = function () {
     this.load(()=>{
 
         if (this.wantsCamp) this.placeCamp();
+
+        // Квестодатель у лагеря: гуляет в нем сам (npc.js homeCamp), здесь только место рождения
+        if (this.questGiver && this.camps[0]) {
+            const camp = this.camps[0];
+
+            this.populations.push({
+                location: {left: camp.x - 120, top: camp.y - 120, right: camp.x + 120, bottom: camp.y + 120},
+                maxNum: 1,
+                monster: this.questGiver,
+                spawnTime: 30.0,
+                stayHome: true,
+            });
+        }
 
         // Постоянные проходы вперед по уровням (из Финиша - на Старт, ниже)
         if (this.ID !== 'finish') gates.place(this, gates.forward(this));

@@ -189,9 +189,14 @@ function login(account, socket, callback, fail) {
                         db.getItems(user.avatarID).catch(orEmpty("вещей")),
                         db.getQuests(user.avatarID).catch(orEmpty("заданий")),
                         db.getCircles(user.avatarID).catch(orEmpty("кругов")),
+                        db.getGates(user.avatarID).catch((err) => {
+                            log("Ошибка чтения проходов аватара " + user.avatarID);
+                            log(err);
+                            return {};
+                        }),
                     ])
-                        .then(([itemRows, questRows, circleRows]) => {
-                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows, quests: questRows, circles: circleRows}));
+                        .then(([itemRows, questRows, circleRows, gateClaims]) => {
+                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows, quests: questRows, circles: circleRows, gates: gateClaims}));
 
                             users.add(account.login, user);
 

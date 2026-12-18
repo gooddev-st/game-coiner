@@ -45,7 +45,12 @@ const
     LEASH_HEAL_DELAY = 10000, // мс: столько моб не лечится после последнего урона (иначе толчком за поводок его вылечить)
     IGNORE_TARGET_TIME = 5, // в секундах, сколько не выбирать игрока или моба, к которому нет пути
     MOB_LEVEL_POWER_BONUS = 0.15, // здоровье и урон моба за уровень прибавки комнаты
-    MOB_LEVEL_EXP_BONUS = 0.2; // опыт за моба за уровень прибавки комнаты
+    MOB_LEVEL_EXP_BONUS = 0.2, // опыт за моба за уровень прибавки комнаты
+    MOB_POWER_MIN = 0.5, // здоровье и урон не ниже этой доли базы, если уровень ниже базового
+    ELITE_EXP = 1.2; // элита дает больше опыта, чем рядовой того же уровня
+
+// Опыт за моба по его уровню (этап 16): не зависит от базы типа, чтобы верхние пределы давали достаточно. Выше таблицы - последнее значение
+const MOB_EXP_BY_LEVEL = [0, 10, 12, 14, 18, 23, 32, 43, 60, 78, 100, 125, 145, 165];
 
 
 /**
@@ -240,6 +245,27 @@ Npc.prototype.applyRoomLevel = function (bonus) {
     // Множитель урона всего оружия и эффектов моба (weapons.js, damageMultiplier)
     this.damageMultiplier = power;
     this.exp = Math.round(this.exp * (1 + MOB_LEVEL_EXP_BONUS * bonus));
+};
+
+
+/**
+ * Уровень моба в комнате по типу (этап 16): здоровье и урон от разницы с базовым уровнем типа (+15% за уровень),
+ * опыт - из таблицы по уровню. Мирных (level == null) не трогаем
+ * @param level - уровень моба в этой комнате
+ * @param options - {elite, health}: элита дает больше опыта, health - здоровье числом вместо формулы
+ */
+Npc.prototype.applyLevel = function (level, options) {
+    if (this.level == null || !level) return;
+
+    options = options || {};
+
+    const power = Math.max(MOB_POWER_MIN, 1 + MOB_LEVEL_POWER_BONUS * (level - this.level));
+
+    this.level = level;
+    this.maxHealth = options.health || Math.round(this.maxHealth * power);
+    this.health = this.maxHealth;
+    this.damageMultiplier = power;
+    this.exp = Math.round(MOB_EXP_BY_LEVEL[Math.min(level, MOB_EXP_BY_LEVEL.length - 1)] * (options.elite ? ELITE_EXP : 1));
 };
 
 

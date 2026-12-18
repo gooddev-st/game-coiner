@@ -32,6 +32,16 @@ function RandomRoom(settings) {
     //Популяции мобов
     this.populations = settings.populations;
 
+    // Настройка мобов комнаты: выключенные типы не рождаются, у элит свое число
+    for (const key of Object.keys(this.populations || {})) {
+        const population = this.populations[key],
+            tuned = this.mobs[population.monster || key];
+
+        if (!tuned) continue;
+        if (tuned.off) delete this.populations[key];
+        else if (tuned.maxNum) population.maxNum = tuned.maxNum;
+    }
+
     this.randomLoot(this.coins_num);
     this.randomCartoons(this.cartoons_num);
     this.campfires();

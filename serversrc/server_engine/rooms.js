@@ -61,7 +61,9 @@ const roomsSettings = [
         // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
         cave: true,
         mob_level: 1,
-        min_level: 3,
+        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        mobs: {gob: {level: 2}, skeleton: {level: 3}},
+        min_level: 2,
         type: 'random',
         width: 2000,
         height: 2000,
@@ -94,7 +96,9 @@ const roomsSettings = [
     {
         ID: 'hell',
         mob_level: 6,
-        min_level: 9,
+        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        mobs: {koil: {level: 10}, kroko: {level: 11}},
+        min_level: 10,
         type: 'random',
         width: 800,
         height: 800,
@@ -117,7 +121,7 @@ const roomsSettings = [
         camps: [{x: 400, y: 600, radius: 200}],
 
         populations: {
-            'prof': {maxNum:1, interval: 100.0},
+            'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 260, top: 460, right: 540, bottom: 740}},
             'kroko': {maxNum:3, interval: 10.0},
             'koil': {maxNum:3, interval: 7.0},
         },
@@ -128,7 +132,9 @@ const roomsSettings = [
         // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
         cave: true,
         mob_level: 2,
-        min_level: 5,
+        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        mobs: {juk: {level: 5}},
+        min_level: 4,
         type: 'random',
         width: 1000,
         height: 3000,
@@ -162,6 +168,8 @@ const roomsSettings = [
         // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
         cave: true,
         mob_level: 2,
+        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        mobs: {gunner: {level: 6}},
         min_level: 5,
         type: 'random',
         width: 3000,
@@ -196,7 +204,12 @@ const roomsSettings = [
         // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
         cave: true,
         mob_level: 4,
-        min_level: 7,
+        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        mobs: {
+            skeleton: {level: 9}, mag: {level: 10},
+            dead: {level: 11, elite: true, health: 800, maxNum: 2},
+        },
+        min_level: 9,
         type: 'random',
         width: 3000,
         height: 3000,
@@ -232,7 +245,9 @@ const roomsSettings = [
         // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
         cave: true,
         mob_level: 6,
-        min_level: 9,
+        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        mobs: {darka: {level: 11}, ork: {level: 12}, pirat: {level: 12}, elf: {level: 13}},
+        min_level: 11,
         type: 'random',
         width: 3000,
         height: 3000,
@@ -299,9 +314,13 @@ const roomsSettings = [
 
     {
         ID: 'glade',
+        // Доктор у лагеря: задания предела (этап 16)
+        quest_giver: 'doc',
         // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
         camp: true,
         mob_level: 1,
+        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        mobs: {gob: {level: 3}, pirat: {level: 4}},
         min_level: 3,
         type: 'loaded',
 
@@ -317,7 +336,15 @@ const roomsSettings = [
         // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
         camp: true,
         mob_level: 2,
-        min_level: 5,
+        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        mobs: {
+            gob: {level: 5}, koil: {level: 5}, juk: {level: 5},
+            kroko: {level: 6}, skeleton: {level: 6}, ork: {level: 6}, pirat: {level: 6},
+            elf: {level: 7}, darka: {level: 7},
+            // Рядовых мертвецов нет: они были в 10 раз толще остальных
+            dead: {off: true},
+        },
+        min_level: 6,
         type: 'loaded',
 
         file: 'labirint.json',
@@ -331,10 +358,14 @@ const roomsSettings = [
 
     {
         ID: 'desert',
+        // Доктор у лагеря: задания предела (этап 16)
+        quest_giver: 'doc',
         // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
         camp: true,
         mob_level: 4,
-        min_level: 7,
+        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        mobs: {koil: {level: 8}, kroko: {level: 9}},
+        min_level: 8,
         type: 'loaded',
 
         file: 'desert.json',
@@ -349,7 +380,14 @@ const roomsSettings = [
         // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
         camp: true,
         mob_level: 2,
-        min_level: 5,
+        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        mobs: {
+            gob: {level: 6}, koil: {level: 6}, juk: {level: 6},
+            gunner: {level: 7}, kroko: {level: 7}, skeleton: {level: 7}, mag: {level: 7}, ork: {level: 7}, pirat: {level: 7},
+            elf: {level: 8}, darka: {level: 8},
+            dead: {level: 8, elite: true, health: 500, maxNum: 1},
+        },
+        min_level: 7,
         type: 'loaded',
 
         // Сгенерирована tools/generate-maze.js

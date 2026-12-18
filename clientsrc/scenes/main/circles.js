@@ -11,6 +11,17 @@ export function isOpened(roomId) {
     return opened.has(roomId);
 }
 
+// Сданные задания по пределам: открывают проход вперед в первых пределах (приходит с сервера)
+let gateClaims = {};
+
+export function setGateClaims(claimed) {
+    gateClaims = Object.assign({}, claimed);
+}
+
+export function gateClaimed(roomId) {
+    return gateClaims[roomId] || 0;
+}
+
 export function openedList() {
     return Array.from(opened);
 }

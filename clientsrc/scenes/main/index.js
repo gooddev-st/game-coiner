@@ -13,7 +13,7 @@ import ui from "./ui/ui";
 import controller from "./controller";
 import touch from "./touch";
 import talkClick from "./talk_click";
-import {setOpened as setCirclesOpened} from "./circles";
+import {setOpened as setCirclesOpened, setGateClaims} from "./circles";
 import atmosphere from "./atmosphere";
 import campZones from "./camps";
 import lairZones from "./lairs";
@@ -693,6 +693,12 @@ function onHero(event, type, data) {
 
     if(type=="notice") {
         hero && hero.unit && floaters.addText(hero.unit, data.text, '#ffd54a');
+        return;
+    }
+
+    // Сколько заданий сдано в пределах: проходы вперед показывают замок
+    if(type=="gates") {
+        setGateClaims(data.claimed);
         return;
     }
 

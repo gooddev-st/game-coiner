@@ -7,6 +7,11 @@
 const TALKERS = [
     {room: 'start', npc: 'prof', name: 'Профессор', options: ['quests', 'shop', 'class']},
     {room: 'forest', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'glade', npc: 'doc', name: 'Доктор', options: ['quests']},
+    {room: 'labirint', npc: 'doc', name: 'Доктор', options: ['quests']},
+    {room: 'maze', npc: 'doc', name: 'Доктор', options: ['quests']},
+    {room: 'desert', npc: 'doc', name: 'Доктор', options: ['quests']},
+    {room: 'hell', npc: 'doc', name: 'Доктор', options: ['quests']},
     {room: 'paradise', npc: 'doc', name: 'Доктор', options: ['quests']},
     {room: 'pandora', npc: 'doc', name: 'Доктор', options: ['quests']},
     {room: 'tartar', npc: 'doc', name: 'Доктор', options: ['quests']},

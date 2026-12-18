@@ -29,17 +29,18 @@ const LANDINGS = {
 };
 
 
-// Постоянные проходы идут только вперед по уровням (обратно и куда угодно - каменный круг). Из Ада и Моря проходов нет
+// Постоянные проходы идут цепочкой, по одному вперед: открывать пределы по одному (обратно и куда угодно - каменный круг). Из Моря проходов нет
 const FORWARD = {
-    start: ['forest', 'glade'],
-    forest: ['paradise', 'labirint'],
-    glade: ['pandora', 'maze'],
-    paradise: ['tartar'],
-    pandora: ['desert'],
-    labirint: ['tartar'],
+    start: ['forest'],
+    forest: ['glade'],
+    glade: ['paradise'],
+    paradise: ['pandora'],
+    pandora: ['labirint'],
+    labirint: ['maze'],
     maze: ['desert'],
+    desert: ['tartar'],
     tartar: ['hell'],
-    desert: ['sea'],
+    hell: ['sea'],
 };
 module.exports.FORWARD = FORWARD;
 

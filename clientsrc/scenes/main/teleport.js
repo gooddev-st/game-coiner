@@ -1,6 +1,6 @@
 import characters from "../../characters";
 import {getHeroLevel, caveQuestDepth} from "./unit";
-import {isOpened} from "./circles";
+import {isOpened, gateClaimed} from "./circles";
 
 // Пятно в центре телепорта - цвет комнаты, куда он ведет; тем же цветом свечение вокруг (atmosphere.js)
 export const ROOM_COLORS = {
@@ -66,6 +66,7 @@ export default class {
             x: target.x,
             y: target.y,
             min_level: target.min_level || 1,
+            quests: target.quests || 0,
         }
     }
 
@@ -84,6 +85,7 @@ export default class {
             x: info.target.x,
             y: info.target.y,
             min_level: info.target.min_level || 1,
+            quests: info.target.quests || 0,
         };
     }
 
@@ -264,14 +266,17 @@ export default class {
         camera.context.restore();
 
         if (getHeroLevel() < this.target.min_level) {
-            this.drawLock(camera, x + this.width/2 + 10, y - 31);
+            this.drawLock(camera, x + this.width/2 + 10, y - 31, '🔒' + this.target.min_level);
+        }
+        // Уровня хватает, но не сданы задания предела
+        else if (this.target.quests > gateClaimed(this.room_id)) {
+            this.drawLock(camera, x + this.width/2 + 10, y - 31, '📜' + gateClaimed(this.room_id) + '/' + this.target.quests);
         }
     }
 
     // Замок с уровнем входа над пятном: герою туда рано
-    drawLock(camera, x, y){
-        const context = camera.context,
-            text = '🔒' + this.target.min_level;
+    drawLock(camera, x, y, text){
+        const context = camera.context;
 
         context.save();
         context.font = "bold 12px sans-serif";
