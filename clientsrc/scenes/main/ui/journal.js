@@ -154,6 +154,8 @@ function describe(entry) {
             return {icon: '🏅', color: COLORS.gold, html: 'Награда за вчерашние задания: ' + reward(d)};
         case 'room':
             return {icon: '🧭', color: COLORS.info, html: room(d.room) + (d.min != null ? ' — мобы ' + (d.min === d.max ? d.min : d.min + '–' + d.max) + ' ур.' : '')};
+        case 'circle':
+            return {icon: '⭕', color: COLORS.info, html: 'Открыт каменный круг: ' + room(d.room)};
         case 'teleport-refuse':
             return {icon: '🔒', color: COLORS.dim, html: (ROOM_TO[d.room] || room(d.room)) + ' — с ' + d.need + ' уровня'};
         case 'notice':

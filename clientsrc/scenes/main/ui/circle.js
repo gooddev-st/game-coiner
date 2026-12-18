@@ -4,12 +4,13 @@ import {roomName} from "./roomname";
 import {getRooms, getCurrentRoom} from "./world";
 import quests from "./quests";
 import {getHeroLevel} from "../unit";
+import {isOpened, setOpened} from "../circles";
 
 /**
  * Каменный круг (этап 13): окно со всеми комнатами мира. Открывает сервер, когда герой встал на круг;
  * закрывается, когда он сошел. Уровень и расстояние проверяет сервер
  */
-export default {start, stop, update, open: show};
+export default {start, stop, update, open: show, refresh};
 
 const panel = document.getElementById('circle-panel'),
     content = document.getElementById('circle-content'),
@@ -34,6 +35,7 @@ function start() {
 function stop() {
     if (!started) return;
     started = false;
+    setOpened([]);
     document.removeEventListener('keydown', onKeydown, false);
     hide();
 }
@@ -91,14 +93,22 @@ function escape(text) {
 }
 
 
+// Список открытых кругов изменился: перерисовываем, если окно открыто
+function refresh() {
+    isOpen() && render();
+}
+
+
 function render() {
     const level = getHeroLevel(),
         questRooms = questsByRoom();
 
     // Все комнаты мира, кроме финиша: от легких к трудным
-    const list = getRooms().filter((room) => room.ID !== 'finish').sort((a, b) => a.min_level - b.min_level);
+    // Только открытые круги: мир открывается постепенно
+    const list = getRooms().filter((room) => room.ID !== 'finish' && isOpened(room.ID)).sort((a, b) => a.min_level - b.min_level);
 
-    content.innerHTML = list.map((room) => cardHtml(room, level, questRooms)).join('');
+    content.innerHTML = list.length > 1 ? list.map((room) => cardHtml(room, level, questRooms)).join('') :
+        '<p class="inventory-hint">Других кругов ты пока не открыл. Иди пешком через проходы — встань на круг в новой комнате, и он откроется.</p>';
     bindOnce();
 }
 

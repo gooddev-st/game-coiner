@@ -300,6 +300,21 @@ module.exports.getJournal = function (avatarId, limit) {
 /**
  * @returns {Promise<number>} id записи
  */
+/**
+ * Открытые героем каменные круги (кроме стартового, он открыт всегда)
+ * @returns {Promise<string[]>} ID комнат
+ */
+module.exports.getCircles = function (avatarId) {
+    return query("SELECT room_id FROM avatar_circle WHERE avatar_id=?", [avatarId])
+        .then((rows) => rows.map((row) => row.room_id));
+};
+
+
+module.exports.addCircle = function (avatarId, roomId) {
+    return query("INSERT IGNORE INTO avatar_circle SET ?", {avatar_id: avatarId, room_id: roomId});
+};
+
+
 module.exports.addJournal = function (avatarId, type, data) {
     return query("INSERT INTO journal SET ?", {avatar_id: avatarId, type, data: JSON.stringify(data || {}), created_at: now()})
         .then((res) => res.insertId);

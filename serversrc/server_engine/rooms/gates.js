@@ -41,6 +41,7 @@ const FORWARD = {
     tartar: ['hell'],
     desert: ['sea'],
 };
+module.exports.FORWARD = FORWARD;
 
 
 /**

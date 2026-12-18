@@ -188,9 +188,10 @@ function login(account, socket, callback, fail) {
                     Promise.all([
                         db.getItems(user.avatarID).catch(orEmpty("вещей")),
                         db.getQuests(user.avatarID).catch(orEmpty("заданий")),
+                        db.getCircles(user.avatarID).catch(orEmpty("кругов")),
                     ])
-                        .then(([itemRows, questRows]) => {
-                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows, quests: questRows}));
+                        .then(([itemRows, questRows, circleRows]) => {
+                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows, quests: questRows, circles: circleRows}));
 
                             users.add(account.login, user);
 

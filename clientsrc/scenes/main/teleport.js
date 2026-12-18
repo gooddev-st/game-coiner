@@ -1,5 +1,6 @@
 import characters from "../../characters";
 import {getHeroLevel, caveQuestDepth} from "./unit";
+import {isOpened} from "./circles";
 
 // Пятно в центре телепорта - цвет комнаты, куда он ведет; тем же цветом свечение вокруг (atmosphere.js)
 export const ROOM_COLORS = {
@@ -139,7 +140,9 @@ export default class {
             cy = y - this.height / 2,
             rx = this.width / 2 - 6,
             ry = this.height / 2 - 6,
-            pulse = 0.5 + 0.5 * Math.sin(Date.now() / 600);
+            // Не открытый героем круг: руны тусклые и не пульсируют
+            opened = isOpened(this.room_id),
+            pulse = opened ? 0.5 + 0.5 * Math.sin(Date.now() / 600) : 0;
 
         context.save();
 
@@ -155,7 +158,7 @@ export default class {
         // Руны: внутренний пульсирующий круг и лучи
         context.beginPath();
         context.ellipse(cx, cy, rx * 0.6, ry * 0.6, 0, 0, Math.PI * 2);
-        context.strokeStyle = 'rgba(120, 200, 255, ' + (0.45 + 0.4 * pulse) + ')';
+        context.strokeStyle = opened ? 'rgba(120, 200, 255, ' + (0.45 + 0.4 * pulse) + ')' : 'rgba(150, 150, 160, 0.3)';
         context.lineWidth = 2;
         context.stroke();
         for (let i = 0; i < 6; i++) {
@@ -184,9 +187,10 @@ export default class {
         context.textBaseline = 'bottom';
         context.lineWidth = 3;
         context.strokeStyle = 'rgba(0, 0, 0, 0.7)';
-        context.strokeText('Каменный круг', cx, cy - ry - 16);
-        context.fillStyle = 'rgb(160, 215, 255)';
-        context.fillText('Каменный круг', cx, cy - ry - 16);
+        const title = opened ? 'Каменный круг' : 'Круг не открыт — встань на него';
+        context.strokeText(title, cx, cy - ry - 16);
+        context.fillStyle = opened ? 'rgb(160, 215, 255)' : 'rgb(190, 190, 200)';
+        context.fillText(title, cx, cy - ry - 16);
 
         context.restore();
     }

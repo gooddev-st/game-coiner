@@ -93,7 +93,9 @@ function buildOffer(kind, room, level) {
         case 'coins':
             return room.coins_num || room.coins_max_limit ? {kind, params: {room: room.ID, giver: room.ID}, need: COINS_PER_TIER * tier(room)} : null;
         case 'reach': {
-            const targets = allowedRooms(level).filter((it) => it.ID !== room.ID);
+            // Только следующие комнаты по лесенке проходов (rooms/gates.js FORWARD): задание - открыть там круг
+            const next = require('./rooms/gates.js').FORWARD[room.ID] || [],
+                targets = allowedRooms(level).filter((it) => next.includes(it.ID));
             return targets.length ? {kind, params: {room: pick(targets).ID, from: room.ID}, need: 1} : null;
         }
         case 'dungeon':

@@ -83,6 +83,12 @@ CREATE TABLE IF NOT EXISTS `quest` (
     KEY `quest_avatar` (`avatar_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS `avatar_circle` (
+    `avatar_id` INT UNSIGNED NOT NULL,
+    `room_id` VARCHAR(64) NOT NULL,
+    PRIMARY KEY (`avatar_id`, `room_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS `journal` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `avatar_id` INT UNSIGNED NOT NULL,

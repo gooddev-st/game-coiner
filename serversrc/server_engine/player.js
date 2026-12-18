@@ -143,6 +143,8 @@ function Player(id, name, socket, data) {
     this.canShop = false;
     // Стоит на каменном круге: можно выбрать комнату (этап 13)
     this.nearCircle = false;
+    // Открытые круги: старт открыт всегда, остальные герой открывает, встав на круг
+    this.circles = new Set(['start'].concat(data.circles || []));
 
     this.score = data.score ? data.score : 0;
     this.exp = data.exp ? data.exp : 0;
@@ -222,6 +224,7 @@ Player.prototype.init = function () {
     journal.sendHistory(this);
     quests.ensureDay(this);
     quests.send(this);
+    this.sendCircles();
 
     //Отправим комнату, в которой герой
     let room = rooms.get(this.room_id);
@@ -1128,8 +1131,29 @@ Player.prototype.updateCircle = function () {
 };
 
 
-// Встал на круг: клиент открывает окно со списком комнат
+Player.prototype.sendCircles = function () {
+    events.one(this.socket, "hero", "circles", {list: Array.from(this.circles)});
+};
+
+
+// Первый раз встал на круг комнаты: он открыт насовсем
+Player.prototype.discoverCircle = function () {
+    const room_id = this.room_id;
+    if (this.circles.has(room_id)) return;
+
+    this.circles.add(room_id);
+    this.notice('Каменный круг открыт');
+    journal.add(this, 'circle', {room: room_id});
+    this.sendCircles();
+
+    db.addCircle(this.db_id, room_id)
+        .catch((err) => console.log("Ошибка записи круга героя " + this.name, err));
+};
+
+
+// Встал на круг: открываем его, если еще не открыт, клиент показывает окно со списком комнат
 Player.prototype.openCircle = function () {
+    this.discoverCircle();
     this.nearCircle = true;
     this.changed = true;
     events.one(this.socket, "hero", "circle-open", {});
@@ -1148,6 +1172,11 @@ Player.prototype.circleGo = function (data) {
         room = rooms.get(room_id);
 
     if (!room || room.instance || room_id === 'finish' || room_id === this.room_id) return;
+
+    if (!this.circles.has(room_id)) {
+        this.notice('Этот круг еще не открыт');
+        return;
+    }
 
     if (this.level < room.min_level) {
         this.notice('Туда с ' + room.min_level + ' уровня');

@@ -15,7 +15,7 @@ const KEEP = 200,
  * Запись в журнал: сразу в БД, клиенту - после записи, с id
  * @param player
  * @param type - 'level', 'class', 'death', 'victory', 'item', 'inventory-full', 'buy', 'sharpen', 'sell',
- *               'quests-new', 'quest-done', 'quest-claim', 'quest-fail', 'quests-offline', 'room', 'teleport-refuse'
+ *               'quests-new', 'quest-done', 'quest-claim', 'quest-fail', 'quests-offline', 'room', 'teleport-refuse', 'circle'
  * @param data
  */
 function add(player, type, data) {

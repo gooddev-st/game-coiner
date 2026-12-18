@@ -3,6 +3,7 @@ import {getHeroLevel, getQuestsReady, caveQuestDepth} from './unit';
 import {roomName} from './ui/roomname';
 import {ROOM_COLORS, CAVE_KINDS} from './teleport';
 import lairZones from './lairs';
+import {isOpened as isCircleOpened} from './circles';
 import {addTab, isOpen as isSideOpen} from './ui/side';
 
 /**
@@ -162,8 +163,10 @@ class MapView {
                 locked = target.min_level > getHeroLevel(),
                 // Вход в пещеру: золотой с заданием «Пройди пещеру», серый - закрыт
                 caveClosed = teleport.kind === 'cave' && !caveQuestDepth(teleport.room_id),
+                circleClosed = teleport.kind === 'circle' && !isCircleOpened(teleport.room_id),
                 colors = teleport.kind === 'cave' ?
                     (caveClosed ? {dot: '#777777', text: '#999999'} : {dot: '#ffb800', text: '#ffb800'}) :
+                    circleClosed ? {dot: '#777777', text: '#999999'} :
                     teleportColors(teleport.roomKey || target.room_id),
                 chosen = id === selectedId,
                 name = roomName(teleport.roomKey || target.room_id);
