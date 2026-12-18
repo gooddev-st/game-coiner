@@ -188,7 +188,7 @@ class MapView {
             }
             if (chosen) this.ring(x, y, 6.5 * zoom + (cave ? 2 * zoom : 0), colors.text);
             this.label(locked ? '🔒' + target.min_level + (chosen ? ' ' + name : '') :
-                questLocked ? '📜' + gateClaimed(teleport.room_id) + '/' + target.quests + (chosen ? ' ' + name : '') : name, x, y, (cave ? 9 : 4) * zoom, colors.text, chosen);
+                questLocked ? '📜' + gateClaimed(teleport.room_id) + '/' + target.quests + (chosen ? ' ' + name + ': сдай задания' : '') : name, x, y, (cave ? 9 : 4) * zoom, colors.text, chosen);
         }
 
         // Лагеря: круг безопасности и костер

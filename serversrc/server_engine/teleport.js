@@ -219,10 +219,8 @@ Teleport.prototype.questsDone = function (player) {
 
     if (have >= need) return true;
 
-    if (this.refused.get(player.ID) !== 'quests') {
-        this.refused.set(player.ID, 'quests');
-        player.notice('Сдай задания квестодателя здесь: ' + have + ' из ' + need);
-    }
+    // Причину показывает плашка над проходом на клиенте, уведомление не нужно
+    this.refused.set(player.ID, 'quests');
 
     return false;
 };

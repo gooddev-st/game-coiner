@@ -265,18 +265,59 @@ export default class {
         camera.context.fill();
         camera.context.restore();
 
+        const cx = x + this.width/2 + 10;
+
         if (getHeroLevel() < this.target.min_level) {
-            this.drawLock(camera, x + this.width/2 + 10, y - 31, '🔒' + this.target.min_level);
+            this.drawLock(camera, cx, y - 31, '🔒' + this.target.min_level, '#ff6a6a',
+                ['Проход закрыт', 'Нужен ' + this.target.min_level + ' уровень']);
         }
         // Уровня хватает, но не сданы задания предела
         else if (this.target.quests > gateClaimed(this.room_id)) {
-            this.drawLock(camera, x + this.width/2 + 10, y - 31, '📜' + gateClaimed(this.room_id) + '/' + this.target.quests);
+            const giver = this.room_id === 'start' ? 'Профессора' : 'Доктора';
+
+            this.drawLock(camera, cx, y - 31, '📜' + gateClaimed(this.room_id) + '/' + this.target.quests, '#ffc83a',
+                ['Проход закрыт', 'Сдай задания ' + giver + ': ' + gateClaimed(this.room_id) + ' из ' + this.target.quests]);
         }
     }
 
     // Замок с уровнем входа над пятном: герою туда рано
-    drawLock(camera, x, y, text){
-        const context = camera.context;
+    // Издалека - маленький значок, вблизи (и пока герой рядом) - плашка с причиной в две строки
+    drawLock(camera, x, y, text, color, lines){
+        const context = camera.context,
+            near = heroUnit && Math.hypot(
+                heroUnit.x + heroUnit.width / 2 - (x - 10),
+                heroUnit.y + heroUnit.height / 2 - y
+            ) < HINT_DISTANCE;
+
+        if (near) {
+            const big = document.documentElement.classList.contains('touch'),
+                size = big ? 14 : 12,
+                line = size + 4;
+
+            context.save();
+            context.font = 'bold ' + size + 'px sans-serif';
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+
+            const width = Math.max(...lines.map((it) => context.measureText(it).width)) + 18,
+                height = lines.length * line + 8,
+                top = y - 22 - height;
+
+            context.fillStyle = 'rgba(12,8,20,0.88)';
+            context.strokeStyle = color;
+            context.lineWidth = 2;
+            context.beginPath();
+            context.rect(x - width / 2, top, width, height);
+            context.fill();
+            context.stroke();
+
+            lines.forEach((it, i) => {
+                context.fillStyle = i === 0 ? color : '#fff';
+                context.fillText(it, x, top + 4 + line * (i + 0.5));
+            });
+            context.restore();
+            return;
+        }
 
         context.save();
         context.font = "bold 12px sans-serif";
@@ -285,7 +326,7 @@ export default class {
         context.lineWidth = 3;
         context.strokeStyle = "rgba(0, 0, 0, 0.7)";
         context.strokeText(text, x, y - 6);
-        context.fillStyle = "#fff";
+        context.fillStyle = color;
         context.fillText(text, x, y - 6);
         context.restore();
     }
