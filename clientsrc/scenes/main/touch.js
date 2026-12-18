@@ -9,7 +9,7 @@ import events from '../../events.js'
 import followTarget from './follow_target.js'
 
 
-export default {start, stop, setClickPad};
+export default {start, stop, setClickPad, setTapHandler};
 
 // Джойстик можно выключить в настройках: тогда любое касание - «идти в точку / за пальцем»
 const JOYSTICK_KEY = 'coiner_joystick';
@@ -50,6 +50,8 @@ const STICK_ZONE = 100;
 const RADIUS = 68; // px, ход ручки джойстика
 const DEAD_ZONE = 12; // px: ближе к центру - стоим
 const FOLLOW_INTERVAL = 100; // мс, как часто шлем точку под пальцем
+const TAP_TIME = 400; // мс: касание короче - тап
+const TAP_SHIFT = 12; // px: палец сдвинулся меньше - тап
 
 // Касания по интерфейсу оставляем ему
 const UI_SELECTOR = '.game-title, #class-panel, #dialog-panel, #side-panel, #side-backdrop, #shop-panel, #skills-panel, #hero-panel, #top10-panel, #settings-panel, #fx-panel, #desk-menu, #chat-panel, #minimap, button, input, textarea, a';
@@ -74,6 +76,7 @@ const chatPanel = document.getElementById('chat-panel'),
 
 let started = false,
     clickPad = null,
+    tapHandler = null,
     stick = null, // {id, x, y} - палец джойстика и центр круга
     follow = null, // {id, x, y, timer} - палец, за которым идет герой
     pressed = {},
@@ -118,6 +121,12 @@ function stop() {
 }
 
 
+// Что делать с тапом по миру: (x, y мира) => void
+function setTapHandler(handler) {
+    tapHandler = handler;
+}
+
+
 function setClickPad(_clickPad) {
     clickPad = _clickPad;
 }
@@ -152,9 +161,11 @@ function onStart(e) {
             moveKnob(touch.clientX - stick.x, touch.clientY - stick.y);
         }
         else if (!follow) {
-            follow = {id: touch.identifier, x: touch.clientX, y: touch.clientY};
+            follow = {id: touch.identifier, x: touch.clientX, y: touch.clientY, startX: touch.clientX, startY: touch.clientY, time: Date.now()};
             pointerDown(follow.x, follow.y);
             followTarget.reset();
+            // Сразу, не дожидаясь интервала: короткий тап иначе не успевает отправить цель
+            sendFollow();
             follow.timer = setInterval(sendFollow, FOLLOW_INTERVAL);
         }
     }
@@ -250,9 +261,18 @@ function releaseStick() {
 
 
 function releaseFollow() {
-    pointerUp(follow.x, follow.y);
-    clearInterval(follow.timer);
+    const ended = follow;
+
+    pointerUp(ended.x, ended.y);
+    clearInterval(ended.timer);
     follow = null;
+
+    // Тап (не удержание и не протяжка) по квестодателю - разговор; браузер click тут не шлет
+    const isTap = Date.now() - ended.time < TAP_TIME && Math.hypot(ended.x - ended.startX, ended.y - ended.startY) < TAP_SHIFT;
+    if (isTap && clickPad) {
+        const point = clickPad.toWorld(ended.x, ended.y);
+        if (tapHandler) tapHandler(point.x, point.y);
+    }
 }
 
 

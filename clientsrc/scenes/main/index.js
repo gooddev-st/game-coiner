@@ -12,6 +12,7 @@ import Loot from "./loot";
 import ui from "./ui/ui";
 import controller from "./controller";
 import touch from "./touch";
+import talkClick from "./talk_click";
 import atmosphere from "./atmosphere";
 import campZones from "./camps";
 import lairZones from "./lairs";
@@ -748,6 +749,7 @@ function onHero(event, type, data) {
             controller.setClickPad(camera);
             touch.start();
             touch.setClickPad(camera);
+            touch.setTapHandler(talkClick.tapAt);
             help.start();
 
             //Если ткущая комната отсутствует или не та - шлем на сервер запрос
