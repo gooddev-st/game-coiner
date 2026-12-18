@@ -88,7 +88,7 @@ const npcCondition = function (target, self) {
     return (
         (target.ID===self.ID && (target.health < target.maxHealth/2 || self.taskSelfHealth)) ||
         (target.ID!==self.ID && target.fraction===self.fraction && target.health < target.maxHealth) ||
-        target.fraction!== self.fraction
+        (target.fraction!== self.fraction && !(target.isTalker && target.isTalker()))
     );
 };
 

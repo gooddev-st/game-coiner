@@ -38,6 +38,7 @@ const
     PATH_REPLAN_INTERVAL = 0.3, // в секундах, минимальная пауза между пересчетами
     SEPARATION_FACTOR = 0.8, // мобы расходятся, если ближе этой доли от своего размера
     SEPARATION_SPEED = 60, // пикселей в секунду
+    CAMP_WANDER = 0.8, // доля радиуса лагеря, в которой гуляет квестодатель
     HOME_MARGIN = 100, // px: насколько моб может выйти за свое место обитания в погоне
     LEASH = 600, // px: дальше этого от центра стойбища моб бросает погоню и возвращается
     LEASH_HEAL = 0.25, // доля здоровья в секунду, пока моб возвращается в стойбище
@@ -409,8 +410,13 @@ Npc.prototype.runEffects = function () {
 /**
  * NPC для разговора и рядом игрок: стоит на месте, иначе уйдет из-под носа собеседника
  */
+Npc.prototype.isTalker = function () {
+    return !!shop.talker(this.room_id, this.character_id);
+};
+
+
 Npc.prototype.isVendorBusy = function () {
-    if (!shop.talker(this.room_id, this.character_id)) return false;
+    if (!this.isTalker()) return false;
 
     const nearest = players.nearest(this.room_id, this.x, this.y, (player) => !player.die, this);
 
@@ -574,7 +580,12 @@ const playerCondition = function (target, self) {
  */
 const npcCondition = function(target, self) {
     //По умолчанию - годятся все которые не он же и из другой фракции, кроме тех, кто в лагере
-    return (target.ID!==self.ID && target.fraction!==self.fraction) && !self.avoidsCampOf(target);
+    return (target.ID!==self.ID && target.fraction!==self.fraction) && !isTalkerUnit(target) && !self.avoidsCampOf(target);
+};
+
+// Квестодателя мобы не трогают
+const isTalkerUnit = function (unit) {
+    return !!unit.isTalker && unit.isTalker();
 };
 
 Npc.prototype.targetPlayerCondition = playerCondition;
@@ -694,6 +705,10 @@ Npc.prototype.population = function () {
  * Точка для блуждания: у мобов стойбища - в радиусе стойбища (с запасом), у остальных - в месте обитания
  */
 Npc.prototype.inWander = function (pos) {
+    const camp = this.homeCamp();
+
+    if (camp) return Math.hypot(pos.x - camp.x, pos.y - camp.y) <= camp.radius * CAMP_WANDER;
+
     const population = this.population(),
         home = population && population.home;
 
@@ -730,13 +745,44 @@ Npc.prototype.leashHome = function () {
 };
 
 
+// Лагерь ближайший к квестодателю: гулять он должен только в нем
+Npc.prototype.homeCamp = function () {
+    if (!this.isTalker()) return null;
+
+    const room = rooms.get(this.room_id),
+        list = room && room.camps || [];
+
+    let best = null,
+        bestDistance = Infinity;
+
+    list.forEach((camp) => {
+        const distance = Math.hypot(this.x - camp.x, this.y - camp.y);
+
+        if (distance < bestDistance) {
+            best = camp;
+            bestDistance = distance;
+        }
+    });
+
+    return best;
+};
+
+
 Npc.prototype.targetRandom = function () {
 
     const room = rooms.get(this.room_id),
         population = this.population(),
-        home = population && population.home;
+        home = population && population.home,
+        camp = this.homeCamp();
 
     const random = () => {
+        if (camp) {
+            const angle = Math.random() * Math.PI * 2,
+                distance = camp.radius * CAMP_WANDER * Math.sqrt(Math.random());
+
+            return {x: camp.x + Math.cos(angle) * distance, y: camp.y + Math.sin(angle) * distance};
+        }
+
         if (!home) return room.randomPos(this.width, this.height, population && population.location);
 
         const angle = Math.random() * Math.PI * 2,
