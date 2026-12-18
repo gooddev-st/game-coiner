@@ -2725,13 +2725,14 @@ span.quest-claimed{
     color: #f3ead2;
     border: 1px solid rgba(243,234,210,0.4);
 }
+/* Без transform: масштаб увеличивает область прокрутки, и полоса прокрутки мигала в такт */
 @-webkit-keyframes circle-joy-glow{
-    0%, 100%{ text-shadow: 0 0 6px rgba(120,200,255,.4); -webkit-transform: scale(1); }
-    50%{ text-shadow: 0 0 22px rgba(120,200,255,.95); -webkit-transform: scale(1.08); }
+    0%, 100%{ text-shadow: 0 0 6px rgba(120,200,255,.4); opacity: .85; }
+    50%{ text-shadow: 0 0 22px rgba(120,200,255,.95); opacity: 1; }
 }
 @keyframes circle-joy-glow{
-    0%, 100%{ text-shadow: 0 0 6px rgba(120,200,255,.4); transform: scale(1); }
-    50%{ text-shadow: 0 0 22px rgba(120,200,255,.95); transform: scale(1.08); }
+    0%, 100%{ text-shadow: 0 0 6px rgba(120,200,255,.4); opacity: .85; }
+    50%{ text-shadow: 0 0 22px rgba(120,200,255,.95); opacity: 1; }
 }
 @media (max-height: 420px){
     .circle-joy-icon{ font-size: 32px; }

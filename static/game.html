@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=0.89" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=0.90" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -138,7 +138,7 @@
                 <button type="button" class="class-select">Выбрать</button>
             </div>
         </div>
-        <p id="class-hint" class="class-hint">Сменить класс можно в разговоре с Профессором в стартовой комнате или с Наставником там, куда попадаешь после смерти</p>
+        <p id="class-hint" class="class-hint">Сменить класс можно в разговоре с Профессором в Первых шагах или с Наставником в Чистилище</p>
         <div class="panel-buttons">
             <button id="class_back" type="button" class="panel-back">‹ Назад</button>
             <button id="class_close" type="button" class="class-close">Закрыть</button>
@@ -187,7 +187,7 @@
             <p class="touch-legend">Тап — в точку, держи палец — за ним, слева — джойстик</p>
             <p>Бей мобов — за них опыт и уровень. Монеты — твои деньги.</p>
             <p>Кружок у моба — его уровень: красный — опасен, серый — слабее тебя.</p>
-            <p>💬 над головой — с ним можно поговорить: лавка, смена класса. Профессор — в левом верхнем углу стартовой комнаты.</p>
+            <p>💬 над головой — с ним можно поговорить: лавка, смена класса. Профессор — в левом верхнем углу Первых шагов.</p>
         </div>
         <button id="help_close" class="help-close" type="button">Понятно</button>
     </div>
@@ -275,7 +275,7 @@
                 <div class="hr"></div>
             </header>
             <div class="settings-group">
-                <div class="settings-title">Эффекты комнат</div>
+                <div class="settings-title">Эффекты пределов</div>
                 <label><input type="radio" name="effects" value="full"> Полные <span class="small">свет и частицы</span></label>
                 <label><input type="radio" name="effects" value="simple"> Простые <span class="small">только оттенок</span></label>
                 <label><input type="radio" name="effects" value="off"> Выключены</label>
@@ -386,7 +386,7 @@
                 <canvas id="map-canvas" class="map-canvas"></canvas>
                 <div class="map-legend">
                     <span><i class="map-hero">➤</i>Вы</span>
-                    <span><i style="background:#4fc3f7"></i>Телепорт: цвет комнаты, куда ведет; нажмите на точку - подпись</span>
+                    <span><i style="background:#4fc3f7"></i>Телепорт: цвет предела, куда ведет; нажмите на точку - подпись</span>
                     <span>🔒 Закрыт до уровня</span>
                     <span><i style="background:#ffb800"></i>Квестодатель</span>
                     <span><i style="background:#64b5f6"></i>Игрок</span>
@@ -460,7 +460,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=1.48',
+    var CLIENT = 'js/client.js?v=1.49',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

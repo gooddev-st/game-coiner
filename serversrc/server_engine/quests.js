@@ -18,8 +18,14 @@ const MOB_NAMES = {
 };
 
 const ROOM_NAMES = {
-    start: 'Старт', forest: 'Лес', glade: 'Поляна', paradise: 'Рай', pandora: 'Пандора', labirint: 'Лабиринт',
-    maze: 'Путаница', desert: 'Пустыня', tartar: 'Тартар', hell: 'Ад', sea: 'Море', finish: 'Финиш',
+    start: 'Первые шаги', forest: 'Лес', glade: 'Грибной Предел', paradise: 'Лазурный Предел', pandora: 'Пандора', labirint: 'Лабиринт',
+    maze: 'Путаница', desert: 'Пустыня', tartar: 'Тартар', hell: 'Ад', sea: 'Море', finish: 'Чистилище',
+};
+
+// «Дойди до ...»: название в родительном падеже, без слова «предел»
+const ROOM_GENITIVE = {
+    start: 'Первых шагов', forest: 'Леса', glade: 'Грибного Предела', paradise: 'Лазурного Предела', pandora: 'Пандоры',
+    labirint: 'Лабиринта', maze: 'Путаницы', desert: 'Пустыни', tartar: 'Тартара', hell: 'Ада', sea: 'Моря', finish: 'Чистилища',
 };
 
 const KILL_MIN = 8,
@@ -203,7 +209,7 @@ function text(quest) {
         case 'coins':
             return 'Собери ' + quest.need + ' монет (' + room + ')';
         case 'reach':
-            return 'Дойди до комнаты «' + room + '»';
+            return 'Дойди до ' + (ROOM_GENITIVE[quest.params.room] || room);
         case 'dungeon':
             return 'Пройди пещеру (' + room + ')';
     }

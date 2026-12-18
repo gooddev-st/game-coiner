@@ -19,8 +19,8 @@ const FEED_LINES = 4,
 
 // В какую комнату: «в Лес», «в Пустыню»
 const ROOM_TO = {
-    start: 'на Старт', forest: 'в Лес', glade: 'на Поляну', paradise: 'в Рай', pandora: 'на Пандору', labirint: 'в Лабиринт',
-    maze: 'в Путаницу', desert: 'в Пустыню', tartar: 'в Тартар', hell: 'в Ад', sea: 'в Море', finish: 'на Финиш',
+    start: 'в Первые шаги', forest: 'в Лес', glade: 'в Грибной Предел', paradise: 'в Лазурный Предел', pandora: 'на Пандору', labirint: 'в Лабиринт',
+    maze: 'в Путаницу', desert: 'в Пустыню', tartar: 'в Тартар', hell: 'в Ад', sea: 'в Море', finish: 'в Чистилище',
 };
 
 

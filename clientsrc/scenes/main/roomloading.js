@@ -1,5 +1,5 @@
 /**
- * Плашка «Загрузка комнаты» поверх холста, пока не пришла комната или не догрузились её карта и картинки.
+ * Плашка «Загрузка предела» поверх холста, пока не пришла комната или не догрузились её карта и картинки.
  * На быстрой сети не мелькает: показываем, только если грузится дольше SHOW_DELAY
  */
 
@@ -51,7 +51,7 @@ function draw(camera, room) {
     ctx.font = '15px Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Загрузка комнаты' + (room ? ' ' + Math.floor(progress * 100) + '%' : '…'), x + width / 2, y + 19);
+    ctx.fillText('Загрузка предела' + (room ? ' ' + Math.floor(progress * 100) + '%' : '…'), x + width / 2, y + 19);
 
     ctx.fillStyle = 'rgba(255,184,0,0.2)';
     roundRect(ctx, barX, barY, barWidth, barHeight, 3);

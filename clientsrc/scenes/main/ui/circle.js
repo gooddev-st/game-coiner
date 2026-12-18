@@ -131,7 +131,7 @@ function render() {
     const list = getRooms().filter((room) => room.ID !== 'finish' && (isOpened(room.ID) || room.ID === 'start')).sort((a, b) => a.min_level - b.min_level);
 
     content.innerHTML = list.length > 1 ? list.map((room) => cardHtml(room, level, questRooms)).join('') :
-        '<p class="inventory-hint">Других кругов ты пока не открыл. Иди пешком через проходы — встань на круг в новой комнате, и он откроется.</p>';
+        '<p class="inventory-hint">Других кругов ты пока не открыл. Иди пешком через проходы — встань на круг в новом пределе, и он откроется.</p>';
     bindOnce();
 }
 
@@ -145,8 +145,8 @@ function renderCelebrate() {
         content.innerHTML = '<div class="circle-joy">' +
             '<div class="circle-joy-icon">⭕</div>' +
             '<h3>Каменные круги</h3>' +
-            '<p>У костра в каждой комнате стоит такой круг. Встань на него — и он откроется.</p>' +
-            '<p>С открытого круга можно перенестись к любому другому открытому, а новые круги ищи пешком: проходы между комнатами ведут вперёд.</p>' +
+            '<p>У костра в каждом пределе стоит такой круг. Встань на него — и он откроется.</p>' +
+            '<p>С открытого круга можно перенестись к любому другому открытому, а новые круги ищи пешком: проходы между пределами ведут вперёд.</p>' +
             '<div class="circle-joy-buttons"><button type="button" data-joy-stay>Понятно</button></div></div>';
         return;
     }

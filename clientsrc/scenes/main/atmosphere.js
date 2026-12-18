@@ -751,7 +751,7 @@ function fxPanel() {
         document.body.appendChild(panel);
     }
     if (!config) {
-        panel.textContent = 'Для комнаты «' + roomId + '» эффектов нет';
+        panel.textContent = 'Для предела «' + roomId + '» эффектов нет';
         return;
     }
 
@@ -841,7 +841,7 @@ function fxPanel() {
         text.select();
         try { navigator.clipboard && navigator.clipboard.writeText(text.value); } catch (e) {}
     });
-    button('Сбросить комнату', () => {
+    button('Сбросить предел', () => {
         ROOMS[roomId] = JSON.parse(JSON.stringify(DEFAULTS[roomId]));
         saveRooms();
         setRoom(roomId);
