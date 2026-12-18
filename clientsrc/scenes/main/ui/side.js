@@ -21,7 +21,10 @@ const KEYS = {KeyC: 'hero', KeyI: 'hero', KeyK: 'quests', KeyJ: 'journal', KeyM:
     SWIPE = 60; // px вправо - закрыть
 
 const tabs = {},
-    dots = {};
+    badges = {};
+
+// Порядок кружков: сначала то, что надо сделать
+const KINDS = ['ready', 'active', 'new', 'unread', 'alert'];
 
 let started = false,
     isShown = false,
@@ -113,22 +116,70 @@ export function isOpen(name) {
 
 
 /**
- * Отметка на иконке и кнопке вкладки (задание к сдаче, новые записи журнала) и точка на язычке
+ * Простая отметка: true - красная точка, число - непрочитанное
  * @param name - вкладка
  * @param value - false, true или число
  */
 export function setDot(name, value) {
-    if (!panel) return;
-    dots[name] = value;
+    setBadges(name, typeof value === 'number' ?
+        (value ? [{kind: 'unread', count: value}] : []) :
+        (value ? [{kind: 'alert'}] : []));
+}
 
-    const text = typeof value === 'number' && value ? String(value) : '';
-    panel.querySelectorAll('[data-tab="' + name + '"] .side-dot').forEach((dot) => {
-        dot.classList.toggle('on', !!value);
-        dot.textContent = text;
+
+/**
+ * Кружки с числами на иконке и кнопке вкладки и на язычке (этап 14)
+ * @param name - вкладка
+ * @param list - [{kind, count}]: ready - зеленый «✔N» (готово к сдаче), active - желтый (в работе), new - синий (новое), unread - белый, alert - красная точка
+ */
+export function setBadges(name, list) {
+    if (!panel) return;
+
+    const next = list.filter((badge) => badge.kind === 'alert' || badge.count > 0),
+        before = badges[name] || [];
+
+    // Зеленый кружок вырос - коротко пульсирует
+    next.forEach((badge) => {
+        const old = before.find((it) => it.kind === badge.kind);
+        badge.pulse = badge.kind === 'ready' && (!old || badge.count > old.count);
     });
 
-    const any = Object.keys(dots).some((key) => dots[key]);
-    document.getElementById('side-dot').classList.toggle('on', any);
+    badges[name] = next;
+    panel.querySelectorAll('[data-tab="' + name + '"] .side-dot').forEach((dot) => drawBadges(dot, next));
+    drawBadges(document.getElementById('side-dot'), summary());
+
+    // Пульсация одноразовая: следующая перерисовка других вкладок не должна ее повторять
+    next.forEach((badge) => badge.pulse = false);
+}
+
+
+// Все вкладки вместе: для язычка закрытой панели
+function summary() {
+    const total = {};
+
+    for (const name in badges) {
+        badges[name].forEach((badge) => {
+            const item = total[badge.kind] = total[badge.kind] || {kind: badge.kind, count: 0, pulse: false};
+            item.count += badge.count || 0;
+            item.pulse = item.pulse || !!badge.pulse;
+        });
+    }
+
+    return KINDS.filter((kind) => total[kind]).map((kind) => total[kind]);
+}
+
+
+function drawBadges(dot, list) {
+    if (!dot) return;
+
+    dot.classList.add('multi');
+    dot.classList.toggle('on', list.length > 0);
+    dot.innerHTML = list.map((badge) => {
+        const count = badge.count > 9 ? '9+' : String(badge.count || ''),
+            text = badge.kind === 'alert' ? '' : (badge.kind === 'ready' ? '✔' : '') + count;
+
+        return '<b class="badge badge-' + badge.kind + (badge.pulse ? ' pulse' : '') + '">' + text + '</b>';
+    }).join('');
 }
 
 

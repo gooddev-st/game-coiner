@@ -1,6 +1,6 @@
 import events from "../../../events";
 import {back} from "./modal";
-import {addTab, open as openSide, isOpen as isSideOpen, setDot} from "./side";
+import {addTab, open as openSide, isOpen as isSideOpen, setBadges} from "./side";
 import {setQuestsReady, setCaveQuests} from "../unit";
 import {drawPreview} from "./preview";
 
@@ -30,6 +30,8 @@ let started = false,
     offers = [],
     // Прошлые значения заданий (id -> {state, progress}): по ним видим, что изменилось, и подсвечиваем
     seen = null,
+    // Когда задание менялось в последний раз (id -> мс): в трекере сверху те, где что-то произошло позже всех
+    lastChange = {},
     canClaim = false;
 
 const listeners = [];
@@ -73,12 +75,13 @@ function stop() {
     events.off('quests');
     loaded = false;
     seen = null;
+    lastChange = {};
     list = [];
     offers = [];
     canClaim = false;
     setQuestsReady(false);
     setCaveQuests([]);
-    setDot('quests', false);
+    setBadges('quests', []);
     renderTracker();
 }
 
@@ -132,7 +135,7 @@ function onQuests(eventName, type, data) {
     offers = data.offers || [];
     setQuestsReady(readyCount() > 0);
     setCaveQuests(list);
-    setDot('quests', readyCount() > 0 || offers.length > 0);
+    showBadges();
     render();
     renderTracker(changes);
     changes.done.forEach(showDoneBanner);
@@ -140,22 +143,46 @@ function onQuests(eventName, type, data) {
 }
 
 
+// Кружки на панели: зеленый - выполнено, не сдано; желтый - взято; красная точка - есть что взять у квестодателя рядом
+function showBadges() {
+    setBadges('quests', [
+        {kind: 'ready', count: readyCount()},
+        {kind: 'active', count: list.filter((quest) => quest.state === 'active').length},
+        {kind: 'alert', count: offers.length > 0 ? 1 : 0},
+    ].filter((badge) => badge.kind !== 'alert' || badge.count));
+}
+
+
 /**
- * Что изменилось с прошлого списка: {bumped: id с новым прогрессом, done: задания, ставшие выполненными}.
- * Первый список после входа ничего не отмечает - иначе при входе всплыли бы старые выполненные
+ * Что изменилось с прошлого списка: {bumped: id -> на сколько вырос прогресс, done: задания, ставшие выполненными}.
+ * Время изменения пишем в lastChange. Первый список после входа ничего не отмечает - иначе при входе всплыли бы старые выполненные
  */
 function diffQuests(next) {
-    const changes = {bumped: new Set(), done: []},
-        before = seen;
+    const changes = {bumped: new Map(), done: []},
+        before = seen,
+        now = Date.now();
 
     seen = {};
     next.forEach((quest) => {
         if (quest.id) seen[quest.id] = {state: quest.state, progress: quest.progress};
-        const old = before && quest.id && before[quest.id];
-        if (!old) return;
+        if (!before || !quest.id) return;
 
-        if (quest.progress > old.progress) changes.bumped.add(quest.id);
-        if (quest.state === 'done' && old.state === 'active') changes.done.push(quest);
+        const old = before[quest.id];
+
+        // Взяли новое задание
+        if (!old) {
+            if (quest.state === 'active' || quest.state === 'done') lastChange[quest.id] = now;
+            return;
+        }
+
+        if (quest.progress > old.progress) {
+            changes.bumped.set(quest.id, quest.progress - old.progress);
+            lastChange[quest.id] = now;
+        }
+        if (quest.state === 'done' && old.state === 'active') {
+            changes.done.push(quest);
+            lastChange[quest.id] = now;
+        }
     });
 
     return changes;
@@ -301,11 +328,12 @@ let trackerIdleTimer = null;
 function renderTracker(changes) {
     if (!tracker) return;
 
-    const bumped = (changes && changes.bumped) || new Set(),
+    const bumped = (changes && changes.bumped) || new Map(),
         touch = document.documentElement.classList.contains('touch');
 
-    // Сначала выполненные (их надо сдать), потом по близости к концу
-    const active = current().sort((a, b) => (b.state === 'done') - (a.state === 'done') ||
+    // Сверху то, что менялось позже всех (видно «собрал 12 из 40»); если перемен еще не было - выполненные, потом по близости к концу
+    const active = current().sort((a, b) => (lastChange[b.id] || 0) - (lastChange[a.id] || 0) ||
+        (b.state === 'done') - (a.state === 'done') ||
         b.progress / b.need - a.progress / a.need);
 
     tracker.style.display = active.length ? '' : 'none';
@@ -324,6 +352,7 @@ function renderTracker(changes) {
 
         return '<div class="quest-line' + (done ? ' quest-line-done' : '') + (bumped.has(quest.id) ? ' quest-line-bump' : '') + '">' +
             '<div class="quest-line-head"><span class="quest-line-text">' + escape(quest.text) + '</span>' +
+            (bumped.has(quest.id) ? '<i class="quest-line-delta">+' + bumped.get(quest.id) + '</i>' : '') +
             '<b>' + (done ? '✔' : quest.progress + '/' + quest.need) + '</b></div>' +
             (done ? '<div class="quest-line-hint">Сдай Профессору или Доктору</div>' :
                 '<div class="quest-line-bar"><div style="width:' + percent + '%"></div></div>') +

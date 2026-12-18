@@ -1,5 +1,5 @@
 import events from "../../../events";
-import {addTab, close as closeSide, toggle as toggleSide, isOpen as isSideOpen} from "./side";
+import {addTab, close as closeSide, toggle as toggleSide, isOpen as isSideOpen, setBadges} from "./side";
 
 /**
  * Вещи (этап 5а) на вкладке «Герой»: 4 слота надетого вокруг портрета и сумка. Все решает сервер:
@@ -47,6 +47,70 @@ let inventory = {size: 12, items: [], totals: {}, heroClass: null},
 // Кто еще слушает данные инвентаря (лавка, кнопка зелья)
 const listeners = [];
 
+// Какие вещи герой уже смотрел (id вещей уникальны, поэтому один список на браузер). null - первый заход: все текущие считаем просмотренными
+const SEEN_KEY = 'coiner_items_seen';
+
+let seenItems = loadSeen();
+
+function loadSeen() {
+    try {
+        const raw = localStorage.getItem(SEEN_KEY);
+        return raw ? new Set(JSON.parse(raw)) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function saveSeen() {
+    try {
+        localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(seenItems)));
+    } catch (e) {}
+}
+
+// Новая вещь: лежит в сумке и еще не просмотрена
+function isNew(item) {
+    return !item.equipped && !!seenItems && !seenItems.has(item.id);
+}
+
+// Вещи обновились: забываем исчезнувшие, надетые считаем просмотренными, показываем число новых на вкладке
+function syncSeen() {
+    const ids = inventory.items.map((item) => item.id);
+    let changed = false;
+
+    if (!seenItems) {
+        seenItems = new Set(ids);
+        changed = true;
+    }
+    else {
+        Array.from(seenItems).forEach((id) => {
+            if (ids.indexOf(id) < 0) {
+                seenItems.delete(id);
+                changed = true;
+            }
+        });
+        inventory.items.forEach((item) => {
+            if (item.equipped && !seenItems.has(item.id)) {
+                seenItems.add(item.id);
+                changed = true;
+            }
+        });
+    }
+
+    changed && saveSeen();
+    showNew();
+}
+
+function showNew() {
+    setBadges('hero', [{kind: 'new', count: inventory.items.filter(isNew).length}]);
+}
+
+function markSeen(id) {
+    if (!seenItems || seenItems.has(id)) return;
+    seenItems.add(id);
+    saveSeen();
+    showNew();
+}
+
 addTab('hero', () => {
     confirmDiscard = false;
     render();
@@ -77,6 +141,7 @@ function stop() {
     events.off('inventory');
     inventory = {size: 12, items: [], totals: {}, heroClass: null};
     selectedId = null;
+    setBadges('hero', []);
     hide();
 }
 
@@ -102,6 +167,7 @@ function onInventory(eventName, type, data) {
 
     inventory = data;
     if (selectedId && !inventory.items.some((item) => item.id === selectedId)) selectedId = null;
+    syncSeen();
     render();
 }
 
@@ -194,6 +260,7 @@ function cellElement(item, emptyLabel) {
     element.classList.add('rarity-' + item.rarity);
     if (!fits(item)) element.classList.add('unfit');
     if (item.id === selectedId) element.classList.add('selected');
+    if (isNew(item)) element.classList.add('new');
 
     element.innerHTML = '<span class="inventory-icon">' + ICONS[iconKey(item)] + '</span><span class="inventory-level">' + item.level + '</span>';
     element.title = itemName(item);
@@ -206,6 +273,7 @@ function cellElement(item, emptyLabel) {
 
 
 function select(id) {
+    markSeen(id);
     selectedId = selectedId === id ? null : id;
     confirmDiscard = false;
     render();

@@ -1,4 +1,4 @@
-import {addTab, isOpen as isSideOpen} from "./side";
+import {addTab, isOpen as isSideOpen, setBadges} from "./side";
 import {roomName} from "./roomname";
 import quests from "./quests";
 import {getHeroLevel} from "../unit";
@@ -7,7 +7,7 @@ import {getHeroLevel} from "../unit";
  * Вкладка «Мир»: карточки всех комнат по уровню входа - замок, уровни мобов, где герой, комнаты из заданий.
  * Телепорты меняют цель, поэтому связей между комнатами нет
  */
-export default {setRooms, stop};
+export default {setRooms, stop, update};
 
 // Комнаты мира с сервера (для окна каменного круга)
 export function getRooms() {
@@ -25,7 +25,15 @@ const QUEST_ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '�
 let rooms = [],
     current = null;
 
-addTab('world', () => render());
+// Какие комнаты герой уже видел открытыми по уровню: новая открывшаяся - синий кружок на вкладке
+const SEEN_KEY = 'coiner_rooms_seen';
+
+let lastLevel = null;
+
+addTab('world', () => {
+    checkNew(true);
+    render();
+});
 quests.subscribe(() => isSideOpen('world') && render());
 
 
@@ -36,13 +44,50 @@ quests.subscribe(() => isSideOpen('world') && render());
 function setRooms(list, roomId) {
     if (Array.isArray(list)) rooms = list;
     current = roomId;
+    checkNew(isSideOpen('world'));
     isSideOpen('world') && render();
+}
+
+
+/**
+ * Данные героя: вырос уровень - могла открыться новая комната
+ */
+function update(info) {
+    if (!('level' in info) || info.level === lastLevel) return;
+    lastLevel = info.level;
+    checkNew(isSideOpen('world'));
+}
+
+
+function checkNew(markAll) {
+    const level = getHeroLevel();
+    if (!rooms.length || !level) return;
+
+    const unlocked = rooms.filter((room) => room.min_level <= level).map((room) => room.ID);
+
+    let seen = null;
+    try {
+        seen = JSON.parse(localStorage.getItem(SEEN_KEY));
+    } catch (e) {}
+
+    // Первый заход или вкладку открыли: все открытые считаем виденными
+    if (!Array.isArray(seen) || markAll) {
+        try {
+            localStorage.setItem(SEEN_KEY, JSON.stringify(unlocked));
+        } catch (e) {}
+        setBadges('world', []);
+        return;
+    }
+
+    setBadges('world', [{kind: 'new', count: unlocked.filter((id) => seen.indexOf(id) < 0).length}]);
 }
 
 
 function stop() {
     rooms = [];
     current = null;
+    lastLevel = null;
+    setBadges('world', []);
     content && (content.innerHTML = '');
 }
 

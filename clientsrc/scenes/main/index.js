@@ -741,6 +741,7 @@ function onHero(event, type, data) {
             ui.classPanel.update(info);
             ui.shop.update(info);
             ui.circle.update(info);
+            ui.world.update(info);
             ui.dialog.update(info);
             ui.quests.update(info);
             ui.potion.update(info);
@@ -817,6 +818,7 @@ function onHero(event, type, data) {
             ui.classPanel.update(info);
             ui.shop.update(info);
             ui.circle.update(info);
+            ui.world.update(info);
             ui.dialog.update(info);
             ui.quests.update(info);
             ui.potion.update(info);
