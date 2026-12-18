@@ -3094,3 +3094,8 @@ html:not(.touch) .quest-tracker{
     font: normal 12px sans-serif;
     color: #e0a040;
 }
+
+/* Окна лежат в .game-wrapper, то есть слоем ниже панели героя: пока окно открыто, язычок прячем, чтобы он не торчал поверх */
+html:has(.dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"]) .side-handle{
+    visibility: hidden;
+}
