@@ -41,7 +41,7 @@ const roomsSettings = [
         coins_max_limit: 50,
         coins_generate_interval: 0.3,
 
-        teleports_num: 6,
+        teleports_num: 0,
         cartoons_num: 20,
 
         // Лагерь у точки появления новичков
@@ -78,7 +78,7 @@ const roomsSettings = [
         coins_max_limit: 30,
         coins_generate_interval: 2.0,
 
-        teleports_num: 4,
+        teleports_num: 0,
         cartoons_num: 100,
 
         camps: [{x: 600, y: 600, radius: 200}],
@@ -111,7 +111,7 @@ const roomsSettings = [
         coins_max_limit: 145,
         coins_generate_interval: 0.4,
 
-        teleports_num: 1,
+        teleports_num: 2,
         cartoons_num: 10,
 
         camps: [{x: 400, y: 600, radius: 200}],
@@ -145,7 +145,7 @@ const roomsSettings = [
         coins_max_limit: 30,
         coins_generate_interval: 0.5,
 
-        teleports_num: 4,
+        teleports_num: 0,
         cartoons_num: 10,
 
         // Лагерь с Доктором: здесь сдают задания (этап 11)
@@ -179,7 +179,7 @@ const roomsSettings = [
         coins_max_limit: 30,
         coins_generate_interval: 2.0,
 
-        teleports_num: 4,
+        teleports_num: 0,
         cartoons_num: 10,
 
         // Лагерь с Доктором: здесь сдают задания (этап 11)
@@ -213,7 +213,7 @@ const roomsSettings = [
         coins_max_limit: 260,
         coins_generate_interval: 0.3,
 
-        teleports_num: 15,
+        teleports_num: 3,
         cartoons_num: 130,
 
         // Лагерь с Доктором: здесь сдают задания (этап 11)
@@ -249,7 +249,7 @@ const roomsSettings = [
         coins_max_limit: 60,
         coins_generate_interval: 0.3,
 
-        teleports_num: 15,
+        teleports_num: 3,
         cartoons_num: 0,
 
         // Лагерь с Доктором: здесь сдают задания (этап 11)
@@ -326,7 +326,7 @@ const roomsSettings = [
         coins_max_limit: 250,
         coins_generate_interval: 0.2,
 
-        teleports_num: 8,
+        teleports_num: 0,
     },
 
     {
@@ -359,7 +359,7 @@ const roomsSettings = [
         coins_max_limit: 120,
         coins_generate_interval: 0.3,
 
-        teleports_num: 11,
+        teleports_num: 0,
     },
 ];
 
