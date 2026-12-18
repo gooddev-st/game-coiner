@@ -16,8 +16,8 @@ const panel = document.getElementById('circle-panel'),
     closeButton = document.getElementById('circle_close');
 
 let started = false,
-    // Комната, в которую герой собирается: ждём подтверждения
-    pending = null;
+    // Выбранная комната: отправляет кнопка «Отправиться» на ее карточке
+    expanded = null;
 
 closeButton && closeButton.addEventListener('click', hide, false);
 
@@ -48,7 +48,20 @@ function update(info) {
 
 
 function onKeydown(e) {
-    if (e.code === 'Escape' && isOpen()) hide();
+    if (!isOpen()) return;
+
+    if (e.code === 'Escape') {
+        // Сначала снимаем выбор, потом закрываем окно
+        if (expanded) select(null);
+        else hide();
+    }
+    else if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+        const heads = Array.from(content.querySelectorAll('.circle-head:not([aria-disabled])')),
+            index = heads.indexOf(document.activeElement);
+        if (!heads.length) return;
+        e.preventDefault();
+        heads[(index + (e.code === 'ArrowDown' ? 1 : -1) + heads.length) % heads.length].focus();
+    }
 }
 
 
@@ -60,7 +73,7 @@ function isOpen() {
 function show() {
     if (!panel) return;
     opened('circle');
-    pending = null;
+    expanded = null;
     panel.style.display = 'block';
     render();
 }
@@ -68,7 +81,7 @@ function show() {
 
 function hide() {
     if (!panel) return;
-    pending = null;
+    expanded = null;
     panel.style.display = 'none';
 }
 
@@ -79,58 +92,101 @@ function escape(text) {
 
 
 function render() {
-    if (pending) {
-        renderConfirm();
-        return;
-    }
-
     const level = getHeroLevel(),
-        questRooms = {};
-
-    quests.list().forEach((quest) => {
-        if (quest.room && quest.state !== 'claimed') questRooms[quest.room] = (questRooms[quest.room] || 0) + 1;
-    });
+        questRooms = questsByRoom();
 
     // Все комнаты мира, кроме финиша: от легких к трудным
     const list = getRooms().filter((room) => room.ID !== 'finish').sort((a, b) => a.min_level - b.min_level);
 
-    content.innerHTML = list.map((room) => {
-        const locked = room.min_level > level,
-            here = room.ID === getCurrentRoom(),
-            mobs = room.mobs || {},
-            levels = mobs.min != null ? 'мобы ' + (mobs.min === mobs.max ? mobs.min : mobs.min + '–' + mobs.max) + ' ур.' : 'мирная',
-            note = here ? '📍 вы здесь' : (locked ? '🔒 с ' + room.min_level + ' уровня' : 'с ' + room.min_level + ' уровня');
-
-        return '<button type="button" class="circle-card' + (questRooms[room.ID] ? ' quest' : '') + (here ? ' here' : '') + '" data-room="' + escape(room.ID) + '"' +
-            (locked || here ? ' disabled' : '') + '>' +
-            '<b>' + escape(roomName(room.ID)) + '</b>' +
-            '<small>' + note + ' · ' + levels + '</small>' +
-            (questRooms[room.ID] ? '<small>📜 задание здесь</small>' : '') +
-            '</button>';
-    }).join('');
-
-    content.querySelectorAll('button[data-room]').forEach((button) => {
-        button.addEventListener('click', () => {
-            pending = button.dataset.room;
-            render();
-        }, false);
-    });
+    content.innerHTML = list.map((room) => cardHtml(room, level, questRooms)).join('');
+    bindOnce();
 }
 
 
-function renderConfirm() {
-    const room = getRooms().find((it) => it.ID === pending);
+// Задания по комнатам (сданные не считаем)
+function questsByRoom() {
+    const result = {};
 
-    content.innerHTML = '<div class="circle-confirm"><p>Отправиться: <b>' + escape(roomName(pending)) + '</b>' +
-        (room && room.min_level ? ' (с ' + room.min_level + ' уровня)' : '') + '?</p>' +
-        '<div class="circle-confirm-buttons"><button type="button" data-go>Отправиться</button><button type="button" data-cancel>Назад</button></div></div>';
+    quests.list().forEach((quest) => {
+        if (quest.room && quest.state !== 'claimed') (result[quest.room] = result[quest.room] || []).push(quest);
+    });
 
-    content.querySelector('[data-go]').addEventListener('click', () => {
-        events.add('circle-go', {room: pending});
-        hide();
-    }, false);
-    content.querySelector('[data-cancel]').addEventListener('click', () => {
-        pending = null;
-        render();
+    return result;
+}
+
+
+function mobLevels(room) {
+    const mobs = room.mobs || {};
+    return mobs.min != null ? 'мобы ' + (mobs.min === mobs.max ? mobs.min : mobs.min + '–' + mobs.max) + ' ур.' : 'мирная';
+}
+
+
+function cardHtml(room, level, questRooms) {
+    const locked = room.min_level > level,
+        here = room.ID === getCurrentRoom(),
+        selected = room.ID === expanded && !locked && !here,
+        hasQuest = !!(questRooms[room.ID] || []).length,
+        note = here ? '📍 вы здесь' : (locked ? '🔒 с ' + room.min_level + ' уровня' : 'с ' + room.min_level + ' уровня');
+
+    return '<div class="circle-card' + (hasQuest ? ' quest' : '') + (here ? ' here' : '') + (locked ? ' locked' : '') + (selected ? ' selected' : '') + '" data-room="' + escape(room.ID) + '">' +
+        '<button type="button" class="circle-head" data-toggle' + (locked || here ? ' aria-disabled="true"' : '') + '>' +
+        '<b>' + escape(roomName(room.ID)) + '</b>' +
+        '<small>' + note + ' · ' + mobLevels(room) + '</small>' +
+        (hasQuest ? '<small>📜 задание здесь</small>' : '') +
+        // Выбранная карточка: второй клик по ней отправляет героя
+        (selected ? '<span class="circle-go">Отправиться</span>' : '') +
+        '</button></div>';
+}
+
+
+// Выбрать комнату; перерисовываются только две карточки, список не прыгает
+function select(roomId) {
+    const previous = expanded;
+    expanded = roomId;
+
+    const level = getHeroLevel(),
+        questRooms = questsByRoom(),
+        rooms = getRooms();
+
+    [previous, expanded].forEach((id) => {
+        const room = id && rooms.find((it) => it.ID === id),
+            old = id && content.querySelector('.circle-card[data-room="' + id + '"]');
+        if (room && old) old.outerHTML = cardHtml(room, level, questRooms);
+    });
+
+    // outerHTML создает новый элемент: фокус возвращаем, чтобы Enter сразу подтверждал
+    const head = expanded && content.querySelector('.circle-card[data-room="' + expanded + '"] .circle-head');
+    if (head) {
+        head.focus({preventScroll: true});
+        head.scrollIntoView({block: 'nearest'});
+    }
+}
+
+
+let bound = false;
+
+function bindOnce() {
+    if (bound) return;
+    bound = true;
+
+    content.addEventListener('click', (e) => {
+        const card = e.target.closest('.circle-card');
+        if (!card || !e.target.closest('[data-toggle]')) return;
+
+        const room = card.dataset.room;
+
+        // Недоступная карточка (мал уровень или текущая комната) снимает выбор
+        if (card.classList.contains('locked') || card.classList.contains('here')) {
+            if (expanded) select(null);
+            return;
+        }
+
+        // Отправляет только кнопка «Отправиться»; клик в другом месте выбранной карточки просто повторяет выбор
+        // С клавиатуры (Enter на выбранной карточке, detail 0) Enter тоже отправляет
+        if (e.target.closest('.circle-go') || (e.detail === 0 && room === expanded)) {
+            events.add('circle-go', {room});
+            hide();
+        }
+        else if (room !== expanded) select(room);
     }, false);
 }

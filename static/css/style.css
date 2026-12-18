@@ -2518,32 +2518,27 @@ span.quest-claimed{
     max-height: calc(100vh - 260px);
     max-height: calc(100dvh - 260px);
 }
-.circle-confirm{
-    padding: 12px 4px;
-    text-align: center;
-}
-.circle-confirm p{
-    margin: 0 0 12px;
-    font-size: 16px;
-}
-.circle-confirm .circle-confirm-buttons{
-    display: -webkit-flex;
-    display: flex;
-    gap: 10px;
-    -webkit-justify-content: center;
-    justify-content: center;
-}
 .inventory-panel .circle-card{
-    padding: 8px 10px;
-    text-align: left;
+    padding: 0;
     background: rgba(255,255,255,.05);
     border: 1px solid rgba(255,184,0,.35);
     border-radius: 5px;
     color: #ddd;
     font: 12px sans-serif;
-    cursor: pointer;
     margin: 0;
     width: auto;
+}
+.inventory-panel .circle-head{
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 8px 10px;
+    text-align: left;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
 }
 .inventory-panel .circle-card b{
     display: block;
@@ -2558,16 +2553,37 @@ span.quest-claimed{
 .inventory-panel .circle-card.quest{
     border-color: rgba(79,195,247,.7);
 }
-.inventory-panel .circle-card:hover:not(:disabled){
-    background: rgba(255,184,0,.15);
+@media (hover: hover){
+    .inventory-panel .circle-card:hover:not(.here):not(.locked){
+        background: rgba(255,184,0,.15);
+    }
 }
-.inventory-panel .circle-card:disabled{
-    opacity: .5;
+.inventory-panel .circle-card.locked .circle-head{
+    opacity: .6;
+}
+.inventory-panel .circle-card.locked .circle-head,
+.inventory-panel .circle-card.here .circle-head{
     cursor: default;
 }
 .inventory-panel .circle-card.here{
-    opacity: 1;
     border-color: #ffb800;
+}
+/* Выбранная комната: на карточке кнопка «Отправиться» */
+.inventory-panel .circle-card.selected{
+    border-color: #ffb800;
+    background: rgba(255,184,0,.15);
+}
+.circle-go{
+    cursor: pointer;
+    display: block;
+    margin-top: 6px;
+    padding: 12px 0;
+    text-align: center;
+    font-size: 15px;
+    font-weight: bold;
+    color: #1a1a1a;
+    background: #ffb800;
+    border-radius: 4px;
 }
 
 /* Отметки-кружки на иконках панели и на язычке (этап 14) */
