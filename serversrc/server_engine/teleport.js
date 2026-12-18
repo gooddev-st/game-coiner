@@ -30,6 +30,9 @@ function Teleport(room_id, x, y, character_id, target, type) {
         y: target.y
     };
 
+    // Приходит в лагерь комнаты назначения (ее круг строится позже, x и y - запасные)
+    this.toCamp = !!target.camp;
+
     this.changed = true;
 
     // Сколько уже стоят на телепорте: ID игрока -> секунды
@@ -65,6 +68,20 @@ Teleport.prototype.run = function(step){
 };
 
 
+// Точка прихода в лагере комнаты назначения, если он уже построен
+Teleport.prototype.resolveTarget = function(){
+    if (!this.toCamp) return;
+
+    const room = rooms.get(this.target.room_id),
+        landing = room && room.circleLanding;
+
+    if (landing) {
+        this.target.x = landing.x;
+        this.target.y = landing.y;
+    }
+};
+
+
 Teleport.prototype.randomizeTarget = function(){
     let roomsArray = rooms.toArray(),
         room_id = roomsArray[Math.floor(Math.random() * roomsArray.length)].ID;
@@ -93,6 +110,8 @@ Teleport.prototype.randomizeTarget = function(){
 
 
 Teleport.prototype.info = function(){
+    this.resolveTarget();
+
     return {
         ID: this.ID,
         room_id: this.room_id,
@@ -149,6 +168,8 @@ Teleport.prototype.touch = function(players){
                 }
                 continue;
             }
+
+            this.resolveTarget();
 
             const need = minLevel(this.target.room_id);
             if (touchers[i].level < need) {

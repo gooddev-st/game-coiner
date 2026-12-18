@@ -44,17 +44,8 @@ RandomRoom.prototype = Object.create(Room.prototype);
 
 RandomRoom.prototype.initialize = function () {
     this.randomTeleports(this.teleports_num);
-    //Фиксированые
-    const fixed = [
-        {target: {room_id: 'glade', x: 400, y: 400}},
-        {target: {room_id: 'labirint', x: 400, y: 400}},
-    ];
-
-    if (this.ID === 'start') {
-        fixed.push({target: {room_id: 'maze', x: 100, y: 220}}, {target: {room_id: 'forest', x: 300, y: 300}});
-    }
-
-    gates.place(this, fixed);
+    // Постоянные проходы вперед по уровням
+    gates.place(this, gates.forward(this));
 
     this.addCircle();
 

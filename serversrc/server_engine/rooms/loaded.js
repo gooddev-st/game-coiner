@@ -156,13 +156,8 @@ LoadedRoom.prototype.initialize = function () {
 
         if (this.wantsCamp) this.placeCamp();
 
-        if (this.ID !== 'finish') {
-            // Постоянные: на стартовую и в соседнюю комнату
-            gates.place(this, [
-                {target: target},
-                {target: this.ID !== 'labirint' ? {room_id: 'labirint', x: 400, y: 400} : {room_id: 'glade', x: 400, y: 400}},
-            ]);
-        }
+        // Постоянные проходы вперед по уровням (из Финиша - на Старт, ниже)
+        if (this.ID !== 'finish') gates.place(this, gates.forward(this));
 
         this.randomLoot(this.coins_num);
         this.randomTeleports(this.teleports_num);

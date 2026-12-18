@@ -6,7 +6,7 @@ const findpath = require('../lib/findpath');
 const collisions = require('../lib/collisions');
 require('../constants')();
 
-module.exports = {place, findCampSpot};
+module.exports = {place, forward, findCampSpot};
 
 const
     WIDTH = 70,
@@ -29,12 +29,40 @@ const LANDINGS = {
 };
 
 
+// Постоянные проходы идут только вперед по уровням (обратно и куда угодно - каменный круг). Из Ада и Моря проходов нет
+const FORWARD = {
+    start: ['forest', 'glade'],
+    forest: ['paradise', 'labirint'],
+    glade: ['pandora', 'maze'],
+    paradise: ['tartar'],
+    pandora: ['desert'],
+    labirint: ['tartar'],
+    maze: ['desert'],
+    tartar: ['hell'],
+    desert: ['sea'],
+};
+
+
+/**
+ * Проходы вперед из комнаты: [{target}] для place. Приходят в лагерь той комнаты (Teleport.resolveTarget), x и y - запасные,
+ * пока комната не построила лагерь
+ */
+function forward(room) {
+    return (FORWARD[room.ID] || []).map((id) => {
+        const landing = (LANDINGS[id] || [])[0] || {x: 400, y: 400};
+        return {target: {room_id: id, x: landing.x, y: landing.y, camp: true}};
+    });
+}
+
+
 /**
  * Ставит в комнате постоянные телепорты
  * @param room
  * @param specs - [{target, type}]
  */
 function place(room, specs) {
+    if (!specs.length) return;
+
     const taken = room.teleports.map((teleport) => ({x: teleport.x, y: teleport.y})),
         landings = LANDINGS[room.ID] || [],
         // В загружаемых комнатах (лабиринты) выход держим у точки прихода, чтобы не искать его по всей карте
