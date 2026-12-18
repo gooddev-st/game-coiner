@@ -116,6 +116,9 @@ function refresh() {
 
 
 function render() {
+    // Обработчик кликов - до любой отрисовки: иначе кнопки поздравления не работали, пока не показан список
+    bindOnce();
+
     panel.classList.toggle('circle-celebrate', !!celebrate);
 
     if (celebrate) {
