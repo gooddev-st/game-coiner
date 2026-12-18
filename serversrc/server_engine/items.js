@@ -65,8 +65,8 @@ function pick(array) {
  * Падает ли вещь с моба
  * @param mobLevel
  */
-function rollDrop(mobLevel) {
-    return Math.random() < DROP_CHANCE + DROP_CHANCE_PER_LEVEL * (mobLevel || 1);
+function rollDrop(mobLevel, bonus) {
+    return Math.random() < DROP_CHANCE + DROP_CHANCE_PER_LEVEL * (mobLevel || 1) + (bonus || 0);
 }
 
 

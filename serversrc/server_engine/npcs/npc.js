@@ -20,6 +20,7 @@ const findpath = require('../lib/findpath'),
 const Claws = require("../weapons").Claws;
 const balance = require("../balance.js");
 const camps = require("../camps.js");
+const commander = require("./commander.js");
 const items = require("../items.js");
 const shop = require("../shop.js");
 
@@ -38,6 +39,7 @@ const
     PATH_REPLAN_INTERVAL = 0.3, // в секундах, минимальная пауза между пересчетами
     SEPARATION_FACTOR = 0.8, // мобы расходятся, если ближе этой доли от своего размера
     SEPARATION_SPEED = 60, // пикселей в секунду
+    COMMANDER_DROP_BONUS = 0.4, // прибавка к шансу вещи с командира
     CAMP_WANDER = 0.8, // доля радиуса лагеря, в которой гуляет квестодатель
     HOME_MARGIN = 100, // px: насколько моб может выйти за свое место обитания в погоне
     LEASH = 600, // px: дальше этого от центра стойбища моб бросает погоню и возвращается
@@ -327,27 +329,32 @@ Npc.prototype.update = function () {
 
     this.runEffects();
 
-    //Цель движения; торговец лавки стоит, пока рядом покупатель
-    if (this.isVendorBusy()) {
-        this.target = null;
+    // Навык командира (щит, берсерк, рывок): рывок и замах забирают управление на себя
+    const busy = commander.control(this);
+
+    if (!busy) {
+        //Цель движения; торговец лавки стоит, пока рядом покупатель
+        if (this.isVendorBusy()) {
+            this.target = null;
+        }
+        else {
+            let target = this.calculateTarget();
+            if(target) this.target = target;
+        }
+
+        //Посчитаем цель атаки
+        this.targetOfAttack = this.calculateTargetOfAttack();
+
+        if(this.freeze){
+
+            this.target = null;
+
+            this.freeze = false;
+        }
+
+        //Движемся
+        this.move();
     }
-    else {
-        let target = this.calculateTarget();
-        if(target) this.target = target;
-    }
-
-    //Посчитаем цель атаки
-    this.targetOfAttack = this.calculateTargetOfAttack();
-
-    if(this.freeze){
-
-        this.target = null;
-
-        this.freeze = false;
-    }
-
-    //Движемся
-    this.move();
 
     //Расходимся с соседями, чтобы не сливаться в одного
     this.separate();
@@ -387,7 +394,7 @@ Npc.prototype.update = function () {
     }
 
     //Выставим состояние
-    this.setState();
+    if (!busy) this.setState();
 
 
     if(this.x !== oldPos.x || this.y !== oldPos.y || this.state !== oldState || this.health !== oldHealth){
@@ -1005,6 +1012,11 @@ Npc.prototype.info = function(){
         health: Math.ceil(this.health),
 
         effects: effects,
+
+        // Командир: навык (shield, berserk, charge), замах рывка и ярость - для ауры и значков
+        variant: this.variant || undefined,
+        alert: this.alert ? 1 : undefined,
+        enraged: this.enraged ? 1 : undefined,
     }
 };
 
@@ -1022,8 +1034,9 @@ Npc.prototype.onDie = function() {
     const killer = this.giveExp();
 
     // Вещь - с уровнем моба, оружие - класса того, кто нанес больше урона. Мирные (level == null) не роняют
-    if (killer && this.level != null && items.rollDrop(this.level)) {
-        const item = items.generate(this.level, killer.className);
+    if (killer && this.level != null && items.rollDrop(this.level, this.variant ? COMMANDER_DROP_BONUS : 0)) {
+        // Командир роняет вещь не ниже редкой
+        const item = items.generate(this.level, killer.className, this.variant ? 1 : undefined);
         room.addItem(this.x + 20, this.y + 6, item);
         balance.addItemDrop(item.rarity);
     }
@@ -1063,7 +1076,7 @@ Npc.prototype.giveExp = function() {
     this.damageByPlayer.forEach((damage, player) => {
         if (players.get(player.ID) !== player) return;
         player.addExp(Math.max(1, Math.round(this.exp * damage / total)));
-        player.questProgress('kill', {mob: this.kind, room: this.room_id});
+        player.questProgress('kill', {mob: this.kind, room: this.room_id, commander: !!this.variant});
         player.journalVictory(this);
     });
 

@@ -31,6 +31,14 @@ const MAX_SNAPSHOTS = 60;
 // Уровень героя: от него цвет уровня мобов
 let heroLevel = 1;
 
+// Командиры мобов: подкраска листа, цвет кольца и значок по навыку (этап 17)
+const VARIANTS = {
+    shield: {tint: 'rgba(60, 130, 255, 0.40)', ring: '#4a90ff', icon: '🛡️'},
+    berserk: {tint: 'rgba(230, 40, 40, 0.40)', ring: '#ff4040', icon: '👑'},
+    charge: {tint: 'rgba(255, 150, 20, 0.40)', ring: '#ff9a1f', icon: '🐗'},
+};
+
+
 export function setHeroLevel(level) {
     heroLevel = level;
 }
@@ -112,6 +120,9 @@ export default class Unit{
         this.name = data.name;
 
         this.level = data.level;
+        this.variant = data.variant || null;
+        this.alert = !!data.alert;
+        this.enraged = !!data.enraged;
         this.talk = data.talk;
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
@@ -225,6 +236,9 @@ export default class Unit{
         this.direction = data.direction || 'south';
 
         this.level = data.level;
+        this.variant = data.variant || null;
+        this.alert = !!data.alert;
+        this.enraged = !!data.enraged;
         this.talk = data.talk;
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
@@ -358,7 +372,11 @@ export default class Unit{
 
         this.drawShadow(camera.context, x, y);
 
+        if(this.variant) this.drawAura(camera.context, x, y);
+
         this.drawCharacter(camera.context, chx, chy);
+
+        if(this.variant) this.drawVariantBadge(camera.context, chx, chy);
 
         if(camera.isShowCollision) {
             // this.drawBox(camera, x, y);
@@ -389,7 +407,10 @@ export default class Unit{
         let x = sx + (this.width - this.character.width)/2,
             y = sy;
 
-        this.character.draw(context, x, y, this.state, this.direction, this.currentSpriteNum, this.width, this.height);
+        const variant = this.variant && VARIANTS[this.variant],
+            character = variant && this.character.tinted ? this.character.tinted(variant.tint) : this.character;
+
+        character.draw(context, x, y, this.state, this.direction, this.currentSpriteNum, this.width, this.height);
     }
 
 
@@ -477,6 +498,52 @@ export default class Unit{
      * @param sy
      * @param level
      */
+    /**
+     * Командир: кольцо цвета навыка под ногами, пульсирует
+     */
+    drawAura(context, x, y){
+        const variant = VARIANTS[this.variant];
+        if(!variant) return;
+
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 250);
+
+        context.save();
+        context.beginPath();
+        context.ellipse(x + this.width / 2, y - 4, this.width * 0.7, this.width * 0.28, 0, 0, 2 * Math.PI);
+        context.lineWidth = 2.5;
+        context.strokeStyle = variant.ring;
+        context.globalAlpha = 0.55 + 0.35 * pulse;
+        context.stroke();
+        context.globalAlpha = 0.12 + 0.1 * pulse;
+        context.fillStyle = variant.ring;
+        context.fill();
+        context.restore();
+    }
+
+
+    /**
+     * Командир: значок над головой (навык), «!» перед рывком
+     */
+    drawVariantBadge(context, sx, sy){
+        const variant = VARIANTS[this.variant];
+        if(!variant) return;
+
+        const x = sx + this.width / 2,
+            y = sy - 12;
+
+        context.save();
+        context.font = "bold 15px sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.lineWidth = 3;
+        context.strokeStyle = "rgba(0,0,0,0.75)";
+        const text = this.alert ? '❗' : (this.enraged ? '💢' : variant.icon);
+        context.strokeText(text, x, y);
+        context.fillText(text, x, y);
+        context.restore();
+    }
+
+
     drawMobLevel(context, sx, sy, level){
         const radius = 8,
             x = sx + this.width / 2 - 25 - radius - 3,

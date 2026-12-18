@@ -4,6 +4,7 @@
 module.exports = NpcsList;
 
 const Npc = require("./npcs/npc");
+const commander = require("./npcs/commander.js");
 const Gob = require("./npcs/gob");
 const Prof = require("./npcs/prof");
 const Dead = require("./npcs/dead");
@@ -110,6 +111,12 @@ NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id) {
     const tuned = this.mobs[npc_id];
     if (tuned && tuned.level) this.npcs[ID].applyLevel(tuned.level, tuned);
     else this.npcs[ID].applyRoomLevel(this.mobLevel);
+
+    // Командир: часть рождений типа, но не больше одного живого на тип в комнате
+    if (tuned && tuned.variant && Math.random() < (tuned.variant.chance || 0) &&
+        !Object.values(this.npcs).some((other) => other !== this.npcs[ID] && other.kind === npc_id && other.variant && !other.die)) {
+        commander.make(this.npcs[ID], tuned.variant.skill);
+    }
 
     return this.npcs[ID];
 };

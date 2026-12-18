@@ -62,7 +62,7 @@ const roomsSettings = [
         cave: true,
         mob_level: 1,
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {gob: {level: 2}, skeleton: {level: 3}},
+        mobs: {gob: {level: 2}, skeleton: {level: 3, variant: {skill: 'berserk', chance: 0.3}}},
         min_level: 2,
         type: 'random',
         width: 2000,
@@ -97,7 +97,7 @@ const roomsSettings = [
         ID: 'hell',
         mob_level: 6,
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {koil: {level: 10}, kroko: {level: 11}},
+        mobs: {koil: {level: 10, variant: {skill: 'berserk', chance: 0.3}}, kroko: {level: 11}},
         min_level: 10,
         type: 'random',
         width: 800,
@@ -133,7 +133,7 @@ const roomsSettings = [
         cave: true,
         mob_level: 2,
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {juk: {level: 5}},
+        mobs: {juk: {level: 5, variant: {skill: 'shield', chance: 0.3}}},
         min_level: 4,
         type: 'random',
         width: 1000,
@@ -169,7 +169,7 @@ const roomsSettings = [
         cave: true,
         mob_level: 2,
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {gunner: {level: 6}},
+        mobs: {gunner: {level: 6, variant: {skill: 'shield', chance: 0.3}}},
         min_level: 5,
         type: 'random',
         width: 3000,
@@ -206,7 +206,7 @@ const roomsSettings = [
         mob_level: 4,
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
         mobs: {
-            skeleton: {level: 9}, mag: {level: 10},
+            skeleton: {level: 9, variant: {skill: 'berserk', chance: 0.3}}, mag: {level: 10},
             dead: {level: 11, elite: true, health: 800, maxNum: 2},
         },
         min_level: 9,
@@ -246,7 +246,7 @@ const roomsSettings = [
         cave: true,
         mob_level: 6,
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {darka: {level: 11}, ork: {level: 12}, pirat: {level: 12}, elf: {level: 13}},
+        mobs: {darka: {level: 11}, ork: {level: 12, variant: {skill: 'charge', chance: 0.3}}, pirat: {level: 12}, elf: {level: 13}},
         min_level: 11,
         type: 'random',
         width: 3000,
@@ -320,7 +320,7 @@ const roomsSettings = [
         camp: true,
         mob_level: 1,
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {gob: {level: 3}, pirat: {level: 4}},
+        mobs: {gob: {level: 3}, pirat: {level: 4, variant: {skill: 'charge', chance: 0.3}}},
         min_level: 3,
         type: 'loaded',
 
@@ -339,7 +339,7 @@ const roomsSettings = [
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
         mobs: {
             gob: {level: 5}, koil: {level: 5}, juk: {level: 5},
-            kroko: {level: 6}, skeleton: {level: 6}, ork: {level: 6}, pirat: {level: 6},
+            kroko: {level: 6}, skeleton: {level: 6}, ork: {level: 6, variant: {skill: 'charge', chance: 0.3}}, pirat: {level: 6},
             elf: {level: 7}, darka: {level: 7},
             // Рядовых мертвецов нет: они были в 10 раз толще остальных
             dead: {off: true},
@@ -364,7 +364,7 @@ const roomsSettings = [
         camp: true,
         mob_level: 4,
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {koil: {level: 8}, kroko: {level: 9}},
+        mobs: {koil: {level: 8}, kroko: {level: 9, variant: {skill: 'charge', chance: 0.3}}},
         min_level: 8,
         type: 'loaded',
 
@@ -383,7 +383,7 @@ const roomsSettings = [
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
         mobs: {
             gob: {level: 6}, koil: {level: 6}, juk: {level: 6},
-            gunner: {level: 7}, kroko: {level: 7}, skeleton: {level: 7}, mag: {level: 7}, ork: {level: 7}, pirat: {level: 7},
+            gunner: {level: 7}, kroko: {level: 7}, skeleton: {level: 7}, mag: {level: 7, variant: {skill: 'shield', chance: 0.3}}, ork: {level: 7}, pirat: {level: 7},
             elf: {level: 8}, darka: {level: 8},
             dead: {level: 8, elite: true, health: 500, maxNum: 1},
         },

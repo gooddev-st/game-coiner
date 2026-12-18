@@ -33,6 +33,43 @@ export default class {
     }
 
     /**
+     * Копия листа, подкрашенная цветом (командиры мобов): строится один раз, когда загружен исходный лист.
+     * Через source-atop, без ctx.filter - он есть не везде
+     * @param color - css-цвет подкраски (с прозрачностью)
+     */
+    tinted(color){
+        const base = this;
+        this._tints = this._tints || {};
+
+        if(!this._tints[color]){
+            const copy = Object.create(this);
+            let canvas = null;
+
+            copy.load = () => base.load();
+            Object.defineProperty(copy, 'image', {
+                get(){
+                    if(!canvas && base.image){
+                        canvas = document.createElement('canvas');
+                        canvas.width = base.image.width;
+                        canvas.height = base.image.height;
+                        const context = canvas.getContext('2d');
+                        context.drawImage(base.image, 0, 0);
+                        context.globalCompositeOperation = 'source-atop';
+                        context.fillStyle = color;
+                        context.fillRect(0, 0, canvas.width, canvas.height);
+                    }
+                    return canvas;
+                }
+            });
+
+            this._tints[color] = copy;
+        }
+
+        return this._tints[color];
+    }
+
+
+    /**
      * Количество фреймов анимации
      * @param state
      * @param direction

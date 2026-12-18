@@ -80,7 +80,7 @@ function tier(room) {
 
 
 // Виды заданий, которые предлагает квестодатель: по одному каждого вида
-const OFFER_KINDS = ['kill', 'coins', 'reach', 'dungeon'];
+const OFFER_KINDS = ['kill', 'commander', 'coins', 'reach', 'dungeon'];
 
 
 // Комнаты, куда герою можно попасть по уровню
@@ -99,6 +99,11 @@ function buildOffer(kind, room, level) {
         case 'kill': {
             const mobs = mobTypes(room);
             return mobs.length ? {kind, params: {room: room.ID, mob: pick(mobs), giver: room.ID}, need: random(KILL_MIN, KILL_MAX)} : null;
+        }
+        case 'commander': {
+            // Командиры комнаты: типы, у которых в mobs есть variant
+            const types = Object.keys(room.mobs || {}).filter((type) => room.mobs[type].variant && MOB_NAMES[type]);
+            return types.length ? {kind, params: {room: room.ID, mob: pick(types), giver: room.ID}, need: 1} : null;
         }
         case 'coins':
             return room.coins_num || room.coins_max_limit ? {kind, params: {room: room.ID, giver: room.ID}, need: COINS_PER_TIER * tier(room)} : null;
@@ -134,6 +139,7 @@ function rewardFor(player) {
 // Награда задания: за пещеру растет с глубиной, вещь - за «убей»
 function rewardOf(quest, reward) {
     if (quest.kind === 'dungeon') return {exp: reward.exp * (1 + quest.params.depth), coins: reward.coins * (1 + quest.params.depth)};
+    if (quest.kind === 'commander') return {exp: reward.exp * 2, coins: reward.coins * 2, item: true};
     return Object.assign({}, reward, quest.kind === 'kill' ? {item: true} : {});
 }
 
@@ -208,6 +214,8 @@ function text(quest) {
     switch (quest.kind) {
         case 'kill':
             return 'Убей ' + quest.need + ' ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
+        case 'commander':
+            return 'Убей командира ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
         case 'killAny':
             return 'Победи ' + quest.need + ' мобов';
         case 'coins':
@@ -322,6 +330,7 @@ function progress(player, event, data) {
         let add = 0;
         if (event === 'kill' && quest.kind === 'kill' && quest.params.mob === data.mob && quest.params.room === data.room) add = 1;
         if (event === 'kill' && quest.kind === 'killAny') add = 1;
+        if (event === 'kill' && quest.kind === 'commander' && data.commander && quest.params.mob === data.mob && quest.params.room === data.room) add = 1;
         if (event === 'coins' && quest.kind === 'coins' && quest.params.room === data.room) add = data.amount;
         if (event === 'reach' && quest.kind === 'reach' && quest.params.room === data.room) add = 1;
         if (event === 'dungeon' && quest.kind === 'dungeon' && quest.params.room === data.room) add = 1;

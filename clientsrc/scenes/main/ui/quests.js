@@ -17,7 +17,7 @@ const panel = document.getElementById('side-tab-quests'),
     tracker = document.getElementById('quest-tracker'),
     backButton = document.getElementById('quests_back');
 
-const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️'};
+const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', commander: '👑'};
 
 // Вкладки: текущие (сверху выполненные, ждущие сдачи; затем взятые; затем то, что можно взять) и завершенные (сданные и проваленные)
 const TABS = [
