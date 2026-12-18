@@ -3,12 +3,14 @@ import {back} from "./modal";
 import {addTab, open as openSide, isOpen as isSideOpen, setBadges} from "./side";
 import {setQuestsReady, setCaveQuests} from "../unit";
 import {drawPreview} from "./preview";
+import {getCurrentRoom} from "./world";
+import {roomName} from "./roomname";
 
 /**
  * Задания (этап 7б): берутся у квестодателя, вкладка панели героя; из разговора с квестодателем (dialog.js)
  * открывается она же. Взять и сдать можно, пока он рядом. Трекер на экране - на ПК, пока панель закрыта
  */
-export default {start, stop, update, open: show, readyCount, offerCount, subscribe, list: () => list};
+export default {start, stop, update, open: show, readyCount, offerCount, subscribe, list: () => list, fillGiver, bindActions};
 
 const panel = document.getElementById('side-tab-quests'),
     content = document.getElementById('quests-content'),
@@ -48,6 +50,12 @@ content && content.addEventListener('click', (e) => {
         return;
     }
 
+    onAction(e);
+}, false);
+
+
+// Взять и сдать: кнопки и во вкладке, и в окне разговора с квестодателем
+function onAction(e) {
     const accept = e.target.closest('button[data-accept]');
     if (accept && !accept.disabled) {
         accept.disabled = true;
@@ -59,7 +67,47 @@ content && content.addEventListener('click', (e) => {
     if (!button || button.disabled) return;
     button.disabled = true;
     events.add('quest-claim', +button.dataset.claim);
-}, false);
+}
+
+
+/**
+ * Кнопки «Взять» и «Сдать» внутри element (окно разговора)
+ */
+function bindActions(element) {
+    element.addEventListener('click', onAction, false);
+}
+
+
+/**
+ * Задания для окна разговора с квестодателем: что сдать и что можно взять
+ */
+function fillGiver(element) {
+    if (!loaded) {
+        element.innerHTML = '<p class="inventory-hint">Загрузка…</p>';
+        return;
+    }
+
+    // Только то, что можно сдать ему и взять у него; взятые и несделанные - в журнале
+    const ready = list.filter((quest) => quest.state === 'done' && claimableHere(quest)).sort((a, b) => a.id - b.id);
+
+    let html = ready.map((quest) => row(quest, '<button type="button" data-claim="' + quest.id + '"' + (quest.id ? '' : ' disabled') + '>Сдать</button>')).join('');
+
+    if (offers.length) {
+        html += '<h4 class="quest-offers-title">Можно взять</h4>' +
+            offers.map((offer) => row(offer, '<button type="button" data-accept="' + escape(offer.key) + '">Взять</button>')).join('');
+    }
+
+    if (!html) html = '<p class="inventory-hint">Нечего сдавать и новых заданий нет. Загляни позже.</p>';
+
+    element.innerHTML = html;
+
+    // Предложения на виду: красная точка про них больше не нужна
+    if (seenOffers !== offersKey()) {
+        seenOffers = offersKey();
+        showBadges();
+    }
+}
+
 
 addTab('quests', () => {
     seenOffers = offersKey();
@@ -98,6 +146,19 @@ function stop() {
  */
 function subscribe(fn) {
     listeners.push(fn);
+}
+
+
+// Можно ли сдать здесь: без giver - любому квестодателю, иначе только тому, кто дал (в его комнате)
+function claimableHere(quest) {
+    return !quest.giver || quest.giver === getCurrentRoom();
+}
+
+
+// «Доктору (Лес)» - кому сдавать; null, если любому
+function giverLabel(quest) {
+    if (!quest.giver) return null;
+    return (quest.giver === 'start' ? 'Профессору' : 'Доктору') + ' (' + roomName(quest.giver) + ')';
 }
 
 
@@ -215,7 +276,7 @@ function showDoneBanner(quest) {
         document.body.appendChild(banner);
     }
 
-    banner.innerHTML = '<b>✔ Задание выполнено</b><span>' + escape(quest.text) + '</span><em>Сдай Профессору или Доктору</em>';
+    banner.innerHTML = '<b>✔ Задание выполнено</b><span>' + escape(quest.text) + '</span><em>Сдай ' + (giverLabel(quest) || 'Профессору или Доктору') + '</em>';
     // Перезапуск анимации, если уже показывалась
     banner.classList.remove('show');
     void banner.offsetWidth;
@@ -256,6 +317,24 @@ function rewardText(reward) {
 }
 
 
+// Компактная строка задания для окна разговора: иконка, текст в две строки максимум, прогресс и награда, кнопка
+function row(quest, action) {
+    const offered = quest.state === 'offered',
+        percent = Math.min(100, Math.round(100 * quest.progress / quest.need));
+
+    return '<div class="quest-row quest-' + quest.state + '">' +
+        '<span class="quest-row-icon">' + (ICONS[quest.kind] || '📜') + '</span>' +
+        '<div class="quest-row-body" title="' + escape(quest.text) + '">' +
+            '<div class="quest-row-text">' + escape(quest.text) + '</div>' +
+            '<div class="quest-row-info">' + (offered ? '' : '<span>' + quest.progress + '/' + quest.need + '</span>') +
+                '<span>' + rewardText(quest.reward || {}) + '</span></div>' +
+            (offered ? '' : '<div class="quest-row-bar"><div style="width:' + percent + '%"></div></div>') +
+        '</div>' +
+        (action || '') +
+    '</div>';
+}
+
+
 function card(quest, action) {
     const percent = Math.round(100 * quest.progress / quest.need);
 
@@ -264,6 +343,7 @@ function card(quest, action) {
             '<span class="quest-icon">' + (ICONS[quest.kind] || '📜') + '</span>') +
         '<div class="quest-body">' +
             '<b>' + escape(quest.text) + '</b>' +
+            (giverLabel(quest) && (quest.state === 'active' || quest.state === 'done') ? '<div class="quest-giver">Сдать: ' + giverLabel(quest) + '</div>' : '') +
             (quest.state === 'offered' ? '' : '<div class="quest-bar"><div style="width:' + percent + '%"></div></div>') +
             '<div class="quest-info">' + (quest.state === 'offered' ? '' : '<span>' + quest.progress + ' / ' + quest.need + '</span>') +
                 '<span>' + rewardText(quest.reward || {}) + '</span></div>' +
@@ -297,11 +377,11 @@ function render() {
 
     if (tab === 'current') {
         if (!canClaim && ready.length) {
-            html += '<p class="inventory-warning shop-away">Чтобы сдать, подойди к Профессору или Доктору.</p>';
+            html += '<p class="inventory-warning shop-away">Чтобы сдать, подойди к тому, кто дал задание.</p>';
         }
 
         html += ready.concat(taken).map((quest) => card(quest, quest.state === 'done' ?
-            '<button type="button" data-claim="' + quest.id + '"' + (canClaim && quest.id ? '' : ' disabled') + '>Сдать</button>' : '')).join('');
+            '<button type="button" data-claim="' + quest.id + '"' + (canClaim && quest.id && claimableHere(quest) ? '' : ' disabled') + '>Сдать</button>' : '')).join('');
 
         if (!ready.length && !taken.length) {
             html += '<p class="inventory-hint">Взятых заданий нет.</p>';
@@ -368,7 +448,7 @@ function renderTracker(changes) {
             '<div class="quest-line-head"><span class="quest-line-text">' + escape(quest.text) + '</span>' +
             (bumped.has(quest.id) ? '<i class="quest-line-delta">+' + bumped.get(quest.id) + '</i>' : '') +
             '<b>' + (done ? '✔' : quest.progress + '/' + quest.need) + '</b></div>' +
-            (done ? '<div class="quest-line-hint">Сдай Профессору или Доктору</div>' :
+            (done ? '<div class="quest-line-hint">Сдай ' + (giverLabel(quest) || 'Профессору или Доктору') + '</div>' :
                 '<div class="quest-line-bar"><div style="width:' + percent + '%"></div></div>') +
         '</div>';
     }).join('') + (hidden > 0 ? '<div class="quest-line-more">и ещё ' + hidden + '</div>' : '');

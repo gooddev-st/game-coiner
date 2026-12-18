@@ -1,5 +1,5 @@
 /**
- * Задания героя (этап 7б): берутся у квестодателя (у каждого - задания его комнаты и «дойди»), сдаются любому квестодателю.
+ * Задания героя (этап 7б): берутся у квестодателя (у каждого - задания его комнаты и «дойди»); задания комнаты сдаются только ему, «дойди» и старые без giver - любому.
  * Выданное на сутки доживает до конца суток: начатое, но не сделанное, проваливается, нетронутое пропадает
  */
 const db = require('./db.js');
@@ -88,17 +88,17 @@ function buildOffer(kind, room, level) {
     switch (kind) {
         case 'kill': {
             const mobs = mobTypes(room);
-            return mobs.length ? {kind, params: {room: room.ID, mob: pick(mobs)}, need: random(KILL_MIN, KILL_MAX)} : null;
+            return mobs.length ? {kind, params: {room: room.ID, mob: pick(mobs), giver: room.ID}, need: random(KILL_MIN, KILL_MAX)} : null;
         }
         case 'coins':
-            return room.coins_num || room.coins_max_limit ? {kind, params: {room: room.ID}, need: COINS_PER_TIER * tier(room)} : null;
+            return room.coins_num || room.coins_max_limit ? {kind, params: {room: room.ID, giver: room.ID}, need: COINS_PER_TIER * tier(room)} : null;
         case 'reach': {
             const targets = allowedRooms(level).filter((it) => it.ID !== room.ID);
             return targets.length ? {kind, params: {room: pick(targets).ID, from: room.ID}, need: 1} : null;
         }
         case 'dungeon':
             return room.cave && level >= DUNGEON_MIN_LEVEL ?
-                {kind, params: {room: room.ID, depth: require('./dungeon.js').depthOf(room)}, need: 1} : null;
+                {kind, params: {room: room.ID, depth: require('./dungeon.js').depthOf(room), giver: room.ID}, need: 1} : null;
     }
     return null;
 }
@@ -215,6 +215,8 @@ function info(quest) {
         kind: quest.kind,
         text: text(quest),
         room: quest.params.room || null,
+        // Комната квестодателя, у которого сдавать; null - у любого (дойти до комнаты, старые задания)
+        giver: quest.params.giver || null,
         depth: quest.params.depth || null,
         mob: quest.params.mob || null,
         need: quest.need,
@@ -406,6 +408,8 @@ function claim(player, id) {
     const quest = (player.quests || []).find((it) => it.id === id);
     if (!quest || quest.state !== 'done') return;
     if (!player.findTalker('quests')) return;
+    // Убить, собрать, пройти пещеру сдаются только тому, кто дал
+    if (quest.params.giver && quest.params.giver !== player.room_id) return;
 
     giveReward(player, quest);
     journal.add(player, 'quest-claim', Object.assign({text: text(quest)}, quest.reward));

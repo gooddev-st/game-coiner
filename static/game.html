@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=0.84" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=0.87" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -151,9 +151,11 @@
             <div class="dialog-text">
                 <h2 id="dialog-name"></h2>
                 <p id="dialog-phrase" class="dialog-phrase"></p>
+                <div id="dialog-tools" class="dialog-tools"></div>
             </div>
         </div>
-        <div id="dialog-options" class="dialog-options"></div>
+        <button id="dialog_close" type="button" class="dialog-close" title="Закрыть (Esc)">✕</button>
+        <div id="dialog-quests" class="dialog-quests" style="display: none"></div>
     </div>
     <div id="quest-tracker" class="quest-tracker" style="display: none"></div>
     <div id="shop-panel" class="inventory-panel shop-panel" style="display: none">
@@ -459,7 +461,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=1.39',
+    var CLIENT = 'js/client.js?v=1.44',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

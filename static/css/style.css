@@ -1267,35 +1267,140 @@ html.touch,
     font-style: italic;
     line-height: 1.3;
 }
-.dialog-options{
-    display: -webkit-box;
-    display: flex;
-    -webkit-box-orient: vertical;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 12px;
+.dialog-quests{
+    margin-top: 10px;
+    max-height: 40vh;
+    overflow-y: auto;
 }
-.dialog-options button{
-    padding: 9px 12px;
+.dialog-quests .quest-offers-title{
+    margin-top: 10px;
+}
+.quest-row{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255,184,0,.2);
+}
+.quest-row-icon{
+    -webkit-flex: none;
+    flex: none;
+    width: 22px;
+    font-size: 18px;
+    text-align: center;
+}
+.quest-row-body{
+    -webkit-flex: 1;
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 1.25;
+}
+.quest-row-text{
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.quest-row-info{
+    display: -webkit-flex;
+    display: flex;
+    gap: 8px;
+    font-size: 11px;
+    color: #c9bd9a;
+}
+.quest-row-bar{
+    height: 3px;
+    margin-top: 3px;
+    background: rgba(255,255,255,.12);
+    border-radius: 2px;
+    overflow: hidden;
+}
+.quest-row-bar div{
+    height: 100%;
+    background: #ffb800;
+}
+.quest-done .quest-row-bar div{
+    background: #6fd36f;
+}
+.quest-row.quest-done .quest-row-text{
+    color: #9be59b;
+}
+.dialog-quests .quest-row button,
+.dialog-quests .quest-card button{
+    -webkit-flex: none;
+    flex: none;
+    padding: 8px 10px;
     background: #ffb800;
     color: #000;
     border: none;
     border-radius: 6px;
-    font: bold 15px sans-serif;
-    text-align: left;
+    font: bold 14px sans-serif;
     cursor: pointer;
 }
-.dialog-options button:hover{
-    background: #ffcb3d;
+.dialog-quests .quest-card button:disabled{
+    opacity: .5;
+    cursor: default;
 }
-.dialog-options .dialog-bye{
+.dialog-text{
+    -webkit-flex: 1;
+    flex: 1;
+    min-width: 0;
+}
+.dialog-text h2{
+    padding-right: 28px;
+}
+.dialog-close{
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
     background: transparent;
+    border: none;
     color: #f3ead2;
-    border: 1px solid rgba(243,234,210,0.4);
-    text-align: center;
+    font: 18px sans-serif;
+    cursor: pointer;
 }
-.dialog-options .dialog-bye:hover{
-    background: rgba(243,234,210,0.1);
+.dialog-close:hover{
+    color: #ffb800;
+}
+.dialog-tools{
+    display: -webkit-flex;
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+}
+.dialog-tools:empty{
+    display: none;
+}
+.dialog-tool{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-align-items: center;
+    align-items: center;
+    min-width: 56px;
+    padding: 4px 6px;
+    background: #ffb800;
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.dialog-tool span{
+    font-size: 22px;
+    line-height: 26px;
+}
+.dialog-tool small{
+    font: bold 10px sans-serif;
+}
+.dialog-tool:hover{
+    background: #ffcb3d;
 }
 .panel-buttons{
     display: -webkit-box;
@@ -1572,6 +1677,10 @@ html.touch,
     flex: 1;
     min-width: 0;
     line-height: 1.4;
+}
+.quest-giver{
+    font-size: 12px;
+    color: #c9bd9a;
 }
 .quest-bar{
     height: 6px;

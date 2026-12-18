@@ -11,9 +11,8 @@ import quests from './quests';
 export default {start, stop, update, talkTo, cancelTalkTo, isWalking};
 
 const OPTIONS = {
-    quests: {label: () => '📜 Задания' + (quests.readyCount() ? ' (' + quests.readyCount() + ' ✔)' : '') + (quests.offerCount() ? ' · новых: ' + quests.offerCount() : ''), open: () => quests.open()},
-    shop: {label: '🏪 Лавка', open: () => shop.open()},
-    class: {label: '🛡 Сменить класс', open: () => classPanel.open()},
+    shop: {icon: '🏪', label: 'Лавка', open: () => shop.open()},
+    class: {icon: '🛡', label: 'Класс', open: () => classPanel.open()},
 };
 
 const PHRASES = {
@@ -30,7 +29,9 @@ const panel = document.getElementById('dialog-panel'),
     talkName = document.getElementById('talk-name'),
     nameElement = document.getElementById('dialog-name'),
     phraseElement = document.getElementById('dialog-phrase'),
-    optionsElement = document.getElementById('dialog-options'),
+    toolsElement = document.getElementById('dialog-tools'),
+    closeButton = document.getElementById('dialog_close'),
+    questsElement = document.getElementById('dialog-quests'),
     portrait = document.getElementById('dialog-portrait');
 
 // К кому герой идет по клику: открыть разговор, когда подойдет; через PENDING_MS забываем
@@ -41,6 +42,10 @@ let started = false,
     pending = null;
 
 const images = {};
+
+questsElement && quests.bindActions(questsElement);
+
+closeButton && closeButton.addEventListener('click', () => hide(), false);
 
 register('dialog', () => hide());
 quests.subscribe(() => render());
@@ -158,25 +163,31 @@ function render() {
     nameElement.textContent = talk.name;
     phraseElement.textContent = PHRASES[talk.character_id] || 'Слушаю тебя.';
 
-    optionsElement.textContent = '';
+    // Задания квестодателя - прямо в окне разговора
+    const hasQuests = talk.options.includes('quests');
+    if (questsElement) {
+        questsElement.style.display = hasQuests ? '' : 'none';
+        hasQuests && quests.fillGiver(questsElement);
+    }
+
+    // Лавка и смена класса - иконки в шапке
+    toolsElement.textContent = '';
     talk.options.forEach((id) => {
         const option = OPTIONS[id];
-        if (!option) return;
-        const label = typeof option.label === 'function' ? option.label() : option.label;
-        optionsElement.appendChild(makeButton(label, option.open));
+        if (option && option.icon) toolsElement.appendChild(makeTool(option));
     });
-    optionsElement.appendChild(makeButton('Пока', hide, 'dialog-bye'));
 
     drawPortrait();
 }
 
 
-function makeButton(label, onClick, className) {
+function makeTool(option) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = label;
-    if (className) button.className = className;
-    button.addEventListener('click', onClick, false);
+    button.className = 'dialog-tool';
+    button.title = option.label;
+    button.innerHTML = '<span>' + option.icon + '</span><small>' + option.label + '</small>';
+    button.addEventListener('click', option.open, false);
     return button;
 }
 
