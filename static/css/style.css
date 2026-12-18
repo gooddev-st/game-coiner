@@ -1173,8 +1173,34 @@ html.touch,
         align-items: center;
     }
 }
-/* Низкий экран телефона в альбомной: ячейки меньше */
+/* Низкий экран телефона в альбомной: окна разговора и каменного круга на всю высоту, ячейки меньше */
 @media (max-height: 420px){
+    html .dialog-panel,
+    html .circle-panel{
+        top: 0;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100vh;
+        max-height: 100dvh;
+        border-radius: 0;
+        -webkit-transform: translateX(-50%);
+        transform: translateX(-50%);
+    }
+    html .dialog-quests{
+        max-height: none;
+    }
+    html .circle-panel[style*="display: block"]{
+        display: -webkit-flex !important;
+        display: flex !important;
+        -webkit-flex-direction: column;
+        flex-direction: column;
+    }
+    html .circle-panel .circle-content{
+        -webkit-flex: 1;
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+    }
     .inventory-panel h2{
         font-size: 16px;
         margin-bottom: 4px;
@@ -1194,29 +1220,6 @@ html.touch,
 }
 
 /* Лавка и зелья (этап 5б) */
-.talk-button{
-    position: absolute;
-    z-index: 7;
-    top: calc(64px + env(safe-area-inset-top));
-    left: 50%;
-    -webkit-transform: translateX(-50%);
-    transform: translateX(-50%);
-    padding: 8px 18px;
-    background: #ffb800;
-    color: #000;
-    border: 2px solid #000;
-    border-radius: 18px;
-    box-shadow: 0 2px 10px rgba(0,0,0,.5);
-    font: bold 15px sans-serif;
-    cursor: pointer;
-    -webkit-animation: talk-button-in .25s ease-out;
-    animation: talk-button-in .25s ease-out;
-}
-.talk-button:hover{
-    background: #ffcb3d;
-}
-@-webkit-keyframes talk-button-in{ from{ opacity: 0; } to{ opacity: 1; } }
-@keyframes talk-button-in{ from{ opacity: 0; } to{ opacity: 1; } }
 
 /* Разговор с NPC */
 .dialog-panel{

@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=0.87" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=0.88" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -144,7 +144,6 @@
             <button id="class_close" type="button" class="class-close">Закрыть</button>
         </div>
     </div>
-    <button id="talk_button" type="button" class="talk-button" style="display: none" title="Поговорить (E)">💬 <span id="talk-name"></span></button>
     <div id="dialog-panel" class="dialog-panel" style="display: none">
         <div class="dialog-head">
             <canvas id="dialog-portrait" class="dialog-portrait" width="80" height="80"></canvas>
@@ -461,7 +460,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=1.44',
+    var CLIENT = 'js/client.js?v=1.45',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

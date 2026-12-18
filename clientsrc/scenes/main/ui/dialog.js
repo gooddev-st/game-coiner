@@ -5,7 +5,7 @@ import classPanel from './classpanel';
 import quests from './quests';
 
 /**
- * Разговор с NPC: кнопка 💬, пока рядом тот, с кем можно говорить (talk от сервера),
+ * Разговор с NPC: клик или тап по NPC (издалека герой сначала подходит) или клавиша E, пока рядом тот, с кем можно говорить (talk от сервера),
  * окно с портретом и вариантами - задания, лавка, смена класса. Что дает NPC, решает сервер (shop.js TALKERS)
  */
 export default {start, stop, update, talkTo, cancelTalkTo, isWalking};
@@ -25,8 +25,6 @@ const PHRASES = {
 const PORTRAIT_ROW = 10, FRAME = 64, PORTRAIT = {x: 12, y: 6, size: 40};
 
 const panel = document.getElementById('dialog-panel'),
-    talkButton = document.getElementById('talk_button'),
-    talkName = document.getElementById('talk-name'),
     nameElement = document.getElementById('dialog-name'),
     phraseElement = document.getElementById('dialog-phrase'),
     toolsElement = document.getElementById('dialog-tools'),
@@ -50,11 +48,6 @@ closeButton && closeButton.addEventListener('click', () => hide(), false);
 register('dialog', () => hide());
 quests.subscribe(() => render());
 setBack(() => talk && show());
-
-talkButton && talkButton.addEventListener('click', (e) => {
-    e.stopPropagation();
-    isOpen() ? hide() : show();
-}, false);
 
 
 function start() {
@@ -114,11 +107,6 @@ function setTalk(value) {
 
     const arrived = !!(talk && pending && pending.id === talk.npc && pending.until > Date.now());
     if (arrived) pending = null;
-
-    if (talkButton) {
-        talkButton.style.display = talk ? '' : 'none';
-        talkName.textContent = talk ? talk.name : '';
-    }
 
     if (!talk) hide();
     else if (arrived) show();
