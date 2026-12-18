@@ -15,7 +15,9 @@ const panel = document.getElementById('circle-panel'),
     content = document.getElementById('circle-content'),
     closeButton = document.getElementById('circle_close');
 
-let started = false;
+let started = false,
+    // Комната, в которую герой собирается: ждём подтверждения
+    pending = null;
 
 closeButton && closeButton.addEventListener('click', hide, false);
 
@@ -58,6 +60,7 @@ function isOpen() {
 function show() {
     if (!panel) return;
     opened('circle');
+    pending = null;
     panel.style.display = 'block';
     render();
 }
@@ -65,6 +68,7 @@ function show() {
 
 function hide() {
     if (!panel) return;
+    pending = null;
     panel.style.display = 'none';
 }
 
@@ -75,6 +79,11 @@ function escape(text) {
 
 
 function render() {
+    if (pending) {
+        renderConfirm();
+        return;
+    }
+
     const level = getHeroLevel(),
         questRooms = {};
 
@@ -102,8 +111,26 @@ function render() {
 
     content.querySelectorAll('button[data-room]').forEach((button) => {
         button.addEventListener('click', () => {
-            events.add('circle-go', {room: button.dataset.room});
-            hide();
+            pending = button.dataset.room;
+            render();
         }, false);
     });
+}
+
+
+function renderConfirm() {
+    const room = getRooms().find((it) => it.ID === pending);
+
+    content.innerHTML = '<div class="circle-confirm"><p>Отправиться: <b>' + escape(roomName(pending)) + '</b>' +
+        (room && room.min_level ? ' (с ' + room.min_level + ' уровня)' : '') + '?</p>' +
+        '<div class="circle-confirm-buttons"><button type="button" data-go>Отправиться</button><button type="button" data-cancel>Назад</button></div></div>';
+
+    content.querySelector('[data-go]').addEventListener('click', () => {
+        events.add('circle-go', {room: pending});
+        hide();
+    }, false);
+    content.querySelector('[data-cancel]').addEventListener('click', () => {
+        pending = null;
+        render();
+    }, false);
 }

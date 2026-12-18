@@ -32,6 +32,8 @@ let started = false,
     seen = null,
     // Когда задание менялось в последний раз (id -> мс): в трекере сверху те, где что-то произошло позже всех
     lastChange = {},
+    // Предложения квестодателя, которые герой уже видел во вкладке: красная точка про них больше не горит
+    seenOffers = '',
     canClaim = false;
 
 const listeners = [];
@@ -59,7 +61,11 @@ content && content.addEventListener('click', (e) => {
     events.add('quest-claim', +button.dataset.claim);
 }, false);
 
-addTab('quests', () => render());
+addTab('quests', () => {
+    seenOffers = offersKey();
+    showBadges();
+    render();
+});
 
 
 function start() {
@@ -76,6 +82,7 @@ function stop() {
     loaded = false;
     seen = null;
     lastChange = {};
+    seenOffers = '';
     list = [];
     offers = [];
     canClaim = false;
@@ -133,6 +140,8 @@ function onQuests(eventName, type, data) {
     loaded = true;
     list = data.list;
     offers = data.offers || [];
+    // Вкладка открыта: предложения тут же на виду
+    if (isSideOpen('quests')) seenOffers = offersKey();
     setQuestsReady(readyCount() > 0);
     setCaveQuests(list);
     showBadges();
@@ -143,12 +152,17 @@ function onQuests(eventName, type, data) {
 }
 
 
+function offersKey() {
+    return offers.map((offer) => offer.text).sort().join('|');
+}
+
+
 // Кружки на панели: зеленый - выполнено, не сдано; желтый - взято; красная точка - есть что взять у квестодателя рядом
 function showBadges() {
     setBadges('quests', [
         {kind: 'ready', count: readyCount()},
         {kind: 'active', count: list.filter((quest) => quest.state === 'active').length},
-        {kind: 'alert', count: offers.length > 0 ? 1 : 0},
+        {kind: 'alert', count: offers.length > 0 && offersKey() !== seenOffers ? 1 : 0},
     ].filter((badge) => badge.kind !== 'alert' || badge.count));
 }
 

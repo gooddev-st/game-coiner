@@ -2518,6 +2518,21 @@ span.quest-claimed{
     max-height: calc(100vh - 260px);
     max-height: calc(100dvh - 260px);
 }
+.circle-confirm{
+    padding: 12px 4px;
+    text-align: center;
+}
+.circle-confirm p{
+    margin: 0 0 12px;
+    font-size: 16px;
+}
+.circle-confirm .circle-confirm-buttons{
+    display: -webkit-flex;
+    display: flex;
+    gap: 10px;
+    -webkit-justify-content: center;
+    justify-content: center;
+}
 .inventory-panel .circle-card{
     padding: 8px 10px;
     text-align: left;
@@ -2589,14 +2604,15 @@ span.quest-claimed{
 }
 .touch .side-handle .side-dot.multi,
 .touch .side-handle .side-dot.multi.on:not(:empty){
-    top: 40px;
-    bottom: 8px;
+    top: 4px;
+    bottom: auto;
     left: 0;
     right: 0;
+    gap: 4px;
     -webkit-flex-direction: column;
     flex-direction: column;
-    -webkit-justify-content: space-evenly;
-    justify-content: space-evenly;
+    -webkit-justify-content: flex-start;
+    justify-content: flex-start;
     -webkit-align-items: center;
     align-items: center;
 }
