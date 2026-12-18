@@ -141,6 +141,15 @@ Teleport.prototype.touch = function(players){
         //Если телепорт активен
         if(this.workTime<=0 && this.standing.get(touchers[i].ID) >= STAND_TIME) {
 
+            // Каменный круг: окно выбора комнаты, один раз за стояние (этап 13)
+            if (this.type === 'circle') {
+                if (this.refused.get(touchers[i].ID) !== 'circle') {
+                    this.refused.set(touchers[i].ID, 'circle');
+                    touchers[i].openCircle();
+                }
+                continue;
+            }
+
             const need = minLevel(this.target.room_id);
             if (touchers[i].level < need) {
                 this.refuse(touchers[i], need);

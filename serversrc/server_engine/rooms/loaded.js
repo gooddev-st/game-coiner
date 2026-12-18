@@ -12,6 +12,8 @@ const Room = require("./room");
 const events = require('../events.js');
 const collisions = require('../lib/collisions');
 const findpath = require('../lib/findpath');
+const gates = require('./gates');
+const camps = require('../camps');
 
 require("../constants")();
 
@@ -23,6 +25,9 @@ function LoadedRoom(settings) {
     Room.call(this, settings);
 
     this.mapFile = settings.file;
+
+    // Нужен лагерь с каменным кругом: место ищется после загрузки карты
+    this.wantsCamp = !!settings.camp;
 
     this.isLoaded = false;
 
@@ -149,6 +154,16 @@ LoadedRoom.prototype.initialize = function () {
 
     this.load(()=>{
 
+        if (this.wantsCamp) this.placeCamp();
+
+        if (this.ID !== 'finish') {
+            // Постоянные: на стартовую и в соседнюю комнату
+            gates.place(this, [
+                {target: target},
+                {target: this.ID !== 'labirint' ? {room_id: 'labirint', x: 400, y: 400} : {room_id: 'glade', x: 400, y: 400}},
+            ]);
+        }
+
         this.randomLoot(this.coins_num);
         this.randomTeleports(this.teleports_num);
         // this.addCartoons(this.cartoons_num);
@@ -162,16 +177,6 @@ LoadedRoom.prototype.initialize = function () {
     if(this.ID==='finish'){
         //На стартовую
         this.addTeleport( 3000, 750, null, target, 'normal');
-    }
-    else {
-        //На стартовую
-        this.addTeleport(50, 100, null, target, 'normal');
-        if(this.ID!=='labirint') {
-            this.addTeleport(142, 100, null, {room_id: 'labirint', x: 400, y: 400}, 'normal');
-        }
-        else{
-            this.addTeleport(142, 100, null, {room_id: 'glade', x: 400, y: 400}, 'normal');
-        }
     }
 
 };
@@ -211,8 +216,38 @@ LoadedRoom.prototype.correctPosition = function(pos, width, height){
 
     this.correctBarPosition(bar);
 
+    // Лагерь пустой: ни лута, ни мобов, ни телепортов
+    const camp = camps.find(this, bar.x + width / 2, bar.y - height / 2);
+    if (camp) {
+        const cx = bar.x + width / 2 - camp.x,
+            cy = bar.y - height / 2 - camp.y,
+            distance = Math.hypot(cx, cy) || 1;
+
+        bar.x += cx / distance * (camp.radius - distance + 1);
+        bar.y += cy / distance * (camp.radius - distance + 1);
+
+        this.correctBarPosition(bar);
+    }
+
     pos.x = bar.x;
     pos.y = bar.y;
+};
+
+
+// Лагерь с костром и каменным кругом (этап 13)
+const CAMP_RADIUS = 200;
+
+LoadedRoom.prototype.placeCamp = function () {
+    const spot = gates.findCampSpot(this, CAMP_RADIUS);
+
+    if (!spot) {
+        log('[camp] нет места для лагеря: ' + this.ID);
+        return;
+    }
+
+    this.camps.push({x: spot.x, y: spot.y, radius: CAMP_RADIUS});
+    this.campfires();
+    this.addCircle();
 };
 
 

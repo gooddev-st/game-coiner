@@ -147,7 +147,7 @@ function start(callback) {
         if(unit){
 
             //Если юнит уже выделен
-            if(currentUnit.ID===unit.ID){
+            if(currentUnit && currentUnit.ID===unit.ID){
                 //событие "цельмышью" для сервера
                 events.add('hero-target', pos);
 
@@ -190,6 +190,7 @@ function start(callback) {
         hero && hero.unit && floaters.addText(hero.unit, label.text, label.color);
     });
     ui.shop.start();
+    ui.circle.start();
     ui.dialog.start();
     ui.quests.start();
     ui.journal.start();
@@ -297,6 +298,7 @@ function stop() {
     help.stop();
     ui.inventory.stop();
     ui.shop.stop();
+    ui.circle.stop();
     ui.dialog.stop();
     ui.quests.stop();
     ui.journal.stop();
@@ -693,6 +695,12 @@ function onHero(event, type, data) {
         return;
     }
 
+    // Встали на каменный круг: окно выбора комнаты
+    if(type=="circle-open") {
+        ui.circle.open();
+        return;
+    }
+
     // Создание героя при входе
     if(type=="hero-create") {
 
@@ -732,6 +740,7 @@ function onHero(event, type, data) {
             ui.heroInfo.update(info);
             ui.classPanel.update(info);
             ui.shop.update(info);
+            ui.circle.update(info);
             ui.dialog.update(info);
             ui.quests.update(info);
             ui.potion.update(info);
@@ -807,6 +816,7 @@ function onHero(event, type, data) {
             ui.heroInfo.update(info, info.ID);
             ui.classPanel.update(info);
             ui.shop.update(info);
+            ui.circle.update(info);
             ui.dialog.update(info);
             ui.quests.update(info);
             ui.potion.update(info);
@@ -881,6 +891,12 @@ function move(){
  * Логика на клиенте с шагом STEP
  */
 function update(){
+
+    // Выбранный юнит остался в комнате, из которой ушли: рамка цели не должна висеть
+    if(currentUnit && currentUnit !== hero.unit && units.item(currentUnit.ID) !== currentUnit) {
+        currentUnit = hero.unit || null;
+        ui.unitInfo && ui.unitInfo.update(null);
+    }
 
     if(currentUnit) {
         //Показать выбранного юнита в окне юнита

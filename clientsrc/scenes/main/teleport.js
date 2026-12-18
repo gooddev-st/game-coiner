@@ -17,6 +17,8 @@ export const ROOM_COLORS = {
     'cave': '150, 90, 220',
     'cave-exit': '90, 220, 160',
     'cave-back': '150, 90, 220',
+    // Каменный круг у костра (этап 13)
+    'circle': '120, 200, 255',
 };
 
 // Вход в пещеру, победный выход из нее и выход обратно наружу (за зельями)
@@ -108,6 +110,12 @@ export default class {
             return true;
         }
 
+        // Каменный круг: свой вид вместо телепорта
+        if (this.kind === 'circle') {
+            this.drawCircle(camera, x, y);
+            return true;
+        }
+
         // Вход в пещеру: своя картинка вместо телепорта
         if (this.kind === 'cave') {
             this.drawCave(camera, x, y);
@@ -122,6 +130,65 @@ export default class {
             // Рисуем пятно коллизий
             this.drawBox(camera, x, y);
         }
+    }
+
+    // Каменный круг: плита с рунами и стоячие камни по эллипсу, руны пульсируют
+    drawCircle(camera, x, y){
+        const context = camera.context,
+            cx = x + this.width / 2,
+            cy = y - this.height / 2,
+            rx = this.width / 2 - 6,
+            ry = this.height / 2 - 6,
+            pulse = 0.5 + 0.5 * Math.sin(Date.now() / 600);
+
+        context.save();
+
+        // Плита
+        context.beginPath();
+        context.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        context.fillStyle = '#4a4a54';
+        context.fill();
+        context.lineWidth = 2;
+        context.strokeStyle = '#2c2c34';
+        context.stroke();
+
+        // Руны: внутренний пульсирующий круг и лучи
+        context.beginPath();
+        context.ellipse(cx, cy, rx * 0.6, ry * 0.6, 0, 0, Math.PI * 2);
+        context.strokeStyle = 'rgba(120, 200, 255, ' + (0.45 + 0.4 * pulse) + ')';
+        context.lineWidth = 2;
+        context.stroke();
+        for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3 + 0.3;
+            context.beginPath();
+            context.moveTo(cx + Math.cos(a) * rx * 0.25, cy + Math.sin(a) * ry * 0.25);
+            context.lineTo(cx + Math.cos(a) * rx * 0.55, cy + Math.sin(a) * ry * 0.55);
+            context.stroke();
+        }
+
+        // Камни: дальние выше и темнее, ближние ниже и светлее (рисуем сверху вниз)
+        const stones = [];
+        for (let i = 0; i < 9; i++) {
+            const a = i * Math.PI * 2 / 9 - Math.PI / 2;
+            stones.push({x: cx + Math.cos(a) * (rx + 2), y: cy + Math.sin(a) * (ry + 2)});
+        }
+        stones.sort((a, b) => a.y - b.y).forEach((stone) => {
+            context.fillStyle = stone.y > cy ? '#9a9aa6' : '#7a7a86';
+            context.fillRect(stone.x - 4, stone.y - 13, 8, 15);
+            context.fillStyle = '#b8b8c4';
+            context.fillRect(stone.x - 4, stone.y - 13, 8, 3);
+        });
+
+        context.font = 'bold 11px sans-serif';
+        context.textAlign = 'center';
+        context.textBaseline = 'bottom';
+        context.lineWidth = 3;
+        context.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+        context.strokeText('Каменный круг', cx, cy - ry - 16);
+        context.fillStyle = 'rgb(160, 215, 255)';
+        context.fillText('Каменный круг', cx, cy - ry - 16);
+
+        context.restore();
     }
 
     drawBox(camera, x, y){
@@ -153,6 +220,7 @@ export default class {
 
     // Центр пятна в координатах мира - там же свечение
     glowPoint(){
+        if (this.kind === 'circle') return {x: this.x + this.width / 2, y: this.y - this.height / 2};
         if (this.kind === 'cave') return {x: this.x + this.width / 2, y: this.y - 20};
 
         return {
@@ -163,7 +231,7 @@ export default class {
 
     // Ключ цвета и названия: вход и выход пещеры - свои, остальные по комнате цели
     get roomKey(){
-        return CAVE_KINDS.includes(this.kind) ? this.kind : this.target.room_id;
+        return CAVE_KINDS.includes(this.kind) || this.kind === 'circle' ? this.kind : this.target.room_id;
     }
 
     // Вход в пещеру открыт: у героя есть активное задание «Пройди пещеру» этой комнаты

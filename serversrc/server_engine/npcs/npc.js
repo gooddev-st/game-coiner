@@ -707,7 +707,7 @@ Npc.prototype.population = function () {
 Npc.prototype.inWander = function (pos) {
     const camp = this.homeCamp();
 
-    if (camp) return Math.hypot(pos.x - camp.x, pos.y - camp.y) <= camp.radius * CAMP_WANDER;
+    if (camp) return Math.hypot(pos.x - camp.x, pos.y - camp.y) <= camp.radius * CAMP_WANDER && !this.onCircle(pos);
 
     const population = this.population(),
         home = population && population.home;
@@ -794,11 +794,28 @@ Npc.prototype.targetRandom = function () {
     let pos = random();
 
     // Точка в лагере недостижима: пробуем другую
-    for (let i = 0; i < 10 && this.inCampPoint(pos); i++) {
+    for (let i = 0; i < 10 && (this.inCampPoint(pos) || this.onCircle(pos)); i++) {
         pos = random();
     }
 
     return pos;
+};
+
+
+// Каменный круг лагеря (этап 13) с запасом: квестодатель на нем не стоит, иначе клик по кругу попадает в него
+const CIRCLE_MARGIN = 40;
+
+Npc.prototype.onCircle = function (pos) {
+    const room = rooms.get(this.room_id),
+        circle = room && room.teleports && room.teleports.find((teleport) => teleport.type === 'circle');
+
+    if (!circle) return false;
+
+    const x = pos.x + this.width / 2,
+        y = pos.y - this.height / 2;
+
+    return x > circle.x - CIRCLE_MARGIN && x < circle.x + circle.width + CIRCLE_MARGIN &&
+        y > circle.y - circle.height - CIRCLE_MARGIN && y < circle.y + CIRCLE_MARGIN;
 };
 
 

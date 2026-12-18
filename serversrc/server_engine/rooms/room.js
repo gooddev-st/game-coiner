@@ -136,8 +136,9 @@ Room.prototype.addCave = function(){
     let pos = this.randomPos(width, height);
 
     for (let i = 0; i < 30; i++) {
-        const nearCamp = (this.camps || []).some((camp) => Math.hypot(pos.x - camp.x, pos.y - camp.y) < camp.radius + 200);
-        if (!nearCamp) break;
+        const nearCamp = (this.camps || []).some((camp) => Math.hypot(pos.x - camp.x, pos.y - camp.y) < camp.radius + 200),
+            nearTeleport = this.teleports.some((teleport) => Math.hypot(pos.x - teleport.x, pos.y - teleport.y) < 250);
+        if (!nearCamp && !nearTeleport) break;
         pos = this.randomPos(width, height);
     }
 
@@ -153,6 +154,36 @@ Room.prototype.addCave = function(){
     this.bariers = this.bariers || [];
     caveRockWalls(pos.x, pos.y, width, height).forEach((wall) => this.bariers.push(wall));
     log('[cave] вход в пещеру: ' + this.ID + ' (' + Math.round(pos.x) + ', ' + Math.round(pos.y) + ')');
+};
+
+
+// Костер в центре каждого лагеря; спрайт 64x64 рисуется вверх от точки
+Room.prototype.campfires = function(){
+    for (const camp of this.camps) {
+        this.cartoons.push(new Cartoon(this.ID, camp.x - 32, camp.y + 20, characters.SPRITESET_CAMPFIRE.ID, 0));
+    }
+};
+
+
+// Каменный круг справа от костра первого лагеря (этап 13): стоит целиком внутри лагеря
+const CIRCLE_WIDTH = 100,
+    CIRCLE_HEIGHT = 64;
+
+Room.prototype.addCircle = function(){
+    const camp = this.camps[0];
+    if (!camp) return;
+
+    const x = camp.x + 90,
+        y = camp.y + CIRCLE_HEIGHT / 2;
+
+    // Куда приходят по кругу: по другую сторону костра, не на самом круге
+    this.circleLanding = {x: camp.x - 100 - UNIT_WIDTH / 2, y: camp.y + 10 + UNIT_HEIGHT / 2};
+
+    this.addTeleport(x, y, null, {room_id: this.ID, x: this.circleLanding.x, y: this.circleLanding.y}, 'circle');
+
+    const circle = this.teleports[this.teleports.length - 1];
+    circle.width = CIRCLE_WIDTH;
+    circle.height = CIRCLE_HEIGHT;
 };
 
 

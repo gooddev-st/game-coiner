@@ -171,12 +171,12 @@ class MapView {
             this.hits.push({id, x: x * this.scale, y: y * this.scale});
 
             // Вход и выход пещеры - темный круг с цветной каймой и значком, чтобы не спутать с телепортом
-            const cave = CAVE_KINDS.includes(teleport.kind);
+            const cave = CAVE_KINDS.includes(teleport.kind) || teleport.kind === 'circle';
 
             if (cave) {
                 this.dot(x, y, 5.5 * zoom, '#150d1f', colors.dot);
                 this.ring(x, y, 5.5 * zoom, colors.text);
-                this.label({cave: '🕳️', 'cave-exit': '🚪', 'cave-back': '↩️'}[teleport.kind], x, y, -3 * zoom, colors.text, true);
+                this.label({cave: '🕳️', 'cave-exit': '🚪', 'cave-back': '↩️', circle: '⭕'}[teleport.kind], x, y, -3 * zoom, colors.text, true);
             }
             else {
                 this.dot(x, y, 3.5 * zoom, colors.dot, 'rgba(255,255,255,0.9)');

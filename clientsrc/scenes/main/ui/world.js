@@ -9,6 +9,15 @@ import {getHeroLevel} from "../unit";
  */
 export default {setRooms, stop};
 
+// Комнаты мира с сервера (для окна каменного круга)
+export function getRooms() {
+    return rooms;
+}
+
+export function getCurrentRoom() {
+    return current;
+}
+
 const content = document.getElementById('world-content');
 
 const QUEST_ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️'};

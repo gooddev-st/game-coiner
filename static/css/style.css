@@ -2491,6 +2491,52 @@ span.quest-claimed{
     color: #7ddc7d;
 }
 
+/* Каменный круг (этап 13): выбор комнаты */
+.circle-content{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 6px;
+    overflow-y: auto;
+    max-height: calc(100vh - 260px);
+    max-height: calc(100dvh - 260px);
+}
+.inventory-panel .circle-card{
+    padding: 8px 10px;
+    text-align: left;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,184,0,.35);
+    border-radius: 5px;
+    color: #ddd;
+    font: 12px sans-serif;
+    cursor: pointer;
+    margin: 0;
+    width: auto;
+}
+.inventory-panel .circle-card b{
+    display: block;
+    color: #fff;
+    font-size: 14px;
+}
+.inventory-panel .circle-card small{
+    display: block;
+    margin-top: 2px;
+    color: #aaa;
+}
+.inventory-panel .circle-card.quest{
+    border-color: rgba(79,195,247,.7);
+}
+.inventory-panel .circle-card:hover:not(:disabled){
+    background: rgba(255,184,0,.15);
+}
+.inventory-panel .circle-card:disabled{
+    opacity: .5;
+    cursor: default;
+}
+.inventory-panel .circle-card.here{
+    opacity: 1;
+    border-color: #ffb800;
+}
+
 /* Связь с сервером: индикатор задержки в правом верхнем углу и плашка, когда со связью плохо */
 .net-status{
     position: fixed;

@@ -45,7 +45,7 @@ const roomsSettings = [
         cartoons_num: 20,
 
         // Лагерь у точки появления новичков
-        camps: [{x: 500, y: 500, radius: 160}],
+        camps: [{x: 500, y: 500, radius: 200}],
 
         // Стойбища (этап 10в): home - центр и радиус блуждания, leash - поводок: дальше моб возвращается
         populations: {
@@ -81,7 +81,7 @@ const roomsSettings = [
         teleports_num: 4,
         cartoons_num: 100,
 
-        camps: [{x: 600, y: 600, radius: 160}],
+        camps: [{x: 600, y: 600, radius: 200}],
 
         populations: {
             'gob-camp': {monster: 'gob', lair: 'goblin', maxNum: 2, interval: 10.0, home: {x: 1050, y: 950, radius: 250}, leash: 600},
@@ -113,6 +113,8 @@ const roomsSettings = [
 
         teleports_num: 1,
         cartoons_num: 10,
+
+        camps: [{x: 400, y: 600, radius: 200}],
 
         populations: {
             'prof': {maxNum:1, interval: 100.0},
@@ -147,7 +149,7 @@ const roomsSettings = [
         cartoons_num: 10,
 
         // Лагерь с Доктором: здесь сдают задания (этап 11)
-        camps: [{x: 500, y: 1500, radius: 160}],
+        camps: [{x: 500, y: 1500, radius: 200}],
 
         populations: {
             'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 360, top: 1360, right: 640, bottom: 1640}},
@@ -181,7 +183,7 @@ const roomsSettings = [
         cartoons_num: 10,
 
         // Лагерь с Доктором: здесь сдают задания (этап 11)
-        camps: [{x: 1500, y: 200, radius: 160}],
+        camps: [{x: 1500, y: 200, radius: 200}],
 
         populations: {
             'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 1360, top: 100, right: 1640, bottom: 300}},
@@ -215,7 +217,7 @@ const roomsSettings = [
         cartoons_num: 130,
 
         // Лагерь с Доктором: здесь сдают задания (этап 11)
-        camps: [{x: 1500, y: 1500, radius: 160}],
+        camps: [{x: 1500, y: 1500, radius: 200}],
 
         populations: {
             'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 1360, top: 1360, right: 1640, bottom: 1640}},
@@ -251,7 +253,7 @@ const roomsSettings = [
         cartoons_num: 0,
 
         // Лагерь с Доктором: здесь сдают задания (этап 11)
-        camps: [{x: 1500, y: 1500, radius: 160}],
+        camps: [{x: 1500, y: 1500, radius: 200}],
 
         populations: {
             'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 1360, top: 1360, right: 1640, bottom: 1640}},
@@ -297,6 +299,8 @@ const roomsSettings = [
 
     {
         ID: 'glade',
+        // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
+        camp: true,
         mob_level: 1,
         min_level: 3,
         type: 'loaded',
@@ -310,6 +314,8 @@ const roomsSettings = [
 
     {
         ID: 'labirint',
+        // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
+        camp: true,
         mob_level: 2,
         min_level: 5,
         type: 'loaded',
@@ -325,6 +331,8 @@ const roomsSettings = [
 
     {
         ID: 'desert',
+        // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
+        camp: true,
         mob_level: 4,
         min_level: 7,
         type: 'loaded',
@@ -338,6 +346,8 @@ const roomsSettings = [
 
     {
         ID: 'maze',
+        // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
+        camp: true,
         mob_level: 2,
         min_level: 5,
         type: 'loaded',

@@ -27,6 +27,7 @@ export function roomName(id) {
     if (id === 'cave') return 'Пещера';
     if (id === 'cave-exit') return 'Выход';
     if (id === 'cave-back') return 'Наружу';
+    if (id === 'circle') return 'Круг';
     return ROOM_NAMES[id] || id || '';
 }
 

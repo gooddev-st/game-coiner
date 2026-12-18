@@ -141,6 +141,8 @@ function Player(id, name, socket, data) {
     this.talk = null;
     this.canChangeClass = false;
     this.canShop = false;
+    // Стоит на каменном круге: можно выбрать комнату (этап 13)
+    this.nearCircle = false;
 
     this.score = data.score ? data.score : 0;
     this.exp = data.exp ? data.exp : 0;
@@ -384,6 +386,7 @@ Player.prototype.init = function () {
     this.socket.on('shop-buy', (data) => this.shopBuy(data));
     this.socket.on('shop-sell', (id) => this.shopSell(id));
     this.socket.on('potion-use', () => this.usePotion());
+    this.socket.on('circle-go', (data) => this.circleGo(data));
     this.socket.on('quest-claim', (id) => quests.claim(this, id));
     this.socket.on('quest-accept', (kind) => quests.accept(this, kind));
 
@@ -1099,6 +1102,76 @@ Player.prototype.teleport = function (teleport) {
 };
 
 
+// Дальше этого от центра круга окно выбора комнаты закрывается и переход не работает
+const CIRCLE_REACH = 160;
+
+// Каменный круг, на котором стоит герой
+Player.prototype.findCircle = function () {
+    const room = rooms.get(this.room_id);
+    if (!room || !room.teleports) return null;
+
+    const x = this.x + this.width / 2,
+        y = this.y - this.height / 2;
+
+    return room.teleports.find((teleport) => teleport.type === 'circle' &&
+        Math.hypot(x - (teleport.x + teleport.width / 2), y - (teleport.y - teleport.height / 2)) <= CIRCLE_REACH) || null;
+};
+
+
+Player.prototype.updateCircle = function () {
+    const near = !this.die && !!this.findCircle();
+
+    if (near !== this.nearCircle) {
+        this.nearCircle = near;
+        this.changed = true;
+    }
+};
+
+
+// Встал на круг: клиент открывает окно со списком комнат
+Player.prototype.openCircle = function () {
+    this.nearCircle = true;
+    this.changed = true;
+    events.one(this.socket, "hero", "circle-open", {});
+};
+
+
+/**
+ * Переход по каменному кругу: в любую комнату мира, куда пускает уровень, к ее кругу
+ * @param data - {room}
+ */
+Player.prototype.circleGo = function (data) {
+    const circle = this.findCircle();
+    if (!circle || this.die || this.isRoomLoading() || !data) return;
+
+    const room_id = data.room,
+        room = rooms.get(room_id);
+
+    if (!room || room.instance || room_id === 'finish' || room_id === this.room_id) return;
+
+    if (this.level < room.min_level) {
+        this.notice('Туда с ' + room.min_level + ' уровня');
+        return;
+    }
+
+    let landing = room.circleLanding;
+
+    if (!landing) {
+        landing = room.randomPos(UNIT_WIDTH, UNIT_HEIGHT);
+        if (room.avoidLairs) room.avoidLairs(landing);
+        if (room.correctPosition) room.correctPosition(landing, UNIT_WIDTH, UNIT_HEIGHT);
+    }
+
+    this.teleport({
+        type: 'circle',
+        room_id: circle.room_id,
+        x: circle.x,
+        y: circle.y,
+        target: {room_id: room_id, x: landing.x, y: landing.y},
+    });
+};
+
+
 /**
  * Умения восстанавливаются
  */
@@ -1226,6 +1299,8 @@ Player.prototype.update = function () {
     this.updateTalk();
 
     this.updateCamp();
+
+    this.updateCircle();
 
     quests.update(this, STEP);
 
@@ -1800,6 +1875,7 @@ Player.prototype.allInfo = function(){
         talk: this.talk,
         canChangeClass: this.canChangeClass,
         canShop: this.canShop,
+        nearCircle: this.nearCircle,
         potions: this.potions,
         levelupValue: this.levelupValue,
         levelupCounter: this.levelupCounter,

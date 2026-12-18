@@ -8,6 +8,7 @@ const events = require('../events.js');
 const ENVIRONMENTS = require("./environments");
 const camps = require("../camps");
 const characters = require("../characters");
+const gates = require("./gates");
 
 // px: ближе этого к центру стойбища игрока по телепорту не сажаем
 const LANDING_CLEARANCE = 300;
@@ -44,13 +45,18 @@ RandomRoom.prototype = Object.create(Room.prototype);
 RandomRoom.prototype.initialize = function () {
     this.randomTeleports(this.teleports_num);
     //Фиксированые
-    this.addTeleport(50, 100, null, {room_id: 'glade', x: 400, y: 400}, 'normal');
-    this.addTeleport(150, 100, null, {room_id: 'labirint', x: 400, y: 400}, 'normal');
+    const fixed = [
+        {target: {room_id: 'glade', x: 400, y: 400}},
+        {target: {room_id: 'labirint', x: 400, y: 400}},
+    ];
 
     if (this.ID === 'start') {
-        this.addTeleport(250, 100, null, {room_id: 'maze', x: 100, y: 220}, 'normal');
-        this.addTeleport(350, 100, null, {room_id: 'forest', x: 300, y: 300}, 'normal');
+        fixed.push({target: {room_id: 'maze', x: 100, y: 220}}, {target: {room_id: 'forest', x: 300, y: 300}});
     }
+
+    gates.place(this, fixed);
+
+    this.addCircle();
 
     if (this.cave) this.addCave();
 };
@@ -114,14 +120,6 @@ RandomRoom.prototype.avoidLairs = function(pos){
     }
 
     return pos;
-};
-
-
-// Костер в центре каждого лагеря; спрайт 64x64 рисуется вверх от точки
-RandomRoom.prototype.campfires = function(){
-    for (const camp of this.camps) {
-        this.cartoons.push(new Cartoon(this.ID, camp.x - 32, camp.y + 20, characters.SPRITESET_CAMPFIRE.ID, 0));
-    }
 };
 
 
