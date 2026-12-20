@@ -123,6 +123,8 @@ export default class {
 
         this.layer = {};
         this.decorLayer = {};
+        // Пещеры: маска пола для затемнения скалы и контактных теней
+        this.floorMask = null;
 
         this.objects = [];
 
@@ -288,6 +290,70 @@ export default class {
                 data: decorlayer.data,
             };
         }
+
+        // Маска пола по bariers (как в генераторе/валидаторе): нужна только картам пещер
+        if (map.properties && map.properties.depth) this.loadFloorMask(map);
+    }
+
+    loadFloorMask(map) {
+        const size = map.width,
+            tw = this.tileWidth, th = this.tileHeight || this.tileHeight,
+            floor = Array.from({length: size}, () => new Array(size).fill(true)),
+            bariers = map.layers.find((it) => it.name === 'bariers');
+
+        ((bariers && bariers.objects) || []).forEach((bar) => {
+            const x0 = Math.floor(bar.x / tw), y0 = Math.floor(bar.y / th),
+                x1 = Math.ceil((bar.x + bar.width) / tw), y1 = Math.ceil((bar.y + bar.height) / th);
+            for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+                if (y >= 0 && x >= 0 && y < size && x < size) floor[y][x] = false;
+            }
+        });
+
+        this.floorMask = floor;
+    }
+
+    // Пещера: затемнить скалу и положить контактную тень на пол у стен
+    drawDungeonFx(camera) {
+        if (!this.floorMask) return;
+
+        const floor = this.floorMask,
+            size = floor.length,
+            tw = this.tileWidth, th = this.tileHeight,
+            context = camera.context,
+            centeredX = camera.width >= this.width,
+            centeredY = camera.height >= this.height,
+            offX = centeredX ? Math.floor((camera.width - this.width) / 2) : -camera.x,
+            offY = centeredY ? Math.floor((camera.height - this.height) / 2) : -camera.y,
+            c0 = centeredX ? 0 : Math.max(0, Math.floor(camera.x / tw) - 1),
+            c1 = centeredX ? size : Math.min(size, Math.ceil((camera.x + camera.width) / tw) + 1),
+            r0 = centeredY ? 0 : Math.max(0, Math.floor(camera.y / th) - 1),
+            r1 = centeredY ? size : Math.min(size, Math.ceil((camera.y + camera.height) / th) + 1),
+            edge = 12;
+
+        context.save();
+
+        // Затемнение толщи скалы
+        context.fillStyle = 'rgba(0,0,0,0.25)';
+        for (let r = r0; r < r1; r++) {
+            for (let c = c0; c < c1; c++) {
+                if (!floor[r][c]) context.fillRect(offX + c * tw, offY + r * th, tw, th);
+            }
+        }
+
+        // Контактная тень на полу у стен
+        context.fillStyle = 'rgba(0,0,0,0.38)';
+        for (let r = r0; r < r1; r++) {
+            for (let c = c0; c < c1; c++) {
+                if (!floor[r][c]) continue;
+                const x = offX + c * tw, y = offY + r * th;
+                if (r === 0 || !floor[r - 1][c]) context.fillRect(x, y, tw, edge);
+                if (r === size - 1 || !floor[r + 1][c]) context.fillRect(x, y + th - edge, tw, edge);
+                if (c === 0 || !floor[r][c - 1]) context.fillRect(x, y, edge, th);
+                if (c === size - 1 || !floor[r][c + 1]) context.fillRect(x + tw - edge, y, edge, th);
+            }
+        }
+
+        context.restore();
     }
 
     /**
@@ -343,6 +409,7 @@ export default class {
             context.save();
             context.imageSmoothingEnabled = false;
             this.drawTiles(camera, this.layer);
+            this.drawDungeonFx(camera);
             this.drawTiles(camera, this.decorLayer);
             context.restore();
 

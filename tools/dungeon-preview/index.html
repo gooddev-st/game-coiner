@@ -1,317 +1,861 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Просмотр пещер</title>
 <style>
-    body {margin: 0; background: #1b1b1f; color: #ddd; font: 13px/1.4 system-ui, sans-serif; display: flex; height: 100vh}
-    #side {width: 340px; flex: none; overflow: auto; padding: 10px; box-sizing: border-box; border-right: 1px solid #333}
-    #view {flex: 1; overflow: auto; background: #000}
-    h3 {margin: 14px 0 6px; font-size: 13px; color: #fff}
+    * {box-sizing: border-box}
+    body {margin: 0; background: #17171b; color: #ddd; font: 13px/1.4 system-ui, sans-serif; display: flex; height: 100vh; overflow: hidden}
+    #side {width: 390px; flex: none; overflow-y: auto; padding: 8px; border-right: 1px solid #333; background: #1b1b20}
+    .title {color: #f90; font-weight: 600; padding: 2px 2px 6px}
+    details {margin: 6px 0; border: 1px solid #34343c; border-radius: 6px; background: #202026}
+    summary {cursor: pointer; padding: 6px 8px; color: #ffb800; font-weight: 600; user-select: none}
+    .pad {padding: 2px 8px 8px}
+    h4 {margin: 10px 0 4px; font-size: 12px; color: #fff; font-weight: 600}
     label {display: block; margin: 4px 0}
-    input[type=text], select {width: 100%; box-sizing: border-box; background: #2a2a30; color: #eee; border: 1px solid #444; padding: 3px 5px}
+    input[type=text], select {width: 100%; background: #2a2a30; color: #eee; border: 1px solid #444; border-radius: 3px; padding: 4px 6px}
     input.active {border-color: #f90; box-shadow: 0 0 0 1px #f90}
-    button {background: #38384a; color: #eee; border: 1px solid #555; padding: 3px 8px; margin: 2px 2px 2px 0; cursor: pointer}
-    #atlasbox {height: 340px; overflow: auto; border: 1px solid #444; margin-top: 4px}
+    button {background: #38384a; color: #eee; border: 1px solid #555; border-radius: 3px; padding: 4px 8px; margin: 2px 2px 2px 0; cursor: pointer}
+    button:hover {background: #444458}
+    .row {display: flex; flex-wrap: wrap; align-items: center; gap: 2px}
+    .hint {color: #9a9aa5; font-size: 11px; margin: 4px 0}
+    #hover {color: #f90; min-height: 18px; font-weight: 600}
+    #active-field {color: #ffb800; font-size: 11px; margin: 2px 0}
+    #atlas-tools {display: flex; align-items: center; gap: 4px; margin: 4px 0}
+    #atlas-zoom-val {min-width: 42px; text-align: center; font-size: 11px}
+    #atlasbox {height: 440px; overflow: auto; border: 1px solid #444; border-radius: 4px; background: #222; resize: vertical}
+    #atlaswrap {position: relative; display: inline-block; line-height: 0}
     #atlas {display: block; cursor: crosshair}
-    #hint {color: #aaa; font-size: 12px}
-    #hover {color: #f90; min-height: 18px}
+    #atlas-hi {position: absolute; display: none; border: 2px solid #f90; box-shadow: 0 0 0 1px #000 inset; pointer-events: none}
+    #main {flex: 1; min-width: 0; display: flex; flex-direction: column}
+    #topbar {display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; background: #202026; border-bottom: 1px solid #34343c}
+    #topbar label {display: inline-flex; align-items: center; gap: 4px; margin: 0}
+    #mapinfo {color: #c9c9d2; font-size: 12px; margin-right: auto}
+    #view {flex: 1; overflow: auto; background: #0b0c10; user-select: none; cursor: grab}
+    #view.dragging {cursor: grabbing}
+    #c {display: block; image-rendering: pixelated}
+    .check {display: inline-flex; align-items: center; gap: 4px; margin: 0}
 </style></head>
 <body>
 <div id="side">
-    <div style="color:#f90;font-weight:600">Версия 5: группы стены и пола, узкие стены</div>
-    <h3>Карта</h3>
-    <select id="map"></select>
-    <label>Масштаб <input type="range" id="zoom" min="0.2" max="1" step="0.05" value="0.5"></label>
-    <label><input type="checkbox" id="decor" checked> декор</label>
-    <label><input type="checkbox" id="markers"> метки (вход, выход, заслоны, ворота)</label>
+    <div class="title">Просмотр пещер</div>
 
-    <h3>Пол</h3>
-    <div>
-        <button data-floor="stone">Камень</button>
-        <button data-floor="earth">Земля</button>
-        <button data-floor="sand">Песок</button>
-    </div>
-    <label>Тайлы пола без группы (id через запятую)<input type="text" id="floor" data-target></label>
-    <div style="margin-top:6px">
-        <button data-fgroup="16">Светлая земля (16)</button>
-        <button data-fgroup="19">Тёмная земля (19)</button>
-        <button data-fgroup="211">Тёмный камень (211)</button>
-        <button data-fgroup="0">Без группы</button>
-    </div>
-    <label>Группа пола: первый тайл (16 или 19, 0 - не использовать)<input type="text" id="fgroup" data-target></label>
+    <details open>
+        <summary>Карта</summary>
+        <div class="pad">
+            <select id="map"></select>
+            <div class="hint" id="mapinfo-side"></div>
+        </div>
+    </details>
 
-    <h3>Скала: группа тайлов</h3>
-    <div>
-        <button data-group="1">Тёмный верх (1)</button>
-        <button data-group="6">Жёлтый верх (6)</button>
-        <button data-group="0">Без группы</button>
-    </div>
-    <label>Левый верхний тайл группы (0 - не использовать)<input type="text" id="group" data-target></label>
-    <label>Внутренние углы
-        <select id="inner">
-            <option value="a">4 = нет тайла слева сверху, 5 = справа сверху, 36 = слева снизу, 37 = справа снизу</option>
-            <option value="b">наоборот: 37 = слева сверху, 36 = справа сверху, 5 = слева снизу, 4 = справа снизу</option>
-        </select>
-    </label>
+    <details open>
+        <summary>Вид пещеры</summary>
+        <div class="pad">
+            <label>Стиль отрисовки
+                <select id="style">
+                    <option value="island">Пол-остров в скале (новый)</option>
+                    <option value="raw">Исходные тайлы карты</option>
+                    <option value="plateau">Плато-скалы (старый эксперимент)</option>
+                </select>
+            </label>
 
-    <h3>Узкие стены (каменная преграда)</h3>
-    <label>Узкой считается стена тоньше (клеток, 0 - выключить)<input type="text" id="thin"></label>
-    <label>Горизонтальная: левый конец, тело, правый конец<input type="text" id="hwall" data-target></label>
-    <label>Вертикальная: верх, тело, низ<input type="text" id="vwall" data-target></label>
-    <div id="hint">Поле можно заполнить кликом по атласу: id добавляются по очереди. Двойной клик очищает.</div>
+            <div id="island-controls">
+                <h4>Темы</h4>
+                <div class="row">
+                    <button data-theme="dark">Тёмная пещера</button>
+                    <button data-theme="earth">Земляная</button>
+                    <button data-theme="red">Бурая</button>
+                    <button data-theme="sand">Светлая</button>
+                </div>
+                <div class="hint">Пол — группа 3×3 с рваными краями, вокруг — тёмная скала. Скала и пол независимы.</div>
 
-    <h3>Скала без группы (вместо чёрного)</h3>
-    <div>
-        <button data-rock="black">Чёрная</button>
-        <button data-rock="rubble">Нагромождение</button>
-        <button data-rock="dark">Тёмная</button>
-        <button data-rock="cracked">Трещины</button>
-    </div>
-    <label>Тайлы скалы<input type="text" id="rock" data-target></label>
+                <h4>Пол (группа o)</h4>
+                <div class="row">
+                    <button data-fgroup="211">Тёмный камень (211)</button>
+                    <button data-fgroup="19">Тёмная земля (19)</button>
+                    <button data-fgroup="836">Красно-бурая земля (836)</button>
+                    <button data-fgroup="16">Светлая земля (16)</button>
+                </div>
+                <label>Первый тайл группы пола (0 — плоские тайлы)
+                    <input type="text" id="fgroup" data-target>
+                </label>
 
-    <h3>Фасад стены (над полом)</h3>
-    <label>Тайлы фасада<input type="text" id="face" data-target></label>
+                <h4>Скала вокруг пола</h4>
+                <div class="row">
+                    <button data-rockfill="372, 373">Тёмный сланец (372, 373)</button>
+                    <button data-rockfill="371">Узорчатый камень (371)</button>
+                    <button data-rockfill="308">Камень пола (308)</button>
+                    <button data-rockfill="125">Чёрная (125)</button>
+                </div>
+                <label>Тайлы скалы (id через запятую)
+                    <input type="text" id="rockfill" data-target>
+                </label>
+                <div class="hint">o — россыпь камней, o+32 — одиночный, o+64… — блок 3×3, центр — o+97.</div>
+            </div>
 
-    <h3>Атлас тайлов</h3>
-    <div id="hint">Выберите поле выше (оно подсветится), нажмите тайл в атласе — id добавится в конец списка. Двойной клик по полю очищает его.</div>
-    <div id="hover"></div>
-    <div id="atlasbox"><canvas id="atlas"></canvas></div>
+            <details id="plateau-controls" style="margin-top:8px">
+                <summary>Плато-скалы: настройки</summary>
+                <div class="pad">
+                    <div class="row">
+                        <button data-group="1">Тёмный верх (1)</button>
+                        <button data-group="6">Жёлтый верх (6)</button>
+                        <button data-group="0">Без группы</button>
+                    </div>
+                    <label>Группа стены g
+                        <input type="text" id="group" data-target>
+                    </label>
+                    <label>Заливка толщи стены
+                        <input type="text" id="wallfill" data-target>
+                    </label>
+                    <label>Внутренние углы
+                        <select id="inner">
+                            <option value="c">4/5 сверху, 100/101 снизу (проверено)</option>
+                            <option value="a">4, 5, 36, 37</option>
+                            <option value="b">37, 36, 5, 4</option>
+                        </select>
+                    </label>
+                    <label>Узкие стены: порог толщины (0 — выкл.)
+                        <input type="text" id="thin">
+                    </label>
+                    <label>Горизонтальная: конец, тело, конец
+                        <input type="text" id="hwall" data-target>
+                    </label>
+                    <label>Вертикальная: верх, тело, низ
+                        <input type="text" id="vwall" data-target>
+                    </label>
+                </div>
+            </details>
+
+            <details style="margin-top:8px">
+                <summary>Старые плоские тайлы</summary>
+                <div class="pad">
+                    <div class="row">
+                        <button data-flatfloor="640, 672">Камень</button>
+                        <button data-flatfloor="682, 683, 714">Земля</button>
+                        <button data-flatfloor="449, 450, 451">Песок</button>
+                    </div>
+                    <label>Плоские тайлы пола
+                        <input type="text" id="floor" data-target>
+                    </label>
+                    <label>Тайлы скалы
+                        <input type="text" id="rock" data-target>
+                    </label>
+                    <label>Фасад стены
+                        <input type="text" id="face" data-target>
+                    </label>
+                </div>
+            </details>
+        </div>
+    </details>
+
+    <details open>
+        <summary>Атлас тайлов</summary>
+        <div class="pad">
+            <div id="atlas-tools">
+                <button id="atlas-minus" type="button" title="Уменьшить">−</button>
+                <span id="atlas-zoom-val"></span>
+                <button id="atlas-plus" type="button" title="Увеличить">+</button>
+                <button id="atlas-fit" type="button" title="Показать весь атлас">Весь</button>
+            </div>
+            <div id="active-field"></div>
+            <div class="hint">Нажмите поле, затем тайл в атласе — id добавится в конец списка (для одиночных полей — заменит значение). Двойной клик по полю очищает.</div>
+            <div id="hover"></div>
+            <div id="atlasbox">
+                <div id="atlaswrap">
+                    <canvas id="atlas"></canvas>
+                    <div id="atlas-hi"></div>
+                </div>
+            </div>
+        </div>
+    </details>
+
+    <button id="reset" type="button">Сбросить настройки</button>
 </div>
-<div id="view"><canvas id="c"></canvas></div>
+
+<div id="main">
+    <div id="topbar">
+        <span id="mapinfo"></span>
+        <label>Масштаб <input type="range" id="zoom" min="0.1" max="1.5" step="0.05" value="0.5"></label>
+        <span id="zoom-val"></span>
+        <button id="zoom-out" type="button" title="Уменьшить">−</button>
+        <button id="zoom-in" type="button" title="Увеличить">+</button>
+        <button id="zoom-fit" type="button" title="Вписать карту в окно">По размеру</button>
+        <label class="check"><input type="checkbox" id="grid"> сетка</label>
+        <label class="check"><input type="checkbox" id="decor" checked> декор</label>
+        <label class="check"><input type="checkbox" id="markers"> метки</label>
+        <label class="check"><input type="checkbox" id="shadows" checked> тени</label>
+        <label class="check"><input type="checkbox" id="darken" checked> темнить скалу</label>
+        <label class="check"><input type="checkbox" id="gloom" checked> полумрак</label>
+    </div>
+    <div id="view"><canvas id="c"></canvas></div>
+</div>
 
 <script>
 const T = 64, COLS = 32;
-// Как сейчас в генераторе
-const FLOOR_OLD = [640, 672], ROCK_OLD = 125, FACE_OLD = 882;
+const STORE_KEY = 'coiner_dungeon_preview_v4';
 
-// Подборки по атласу; уточняются по самому атласу справа
 const PRESETS = {
-    floor: {stone: [640, 672], earth: [682, 683, 714], sand: [449, 450, 451]},
-    rock: {black: [125], rubble: [185, 186, 187], dark: [371, 372, 308], cracked: [377, 378, 379]},
+    floor: {stone: '640, 672', earth: '682, 683, 714', sand: '449, 450, 451'},
+    rock: {black: '125', rubble: '185, 186, 187', dark: '371, 372, 308', cracked: '377, 378, 379'},
+};
+const THEMES = {
+    dark: {fgroup: '211', rockfill: '372, 373'},
+    earth: {fgroup: '19', rockfill: '372, 373'},
+    red: {fgroup: '836', rockfill: '372, 373'},
+    sand: {fgroup: '16', rockfill: '372, 373'},
+};
+const DEFAULTS = {
+    style: 'island',
+    fgroup: '211',
+    rockfill: '372, 373',
+    floor: PRESETS.floor.stone,
+    rock: PRESETS.rock.black,
+    face: '882',
+    group: '1',
+    wallfill: '34',
+    inner: 'c',
+    thin: '0',
+    hwall: '888, 854, 889',
+    vwall: '858, 890, 859',
+    zoom: 0.5,
+    atlasZoom: 0.75,
 };
 
 const el = (id) => document.getElementById(id);
-const fields = {hwall: el('hwall'), vwall: el('vwall'), floor: el('floor'), fgroup: el('fgroup'), group: el('group'), rock: el('rock'), face: el('face')};
-fields.floor.value = PRESETS.floor.stone.join(', ');
-fields.rock.value = PRESETS.rock.black.join(', ');
-fields.face.value = String(FACE_OLD);
-fields.group.value = '1';
-fields.fgroup.value = '16';
-fields.hwall.value = '888, 854, 889';
-fields.vwall.value = '858, 890, 859';
-el('thin').value = '3';
+const fields = {
+    fgroup: el('fgroup'), rockfill: el('rockfill'), floor: el('floor'), rock: el('rock'), face: el('face'),
+    group: el('group'), wallfill: el('wallfill'), hwall: el('hwall'), vwall: el('vwall'),
+};
+const SINGLE_FIELDS = new Set([fields.fgroup, fields.group]);
+const FIELD_LABELS = {
+    fgroup: 'группа пола (o)', rockfill: 'тайлы скалы', floor: 'плоские тайлы пола',
+    rock: 'тайлы скалы (старые)', face: 'фасад стены',
+    group: 'группа стены (g)', wallfill: 'заливка толщи стены',
+    hwall: 'горизонтальная узкая стена', vwall: 'вертикальная узкая стена',
+};
 
 const atlas = new Image();
 atlas.src = '/i/tilesets/terrain_atlas.png';
-let map = null, active = fields.floor;
+let map = null, active = fields.rockfill, atlasZoom = DEFAULTS.atlasZoom, lastAtlasSize = 0;
 
-const ids = (field) => field.value.split(/[,\s]+/).map(Number).filter(Boolean);
+const ids = (field) => field.value.split(/[,\s]+/).map(Number).filter((n) => n > 0 && n <= 1024);
 const pick = (list, r, c) => list[(r * 7 + c * 13 + ((r * c) % 3)) % list.length];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function drawTile(ctx, id, x, y) {
+    if (!id) return;
     const i = id - 1;
     ctx.drawImage(atlas, (i % COLS) * T, Math.floor(i / COLS) * T, T, T, x, y, T, T);
 }
 
-function render() {
-    if (!map || !atlas.complete) return;
-    const size = map.width, scale = +el('zoom').value, c = el('c'), ctx = c.getContext('2d');
-    const layer = (name) => map.layers.find((l) => l.name === name);
-    const floor = ids(fields.floor), rock = ids(fields.rock), face = ids(fields.face);
+function layerOf(name) {
+    return map.layers.find((l) => l.name === name);
+}
 
-    c.width = size * T * scale; c.height = size * T * scale;
-    ctx.scale(scale, scale);
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, size * T, size * T);
+// Маска пола по bariers (как в validate-dungeon.js и на сервере)
+function floorMask() {
+    const size = map.width,
+        floor = Array.from({length: size}, () => new Array(size).fill(true)),
+        bariers = layerOf('bariers');
+    (bariers ? bariers.objects : []).forEach((bar) => {
+        const x0 = Math.floor(bar.x / T), y0 = Math.floor(bar.y / T),
+            x1 = Math.ceil((bar.x + bar.width) / T), y1 = Math.ceil((bar.y + bar.height) / T);
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+            if (y >= 0 && x >= 0 && y < size && x < size) floor[y][x] = false;
+        }
+    });
+    return floor;
+}
 
-    const base = layer('baseTiles').data;
-    const group = +fields.group.value || 0;
-    const isFloor = (r, c) => r >= 0 && c >= 0 && r < size && c < size && FLOOR_OLD.includes(base[r * size + c]);
-    // Группа: стена - все, что не пол; за краем карты скала продолжается
+// Тайл пола из группы 3x3 с рваными краями
+function floorGroupTile(floor, r, c, fg) {
+    const size = floor.length, isF = (rr, cc) => rr >= 0 && cc >= 0 && rr < size && cc < size && floor[rr][cc];
+    const n = isF(r - 1, c), s = isF(r + 1, c), w = isF(r, c - 1), e = isF(r, c + 1);
+    let row = !n ? 0 : !s ? 2 : 1, cp = !w ? 0 : !e ? 2 : 1;
+    if (!n && !s) row = 2;
+    if (!w && !e) cp = 0;
+    if (row === 1 && cp === 1) {
+        if (!isF(r - 1, c - 1)) return fg + 34;
+        if (!isF(r - 1, c + 1)) return fg + 33;
+        if (!isF(r + 1, c - 1)) return fg + 2;
+        if (!isF(r + 1, c + 1)) return fg + 1;
+        return fg + 97;
+    }
+    return fg + 64 + row * 32 + cp;
+}
+
+// --- Новый стиль: пол-остров в тёмной скале ---
+function renderIsland(ctx, size, scale, floor, baseChecks) {
+    const fg = +fields.fgroup.value || 0,
+        rockTiles = ids(fields.rockfill).length ? ids(fields.rockfill) : [372, 373],
+        flatFloor = ids(fields.floor),
+        darken = el('darken').checked,
+        shadows = el('shadows').checked;
+
+    // Скала вокруг
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+        if (!floor[r][c]) drawTile(ctx, pick(rockTiles, r, c), c * T, r * T);
+    }
+    if (darken) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+            if (!floor[r][c]) ctx.fillRect(c * T, r * T, T, T);
+        }
+        ctx.restore();
+    }
+
+    // Пол
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+        if (!floor[r][c]) continue;
+        const tile = fg ? floorGroupTile(floor, r, c, fg) : (flatFloor.length ? pick(flatFloor, r, c) : 0);
+        drawTile(ctx, tile, c * T, r * T);
+    }
+
+    // Контактная тень на полу у стен
+    if (shadows) {
+        const bw = 12;
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+            if (!floor[r][c]) continue;
+            const x = c * T, y = r * T;
+            if (!floor[r - 1] || !floor[r - 1][c]) ctx.fillRect(x, y, T, bw);
+            if (!floor[r + 1] || !floor[r + 1][c]) ctx.fillRect(x, y + T - bw, T, bw);
+            if (!floor[r][c - 1]) ctx.fillRect(x, y, bw, T);
+            if (!floor[r][c + 1]) ctx.fillRect(x + T - bw, y, bw, T);
+        }
+        ctx.restore();
+    }
+}
+
+// --- Старый стиль: плато-скалы ---
+function renderPlateau(ctx, size, scale, floor) {
+    const floorTiles = ids(fields.floor), rockTiles = ids(fields.rock), faceTiles = ids(fields.face),
+        group = +fields.group.value || 0, fg = +fields.fgroup.value || 0, N = +el('thin').value || 0;
+    const isFloor = (r, c) => r >= 0 && c >= 0 && r < size && c < size && floor[r][c];
     const wall = (r, c) => !isFloor(r, c);
-    // d - сколько клеток стены от клетки до пола внизу (0 - пол сразу под ней)
     const dist = [];
     if (group) {
         for (let r = size - 1; r >= 0; r--) {
             dist[r] = [];
-            for (let col = 0; col < size; col++) {
-                dist[r][col] = !wall(r, col) ? -1 : isFloor(r + 1, col) ? 0 : r + 1 >= size ? 99 : dist[r + 1][col] + 1;
+            for (let c = 0; c < size; c++) {
+                dist[r][c] = !wall(r, c) ? -1 : isFloor(r + 1, c) ? 0 : r + 1 >= size ? 99 : dist[r + 1][c] + 1;
             }
         }
     }
-    // Узкие стены: тоньше N клеток по горизонтали или вертикали (у края карты стена считается длинной)
-    const N = +el('thin').value || 0;
-    const run = (r, col, dr, dc) => {
-        let len = 1, rr = r + dr, cc = col + dc;
+    const run = (r, c, dr, dc) => {
+        let len = 1, rr = r + dr, cc = c + dc;
         while (rr >= 0 && cc >= 0 && rr < size && cc < size && wall(rr, cc)) { len++; rr += dr; cc += dc; if (len >= 99) break; }
         const edge = rr < 0 || cc < 0 || rr >= size || cc >= size;
-        let back = 0; rr = r - dr; cc = col - dc;
+        let back = 0; rr = r - dr; cc = c - dc;
         while (rr >= 0 && cc >= 0 && rr < size && cc < size && wall(rr, cc)) { back++; rr -= dr; cc -= dc; if (back >= 99) break; }
         const edge2 = rr < 0 || cc < 0 || rr >= size || cc >= size;
         return edge || edge2 ? 99 : len + back;
     };
     const hRun = [], vRun = [];
     if (group && N) {
-        for (let r = 0; r < size; r++) { hRun[r] = []; vRun[r] = []; for (let col = 0; col < size; col++) if (wall(r, col)) { hRun[r][col] = run(r, col, 0, 1); vRun[r][col] = run(r, col, 1, 0); } }
+        for (let r = 0; r < size; r++) {
+            hRun[r] = []; vRun[r] = [];
+            for (let c = 0; c < size; c++) if (wall(r, c)) {
+                hRun[r][c] = run(r, c, 0, 1);
+                vRun[r][c] = run(r, c, 1, 0);
+            }
+        }
     }
-    const thin = (r, col) => !!(group && N && r >= 0 && col >= 0 && r < size && col < size && wall(r, col) && Math.min(hRun[r][col], vRun[r][col]) < N);
-    // Горизонтальная стена: тонкая по вертикали (и она не короче по этой оси, чем по другой)
-    const thinH = (r, col) => thin(r, col) && vRun[r][col] <= hRun[r][col];
-    const thinV = (r, col) => thin(r, col) && !thinH(r, col);
-    const area = (r, col) => r < 0 || col < 0 || r >= size || col >= size || (wall(r, col) && !thin(r, col) && dist[r][col] >= 2);
-    const innerMap = el('inner').value === 'a' ? {nw: 4, ne: 5, sw: 36, se: 37} : {nw: 37, ne: 36, sw: 5, se: 4};
-
-    // Группа пола: o - первый тайл; россыпь камней o и o+32, внутренние углы o+1, o+2, o+33, o+34, блок 3x3 с o+64, центр o+97
-    const fg = +fields.fgroup.value || 0;
-    const floorArea = (r, col) => r < 0 || col < 0 || r >= size || col >= size || !!group || isFloor(r, col);
-    const groundTile = (r, col) => {
-        const n = floorArea(r - 1, col), s = floorArea(r + 1, col), w = floorArea(r, col - 1), e = floorArea(r, col + 1);
+    const thin = (r, c) => !!(group && N && r >= 0 && c >= 0 && r < size && c < size && wall(r, c) && Math.min(hRun[r][c], vRun[r][c]) < N);
+    const thinH = (r, c) => thin(r, c) && vRun[r][c] <= hRun[r][c];
+    const thinV = (r, c) => thin(r, c) && !thinH(r, c);
+    const area = (r, c) => r < 0 || c < 0 || r >= size || c >= size || (wall(r, c) && !thin(r, c) && dist[r][c] >= 2);
+    const innerValue = el('inner').value,
+        innerMap = innerValue === 'a' ? {nw: 4, ne: 5, sw: 36, se: 37} :
+            innerValue === 'b' ? {nw: 37, ne: 36, sw: 5, se: 4} : {nw: 4, ne: 5, sw: 100, se: 101};
+    const wallfill = ids(fields.wallfill);
+    const floorArea = (r, c) => r < 0 || c < 0 || r >= size || c >= size || !!group || isFloor(r, c);
+    const groundTile = (r, c) => {
+        if (!fg) return 0;
+        const n = floorArea(r - 1, c), s = floorArea(r + 1, c), w = floorArea(r, c - 1), e = floorArea(r, c + 1);
         let row = !n ? 0 : !s ? 2 : 1, cp = !w ? 0 : !e ? 2 : 1;
         if (!n && !s) row = 2;
         if (!w && !e) cp = 0;
         if (row === 1 && cp === 1) {
-            return !floorArea(r - 1, col - 1) ? fg + 34 : !floorArea(r - 1, col + 1) ? fg + 33 :
-                !floorArea(r + 1, col - 1) ? fg + 2 : !floorArea(r + 1, col + 1) ? fg + 1 : fg + 97;
+            return !floorArea(r - 1, c - 1) ? fg + 34 : !floorArea(r - 1, c + 1) ? fg + 33 :
+                !floorArea(r + 1, c - 1) ? fg + 2 : !floorArea(r + 1, c + 1) ? fg + 1 : fg + 97;
         }
         return fg + 64 + row * 32 + cp;
     };
-    const drawGround = (r, col, withDecor) => {
-        // Рваный край пятна лежит на скале, если стен-группы нет
-        if (!group) drawTile(ctx, pick(rock.length ? rock : [ROCK_OLD], r, col), col * T, r * T);
-        drawTile(ctx, groundTile(r, col), col * T, r * T);
-        if (withDecor && (((r * 73856093) ^ (col * 19349663)) >>> 0) % 100 < 7) drawTile(ctx, ((r + col) & 1) ? fg : fg + 32, col * T, r * T);
+    const drawGround = (r, c, withDecor) => {
+        if (!group) drawTile(ctx, pick(rockTiles.length ? rockTiles : [125], r, c), c * T, r * T);
+        const tile = groundTile(r, c);
+        if (tile) drawTile(ctx, tile, c * T, r * T);
+        else if (floorTiles.length) drawTile(ctx, pick(floorTiles, r, c), c * T, r * T);
+        if (withDecor && fg && (((r * 73856093) ^ (c * 19349663)) >>> 0) % 100 < 7) {
+            drawTile(ctx, ((r + c) & 1) ? fg : fg + 32, c * T, r * T);
+        }
     };
-
-    for (let r = 0; r < size; r++) for (let col = 0; col < size; col++) {
-        let id = base[r * size + col];
-        if (FLOOR_OLD.includes(id) && fg) { drawGround(r, col, true); continue; }
-        if (FLOOR_OLD.includes(id) && floor.length) { drawTile(ctx, pick(floor, r, col), col * T, r * T); continue; }
-        if (group && wall(r, col)) {
-            if (fg) drawGround(r, col, false);
-            else if (floor.length) drawTile(ctx, pick(floor, r, col), col * T, r * T);
-            if (thin(r, col)) {
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+        if (isFloor(r, c)) {
+            if (fg) { drawGround(r, c, true); continue; }
+            if (floorTiles.length) { drawTile(ctx, pick(floorTiles, r, c), c * T, r * T); continue; }
+        }
+        if (group && wall(r, c)) {
+            if (fg) drawGround(r, c, false);
+            else if (floorTiles.length) drawTile(ctx, pick(floorTiles, r, c), c * T, r * T);
+            if (thin(r, c)) {
                 const hw = ids(fields.hwall), vw = ids(fields.vwall);
                 let t;
-                if (thinH(r, col)) t = !thinH(r, col - 1) ? hw[0] : !thinH(r, col + 1) ? hw[2] : hw[1];
-                else t = !thinV(r - 1, col) ? vw[0] : !thinV(r + 1, col) ? vw[2] : vw[1];
-                if (t) drawTile(ctx, t, col * T, r * T);
+                if (thinH(r, c)) t = !thinH(r, c - 1) ? hw[0] : !thinH(r, c + 1) ? hw[2] : hw[1];
+                else t = !thinV(r - 1, c) ? vw[0] : !thinV(r + 1, c) ? vw[2] : vw[1];
+                drawTile(ctx, t, c * T, r * T);
                 continue;
             }
-            const d = dist[r][col], cl = !wall(r, col - 1) ? 0 : !wall(r, col + 1) ? 2 : 1;
+            const d = dist[r][c], cl = !wall(r, c - 1) ? 0 : !wall(r, c + 1) ? 2 : 1;
             let tile;
             if (d === 0) tile = group + 128 + cl;
             else if (d === 1) tile = group + 96 + cl;
             else {
-                const n = area(r - 1, col), s = area(r + 1, col), w = area(r, col - 1), e = area(r, col + 1);
+                const n = area(r - 1, c), s = area(r + 1, c), w = area(r, c - 1), e = area(r, c + 1);
                 let row = !n ? 0 : !s ? 2 : 1, cp = !w ? 0 : !e ? 2 : 1;
                 if (!n && !s) row = 2;
                 if (!w && !e) cp = 0;
                 if (row === 1 && cp === 1) {
-                    tile = !area(r - 1, col - 1) ? group + innerMap.nw - 1 : !area(r - 1, col + 1) ? group + innerMap.ne - 1 :
-                        !area(r + 1, col - 1) ? group + innerMap.sw - 1 : !area(r + 1, col + 1) ? group + innerMap.se - 1 : group + 33;
+                    const fill = wallfill.length ? pick(wallfill, r, c) : group + 33;
+                    tile = !area(r - 1, c - 1) ? group + innerMap.nw - 1 : !area(r - 1, c + 1) ? group + innerMap.ne - 1 :
+                        !area(r + 1, c - 1) ? group + innerMap.sw - 1 : !area(r + 1, c + 1) ? group + innerMap.se - 1 : fill;
                 } else {
                     tile = group + row * 32 + cp;
-                    // Сбоку стоит обрыв (его лицо или низ): 68/69 и 100/101 вместо обычного бокового края
-                    if (row === 1 && cp === 0 && wall(r, col - 1) && dist[r][col - 1] < 2) tile = group + (dist[r][col - 1] === 1 ? 67 : 99);
-                    if (row === 1 && cp === 2 && wall(r, col + 1) && dist[r][col + 1] < 2) tile = group + (dist[r][col + 1] === 1 ? 68 : 100);
+                    if (row === 1 && cp === 0 && wall(r, c - 1) && dist[r][c - 1] < 2) tile = group + (dist[r][c - 1] === 1 ? 67 : 99);
+                    if (row === 1 && cp === 2 && wall(r, c + 1) && dist[r][c + 1] < 2) tile = group + (dist[r][c + 1] === 1 ? 68 : 100);
                 }
             }
-            drawTile(ctx, tile, col * T, r * T);
+            drawTile(ctx, tile, c * T, r * T);
             continue;
         }
-        if (id === ROCK_OLD && rock.length) id = pick(rock, r, col);
-        else if (id === FACE_OLD && face.length) id = pick(face, r, col);
-        if (id) drawTile(ctx, id, col * T, r * T);
+        const id = layerOf('baseTiles').data[r * size + c];
+        if (id) drawTile(ctx, id, c * T, r * T);
     }
+}
+
+// --- Сырой вид карты (baseTiles как сохранены в файле) ---
+function renderRaw(ctx, size, floor) {
+    const base = layerOf('baseTiles').data;
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+        const id = base[r * size + c];
+        if (id) drawTile(ctx, id, c * T, r * T);
+    }
+    if (el('darken').checked) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+            if (!floor[r][c]) ctx.fillRect(c * T, r * T, T, T);
+        }
+        ctx.restore();
+    }
+    if (el('shadows').checked) {
+        const bw = 12;
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+            if (!floor[r][c]) continue;
+            const x = c * T, y = r * T;
+            if (!floor[r - 1] || !floor[r - 1][c]) ctx.fillRect(x, y, T, bw);
+            if (!floor[r + 1] || !floor[r + 1][c]) ctx.fillRect(x, y + T - bw, T, bw);
+            if (!floor[r][c - 1]) ctx.fillRect(x, y, bw, T);
+            if (!floor[r][c + 1]) ctx.fillRect(x + T - bw, y, bw, T);
+        }
+        ctx.restore();
+    }
+}
+
+// Свет в пещере: полумрак с пятнами света у входа/сундуков (упрощение игровой атмосферы)
+function drawGloom(ctx, size) {
+    const k = 4,
+        w = Math.max(1, Math.ceil(size * T / k)),
+        h = w,
+        small = document.createElement('canvas');
+    small.width = w; small.height = h;
+    const g = small.getContext('2d');
+    g.fillStyle = 'rgba(7,9,14,0.45)';
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-out';
+    const lights = [];
+    const markers = layerOf('markers');
+    (markers ? markers.objects : []).forEach((m) => {
+        if (m.type === 'entry' || m.type === 'exit' || m.type === 'chest') {
+            lights.push({x: (m.x + (m.width || 64) / 2) / k, y: (m.y + (m.height || 64) / 2) / k});
+        }
+    });
+    if (!lights.length) lights.push({x: w / 2, y: h / 2});
+    lights.forEach((l) => {
+        const radius = size * T / k * 0.35,
+            grad = g.createRadialGradient(l.x, l.y, radius * 0.1, l.x, l.y, radius);
+        grad.addColorStop(0, 'rgba(0,0,0,0.9)');
+        grad.addColorStop(0.6, 'rgba(0,0,0,0.35)');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(l.x, l.y, radius, 0, Math.PI * 2);
+        g.fill();
+    });
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(small, 0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+}
+
+function manifestCounts() {
+    const m = layerOf('markers'), counts = {};
+    (m ? m.objects : []).forEach((o) => { counts[o.type] = (counts[o.type] || 0) + 1; });
+    return counts;
+}
+
+function render() {
+    if (!map || !atlas.complete) return;
+    const size = map.width, scale = +el('zoom').value, c = el('c'), ctx = c.getContext('2d'),
+        style = el('style').value;
+
+    c.width = Math.round(size * T * scale);
+    c.height = Math.round(size * T * scale);
+    c.style.width = c.width + 'px';
+    c.style.height = c.height + 'px';
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(scale, scale);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0b0c10';
+    ctx.fillRect(0, 0, size * T, size * T);
+
+    const floor = floorMask();
+    if (style === 'plateau') renderPlateau(ctx, size, scale, floor);
+    else if (style === 'raw') renderRaw(ctx, size, floor);
+    else renderIsland(ctx, size, scale, floor);
+
     if (el('decor').checked) {
-        const decor = layer('decor').data;
-        for (let r = 0; r < size; r++) for (let col = 0; col < size; col++) {
-            const id = decor[r * size + col];
-            if (id) drawTile(ctx, id, col * T, r * T);
+        const decorLayer = layerOf('decor');
+        if (decorLayer) {
+            const decor = decorLayer.data;
+            for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+                const id = decor[r * size + c];
+                if (id) drawTile(ctx, id, c * T, r * T);
+            }
         }
     }
+
     if (el('markers').checked) {
         const colors = {entry: '#0f0', exit: '#0ff', chest: '#ff0', spawn: '#f00', gate: '#f0f', trap: '#f80'};
-        for (const o of layer('markers').objects) {
+        for (const o of layerOf('markers').objects) {
             ctx.fillStyle = (colors[o.type] || '#fff') + '66';
             ctx.fillRect(o.x, o.y, o.width || 16, o.height || 16);
             ctx.strokeStyle = colors[o.type] || '#fff';
-            ctx.lineWidth = 3 / scale;
+            ctx.lineWidth = 2 / scale;
             ctx.strokeRect(o.x, o.y, o.width || 16, o.height || 16);
         }
     }
+
+    if (el('grid').checked) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,.18)';
+        ctx.lineWidth = 1 / scale;
+        ctx.beginPath();
+        for (let i = 0; i <= size; i++) {
+            ctx.moveTo(i * T, 0); ctx.lineTo(i * T, size * T);
+            ctx.moveTo(0, i * T); ctx.lineTo(size * T, i * T);
+        }
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    if (el('gloom').checked) drawGloom(ctx, size);
+}
+
+function updateMapInfo() {
+    if (!map) return;
+    const counts = manifestCounts(),
+        text = map.width + '×' + map.height + ' тайлов · глубина ' + ((map.properties && map.properties.depth) || '?') +
+            ' · метки: ' + Object.keys(counts).map((k) => k + ' ' + counts[k]).join(', ');
+    el('mapinfo').textContent = text;
+    el('mapinfo-side').textContent = text;
 }
 
 async function loadMap() {
-    map = await (await fetch('/maps/dungeons/' + el('map').value, {cache: 'no-store'})).json();
-    render();
+    const name = el('map').value;
+    if (!name) return;
+    map = await (await fetch('/maps/dungeons/' + encodeURIComponent(name), {cache: 'no-store'})).json();
+    updateMapInfo();
+    fitZoom();
+    saveState();
 }
 
-// Атлас с сеткой и номерами при наведении
+function setZoom(value, anchor) {
+    const zoom = clamp(Math.round(+value * 100) / 100, 0.1, 1.5),
+        view = el('view');
+    if (anchor) {
+        const rect = el('c').getBoundingClientRect(),
+            ax = (anchor.clientX - rect.left) / rect.width,
+            ay = (anchor.clientY - rect.top) / rect.height;
+        el('zoom').value = zoom;
+        render();
+        view.scrollLeft = ax * el('c').width - (anchor.clientX - view.getBoundingClientRect().left);
+        view.scrollTop = ay * el('c').height - (anchor.clientY - view.getBoundingClientRect().top);
+    }
+    else {
+        el('zoom').value = zoom;
+        render();
+    }
+    el('zoom-val').textContent = Math.round(zoom * 100) + '%';
+    saveState();
+}
+
+function fitZoom() {
+    if (!map) return;
+    const view = el('view'),
+        zoom = Math.min((view.clientWidth - 8) / (map.width * T), (view.clientHeight - 8) / (map.height * T));
+    setZoom(zoom);
+    view.scrollLeft = 0;
+    view.scrollTop = 0;
+}
+
+// --- Атлас ---
+function layoutAtlas() {
+    const box = el('atlasbox'), wrap = el('atlaswrap'), canvas = el('atlas');
+    const oldW = lastAtlasSize;
+    const cx = box.scrollLeft + box.clientWidth / 2, cy = box.scrollTop + box.clientHeight / 2;
+    const size = COLS * T * atlasZoom;
+    canvas.width = atlas.width || 2048;
+    canvas.height = atlas.height || 2048;
+    canvas.style.width = size + 'px';
+    canvas.style.height = size + 'px';
+    wrap.style.width = size + 'px';
+    wrap.style.height = size + 'px';
+    el('atlas-zoom-val').textContent = Math.round(atlasZoom * 100) + '%';
+    if (oldW && oldW !== size) {
+        box.scrollLeft = cx / oldW * size - box.clientWidth / 2;
+        box.scrollTop = cy / oldW * size - box.clientHeight / 2;
+    }
+    lastAtlasSize = size;
+    drawAtlas();
+}
+
+function setAtlasZoom(value) {
+    atlasZoom = clamp(+value, 0.15, 2);
+    layoutAtlas();
+    saveState();
+}
+
 function drawAtlas() {
-    const a = el('atlas');
-    a.width = atlas.width; a.height = atlas.height;
-    const ctx = a.getContext('2d');
+    const a = el('atlas'), ctx = a.getContext('2d');
+    const w = atlas.width || 2048, h = atlas.height || 2048;
+    a.width = w; a.height = h;
     ctx.fillStyle = '#222';
-    ctx.fillRect(0, 0, a.width, a.height);
+    ctx.fillRect(0, 0, w, h);
     ctx.drawImage(atlas, 0, 0);
     ctx.strokeStyle = 'rgba(255,255,255,.18)';
     ctx.beginPath();
     for (let i = 0; i <= COLS; i++) {
-        ctx.moveTo(i * T, 0); ctx.lineTo(i * T, a.height);
-        ctx.moveTo(0, i * T); ctx.lineTo(a.width, i * T);
+        ctx.moveTo(i * T, 0); ctx.lineTo(i * T, h);
+        ctx.moveTo(0, i * T); ctx.lineTo(w, i * T);
     }
     ctx.stroke();
 }
-const atlasId = (e) => {
+
+function atlasPoint(e) {
     const rect = el('atlas').getBoundingClientRect();
-    return Math.floor((e.clientY - rect.top) / T) * COLS + Math.floor((e.clientX - rect.left) / T) + 1;
-};
-el('atlas').addEventListener('mousemove', (e) => {
-    const id = atlasId(e);
-    el('hover').textContent = 'тайл ' + id + ' (ряд ' + Math.floor((id - 1) / COLS) + ', колонка ' + ((id - 1) % COLS) + ')';
+    const col = clamp(Math.floor((e.clientX - rect.left) / rect.width * COLS), 0, COLS - 1);
+    const row = clamp(Math.floor((e.clientY - rect.top) / rect.height * COLS), 0, COLS - 1);
+    return {col, row, id: row * COLS + col + 1};
+}
+
+const atlasCanvas = el('atlas');
+atlasCanvas.addEventListener('mousemove', (e) => {
+    const p = atlasPoint(e), hi = el('atlas-hi');
+    el('hover').textContent = 'тайл ' + p.id + ' (ряд ' + p.row + ', колонка ' + p.col + ')';
+    const tile = el('atlas').getBoundingClientRect().width / COLS;
+    hi.style.display = 'block';
+    hi.style.left = (p.col * tile) + 'px';
+    hi.style.top = (p.row * tile) + 'px';
+    hi.style.width = tile + 'px';
+    hi.style.height = tile + 'px';
 });
-el('atlas').addEventListener('click', (e) => {
-    const id = atlasId(e), list = ids(active);
-    list.push(id);
-    active.value = (active === fields.group || active === fields.fgroup) ? String(id) : list.join(', ');
+atlasCanvas.addEventListener('mouseleave', () => {
+    el('atlas-hi').style.display = 'none';
+    el('hover').textContent = '';
+});
+atlasCanvas.addEventListener('click', (e) => {
+    const id = atlasPoint(e).id;
+    if (SINGLE_FIELDS.has(active)) active.value = String(id);
+    else active.value = ids(active).concat(id).join(', ');
     render();
+    saveState();
 });
 
-for (const f of Object.values(fields)) {
-    f.addEventListener('focus', () => {
-        active.classList.remove('active');
-        active = f;
-        f.classList.add('active');
-    });
-    f.addEventListener('input', render);
-    f.addEventListener('dblclick', () => { f.value = ''; render(); });
+el('atlas-minus').onclick = () => setAtlasZoom(atlasZoom - 0.15);
+el('atlas-plus').onclick = () => setAtlasZoom(atlasZoom + 0.15);
+el('atlas-fit').onclick = () => {
+    const box = el('atlasbox');
+    setAtlasZoom(Math.max(0.15, Math.min(1, (box.clientWidth - 4) / (COLS * T))));
+};
+
+// --- Поля и настройки ---
+function setActive(field) {
+    active && active.classList.remove('active');
+    active = field;
+    active.classList.add('active');
+    el('active-field').textContent = 'Клик по атласу → ' + (FIELD_LABELS[field.id] || field.id);
 }
-fields.floor.classList.add('active');
-document.querySelectorAll('[data-floor]').forEach((b) => b.onclick = () => {
-    fields.floor.value = PRESETS.floor[b.dataset.floor].join(', ');
-    render();
+
+for (const f of Object.values(fields)) {
+    f.addEventListener('focus', () => setActive(f));
+    f.addEventListener('input', () => { render(); saveState(); });
+    f.addEventListener('dblclick', () => { f.value = ''; render(); saveState(); });
+}
+
+el('style').addEventListener('change', () => {
+    el('island-controls').style.display = el('style').value === 'island' ? '' : 'none';
+    if (el('style').value !== 'plateau') el('plateau-controls').open = false;
+    render(); saveState();
+});
+el('inner').addEventListener('change', () => { render(); saveState(); });
+el('thin').addEventListener('input', () => { render(); saveState(); });
+el('zoom').addEventListener('input', () => {
+    el('zoom-val').textContent = Math.round(+el('zoom').value * 100) + '%';
+    render(); saveState();
+});
+['decor', 'markers', 'grid', 'shadows', 'darken', 'gloom'].forEach((id) => el(id).addEventListener('input', () => { render(); saveState(); }));
+
+el('zoom-out').onclick = () => setZoom(+el('zoom').value - 0.1);
+el('zoom-in').onclick = () => setZoom(+el('zoom').value + 0.1);
+el('zoom-fit').onclick = fitZoom;
+
+// Перетаскивание и Ctrl+колесо
+let drag = null;
+const view = el('view');
+view.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    drag = {x: e.clientX, y: e.clientY, left: view.scrollLeft, top: view.scrollTop};
+    view.classList.add('dragging');
+    e.preventDefault();
+});
+window.addEventListener('mousemove', (e) => {
+    if (!drag) return;
+    view.scrollLeft = drag.left - (e.clientX - drag.x);
+    view.scrollTop = drag.top - (e.clientY - drag.y);
+});
+window.addEventListener('mouseup', () => {
+    if (!drag) return;
+    drag = null;
+    view.classList.remove('dragging');
+});
+view.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    setZoom(+el('zoom').value + (e.deltaY < 0 ? 0.05 : -0.05), {clientX: e.clientX, clientY: e.clientY});
+}, {passive: false});
+
+// Пресеты
+document.querySelectorAll('[data-theme]').forEach((b) => b.onclick = () => {
+    const t = THEMES[b.dataset.theme];
+    if (!t) return;
+    fields.fgroup.value = t.fgroup;
+    fields.rockfill.value = t.rockfill;
+    el('style').value = 'island';
+    el('island-controls').style.display = '';
+    render(); saveState();
 });
 document.querySelectorAll('[data-fgroup]').forEach((b) => b.onclick = () => {
     fields.fgroup.value = b.dataset.fgroup;
-    render();
+    render(); saveState();
+});
+document.querySelectorAll('[data-rockfill]').forEach((b) => b.onclick = () => {
+    fields.rockfill.value = b.dataset.rockfill;
+    render(); saveState();
+});
+document.querySelectorAll('[data-flatfloor]').forEach((b) => b.onclick = () => {
+    fields.floor.value = b.dataset.flatfloor;
+    render(); saveState();
 });
 document.querySelectorAll('[data-group]').forEach((b) => b.onclick = () => {
+    const g = +b.dataset.group;
     fields.group.value = b.dataset.group;
-    render();
+    fields.wallfill.value = g ? String(g + 33) : '';
+    render(); saveState();
 });
-el('inner').addEventListener('change', render);
-el('thin').addEventListener('input', render);
-document.querySelectorAll('[data-rock]').forEach((b) => b.onclick = () => {
-    fields.rock.value = PRESETS.rock[b.dataset.rock].join(', ');
+
+function setDefaults() {
+    el('style').value = DEFAULTS.style;
+    Object.keys(fields).forEach((id) => { fields[id].value = DEFAULTS[id] || ''; });
+    el('inner').value = DEFAULTS.inner;
+    el('thin').value = DEFAULTS.thin;
+    el('zoom').value = DEFAULTS.zoom;
+    el('zoom-val').textContent = Math.round(DEFAULTS.zoom * 100) + '%';
+    el('decor').checked = true;
+    el('markers').checked = false;
+    el('grid').checked = false;
+    el('shadows').checked = true;
+    el('darken').checked = true;
+    el('gloom').checked = true;
+    el('island-controls').style.display = '';
+    atlasZoom = DEFAULTS.atlasZoom;
+}
+
+function resetDefaults() {
+    setDefaults();
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    layoutAtlas();
     render();
-});
-['zoom', 'decor', 'markers'].forEach((id) => el(id).addEventListener('input', render));
+    fitZoom();
+}
+el('reset').onclick = resetDefaults;
+
+function saveState() {
+    try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({
+            style: el('style').value,
+            fields: Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f.value])),
+            inner: el('inner').value,
+            thin: el('thin').value,
+            zoom: el('zoom').value,
+            atlasZoom,
+            decor: el('decor').checked,
+            markers: el('markers').checked,
+            grid: el('grid').checked,
+            shadows: el('shadows').checked,
+            darken: el('darken').checked,
+            gloom: el('gloom').checked,
+            map: el('map').value,
+        }));
+    } catch (e) {}
+}
+
+function applyState() {
+    setDefaults();
+    let state = null;
+    try { state = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) {}
+    if (state) {
+        if (state.style) el('style').value = state.style;
+        if (state.fields) Object.keys(fields).forEach((k) => {
+            if (state.fields[k] != null) fields[k].value = state.fields[k];
+        });
+        if (state.inner) el('inner').value = state.inner;
+        if (state.thin != null) el('thin').value = state.thin;
+        if (state.zoom != null) el('zoom').value = state.zoom;
+        if (state.atlasZoom != null) atlasZoom = clamp(+state.atlasZoom, 0.15, 2);
+        ['decor', 'markers', 'grid', 'shadows', 'darken', 'gloom'].forEach((k) => {
+            if (state[k] != null) el(k).checked = !!state[k];
+        });
+    }
+    const island = el('style').value === 'island';
+    el('island-controls').style.display = island ? '' : 'none';
+    el('zoom-val').textContent = Math.round(+el('zoom').value * 100) + '%';
+    return state;
+}
+
 el('map').addEventListener('change', loadMap);
 
 (async () => {
+    const saved = applyState();
+    setActive(fields.rockfill);
     const maps = await (await fetch('/api/maps')).json();
     el('map').innerHTML = maps.map((m) => '<option>' + m + '</option>').join('');
+    if (saved && saved.map && maps.includes(saved.map)) el('map').value = saved.map;
     if (!atlas.complete) await new Promise((ok) => atlas.addEventListener('load', ok));
-    drawAtlas();
+    layoutAtlas();
     await loadMap();
 })();
 </script>

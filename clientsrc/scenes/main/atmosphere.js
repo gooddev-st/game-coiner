@@ -70,6 +70,12 @@ const DEFAULTS = {
         particles: [{kind: 'dust', count: 26, size: 1}, {kind: 'fireflies', count: 6, size: 1}]},
     finish: {tint: [200, 190, 255, 0.10], vignette: 0.22, glow: 0.4,
         particles: [{kind: 'sparkles', count: 10, size: 1}]},
+    'dungeon-crypt': {tint: [20, 30, 45, 0.08], vignette: 0.55, dark: 0.55, darkColor: [6, 8, 14], glow: 0.45,
+        particles: [{kind: 'dust', count: 24, size: 1}, {kind: 'fireflies', count: 5, size: 1}]},
+    'dungeon-lair': {tint: [15, 35, 25, 0.08], vignette: 0.55, dark: 0.55, darkColor: [6, 10, 10], glow: 0.45,
+        particles: [{kind: 'dust', count: 24, size: 1}, {kind: 'fireflies', count: 5, size: 1}]},
+    'dungeon-dark': {tint: [30, 20, 45, 0.10], vignette: 0.58, dark: 0.58, darkColor: [8, 5, 16], glow: 0.45,
+        particles: [{kind: 'dust', count: 24, size: 1}, {kind: 'fireflies', count: 6, size: 1}]},
 };
 
 const fxMode = /[?&]fx\b/.test(location.search);

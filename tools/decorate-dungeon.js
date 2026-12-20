@@ -6,9 +6,6 @@
  */
 const fs = require('fs');
 
-const FLOOR_TILES = [640, 672];
-const WALL_FACE_TILE = 882;
-
 // Номера тайлов terrain_atlas (id = ряд * 32 + колонка + 1)
 const PEBBLES = [827, 828, 829, 830, 766, 798];
 const MUSHROOMS = [924];
@@ -17,6 +14,23 @@ const BIG_ROCKS = [
     [[860, 861], [892, 893]],
 ];
 const STANDING_STONE = [[862], [894]];
+const STALAGMITES = [259];
+
+
+// Маска пола по bariers (не зависит от id тайлов)
+function floorMask(map) {
+    const size = map.width, tile = map.tilewidth,
+        floor = Array.from({length: size}, () => new Array(size).fill(true)),
+        bariers = map.layers.find((l) => l.name === 'bariers');
+    (bariers ? bariers.objects : []).forEach((bar) => {
+        const x0 = Math.floor(bar.x / tile), y0 = Math.floor(bar.y / tile),
+            x1 = Math.ceil((bar.x + bar.width) / tile), y1 = Math.ceil((bar.y + bar.height) / tile);
+        for (let r = y0; r < y1; r++) for (let c = x0; c < x1; c++) {
+            if (r >= 0 && c >= 0 && r < size && c < size) floor[r][c] = false;
+        }
+    });
+    return floor;
+}
 
 function makeRandom(seed) {
     let state = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
@@ -25,15 +39,15 @@ function makeRandom(seed) {
 
 function decorate(map, seed) {
     const size = map.width, tile = map.tilewidth;
-    const base = map.layers.find((l) => l.name === 'baseTiles').data;
     const decorLayer = map.layers.find((l) => l.name === 'decor');
     const markers = map.layers.find((l) => l.name === 'markers').objects;
     const random = makeRandom(seed);
     const pick = (list) => list[Math.floor(random() * list.length)];
     const data = new Array(size * size).fill(0);
+    const floor = floorMask(map);
 
-    const isFloor = (r, c) => r >= 0 && c >= 0 && r < size && c < size && FLOOR_TILES.includes(base[r * size + c]);
-    const isRock = (r, c) => r >= 0 && c >= 0 && r < size && c < size && !isFloor(r, c) && base[r * size + c] !== WALL_FACE_TILE;
+    const isFloor = (r, c) => r >= 0 && c >= 0 && r < size && c < size && floor[r][c];
+    const isRock = (r, c) => r >= 0 && c >= 0 && r < size && c < size && !floor[r][c];
 
     // Клетки под метками и рядом с ними остаются чистыми
     const reserved = new Set();
@@ -55,18 +69,17 @@ function decorate(map, seed) {
         }
     }
 
-    // Скала: крупные камни только на кромке, вплотную к фасаду стены или полу
-    const isOpen = (r, c) => isFloor(r, c) || (r >= 0 && c >= 0 && r < size && c < size && base[r * size + c] === WALL_FACE_TILE);
+    // Скала: крупные камни и сталагмиты только на кромке, вплотную к полу
     const touchesOpen = (r, c, rows, cols) => {
         for (let dr = -1; dr <= rows; dr++) for (let dc = -1; dc <= cols; dc++) {
-            if ((dr < 0 || dr >= rows || dc < 0 || dc >= cols) && isOpen(r + dr, c + dc)) return true;
+            if ((dr < 0 || dr >= rows || dc < 0 || dc >= cols) && isFloor(r + dr, c + dc)) return true;
         }
         return false;
     };
     const freeRock = (r, c) => isRock(r, c) && !data[r * size + c];
     for (let r = 0; r < size - 1; r++) {
         for (let c = 0; c < size - 1; c++) {
-            if (random() >= 0.3) continue;
+            if (random() >= 0.32) continue;
             if (!(freeRock(r, c) && freeRock(r, c + 1) && freeRock(r + 1, c) && freeRock(r + 1, c + 1))) continue;
             if (!touchesOpen(r, c, 2, 2)) continue;
             const rock = pick(BIG_ROCKS);
@@ -75,9 +88,16 @@ function decorate(map, seed) {
     }
     for (let r = 0; r < size - 1; r++) {
         for (let c = 0; c < size; c++) {
-            if (random() >= 0.12 || !freeRock(r, c) || !freeRock(r + 1, c) || !touchesOpen(r, c, 2, 1)) continue;
+            if (random() >= 0.14 || !freeRock(r, c) || !freeRock(r + 1, c) || !touchesOpen(r, c, 2, 1)) continue;
             data[r * size + c] = STANDING_STONE[0][0];
             data[(r + 1) * size + c] = STANDING_STONE[1][0];
+        }
+    }
+    // Тёмные сталагмиты у кромки скалы
+    for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+            if (random() >= 0.07 || !freeRock(r, c) || !touchesOpen(r, c, 1, 1)) continue;
+            data[r * size + c] = pick(STALAGMITES);
         }
     }
 

@@ -16,16 +16,16 @@
 const fs = require('fs');
 const path = require('path');
 const {validate} = require('./validate-dungeon.js');
+const {decorate} = require('./decorate-dungeon.js');
 
 const TILE = 64;
 const CORRIDOR = 3; // ширина коридора, тайлов
 const MIN_GAP = 6; // минимум тайлов между залами по каждой оси (под коридор и ворота)
 
-// Тайлы terrain_atlas.png (как в maze.json): пол из лабиринта, камень - черная пустота, а передняя грань стены (камень над
-// полом) - кирпичный блок, чтобы стена читалась
-const FLOOR_TILES = [640, 672];
-const ROCK_TILE = 125;
-const WALL_FACE_TILE = 882;
+// Тайлы terrain_atlas.png: пол — группа 3x3 с рваными краями (o), вокруг — тёмная скала (плоские тайлы)
+const FLOOR_GROUP = {1: 211, 2: 211, 3: 211};
+const ROCK_FILL = [372, 373];
+// Для валидатора и ascii: старые id больше не используются, пол определяется по bariers
 
 // Глубина -> размер карты (тайлов), число залов (с входным и финальным), минимум тайлов пути от входа до выхода
 const DEPTHS = {
@@ -74,6 +74,45 @@ function rectsGap(a, b) {
 
 function center(hall) {
     return {x: hall.x + Math.floor(hall.w / 2), y: hall.y + Math.floor(hall.h / 2)};
+}
+
+
+// Зал со срезанными (скруглёнными) углами: внутренний прямоугольник для маркеров не страдает
+function carveHall(mask, hall, rng, size) {
+    const radius = Math.min(3, Math.floor(Math.min(hall.w, hall.h) / 3)) || 1;
+
+    for (let r = hall.y; r < hall.y + hall.h; r++) {
+        for (let c = hall.x; c < hall.x + hall.w; c++) {
+            const dx = Math.min(c - hall.x, hall.x + hall.w - 1 - c),
+                dy = Math.min(r - hall.y, hall.y + hall.h - 1 - r);
+            if (dx + dy >= radius && r >= 0 && c >= 0 && r < size && c < size) mask[r][c] = true;
+        }
+    }
+}
+
+
+// Выступы-ниши 3x3/4x3/3x4 снаружи зала: ломают прямоугольный силуэт, но сохраняют проход 3 тайла
+function addHallBumps(mask, hall, rng, size) {
+    const count = rng.int(1, 2);
+    for (let i = 0; i < count; i++) {
+        const side = rng.int(0, 3),
+            long = rng.int(3, 4),
+            depth = rng.int(3, 4);
+        let rect;
+        if (side === 0) rect = {x: rng.int(hall.x, hall.x + hall.w - long), y: hall.y - depth, w: long, h: depth};
+        else if (side === 1) rect = {x: rng.int(hall.x, hall.x + hall.w - long), y: hall.y + hall.h, w: long, h: depth};
+        else if (side === 2) rect = {x: hall.x - depth, y: rng.int(hall.y, hall.y + hall.h - long), w: depth, h: long};
+        else rect = {x: hall.x + hall.w, y: rng.int(hall.y, hall.y + hall.h - long), w: depth, h: long};
+
+        if (rect.x < 3 || rect.y < 3 || rect.x + rect.w > size - 3 || rect.y + rect.h > size - 3) continue;
+        let free = true;
+        for (let r = rect.y; r < rect.y + rect.h && free; r++) {
+            for (let c = rect.x; c < rect.x + rect.w && free; c++) {
+                if (mask[r][c]) free = false;
+            }
+        }
+        if (free) carve(mask, rect.x, rect.y, rect.w, rect.h);
+    }
 }
 
 
@@ -200,7 +239,10 @@ function build(depth, seed) {
 
         // Путь по настоящему поиску пути игры - один раз на карту, он тяжелый
         const deep = validate(result.map, {deep: true});
-        if (deep.ok) return {map: result.map, stats: deep.stats, attempts: attempt + 1};
+        if (deep.ok) {
+            const map = decorate(result.map, seed * 131 + depth);
+            return {map, stats: deep.stats, attempts: attempt + 1};
+        }
     }
 
     return null;
@@ -214,7 +256,11 @@ function tryBuild(rng, params, depth) {
     const size = params.size,
         mask = emptyMask(size);
 
-    halls.forEach((hall) => carve(mask, hall.x, hall.y, hall.w, hall.h));
+    // Залы с округлыми углами и случайными выступами-нишами, чтобы контур не был прямоугольным
+    halls.forEach((hall) => {
+        carveHall(mask, hall, rng, size);
+        addHallBumps(mask, hall, rng, size);
+    });
 
     // Коридоры между соседними залами маршрута
     const corridors = [];
@@ -403,15 +449,35 @@ function rockRects(mask) {
 }
 
 
+// Тайл пола из группы 3x3 по соседям маски: рваные края и внутренние углы
+function floorTile(mask, r, c, fg) {
+    const size = mask.length,
+        isFloor = (rr, cc) => rr >= 0 && cc >= 0 && rr < size && cc < size && mask[rr][cc];
+    const n = isFloor(r - 1, c), s = isFloor(r + 1, c), w = isFloor(r, c - 1), e = isFloor(r, c + 1);
+    let row = !n ? 0 : !s ? 2 : 1,
+        cp = !w ? 0 : !e ? 2 : 1;
+    if (!n && !s) row = 2;
+    if (!w && !e) cp = 0;
+    if (row === 1 && cp === 1) {
+        if (!isFloor(r - 1, c - 1)) return fg + 34;
+        if (!isFloor(r - 1, c + 1)) return fg + 33;
+        if (!isFloor(r + 1, c - 1)) return fg + 2;
+        if (!isFloor(r + 1, c + 1)) return fg + 1;
+        return fg + 97;
+    }
+    return fg + 64 + row * 32 + cp;
+}
+
+
 function buildMap(mask, markers, nextId, properties) {
     const size = mask.length,
         baseTiles = [],
-        floorChoice = (r, c) => FLOOR_TILES[(r * 7 + c * 13) % FLOOR_TILES.length];
+        fg = FLOOR_GROUP[properties.depth] || 211;
 
     for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
-            if (mask[r][c]) baseTiles.push(floorChoice(r, c));
-            else baseTiles.push(r + 1 < size && mask[r + 1][c] ? WALL_FACE_TILE : ROCK_TILE);
+            if (mask[r][c]) baseTiles.push(floorTile(mask, r, c, fg));
+            else baseTiles.push(ROCK_FILL[(r * 7 + c * 13 + ((r * c) % 3)) % ROCK_FILL.length]);
         }
     }
 
@@ -459,11 +525,26 @@ function generate(depth, seed) {
 }
 
 
+function mapFloorMask(map) {
+    const size = map.width,
+        floor = Array.from({length: size}, () => new Array(size).fill(true)),
+        bariers = map.layers.find((l) => l.name === 'bariers');
+    (bariers ? bariers.objects : []).forEach((bar) => {
+        const x0 = Math.floor(bar.x / TILE), y0 = Math.floor(bar.y / TILE),
+            x1 = Math.ceil((bar.x + bar.width) / TILE), y1 = Math.ceil((bar.y + bar.height) / TILE);
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+            if (y >= 0 && x >= 0 && y < size && x < size) floor[y][x] = false;
+        }
+    });
+    return floor;
+}
+
+
 function ascii(map) {
-    const size = map.width, base = map.layers.find((l) => l.name === 'baseTiles').data;
+    const size = map.width, floor = mapFloorMask(map);
     const grid = [];
     for (let r = 0; r < size; r++) {
-        grid.push(base.slice(r * size, (r + 1) * size).map((t) => FLOOR_TILES.includes(t) ? '.' : '#'));
+        grid.push(Array.from({length: size}, (_, c) => floor[r][c] ? '.' : '#'));
     }
 
     // Заслоны рисуем первыми, чтобы остальные метки их не закрывали

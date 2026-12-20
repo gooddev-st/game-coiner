@@ -1094,7 +1094,8 @@ function roomInit(settings, players, heroUnit){
 
     room_id = settings.ID;
     roomReadySent = false;
-    atmosphere.setRoom(room_id);
+    // Пещеры: своя атмосфера по теме (crypt/lair/dark)
+    atmosphere.setRoom(settings.dungeon && settings.dungeon.theme ? 'dungeon-' + settings.dungeon.theme : room_id);
 
     // Сделаем комнату или возмем из кеша
     if(settings.ID in rooms){
