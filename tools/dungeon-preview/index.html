@@ -133,6 +133,13 @@ function floorMask() {
             if (y >= 0 && x >= 0 && y < size && x < size) floor[y][x] = false;
         }
     });
+    // Лавовые клетки рисуем как пол (лава будет поверх отдельным слоем)
+    const lava = layerOf('lava');
+    if (lava && lava.data) {
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+            if (lava.data[r * size + c]) floor[r][c] = true;
+        }
+    }
     return floor;
 }
 
@@ -198,6 +205,14 @@ function drawGloom(ctx, size) {
             lights.push({x: (m.x + (m.width || 64) / 2) / k, y: (m.y + (m.height || 64) / 2) / k});
         }
     });
+    const lava = layerOf('lava');
+    if (lava && lava.data) {
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+            if (lava.data[r * size + c] === 272) {
+                lights.push({x: (c + 1.5) * T / k, y: (r + 1.5) * T / k});
+            }
+        }
+    }
     if (!lights.length) lights.push({x: w / 2, y: w / 2});
     lights.forEach((l) => {
         const radius = size * T / k * 0.35,
@@ -279,6 +294,22 @@ function render() {
             if (!floor[r][c + 1]) ctx.fillRect(x + T - bw, y, bw, T);
         }
         ctx.restore();
+    }
+
+    // Вода и лава (отдельные слои карты)
+    const waterLayer = layerOf('water');
+    if (waterLayer && waterLayer.data) {
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+            const id = waterLayer.data[r * size + c];
+            if (id) drawTile(ctx, id, c * T, r * T);
+        }
+    }
+    const lavaLayer = layerOf('lava');
+    if (lavaLayer && lavaLayer.data) {
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+            const id = lavaLayer.data[r * size + c];
+            if (id) drawTile(ctx, id, c * T, r * T);
+        }
     }
 
     if (el('decor').checked) {
@@ -501,8 +532,10 @@ el('map').addEventListener('change', loadMap);
     el('zoom-val').textContent = Math.round(DEFAULTS.zoom * 100) + '%';
     setActive(fields.rockfill);
 
-    const maps = await (await fetch('/api/maps')).json();
+    const maps = await (await fetch('/api/maps')).json(),
+        wanted = new URLSearchParams(location.search).get('map');
     el('map').innerHTML = maps.map((m) => '<option>' + m + '</option>').join('');
+    if (wanted && maps.includes(wanted)) el('map').value = wanted;
     if (!atlas.complete) await new Promise((ok) => atlas.addEventListener('load', ok));
     layoutAtlas();
     await loadMap();

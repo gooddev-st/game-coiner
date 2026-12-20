@@ -123,6 +123,8 @@ export default class {
 
         this.layer = {};
         this.decorLayer = {};
+        this.lavaLayer = {};
+        this.waterLayer = {};
         // Пещеры: маска пола для затемнения скалы и контактных теней
         this.floorMask = null;
 
@@ -291,6 +293,37 @@ export default class {
             };
         }
 
+        const lavalayer = map.layers.find((it) => it.name === 'lava' && it.type === 'tilelayer' && it.data);
+        if (lavalayer) {
+            this.lavaLayer = {
+                cols: lavalayer.width,
+                rows: lavalayer.height,
+                tileWidth: this.tileWidth,
+                tileHeight: this.tileHeight,
+                data: lavalayer.data,
+            };
+            // Свет от лавы (как от костров)
+            if (!this.lights) this.lights = [];
+            for (let r = 0; r < lavalayer.height; r++) {
+                for (let c = 0; c < lavalayer.width; c++) {
+                    if (lavalayer.data[r * lavalayer.width + c] === 272) {
+                        this.lights.push({x: (c + 1.5) * this.tileWidth, y: (r + 1.5) * this.tileHeight});
+                    }
+                }
+            }
+        }
+
+        const waterlayer = map.layers.find((it) => it.name === 'water' && it.type === 'tilelayer' && it.data);
+        if (waterlayer) {
+            this.waterLayer = {
+                cols: waterlayer.width,
+                rows: waterlayer.height,
+                tileWidth: this.tileWidth,
+                tileHeight: this.tileHeight,
+                data: waterlayer.data,
+            };
+        }
+
         // Маска пола по bariers (как в генераторе/валидаторе): нужна только картам пещер
         if (map.properties && map.properties.depth) this.loadFloorMask(map);
     }
@@ -308,6 +341,14 @@ export default class {
                 if (y >= 0 && x >= 0 && y < size && x < size) floor[y][x] = false;
             }
         });
+
+        // Клетки лавы визуально остаются полом (лава рисуется поверх отдельным слоем)
+        const lava = map.layers.find((it) => it.name === 'lava' && it.data);
+        if (lava) {
+            for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+                if (lava.data[r * size + c]) floor[r][c] = true;
+            }
+        }
 
         this.floorMask = floor;
     }
@@ -453,6 +494,8 @@ export default class {
             context.imageSmoothingEnabled = false;
             this.drawTiles(camera, this.layer);
             this.drawDungeonFx(camera);
+            if (this.waterLayer && this.waterLayer.data) this.drawTiles(camera, this.waterLayer);
+            if (this.lavaLayer && this.lavaLayer.data) this.drawTiles(camera, this.lavaLayer);
             this.drawDecorShadows(camera);
             this.drawTiles(camera, this.decorLayer);
             context.restore();

@@ -25,6 +25,8 @@ const MIN_GAP = 6; // минимум тайлов между залами по �
 // Тайлы terrain_atlas.png: пол — группа 3x3 с рваными краями (o), вокруг — тёмная скала (плоские тайлы)
 const FLOOR_GROUP = {1: 211, 2: 211, 3: 211};
 const ROCK_FILL = [372, 373];
+// Лавовое озеро 3x3 из атласа: 272..274 / 304..306 / 336..338 (смещение dr*32+dc)
+const LAVA_GROUP = 272;
 // Для валидатора и ascii: старые id больше не используются, пол определяется по bariers
 
 // Глубина -> размер карты (тайлов), число залов (с входным и финальным), минимум тайлов пути от входа до выхода
@@ -270,6 +272,32 @@ function tryBuild(rng, params, depth) {
         corridors.push({from: i, to: i + 1, cells});
     }
 
+    // Лавовые озёра-препятствия: выемки 3x3 от верхней/нижней стены широкого зала (ширина >= 12),
+    // чтобы вокруг оставался проход 3 тайла и углы не ломали правило 3x3
+    const lavaPools = [];
+    if (depth >= 2) {
+        const want = depth >= 3 ? 2 : 1;
+        const eligible = [];
+        for (let i = 1; i < halls.length; i++) {
+            if (halls[i].w >= 12) eligible.push(i);
+        }
+        for (let i = eligible.length - 1; i > 0; i--) {
+            const j = rng.int(0, i);
+            [eligible[i], eligible[j]] = [eligible[j], eligible[i]];
+        }
+        for (const hallIndex of eligible) {
+            if (lavaPools.length >= want) break;
+            const hall = halls[hallIndex],
+                side = rng.random() < 0.5 ? 'top' : 'bottom',
+                lx = hall.x + Math.floor((hall.w - 3) / 2),
+                ly = side === 'top' ? hall.y : hall.y + hall.h - 3,
+                pool = {x: lx, y: ly, w: 3, h: 3, hall: hallIndex, side};
+
+            if (lavaPools.some((p) => p.hall === hallIndex)) continue;
+            lavaPools.push(pool);
+        }
+    }
+
     const markers = [];
     let nextId = 1;
     const add = (type, rect, properties) => {
@@ -287,11 +315,25 @@ function tryBuild(rng, params, depth) {
         add('entry', {x: c.x - 1, y: c.y - 1, w: 2, h: 2});
     }
 
-    // Залы: заслоны (кроме входного)
+    // Залы: заслоны (кроме входного); если в зале лавовое озеро, заслон занимает свободную сторону от него
     for (let i = 1; i < halls.length; i++) {
-        const hall = halls[i];
-        add('spawn', {x: hall.x + 2, y: hall.y + 2, w: hall.w - 4, h: hall.h - 4},
-            {kind: i === halls.length - 1 ? 'final' : 'hall', hall: i, area: (hall.w - 4) * (hall.h - 4)});
+        const hall = halls[i],
+            pool = lavaPools.find((p) => p.hall === i);
+        let rect = {x: hall.x + 2, y: hall.y + 2, w: hall.w - 4, h: hall.h - 4};
+
+        if (pool) {
+            // Выемка занимает 3 ряда у стены; заслон сдвигаем на ряд внутрь, чтобы он не залезал на лаву
+            rect = pool.side === 'top'
+                ? {x: hall.x + 2, y: hall.y + 3, w: hall.w - 4, h: hall.h - 5}
+                : {x: hall.x + 2, y: hall.y + 2, w: hall.w - 4, h: hall.h - 5};
+            if (rect.h < 1) return null;
+        }
+
+        add('spawn', rect, {
+            kind: i === halls.length - 1 ? 'final' : 'hall',
+            hall: i,
+            area: rect.w * rect.h,
+        });
     }
 
     // Коридоры: ворота у выхода из зала i, заслон и шипы на прямом участке
@@ -411,7 +453,7 @@ function tryBuild(rng, params, depth) {
         add('exit', {x: corners[0].x, y: corners[0].y, w: 2, h: 2});
     }
 
-    return {map: buildMap(mask, markers, nextId, {depth, halls: halls.length}), halls, corridors};
+    return {map: buildMap(mask, markers, nextId, {depth, halls: halls.length}, lavaPools), halls, corridors};
 }
 
 
@@ -469,10 +511,11 @@ function floorTile(mask, r, c, fg) {
 }
 
 
-function buildMap(mask, markers, nextId, properties) {
+function buildMap(mask, markers, nextId, properties, lavaPools) {
     const size = mask.length,
         baseTiles = [],
-        fg = FLOOR_GROUP[properties.depth] || 211;
+        fg = FLOOR_GROUP[properties.depth] || 211,
+        lava = new Array(size * size).fill(0);
 
     for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
@@ -481,10 +524,25 @@ function buildMap(mask, markers, nextId, properties) {
         }
     }
 
-    const bariers = rockRects(mask).map((rect, i) => ({
-        id: nextId + i, name: '', type: '', rotation: 0, visible: true,
-        x: rect.x * TILE, y: rect.y * TILE, width: rect.w * TILE, height: rect.h * TILE,
+    (lavaPools || []).forEach((pool) => {
+        for (let dr = 0; dr < pool.h; dr++) {
+            for (let dc = 0; dc < pool.w; dc++) {
+                lava[(pool.y + dr) * size + pool.x + dc] = LAVA_GROUP + dr * 32 + dc;
+            }
+        }
+    });
+
+    // Лава непроходима: коллизия — центральный квадрат 2x2 внутри 3x3-картинки озера
+    const lavaBars = (lavaPools || []).map((p) => ({
+        x: (p.x + 0.5) * TILE, y: (p.y + 0.5) * TILE, w: 2, h: 2, px: true,
     }));
+    const barRects = rockRects(mask).concat(lavaBars),
+        bariers = barRects.map((rect, i) => ({
+            id: nextId + i, name: '', type: '', rotation: 0, visible: true,
+            x: rect.px ? rect.x : rect.x * TILE,
+            y: rect.px ? rect.y : rect.y * TILE,
+            width: rect.w * TILE, height: rect.h * TILE,
+        }));
 
     const tileLayer = (name, data) => ({data, height: size, name, opacity: 1, type: 'tilelayer', visible: true, width: size, x: 0, y: 0});
     const objectLayer = (name, objects) => ({draworder: 'topdown', name, objects, opacity: 1, type: 'objectgroup', visible: true, x: 0, y: 0});
@@ -496,6 +554,8 @@ function buildMap(mask, markers, nextId, properties) {
         layers: [
             tileLayer('baseTiles', baseTiles),
             tileLayer('decor', new Array(size * size).fill(0)),
+            tileLayer('lava', lava),
+            tileLayer('water', new Array(size * size).fill(0)),
             objectLayer('bariers', bariers),
             objectLayer('markers', markers.map((m) => Object.assign({}, m, {propertytypes: propertyTypes(m.properties)}))),
         ],
