@@ -312,6 +312,49 @@ export default class {
         this.floorMask = floor;
     }
 
+    // Тени под крупным декором пещер: id -> центр и полуоси в долях тайла
+    drawDecorShadows(camera) {
+        if (!this.decorLayer || !this.decorLayer.data || !this.floorMask) return;
+
+        const shadows = {
+            764: {ox: 1.0, oy: 1.82, rx: 0.78, ry: 0.22},
+            860: {ox: 1.0, oy: 1.82, rx: 0.78, ry: 0.22},
+            862: {ox: 0.5, oy: 1.84, rx: 0.40, ry: 0.16},
+            827: {ox: 0.5, oy: 0.84, rx: 0.36, ry: 0.13},
+            1019: {ox: 0.5, oy: 0.86, rx: 0.30, ry: 0.11},
+            257: {ox: 0.5, oy: 0.88, rx: 0.34, ry: 0.10},
+            258: {ox: 0.5, oy: 0.88, rx: 0.34, ry: 0.10},
+            259: {ox: 0.5, oy: 0.88, rx: 0.34, ry: 0.10},
+            398: {ox: 0.35, oy: 0.85, rx: 0.26, ry: 0.10},
+            429: {ox: 0.65, oy: 0.75, rx: 0.28, ry: 0.10},
+        };
+        const layer = this.decorLayer,
+            tw = layer.tileWidth, th = layer.tileHeight,
+            size = this.floorMask.length,
+            context = camera.context,
+            centeredX = camera.width >= this.width,
+            centeredY = camera.height >= this.height,
+            offX = centeredX ? Math.floor((camera.width - this.width) / 2) : -camera.x,
+            offY = centeredY ? Math.floor((camera.height - this.height) / 2) : -camera.y,
+            c0 = centeredX ? 0 : Math.max(0, Math.floor(camera.x / tw) - 1),
+            c1 = centeredX ? size : Math.min(size, Math.ceil((camera.x + camera.width) / tw) + 1),
+            r0 = centeredY ? 0 : Math.max(0, Math.floor(camera.y / th) - 1),
+            r1 = centeredY ? size : Math.min(size, Math.ceil((camera.y + camera.height) / th) + 1);
+
+        context.save();
+        context.fillStyle = 'rgba(0,0,0,0.32)';
+        for (let r = r0; r < r1; r++) {
+            for (let c = c0; c < c1; c++) {
+                const s = shadows[layer.data[r * layer.cols + c]];
+                if (!s) continue;
+                context.beginPath();
+                context.ellipse(offX + (c + s.ox) * tw, offY + (r + s.oy) * th, s.rx * tw, s.ry * th, 0, 0, Math.PI * 2);
+                context.fill();
+            }
+        }
+        context.restore();
+    }
+
     // Пещера: затемнить скалу и положить контактную тень на пол у стен
     drawDungeonFx(camera) {
         if (!this.floorMask) return;
@@ -410,6 +453,7 @@ export default class {
             context.imageSmoothingEnabled = false;
             this.drawTiles(camera, this.layer);
             this.drawDungeonFx(camera);
+            this.drawDecorShadows(camera);
             this.drawTiles(camera, this.decorLayer);
             context.restore();
 
