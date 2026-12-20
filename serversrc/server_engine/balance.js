@@ -1,6 +1,6 @@
 /**
  * Замер баланса: раз в минуту в лог - по классам игроки онлайн, опыт, убийства, смерти, средний уровень;
- * убийства по комнатам - где на самом деле качаются; выпавшие вещи по редкости
+ * убийства и опыт по уровню героя; убийства и смерти по комнатам; выпавшие вещи по редкости
  */
 const fs = require('fs');
 const path = require('path');
@@ -13,6 +13,9 @@ const DIR = process.env.BALANCE_LOG_DIR || path.join(__dirname, '../.balance');
 
 let counters = {};
 let roomKills = {};
+let deathRooms = {};
+// Убийства и опыт по уровню героя: {уровень: {kills, exp}}
+let levelStats = {};
 let itemDrops = {};
 // Лавка: монеты, потраченные на покупки, и полученные за продажу вещей
 let shop = {spent: 0, sold: 0};
@@ -20,7 +23,7 @@ let shop = {spent: 0, sold: 0};
 let questsClaimed = {};
 let timer = null;
 // Итоги суток (по UTC), пишутся при смене даты и при остановке
-let day = {date: null, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, drops: {}, quests: {}, shop: {spent: 0, sold: 0}, peakOnline: 0};
+let day = newDay(null);
 
 
 function counter(className) {
@@ -30,15 +33,29 @@ function counter(className) {
 }
 
 
+function roomKey(room_id) {
+    // Пещеры-экземпляры (dungeon:N) считаем одной строкой
+    return String(room_id).startsWith('dungeon:') ? 'dungeon' : room_id;
+}
+
+
+function levelCounter(level) {
+    const key = level || 0;
+    if (!levelStats[key]) levelStats[key] = {kills: 0, exp: 0};
+    return levelStats[key];
+}
+
+
 function addExp(player, value) {
     counter(player.className).exp += value;
+    levelCounter(player.level).exp += value;
 }
 
 
 function addKill(player, room_id) {
     counter(player.className).kills++;
-    // Пещеры-экземпляры (dungeon:N) считаем одной строкой
-    const key = String(room_id).startsWith('dungeon:') ? 'dungeon' : room_id;
+    levelCounter(player.level).kills++;
+    const key = roomKey(room_id);
     roomKills[key] = (roomKills[key] || 0) + 1;
 }
 
@@ -65,6 +82,8 @@ function addQuest(kind) {
 
 function addDeath(player) {
     counter(player.className).deaths++;
+    const key = roomKey(player.room_id);
+    deathRooms[key] = (deathRooms[key] || 0) + 1;
 }
 
 
@@ -86,7 +105,17 @@ function sum(target, source) {
 
 
 function newDay(date) {
-    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, drops: {}, quests: {}, shop: {spent: 0, sold: 0}, peakOnline: 0};
+    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, deathRooms: {}, levels: {}, drops: {}, quests: {}, shop: {spent: 0, sold: 0}, peakOnline: 0};
+}
+
+
+function sumLevels(target, source) {
+    Object.keys(source).forEach((level) => {
+        const s = source[level];
+        if (!target[level]) target[level] = {kills: 0, exp: 0};
+        target[level].kills += s.kills;
+        target[level].exp += s.exp;
+    });
 }
 
 
@@ -126,6 +155,13 @@ function report() {
         const rooms = Object.keys(roomKills).sort().map((room_id) => room_id + ' ' + roomKills[room_id]);
         if (rooms.length) parts.push('kills by room: ' + rooms.join(', '));
 
+        const deathRoomsList = Object.keys(deathRooms).sort().map((room_id) => room_id + ' ' + deathRooms[room_id]);
+        if (deathRoomsList.length) parts.push('deaths by room: ' + deathRoomsList.join(', '));
+
+        const levels = Object.keys(levelStats).sort((a, b) => a - b)
+            .map((level) => level + ' kills ' + levelStats[level].kills + ', exp ' + levelStats[level].exp);
+        if (levels.length) parts.push('by hero level: ' + levels.join(', '));
+
         const drops = Object.keys(itemDrops).sort().map((rarity) => rarity + ' ' + itemDrops[rarity]);
         if (drops.length) parts.push('items dropped: ' + drops.join(', '));
         if (shop.spent || shop.sold) parts.push('shop: spent ' + shop.spent + ', sold ' + shop.sold);
@@ -147,7 +183,7 @@ function report() {
 
         append('minutes-' + date + '.jsonl', {
             t: now.toISOString(), online: onlineTotal, classes: classStats,
-            rooms: roomKills, drops: itemDrops, shop, quests: questsClaimed,
+            rooms: roomKills, deathRooms, levels: levelStats, drops: itemDrops, shop, quests: questsClaimed,
         });
 
         if (day.date !== date) {
@@ -162,6 +198,8 @@ function report() {
             day.exp += c.exp;
         });
         sum(day.rooms, roomKills);
+        sum(day.deathRooms, deathRooms);
+        sumLevels(day.levels, levelStats);
         sum(day.drops, itemDrops);
         sum(day.quests, questsClaimed);
         day.shop.spent += shop.spent;
@@ -170,6 +208,8 @@ function report() {
 
     counters = {};
     roomKills = {};
+    deathRooms = {};
+    levelStats = {};
     itemDrops = {};
     shop = {spent: 0, sold: 0};
     questsClaimed = {};
