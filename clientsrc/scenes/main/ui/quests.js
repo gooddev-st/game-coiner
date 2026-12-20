@@ -277,6 +277,13 @@ function showDoneBanner(quest) {
     }
 
     banner.innerHTML = '<b>✔ Задание выполнено</b><span>' + escape(quest.text) + '</span><em>Сдай ' + (giverLabel(quest) || 'Профессору или Доктору') + '</em>';
+    // Клик по плашке закрывает ее сразу, не передавая событие в игру
+    banner.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        clearTimeout(bannerTimer);
+        banner.classList.remove('show');
+    };
     // Перезапуск анимации, если уже показывалась
     banner.classList.remove('show');
     void banner.offsetWidth;

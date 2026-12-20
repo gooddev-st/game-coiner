@@ -285,8 +285,8 @@ export default class {
     drawLock(camera, x, y, text, color, lines){
         const context = camera.context,
             near = heroUnit && Math.hypot(
-                heroUnit.x + heroUnit.width / 2 - (x - 10),
-                heroUnit.y + heroUnit.height / 2 - y
+                heroUnit.x + heroUnit.width / 2 - camera.x - (x - 10),
+                heroUnit.y + heroUnit.height / 2 - camera.y - y
             ) < HINT_DISTANCE;
 
         if (near) {
@@ -562,8 +562,8 @@ export default class {
     drawCaveLabel(camera, cx, topY, open){
         const ctx = camera.context,
             near = heroUnit && Math.hypot(
-                heroUnit.x + heroUnit.width / 2 - cx,
-                heroUnit.y + heroUnit.height / 2 - (topY + 98)
+                heroUnit.x + heroUnit.width / 2 - camera.x - cx,
+                heroUnit.y + heroUnit.height / 2 - camera.y - (topY + 98)
             ) < HINT_DISTANCE,
             depth = open ? caveQuestDepth(this.room_id) : (this.depth || 1);
 

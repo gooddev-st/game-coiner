@@ -1833,7 +1833,7 @@ span.quest-claimed{
     }
 }
 
-/* Задание выполнено: плашка по центру на пару секунд */
+/* Задание выполнено: плашка по центру, закрывается по клику или сама через пару секунд */
 .quest-banner{
     position: fixed;
     z-index: 30;
@@ -1850,7 +1850,7 @@ span.quest-claimed{
     border: 2px solid #ffb800;
     border-radius: 12px;
     box-shadow: 0 4px 18px rgba(0,0,0,.6);
-    pointer-events: none;
+    cursor: pointer;
     opacity: 0;
     visibility: hidden;
     transition: opacity .3s, transform .3s, visibility .3s;

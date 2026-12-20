@@ -54,7 +54,7 @@ const TAP_TIME = 400; // мс: касание короче - тап
 const TAP_SHIFT = 12; // px: палец сдвинулся меньше - тап
 
 // Касания по интерфейсу оставляем ему
-const UI_SELECTOR = '.game-title, .inventory-panel, #circle-panel, #unit-frames, #quest-tracker, #net-banner, #login-panel, #class-panel, #dialog-panel, #side-panel, #side-backdrop, #shop-panel, #skills-panel, #hero-panel, #top10-panel, #settings-panel, #fx-panel, #desk-menu, #chat-panel, #minimap, button, input, textarea, a';
+const UI_SELECTOR = '.game-title, .inventory-panel, #circle-panel, #unit-frames, #quest-tracker, #quest-banner, #net-banner, #login-panel, #class-panel, #dialog-panel, #side-panel, #side-backdrop, #shop-panel, #skills-panel, #hero-panel, #top10-panel, #settings-panel, #fx-panel, #desk-menu, #chat-panel, #minimap, button, input, textarea, a';
 
 export function isUiTarget(target) {
     // Элемент уже убрали из DOM (обработчик клика перерисовал панель, например ячейку в лавке) - значит, это был интерфейс
