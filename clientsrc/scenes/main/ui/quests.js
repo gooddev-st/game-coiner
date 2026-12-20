@@ -90,10 +90,14 @@ function fillGiver(element) {
     // Только то, что можно сдать ему и взять у него; взятые и несделанные - в журнале
     const ready = list.filter((quest) => quest.state === 'done' && claimableHere(quest)).sort((a, b) => a.id - b.id);
 
-    let html = ready.map((quest) => row(quest, '<button type="button" data-claim="' + quest.id + '"' + (quest.id ? '' : ' disabled') + '>Сдать</button>')).join('');
+    let html = '';
+    if (ready.length) {
+        html += '<h4 class="quest-section-title">Сдать <span class="quest-section-count">' + ready.length + '</span></h4>' +
+            ready.map((quest) => row(quest, '<button type="button" data-claim="' + quest.id + '"' + (quest.id ? '' : ' disabled') + '>Сдать</button>')).join('');
+    }
 
     if (offers.length) {
-        html += '<h4 class="quest-offers-title">Можно взять</h4>' +
+        html += '<h4 class="quest-section-title">Можно взять <span class="quest-section-count">' + offers.length + '</span></h4>' +
             offers.map((offer) => row(offer, '<button type="button" data-accept="' + escape(offer.key) + '">Взять</button>')).join('');
     }
 

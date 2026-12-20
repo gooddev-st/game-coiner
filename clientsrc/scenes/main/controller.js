@@ -8,6 +8,7 @@ import events from '../../events.js'
 import {isUiTarget} from './touch.js'
 import followTarget from './follow_target.js'
 import talkClick from './talk_click.js'
+import {anyOpen} from './ui/modal.js'
 
 
 const keys = {
@@ -107,8 +108,8 @@ function setClickPad(_clickPad) {
  * @param e
  */
 function onKeydown(e) {
-    // Автоповтор зажатой клавиши: серверу хватает первого нажатия
-    if (isTyping(e) || e.repeat) return;
+    // Автоповтор зажатой клавиши: серверу хватает первого нажатия; при открытом окне герой стоит
+    if (isTyping(e) || e.repeat || anyOpen()) return;
 
     switch (e.keyCode) {
 
@@ -240,8 +241,8 @@ function onKeyup(e) {
  * @param e
  */
 function onClick(e) {
-    // Клик по панелям и кнопкам - не по карте
-    if (isUiTarget(e.target)) return;
+    // Клик по панелям и кнопкам - не по карте; при открытом окне в мир не идем
+    if (isUiTarget(e.target) || anyOpen()) return;
 
 
     // Если есть по чем кликать отправим событие
@@ -260,8 +261,8 @@ function onClick(e) {
 
 //Мышь нажали
 function onMouseDown(e) {
-    // Клик по панелям и кнопкам - не по карте
-    if (isUiTarget(e.target)) return;
+    // Клик по панелям и кнопкам - не по карте; при открытом окне в мир не идем
+    if (isUiTarget(e.target) || anyOpen()) return;
 
 
     // Если есть по чем кликать отправим событие

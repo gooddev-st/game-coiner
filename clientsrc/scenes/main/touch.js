@@ -7,6 +7,7 @@
 
 import events from '../../events.js'
 import followTarget from './follow_target.js'
+import {anyOpen} from './ui/modal.js'
 
 
 export default {start, stop, setClickPad, setTapHandler};
@@ -148,7 +149,8 @@ function createJoystick() {
 
 
 function onStart(e) {
-    if (isUiTarget(e.target)) return;
+    // Касание по открытому окну (или мимо него, пока окно открыто) не двигает героя
+    if (isUiTarget(e.target) || anyOpen()) return;
 
     // Без этого браузер масштабирует, прокручивает и шлет следом события мыши
     e.preventDefault();

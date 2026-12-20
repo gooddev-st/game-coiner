@@ -14,7 +14,8 @@ export default {start, stop, update, open: show, refresh};
 
 const panel = document.getElementById('circle-panel'),
     content = document.getElementById('circle-content'),
-    closeButton = document.getElementById('circle_close');
+    closeButton = document.getElementById('circle_close'),
+    closeX = document.getElementById('circle_close_x');
 
 let started = false,
     // Выбранная комната: отправляет кнопка «Отправиться» на ее карточке
@@ -23,6 +24,7 @@ let started = false,
     celebrate = null;
 
 closeButton && closeButton.addEventListener('click', hide, false);
+closeX && closeX.addEventListener('click', hide, false);
 
 register('circle', () => hide());
 

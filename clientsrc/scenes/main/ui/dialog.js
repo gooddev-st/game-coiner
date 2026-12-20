@@ -11,8 +11,8 @@ import quests from './quests';
 export default {start, stop, update, talkTo, cancelTalkTo, isWalking};
 
 const OPTIONS = {
-    shop: {icon: '🏪', label: 'Лавка', open: () => shop.open()},
-    class: {icon: '🛡', label: 'Класс', open: () => classPanel.open()},
+    shop: {icon: '🏪', label: 'Лавка', hint: 'Зелья и заточка', open: () => shop.open()},
+    class: {icon: '🛡', label: 'Класс', hint: 'Сменить класс', open: () => classPanel.open()},
 };
 
 const PHRASES = {
@@ -26,6 +26,7 @@ const PORTRAIT_ROW = 10, FRAME = 64, PORTRAIT = {x: 12, y: 6, size: 40};
 
 const panel = document.getElementById('dialog-panel'),
     nameElement = document.getElementById('dialog-name'),
+    roleElement = document.getElementById('dialog-role'),
     phraseElement = document.getElementById('dialog-phrase'),
     toolsElement = document.getElementById('dialog-tools'),
     closeButton = document.getElementById('dialog_close'),
@@ -145,10 +146,24 @@ function hide() {
 }
 
 
+function roleFor(options) {
+    const parts = [];
+    if (options.includes('quests')) parts.push('Квестодатель');
+    if (options.includes('shop')) parts.push('Торговец');
+    if (options.includes('class')) parts.push('Наставник');
+    return parts.join(' · ');
+}
+
+
 function render() {
     if (!isOpen() || !talk) return;
 
     nameElement.textContent = talk.name;
+    if (roleElement) {
+        const role = roleFor(talk.options);
+        roleElement.textContent = role;
+        roleElement.style.display = role ? '' : 'none';
+    }
     phraseElement.textContent = PHRASES[talk.character_id] || 'Слушаю тебя.';
 
     // Задания квестодателя - прямо в окне разговора
@@ -158,7 +173,7 @@ function render() {
         hasQuests && quests.fillGiver(questsElement);
     }
 
-    // Лавка и смена класса - иконки в шапке
+    // Лавка и смена класса - крупные кнопки с подписями под фразой
     toolsElement.textContent = '';
     talk.options.forEach((id) => {
         const option = OPTIONS[id];
@@ -173,8 +188,10 @@ function makeTool(option) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'dialog-tool';
-    button.title = option.label;
-    button.innerHTML = '<span>' + option.icon + '</span><small>' + option.label + '</small>';
+    button.title = option.label + (option.hint ? ' — ' + option.hint : '');
+    button.innerHTML = '<span class="dialog-tool-icon">' + option.icon + '</span>' +
+        '<span class="dialog-tool-text"><b>' + option.label + '</b>' +
+        (option.hint ? '<small>' + option.hint + '</small>' : '') + '</span>';
     button.addEventListener('click', option.open, false);
     return button;
 }

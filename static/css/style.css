@@ -1229,7 +1229,7 @@ html.touch,
     left: 50%;
     -webkit-transform: translateX(-50%);
     transform: translateX(-50%);
-    width: 360px;
+    width: 440px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 120px);
     max-height: calc(100dvh - 120px);
@@ -1243,6 +1243,13 @@ html.touch,
     box-shadow: 0 4px 16px rgba(0,0,0,0.5);
     color: #f3ead2;
     font-family: sans-serif;
+}
+.dialog-body{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    min-height: 0;
 }
 .dialog-head{
     display: -webkit-box;
@@ -1261,22 +1268,73 @@ html.touch,
     image-rendering: pixelated;
 }
 .dialog-text h2{
-    margin: 0 0 4px;
+    margin: 0 0 2px;
     color: #ffb800;
     font-size: 18px;
+}
+.dialog-role{
+    margin: 0 0 4px;
+    font: bold 10px sans-serif;
+    color: #c9bd9a;
+    text-transform: uppercase;
+    letter-spacing: .4px;
 }
 .dialog-phrase{
     margin: 0;
     font-style: italic;
     line-height: 1.3;
 }
+.dialog-hint{
+    position: absolute;
+    top: 14px;
+    right: 46px;
+    font-size: 10px;
+    color: rgba(243,234,210,.55);
+    pointer-events: none;
+    white-space: nowrap;
+}
 .dialog-quests{
     margin-top: 10px;
     max-height: 40vh;
     overflow-y: auto;
 }
-.dialog-quests .quest-offers-title{
+.dialog-quests .quest-section-title{
+    margin: 0 0 4px;
+    padding: 3px 7px;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 6px;
+    width: -webkit-fit-content;
+    width: fit-content;
+    background: rgba(255,184,0,.1);
+    border-left: 3px solid #ffb800;
+    border-radius: 0 4px 4px 0;
+    color: #ffb800;
+    font: bold 12px sans-serif;
+    text-transform: uppercase;
+    letter-spacing: .3px;
+}
+.dialog-quests .quest-section-title + .quest-section-title,
+.dialog-quests .quest-row + .quest-section-title{
     margin-top: 10px;
+}
+.dialog-quests .quest-section-count{
+    min-width: 16px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    background: #ffb800;
+    color: #000;
+    border-radius: 8px;
+    font: bold 10px/16px sans-serif;
+    text-align: center;
+}
+.dialog-quests .quest-row.quest-done{
+    margin-bottom: 2px;
+    padding-left: 6px;
+    background: rgba(111,211,111,.1);
+    border-left: 2px solid #6fd36f;
 }
 .quest-row{
     display: -webkit-flex;
@@ -1374,36 +1432,103 @@ html.touch,
 .dialog-tools{
     display: -webkit-flex;
     display: flex;
-    gap: 6px;
-    margin-top: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
 }
 .dialog-tools:empty{
     display: none;
 }
 .dialog-tool{
+    -webkit-flex: 1 1 160px;
+    flex: 1 1 160px;
     display: -webkit-flex;
     display: flex;
-    -webkit-flex-direction: column;
-    flex-direction: column;
     -webkit-align-items: center;
     align-items: center;
-    min-width: 56px;
-    padding: 4px 6px;
+    gap: 10px;
+    min-height: 44px;
+    padding: 7px 10px;
     background: #ffb800;
     color: #000;
     border: none;
     border-radius: 8px;
     cursor: pointer;
+    text-align: left;
 }
-.dialog-tool span{
-    font-size: 22px;
-    line-height: 26px;
+.dialog-tool-icon{
+    -webkit-flex: none;
+    flex: none;
+    font-size: 24px;
+    line-height: 1;
 }
-.dialog-tool small{
-    font: bold 10px sans-serif;
+.dialog-tool-text{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    min-width: 0;
+}
+.dialog-tool-text b{
+    font: bold 13px sans-serif;
+}
+.dialog-tool-text small{
+    font: 11px sans-serif;
+    opacity: .75;
 }
 .dialog-tool:hover{
     background: #ffcb3d;
+}
+
+/* Телефон: разговор на весь экран, шапка и кнопки на месте, список заданий скроллится */
+@media (max-width: 600px){
+    .dialog-panel{
+        position: fixed;
+        top: 0;
+        left: 0;
+        -webkit-transform: none;
+        transform: none;
+        width: 100vw;
+        max-width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+        overflow: hidden;
+        padding: calc(10px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom));
+    }
+    .dialog-body{
+        height: 100%;
+    }
+    .dialog-head,
+    .dialog-tools{
+        -webkit-flex: none;
+        flex: none;
+    }
+    .dialog-quests{
+        -webkit-flex: 1 1 auto;
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 8px;
+    }
+    .dialog-quests .quest-row button,
+    .dialog-quests .quest-card button{
+        min-height: 38px;
+    }
+    .touch .dialog-hint,
+    .dialog-hint{
+        display: none;
+    }
+    .dialog-close{
+        top: calc(4px + env(safe-area-inset-top));
+        right: 6px;
+        width: 40px;
+        height: 40px;
+        font-size: 20px;
+    }
 }
 .panel-buttons{
     display: -webkit-box;
@@ -1418,7 +1543,7 @@ html.touch,
     margin: 0;
 }
 .shop-panel{
-    width: 460px;
+    width: 860px;
     /* Верх окна на месте: при смене вкладки и продаже кнопки не уезжают из-под курсора */
     top: calc(112px + env(safe-area-inset-top));
     -webkit-transform: translateX(-50%);
@@ -1431,42 +1556,90 @@ html.touch,
     display: flex;
     -webkit-align-items: center;
     align-items: center;
-    -webkit-justify-content: space-between;
-    justify-content: space-between;
-    margin-bottom: 10px;
+    gap: 8px;
+    margin-bottom: 8px;
 }
-.shop-tabs{
+.shop-head h2{
+    margin: 0;
+    text-align: left;
+    font-size: 20px;
+}
+.shop-head-info{
     display: -webkit-flex;
     display: flex;
-    gap: 4px;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
 }
-.inventory-panel .shop-tabs button{
+.shop-status{
+    font-size: 11px;
+}
+.shop-status.near{ color: #6fd36f; }
+.shop-status.far{ color: #ff9a2e; }
+.inventory-panel .shop-x{
+    padding: 2px 8px;
     background: transparent;
     color: #ffb800;
-    border: 1px solid #ffb800;
-}
-.inventory-panel .shop-tabs button.active{
-    background: #ffb800;
-    color: #000;
+    border: 1px solid rgba(255,184,0,.5);
 }
 .shop-coins{
     font: bold 15px sans-serif;
     color: #ffb800;
+    white-space: nowrap;
 }
-.shop-content{
-    min-height: 120px;
-    font-size: 13px;
+.shop-mobile-tabs{
+    display: none;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+.shop-mobile-tabs button{
+    -webkit-flex: 1;
+    flex: 1;
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid #ffb800;
+}
+.shop-mobile-tabs button.active{
+    background: #ffb800;
+    color: #000;
 }
 .shop-away{
     margin: 0 0 6px;
     text-align: center;
+}
+.shop-body{
+    display: -webkit-flex;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+.shop-col{
+    min-width: 0;
+}
+.shop-col h3{
+    margin: 0 0 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255,184,0,.3);
+    color: #ffb800;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+.shop-col-buy{
+    -webkit-flex: 0 0 310px;
+    flex: 0 0 310px;
+}
+.shop-col-sell{
+    -webkit-flex: 1;
+    flex: 1;
 }
 .shop-offer{
     display: -webkit-flex;
     display: flex;
     -webkit-align-items: center;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     padding: 8px 0;
     border-bottom: 1px solid rgba(255,184,0,.2);
 }
@@ -1476,8 +1649,8 @@ html.touch,
 .shop-offer-icon{
     -webkit-flex: none;
     flex: none;
-    font-size: 30px;
-    width: 40px;
+    font-size: 28px;
+    width: 36px;
     text-align: center;
 }
 .shop-offer-text{
@@ -1485,16 +1658,118 @@ html.touch,
     flex: 1;
     min-width: 0;
     line-height: 1.4;
+    font-size: 12px;
 }
-.shop-offer button{
+.shop-offer-buy{
     -webkit-flex: none;
     flex: none;
-    min-width: 72px;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 112px;
+}
+.shop-offer-buy button{
+    min-width: 0;
+    width: 100%;
+    padding: 6px 4px;
+    font-size: 11px;
+}
+.shop-stepper{
+    display: -webkit-flex;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+.shop-stepper button{
+    width: 26px;
+    padding: 2px 0;
+    font-size: 14px;
+}
+.shop-stepper span{
+    min-width: 22px;
+    text-align: center;
+    font: bold 13px sans-serif;
+}
+.shop-sharpen{
+    display: -webkit-flex;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+}
+.shop-sharpen-bar{
+    -webkit-flex: 1;
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,.12);
+    border-radius: 3px;
+    overflow: hidden;
+}
+.shop-sharpen-bar span{
+    display: block;
+    height: 100%;
+    background: #ffb800;
+}
+.shop-sharpen small{
+    color: #ffb800;
+    font: bold 10px sans-serif;
+    white-space: nowrap;
+}
+.shop-equipment-title{
+    margin-bottom: 3px;
+    font-size: 11px;
+    color: rgba(243,234,210,.7);
+}
+.shop-equipment-slots{
+    display: grid;
+    grid-template-columns: repeat(4, 56px);
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.shop-filters{
+    margin-bottom: 6px;
+}
+.shop-filter-row{
+    display: -webkit-flex;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 4px;
+    font-size: 11px;
+    color: rgba(243,234,210,.7);
+}
+.shop-filter-row > span{
+    min-width: 64px;
+}
+.shop-filter-row button{
+    padding: 3px 7px;
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid rgba(255,184,0,.5);
+    border-radius: 4px;
+    font: bold 11px sans-serif;
+}
+.shop-filter-row button.active{
+    background: #ffb800;
+    color: #000;
+}
+.shop-filter-row select{
+    padding: 2px 4px;
+    background: #1a1508;
+    color: #f3ead2;
+    border: 1px solid rgba(255,184,0,.5);
+    border-radius: 4px;
+    font-size: 12px;
 }
 .shop-grid{
-    margin: 0 auto 10px;
-    -webkit-justify-content: center;
-    justify-content: center;
+    margin: 0 0 8px;
+    -webkit-justify-content: flex-start;
+    justify-content: flex-start;
 }
 .shop-price{
     position: absolute;
@@ -1504,8 +1779,51 @@ html.touch,
     color: #fff;
     text-shadow: 0 0 2px #000, 0 0 2px #000;
 }
-.shop-sell-card{
+.shop-check{
+    position: absolute;
+    right: 2px;
+    top: 0;
+    font: bold 12px sans-serif;
+    color: #6fd36f;
+    text-shadow: 0 0 2px #000;
+}
+.shop-locked{
+    opacity: .5;
+    cursor: default;
+}
+.shop-equipped{
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 2px;
+    font: 8px sans-serif;
     text-align: center;
+    color: #ffb800;
+    text-transform: uppercase;
+}
+.shop-sell-main{
+    display: -webkit-flex;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+.shop-sell-main > #shop-sell{
+    -webkit-flex: 0 0 auto;
+    flex: 0 0 auto;
+    min-width: 0;
+}
+.shop-sell-card{
+    -webkit-flex: 1;
+    flex: 1;
+    min-width: 0;
+    margin-top: 0;
+    padding: 8px;
+    box-sizing: border-box;
+    background: rgba(255,255,255,.03);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 6px;
+    text-align: center;
+    font-size: 12px;
 }
 .shop-sell-card h3{
     margin: 0 0 2px;
@@ -1523,6 +1841,53 @@ html.touch,
 }
 .shop-sell-card .better{ color: #6dea5c; }
 .shop-sell-card .worse{ color: #ff6a5a; }
+.shop-confirm{
+    margin-top: 8px;
+    padding: 8px;
+    text-align: center;
+    font-size: 12px;
+    background: rgba(255,184,0,.06);
+    border: 1px solid rgba(255,184,0,.5);
+    border-radius: 6px;
+}
+.shop-confirm p{
+    margin: 0 0 6px;
+}
+.shop-confirm-buttons{
+    display: -webkit-flex;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+}
+.shop-toast{
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    bottom: 24px;
+    max-width: calc(100vw - 32px);
+    padding: 8px 16px;
+    -webkit-transform: translate(-50%, 10px);
+    transform: translate(-50%, 10px);
+    background: rgba(12,8,20,.94);
+    border: 2px solid #6fd36f;
+    border-radius: 8px;
+    color: #fff;
+    font: bold 13px sans-serif;
+    text-align: center;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .25s, transform .25s, visibility .25s;
+}
+.shop-toast.show{
+    opacity: 1;
+    visibility: visible;
+    -webkit-transform: translate(-50%, 0);
+    transform: translate(-50%, 0);
+}
+.shop-toast.error{
+    border-color: #ff6a5a;
+}
 
 /* Кнопка зелья у умений: как умение, но со счетчиком */
 .skills-panel .potion-button{
@@ -1602,6 +1967,39 @@ html.touch,
         top: 4px;
         max-height: calc(100vh - 8px);
         max-height: calc(100dvh - 8px);
+    }
+}
+/* Узкий экран: одна колонка, переключатель «Купить / Продать» */
+@media (max-width: 700px){
+    .shop-mobile-tabs{
+        display: -webkit-flex;
+        display: flex;
+    }
+    .shop-body{
+        -webkit-flex-direction: column;
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .shop-col-buy,
+    .shop-col-sell{
+        -webkit-flex: none;
+        flex: none;
+        width: 100%;
+    }
+    .shop-panel.mobile-buy .shop-col-sell,
+    .shop-panel.mobile-sell .shop-col-buy{
+        display: none;
+    }
+    .shop-sell-main{
+        -webkit-flex-direction: column;
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .shop-sell-main .shop-sell-card{
+        width: 100%;
+    }
+    .shop-offer-buy{
+        width: 104px;
     }
 }
 
@@ -2685,6 +3083,14 @@ span.quest-claimed{
 .circle-panel.circle-celebrate .panel-buttons{
     display: none;
 }
+/* На ПК нижняя «Закрыть» дублирует крестик; на сенсорных экранах оставляем — удобно большим пальцем */
+.circle-panel:not(.circle-celebrate) .panel-buttons{
+    display: none;
+}
+.touch .circle-panel:not(.circle-celebrate) .panel-buttons{
+    display: -webkit-flex;
+    display: flex;
+}
 .circle-joy{
     grid-column: 1 / -1;
     padding: 6px 4px 2px;
@@ -3315,5 +3721,10 @@ html.touch:has(.dialog-panel[style*="display: block"], .class-panel[style*="disp
 
 /* Плашка о связи не лезет поверх окон */
 html:has(.dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"]) .net-banner{
+    visibility: hidden;
+}
+
+/* Джойстик на мобильном лежит поверх .game-wrapper, поэтому прячем его, пока открыто окно */
+html.touch:has(.dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"]) .joystick{
     visibility: hidden;
 }

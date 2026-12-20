@@ -25,6 +25,19 @@ export function opened(name) {
 }
 
 
+/**
+ * Открыто ли сейчас модальное окно (лавка, разговор, класс, вещи/топ-10/настройки).
+ * Пока оно открыто, герой не должен уходить по кликам и клавишам движения
+ */
+export function anyOpen() {
+    return !!document.querySelector(
+        '.dialog-panel[style*="display: block"], .class-panel[style*="display: block"], ' +
+        '.inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], ' +
+        '#settings-panel[style*="display: block"]'
+    );
+}
+
+
 let backHandler = null;
 
 /**

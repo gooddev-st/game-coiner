@@ -137,7 +137,7 @@ function describe(entry) {
         case 'inventory-full':
             return {icon: '🎒', color: COLORS.bad, html: 'Инвентарь полон — вещь осталась на земле'};
         case 'buy':
-            return {icon: '🧪', color: COLORS.info, html: 'Куплено зелье лечения −' + d.price + ' 🪙'};
+            return {icon: '🧪', color: COLORS.info, html: 'Куплено зелье лечения' + (d.count > 1 ? ' ×' + d.count : '') + ' −' + d.price + ' 🪙'};
         case 'sharpen':
             return {icon: '🗡', color: COLORS.info, html: 'Заточка: ' + item(d.item) + ' −' + d.price + ' 🪙'};
         case 'sell':

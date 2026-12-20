@@ -876,25 +876,61 @@ Player.prototype.pay = function (price) {
 
 
 /**
- * Покупка в лавке: {what: 'potion'} или {what: 'sharpen', id} - заточка своего оружия
+ * Результат операции в лавке для клиента (тосты/ошибки)
+ */
+Player.prototype.shopResult = function (ok, data) {
+    events.one(this.socket, 'shop-result', 'result', Object.assign({ok: !!ok}, data || {}));
+};
+
+
+/**
+ * Покупка в лавке: {what: 'potion', count?} или {what: 'sharpen', id} - заточка своего оружия
  */
 Player.prototype.shopBuy = function (data) {
-    if (!data || !this.findTalker('shop')) return;
+    const what = data && data.what;
 
-    if (data.what === 'potion') {
-        if (this.potions >= shop.POTION.max || !this.pay(shop.POTION.price)) return;
-
-        this.potions++;
-        db.updateAvatar(this.info());
-        sound_event.add('eat_coin0', this.room_id, this.x, this.y);
-        journal.add(this, 'buy', {what: 'potion', price: shop.POTION.price});
+    if (!what || !this.findTalker('shop')) {
+        this.shopResult(false, {action: 'buy', what, reason: 'away'});
         return;
     }
 
-    if (data.what === 'sharpen') {
+    if (what === 'potion') {
+        const count = data.count == null ? 1 : Number(data.count),
+            price = shop.POTION.price;
+
+        if (!Number.isInteger(count) || count < 1 || count > shop.POTION.max) {
+            this.shopResult(false, {action: 'buy-potion', reason: 'count'});
+            return;
+        }
+        if (this.potions + count > shop.POTION.max) {
+            this.shopResult(false, {action: 'buy-potion', reason: 'max'});
+            return;
+        }
+        if (!this.pay(count * price)) {
+            this.shopResult(false, {action: 'buy-potion', reason: 'coins'});
+            return;
+        }
+
+        this.potions += count;
+        db.updateAvatar(this.info());
+        sound_event.add('eat_coin0', this.room_id, this.x, this.y);
+        journal.add(this, 'buy', {what: 'potion', count, price: count * price});
+        this.shopResult(true, {action: 'buy-potion', count, price: count * price, potions: this.potions});
+        return;
+    }
+
+    if (what === 'sharpen') {
         const item = this.findItem(data.id),
             price = item && shop.sharpenPrice(item);
-        if (!item || !this.pay(price)) return;
+
+        if (!item || price == null) {
+            this.shopResult(false, {action: 'sharpen', reason: 'sharpen'});
+            return;
+        }
+        if (!this.pay(price)) {
+            this.shopResult(false, {action: 'sharpen', reason: 'coins'});
+            return;
+        }
 
         item.sharpen = (item.sharpen || 0) + 1;
         journal.add(this, 'sharpen', {item: items.info(item), price});
@@ -904,7 +940,11 @@ Player.prototype.shopBuy = function (data) {
         if (item.equipped) this.recalcStats();
         this.sendInventory();
         sound_event.add('eat_coin0', this.room_id, this.x, this.y);
+        this.shopResult(true, {action: 'sharpen', price, sharpen: item.sharpen});
+        return;
     }
+
+    this.shopResult(false, {action: 'buy', what, reason: 'count'});
 };
 
 
@@ -912,10 +952,16 @@ Player.prototype.shopBuy = function (data) {
  * Продажа вещи из инвентаря (надетое не продается; заточка теряется вместе с вещью)
  */
 Player.prototype.shopSell = function (id) {
-    if (!this.findTalker('shop')) return;
+    if (!this.findTalker('shop')) {
+        this.shopResult(false, {action: 'sell', reason: 'away'});
+        return;
+    }
 
     const item = this.findItem(id);
-    if (!item || item.equipped) return;
+    if (!item || item.equipped) {
+        this.shopResult(false, {action: 'sell', reason: 'items'});
+        return;
+    }
 
     const price = shop.sellPrice(item);
 
@@ -930,6 +976,7 @@ Player.prototype.shopSell = function (id) {
 
     this.sendInventory();
     sound_event.add('eat_coin_gold', this.room_id, this.x, this.y);
+    this.shopResult(true, {action: 'sell', price, count: 1, ids: [item.id]});
 };
 
 
