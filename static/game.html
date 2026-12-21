@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=0.96" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=0.97" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -213,6 +213,7 @@
             <p class="touch-legend">Тап — в точку, держи палец — за ним, слева — джойстик</p>
             <p>Бей мобов — за них опыт и уровень. Монеты — твои деньги.</p>
             <p>Кружок у моба — его уровень: красный — опасен, серый — слабее тебя.</p>
+            <p>Клик по мобу выделяет его: под ним кольцо и стрелка, герой остаётся на месте. Второй клик по нему — бежать к нему. Клик по земле снимает выделение, а клавиши и джойстик — нет.</p>
             <p>💬 над головой — с ним можно поговорить: лавка, смена класса. Профессор — в левом верхнем углу Первых шагов.</p>
         </div>
         <button id="help_close" class="help-close" type="button">Понятно</button>
@@ -486,7 +487,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=1.68',
+    var CLIENT = 'js/client.js?v=1.70',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

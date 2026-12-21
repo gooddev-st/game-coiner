@@ -7,6 +7,8 @@
 
 import events from '../../events.js'
 import followTarget from './follow_target.js'
+import pickUnit from './pick_unit.js'
+import {getSelectedUnit} from './unit.js'
 import {anyOpen} from './ui/modal.js'
 
 
@@ -167,6 +169,10 @@ function onStart(e) {
         }
         else if (!follow) {
             follow = {id: touch.identifier, x: touch.clientX, y: touch.clientY, startX: touch.clientX, startY: touch.clientY, time: Date.now()};
+            // Первое касание юнита только выбирает его, герой не бежит; к выбранному идем со следующего
+            const point = clickPad && clickPad.toWorld(follow.x, follow.y),
+                unit = point && pickUnit.pickUnit(point.x, point.y, true);
+            follow.selectOnly = !!unit && !unit.isHero && unit.ID !== getSelectedUnit();
             pointerDown(follow.x, follow.y);
             followTarget.reset();
             // Сразу, не дожидаясь интервала: короткий тап иначе не успевает отправить цель
@@ -243,7 +249,7 @@ function press(directions) {
 
 
 function sendFollow() {
-    if (follow && clickPad) followTarget.send(clickPad.toWorld(follow.x, follow.y));
+    if (follow && !follow.selectOnly && clickPad) followTarget.send(clickPad.toWorld(follow.x, follow.y));
 }
 
 

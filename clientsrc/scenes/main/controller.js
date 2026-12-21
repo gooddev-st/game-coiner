@@ -8,6 +8,8 @@ import events from '../../events.js'
 import {isUiTarget} from './touch.js'
 import followTarget from './follow_target.js'
 import talkClick from './talk_click.js'
+import pickUnit from './pick_unit.js'
+import {getSelectedUnit, setHoverUnit} from './unit.js'
 import {anyOpen} from './ui/modal.js'
 
 
@@ -95,6 +97,8 @@ function stop() {
     window.removeEventListener("mousedown", onMouseDown, false);
     window.removeEventListener("mouseup", onMouseUp, false);
     window.removeEventListener("mousemove", onMouseMove, false);
+    setHoverUnit(null);
+    document.body.classList.remove('hover-unit');
     talkClick.stopWalk();
 }
 
@@ -288,10 +292,14 @@ function onMouseDown(e) {
         }
 
         else if(e.button === 0 || e.button===1) {
+            // Первое нажатие по юниту только выбирает его; к выбранному идем со следующего
+            const unit = pickUnit.pickUnit(x, y, false),
+                selectOnly = unit && !unit.isHero && unit.ID !== getSelectedUnit();
+
             events.add('mouse-down-left', {x: x, y: y});
             leftMouseDown = true;
 
-            startMoveOnMouse();
+            if (!selectOnly) startMoveOnMouse();
         }
         else if(e.button === 2){
             events.add('mouse-down-right', {x: x, y: y});
@@ -332,6 +340,8 @@ function onMouseMove(e) {
 
     // Если есть по чем кликать сохраним позицию мыши во вьюпорте
     if(clickPad) {
+        updateHover(e);
+
         //Если левая кнопка зажата
         if(leftMouseDown) {
             lastMousePos.x = e.clientX;
@@ -349,6 +359,17 @@ function onMouseMove(e) {
             stopMoveOnMouse();
         }
     }
+}
+
+
+// Юнит под курсором: тонкое кольцо и курсор-рука
+function updateHover(e) {
+    const free = !isUiTarget(e.target) && !anyOpen(),
+        unit = free ? pickUnit.pickUnit(worldX(e.clientX), worldY(e.clientY), false) : null,
+        hovered = unit && !unit.isHero ? unit : null;
+
+    setHoverUnit(hovered ? hovered.ID : null);
+    document.body.classList.toggle('hover-unit', !!hovered);
 }
 
 

@@ -10,6 +10,7 @@ import Entity from "./entity";
 import camera from "./camera";
 import floaters from "./floaters";
 import netclock from "./netclock";
+import {MOB_NAMES} from "./names";
 
 const CHARACTER_DEFAULT = 'blond';
 
@@ -37,6 +38,32 @@ const VARIANTS = {
     berserk: {tint: 'rgba(230, 40, 40, 0.40)', ring: '#ff4040', icon: '👑'},
     charge: {tint: 'rgba(255, 150, 20, 0.40)', ring: '#ff9a1f', icon: '🐗'},
 };
+
+
+// Выбранная цель (ID юнита): ей рисуется метка в мире
+let selectedId = null;
+
+// Метка выбранного: кольцо и стрелка по типу цели
+const SELECT_COLORS = {
+    mob: '#ff4d4d',
+    npc: '#ffd23f',
+    player: '#4aa8ff',
+};
+
+export function setSelectedUnit(id) {
+    selectedId = id == null ? null : id;
+}
+
+export function getSelectedUnit() {
+    return selectedId;
+}
+
+// Юнит под курсором мыши (только ПК): тонкое кольцо - сюда попадет клик
+let hoverId = null;
+
+export function setHoverUnit(id) {
+    hoverId = id == null ? null : id;
+}
 
 
 export function setHeroLevel(level) {
@@ -374,6 +401,10 @@ export default class Unit{
 
         if(this.variant) this.drawAura(camera.context, x, y);
 
+        const selected = selectedId !== null && this.ID === selectedId && !this.isHero;
+        if(selected) this.drawSelection(camera.context, x, y);
+        else if(hoverId !== null && this.ID === hoverId && !this.isHero) this.drawHover(camera.context, x, y);
+
         this.drawCharacter(camera.context, chx, chy);
 
         if(this.variant) this.drawVariantBadge(camera.context, chx, chy);
@@ -389,6 +420,8 @@ export default class Unit{
             else this.drawMobLevel(camera.context, chx, chy, this.level);
         }
         if(this.talk === 1) this.drawTalkBubble(camera.context, chx, chy);
+
+        if(selected) this.drawSelectionMarker(camera.context, chx, chy);
 
         // Если есть - рисуем индикатор
         if(this.health!=undefined) {
@@ -459,9 +492,11 @@ export default class Unit{
         context.font = nameFont;
         const nameWidth = context.measureText(name).width;
         context.font = levelFont;
-        const levelWidth = context.measureText(level).width;
+        const hasLevel = level != null,
+            levelWidth = hasLevel ? context.measureText(level).width : 0,
+            levelGap = hasLevel ? gap : 0;
 
-        const width = levelWidth + gap + nameWidth,
+        const width = levelWidth + levelGap + nameWidth,
             left = sx + (this.width - width) / 2,
             top = sy - height - 4,
             baseline = top + height - 4.5;
@@ -477,15 +512,17 @@ export default class Unit{
         context.lineWidth = 3;
         context.strokeStyle = "rgba(0,0,0,0.8)";
 
-        context.font = levelFont;
-        context.fillStyle = "#7fd4ff";
-        context.strokeText(level, left, baseline);
-        context.fillText(level, left, baseline);
+        if(hasLevel) {
+            context.font = levelFont;
+            context.fillStyle = "#7fd4ff";
+            context.strokeText(level, left, baseline);
+            context.fillText(level, left, baseline);
+        }
 
         context.font = nameFont;
         context.fillStyle = "#fff";
-        context.strokeText(name, left + levelWidth + gap, baseline);
-        context.fillText(name, left + levelWidth + gap, baseline);
+        context.strokeText(name, left + levelWidth + levelGap, baseline);
+        context.fillText(name, left + levelWidth + levelGap, baseline);
 
         context.restore();
     }
@@ -516,6 +553,86 @@ export default class Unit{
         context.stroke();
         context.globalAlpha = 0.12 + 0.1 * pulse;
         context.fillStyle = variant.ring;
+        context.fill();
+        context.restore();
+    }
+
+
+    /**
+     * Выбранный юнит: вращающийся пунктир на цветном кольце под ногами, шире ауры командира
+     */
+    selectionColor(){
+        if(this.talk === 1) return SELECT_COLORS.npc;
+        return this.name ? SELECT_COLORS.player : SELECT_COLORS.mob;
+    }
+
+
+    drawHover(context, x, y){
+        context.save();
+        context.beginPath();
+        context.ellipse(x + this.width / 2, y - 4, this.width * 0.7 + 3, this.width * 0.28 + 2, 0, 0, 2 * Math.PI);
+        context.lineWidth = 2;
+        context.strokeStyle = "#fff";
+        context.globalAlpha = 0.55;
+        context.stroke();
+        context.restore();
+    }
+
+
+    drawSelection(context, x, y){
+        const color = this.selectionColor(),
+            cx = x + this.width / 2,
+            rx = this.width * 0.7 + 7,
+            ry = this.width * 0.28 + 4;
+
+        context.save();
+        context.beginPath();
+        context.ellipse(cx, y - 4, rx, ry, 0, 0, 2 * Math.PI);
+        context.lineWidth = 3;
+        context.strokeStyle = color;
+        context.globalAlpha = 0.7;
+        context.stroke();
+
+        context.globalAlpha = 1;
+        context.lineWidth = 2;
+        context.strokeStyle = "#fff";
+        context.setLineDash([7, 6]);
+        context.lineDashOffset = -performance.now() / 40;
+        context.stroke();
+        context.restore();
+    }
+
+
+    /**
+     * Выбранный юнит: стрелка над головой, у моба еще и имя
+     */
+    drawSelectionMarker(context, sx, sy){
+        // У командира над полосой значок навыка: плашку и стрелку поднимаем
+        const top = sy - (this.variant ? 20 : 0),
+            isMob = this.level != undefined && !this.name && this.talk !== 1;
+
+        if(isMob) {
+            const name = MOB_NAMES[this.data.character_id];
+            if(name) this.drawName(context, sx, top, name, null, false);
+        }
+
+        // Над плашкой имени (21 px) или над облачком разговора (30 px) стрелка; без плашки - над полосой здоровья
+        const gap = this.talk === 1 ? 40 : (this.name || isMob ? 25 : 8),
+            bob = Math.sin(performance.now() / 180) * 2,
+            tip = top - gap + bob,
+            cx = sx + this.width / 2;
+
+        context.save();
+        context.beginPath();
+        context.moveTo(cx - 7, tip - 10);
+        context.lineTo(cx + 7, tip - 10);
+        context.lineTo(cx, tip);
+        context.closePath();
+        context.lineJoin = "round";
+        context.lineWidth = 3;
+        context.strokeStyle = "rgba(0,0,0,0.8)";
+        context.stroke();
+        context.fillStyle = this.selectionColor();
         context.fill();
         context.restore();
     }

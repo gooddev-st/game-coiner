@@ -4,7 +4,8 @@ import Camera from "./camera";
 import units from "./units";
 import events from "../../events";
 import hero from './hero';
-import Unit, {setHeroLevel} from "./unit";
+import Unit, {setHeroLevel, setSelectedUnit} from "./unit";
+import pickUnit from "./pick_unit";
 import Teleport, {setHeroPoint} from "./teleport";
 import LightRoom from "./rooms/lightroom";
 import LoadedRoom from "./rooms/loadedroom";
@@ -142,7 +143,7 @@ function start(callback) {
             entities.add(null, pos.x, pos.y+1, 'pointer', .35);
         }
 
-        let unit = getPeekUnit(camera, pos.x, pos.y);
+        let unit = pickUnit.pickUnit(pos.x, pos.y, document.documentElement.classList.contains('touch'));
 
         //Если кликнули по юниту
         if(unit){
@@ -154,12 +155,14 @@ function start(callback) {
 
             }
             else {
-                currentUnit = unit;
+                selectUnit(unit);
                 //событие выбора игрока
                 events.add('selectUnit', unit.ID);
             }
         }
         else{
+            // Клик в мир снимает выбор: сохранить цель можно, двигаясь клавишами или джойстиком
+            if(currentUnit !== hero.unit) selectUnit(hero.unit);
             events.add('hero-target', pos);
         }
     });
@@ -763,7 +766,7 @@ function onHero(event, type, data) {
             ui.heroTab.update(info, hero.unit);
             setHeroLevel(info.level);
 
-            currentUnit = hero.unit;
+            selectUnit(hero.unit);
             ui.unitInfo.start();
             ui.unitInfo.update(currentUnit);
 
@@ -910,7 +913,7 @@ function update(){
 
     // Выбранный юнит остался в комнате, из которой ушли: рамка цели не должна висеть
     if(currentUnit && currentUnit !== hero.unit && units.item(currentUnit.ID) !== currentUnit) {
-        currentUnit = hero.unit || null;
+        selectUnit(hero.unit || null);
         ui.unitInfo && ui.unitInfo.update(null);
     }
 
@@ -945,7 +948,7 @@ function animate(){
         }
         if(unit.isGone()) {
             units.remove(unit.ID);
-            if(currentUnit === unit) currentUnit = hero.unit;
+            if(currentUnit === unit) selectUnit(hero.unit);
         }
     }
 
@@ -1156,10 +1159,12 @@ function roomInit(settings, players, heroUnit){
     }
 }
 
-function getPeekUnit(camera, x, y) {
-    for (let unit of units.toArray()) {
-        if(unit.inBox(camera, x, y)) {
-            return unit;
-        }
-    }
+/**
+ * Выбранный юнит: рамка цели и метка в мире; сам герой или пусто - выбора нет
+ */
+function selectUnit(unit) {
+    currentUnit = unit;
+    setSelectedUnit(unit && unit !== hero.unit ? unit.ID : null);
 }
+
+
