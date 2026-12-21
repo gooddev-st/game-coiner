@@ -154,9 +154,11 @@ function start(callback) {
         //Если кликнули по юниту
         if(unit){
 
-            // Сам герой: снимаем выбор с другого юнита, к себе не идем
+            // Сам герой: снимаем выбор с другого юнита; обычный клик по себе тоже ведет в точку клика
             if(unit.isHero) {
                 if(currentUnit !== hero.unit) selectUnit(hero.unit);
+                if(selectOnly) return;
+                events.add('hero-target', pos);
                 return;
             }
 

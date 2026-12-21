@@ -6,7 +6,7 @@ import Lpc from "./engine/lpc";
 const lpcs = {};
 
 // Менять при пересборке листов, чтобы браузер не брал старые из кэша
-const VERSION = 4;
+const VERSION = 6;
 
 const lpcs_src = {
     'blond': 'i/lpc/blond.png',

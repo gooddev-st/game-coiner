@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-const GENERATOR = process.env.LPC_GENERATOR || path.resolve(import.meta.dirname, '../../../lpc-generator');
+const GENERATOR = process.env.LPC_GENERATOR || path.resolve(import.meta.dirname, '../../../game-coiner-resources/lpc-generator');
 const URL = process.env.LPC_URL || 'http://localhost:5179/';
 const OUT_DIR = path.resolve(import.meta.dirname, '../../static/i/lpc');
 const CREDITS_DIR = path.resolve(import.meta.dirname, 'credits');

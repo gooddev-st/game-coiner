@@ -178,5 +178,18 @@
         "cape": "Solid brown",
         "shoes": "Slippers brown",
         "weapon": "Simple staff simple"
+    },
+    "gob_leader": {
+        "body": "Body Color green",
+        "head": "Goblin green",
+        "clothes": "Longsleeve red",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown",
+        "hat": "Crown crown_gold"
+    },
+    "skeleton_reaper": {
+        "body": "Skeleton brown",
+        "head": "Skeleton brown",
+        "weapon": "Scythe scythe"
     }
 }

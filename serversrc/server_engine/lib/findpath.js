@@ -49,13 +49,17 @@ function findPath(room, start, finish, width, height) {
 
     const graph = getGraph(room, width, height);
 
-    if (isSegmentFree(start, finish, graph.inflated)) {
+    // Старт ровно на границе препятствия (после остановки у стены) алгоритм считает внутри:
+    // чуть отступаем в свободную сторону, иначе из старта нет ни одного ребра
+    const from = pointFree(start, graph.inflated) ? start : freeStartPoint(bariers, start, width, height, roomBox, graph.inflated);
+
+    if (isSegmentFree(from, finish, graph.inflated)) {
         return [finish];
     }
 
     // Старт и финиш подключаем к копии графа, кешированный граф не меняем
     const vertices = Object.assign({}, graph.nodes),
-        A = {id: 'A', x: start.x, y: start.y, neighbors: {}},
+        A = {id: 'A', x: from.x, y: from.y, neighbors: {}},
         B = {id: 'B', x: finish.x, y: finish.y, neighbors: {}};
 
     for (let id in graph.nodes) {
@@ -79,6 +83,32 @@ function findPath(room, start, finish, width, height) {
     g.vertices = vertices;
 
     return g.shortestPath('A', 'B').reverse().map((id) => ({x: vertices[id].x, y: vertices[id].y}));
+}
+
+
+// Точка не на границе и не внутри расширенного препятствия (по правилам touchSegment)
+function pointFree(point, inflated) {
+    return !inflated.some((barier) => collisions.touchSegment(point, point, barier));
+}
+
+
+/**
+ * Ближайшая свободная точка рядом со стартом: отступ в 1..16 px в 8 сторон
+ */
+function freeStartPoint(bariers, start, width, height, roomBox, inflated) {
+    const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+    for (const step of [1, 2, 4, 8, 16]) {
+        for (const [dx, dy] of dirs) {
+            const point = {x: start.x + dx * step, y: start.y + dy * step};
+
+            if (check(bariers, -1, point, width, height, roomBox) && pointFree(point, inflated)) {
+                return point;
+            }
+        }
+    }
+
+    return start;
 }
 
 

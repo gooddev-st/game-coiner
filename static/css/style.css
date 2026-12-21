@@ -43,7 +43,11 @@ h1{
     transition: all .6s ease-in-out;
 }
 .game-title.hidden{
-    top: -400px;
+    top: 0;
+    -webkit-transform: translateY(calc(-100% - 12px));
+    transform: translateY(calc(-100% - 12px));
+    visibility: hidden;
+    pointer-events: none;
 }
 .game-title h1{
     color: #ffb800;
@@ -484,7 +488,11 @@ html.touch,
     border-top: 1px solid #ffb800;
 }
 .touch .game-title.hidden{
-    top: -400px;
+    top: 0;
+    -webkit-transform: translateY(calc(-100% - 12px));
+    transform: translateY(calc(-100% - 12px));
+    visibility: hidden;
+    pointer-events: none;
 }
 .touch .game-title h1{
     font-size: 22px;
@@ -966,7 +974,11 @@ html.touch,
         top: calc(48px + env(safe-area-inset-top));
     }
     .touch .game-title.hidden{
-        top: -400px;
+        top: 0;
+        -webkit-transform: translateY(calc(-100% - 12px));
+        transform: translateY(calc(-100% - 12px));
+        visibility: hidden;
+        pointer-events: none;
     }
 
 }

@@ -2,7 +2,7 @@
 
 Листы `static/i/lpc/<моб>.png` собираются из частей [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) по рецептам из `recipes.json`.
 
-1. Склонировать генератор рядом с проектом (`../lpc-generator`, или путь в `LPC_GENERATOR`), `npm ci`.
+1. Генератор лежит в `../game-coiner-resources/lpc-generator` (путь можно переопределить в `LPC_GENERATOR`), `npm ci`.
 2. Запустить его: `npx vite --port 5179` в папке генератора (Node 22+).
 3. `node render.mjs [моб ...]` — без аргументов собирает всех.
 
