@@ -21,6 +21,7 @@ const Ork = require("./npcs/ork");
 const Elf = require("./npcs/elf");
 const Pirat = require("./npcs/pirat");
 const findNearest = require('./lib/nearest.js');
+const ranks = require('./ranks.js');
 
 /**
  * Генерация имени моба
@@ -46,12 +47,46 @@ function NpcsList(mobLevel, mobs) {
 }
 
 
+// Выбрать вариант рождения: базовый тип или один из рангов комнаты по весам
+function pickSpawn(family, tuned) {
+    const direct = ranks.get(family);
+    if (direct) return {kind: family, family: direct.family, rank: direct, level: tuned && tuned.level};
+
+    if (tuned && Array.isArray(tuned.ranks) && tuned.ranks.length) {
+        const total = tuned.ranks.reduce((sum, it) => sum + (it.weight || 1), 0);
+        let roll = Math.random() * total,
+            picked = tuned.ranks[tuned.ranks.length - 1];
+
+        for (const it of tuned.ranks) {
+            roll -= (it.weight || 1);
+            if (roll < 0) {
+                picked = it;
+                break;
+            }
+        }
+
+        const rank = ranks.get(picked.kind);
+        return {
+            kind: picked.kind,
+            family: rank ? rank.family : family,
+            rank,
+            level: picked.level != null ? picked.level : (tuned.level || null),
+        };
+    }
+
+    return {kind: family, family, rank: null, level: tuned && tuned.level};
+}
+
+
 NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id) {
 
 
     let ID = getName();
+    const tuned = this.mobs[npc_id],
+        spawn = pickSpawn(npc_id, tuned),
+        family = spawn.family;
 
-    switch(npc_id){
+    switch(family){
         case "pirat":
             this.npcs[ID] = new Pirat(ID, x, y, room_id, population_id);
             break;
@@ -100,25 +135,32 @@ NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id) {
         default:
             //TODO: убрать. Создавать только по типу
             //character_id === npc_id
-            this.npcs[ID] = new Npc(ID, x, y, room_id, npc_id, population_id);
+            this.npcs[ID] = new Npc(ID, x, y, room_id, spawn.rank ? spawn.rank.character_id : npc_id, population_id);
             break;
     }
 
+    const npc = this.npcs[ID];
+
     // Тип из населения комнаты: character_id бывает вариантом спрайта
-    this.npcs[ID].kind = npc_id;
+    npc.family = family;
+    npc.kind = spawn.kind;
+    npc.rank = spawn.rank ? spawn.kind : null;
 
     // Одна точка на все рождения: уровень от комнаты считается один раз и после телепорта не меняется
-    const tuned = this.mobs[npc_id];
-    if (tuned && tuned.level) this.npcs[ID].applyLevel(tuned.level, tuned);
-    else this.npcs[ID].applyRoomLevel(this.mobLevel);
+    if (spawn.level) npc.applyLevel(spawn.level, tuned);
+    else npc.applyRoomLevel(this.mobLevel);
 
-    // Командир: часть рождений типа, но не больше одного живого на тип в комнате
-    if (tuned && tuned.variant && Math.random() < (tuned.variant.chance || 0) &&
-        !Object.values(this.npcs).some((other) => other !== this.npcs[ID] && other.kind === npc_id && other.variant && !other.die)) {
-        commander.make(this.npcs[ID], tuned.variant.skill);
+    // Ранг: свой лист и множители поверх уровня комнаты
+    if (spawn.rank) npc.applyRank(spawn.rank);
+
+    // Командир: часть рождений базового типа, но не больше одного живого на тип в комнате.
+    // На рангах командиров пока не делаем.
+    if (!spawn.rank && tuned && tuned.variant && Math.random() < (tuned.variant.chance || 0) &&
+        !Object.values(this.npcs).some((other) => other !== npc && !other.rank && other.family === family && other.variant && !other.die)) {
+        commander.make(npc, tuned.variant.skill);
     }
 
-    return this.npcs[ID];
+    return npc;
 };
 
 

@@ -6,7 +6,7 @@ import Lpc from "./engine/lpc";
 const lpcs = {};
 
 // Менять при пересборке листов, чтобы браузер не брал старые из кэша
-const VERSION = 3;
+const VERSION = 4;
 
 const lpcs_src = {
     'blond': 'i/lpc/blond.png',
@@ -27,6 +27,8 @@ const lpcs_src = {
     'dead': 'i/lpc/dead.png',
     'prof': 'i/lpc/prof.png',
     'gob': 'i/lpc/gob.png',
+    'gob_leader': 'i/lpc/gob_leader.png',
+    'skeleton_reaper': 'i/lpc/skeleton_reaper.png',
     'mag': 'i/lpc/mag.png',
     'doc': 'i/lpc/doc.png',
     'mentor': 'i/lpc/mentor.png',

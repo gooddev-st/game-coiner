@@ -366,8 +366,8 @@ function forTarget(player, npc) {
 
         const params = quest.params || {};
         if (quest.kind === 'killAny') return true;
-        if (quest.kind === 'kill' && params.mob === npc.kind && params.room === npc.room_id) return true;
-        if (quest.kind === 'commander' && npc.variant && params.mob === npc.kind && params.room === npc.room_id) return true;
+        if (quest.kind === 'kill' && params.mob === npc.family && params.room === npc.room_id) return true;
+        if (quest.kind === 'commander' && npc.variant && params.mob === npc.family && params.room === npc.room_id) return true;
         return false;
     }).map((quest) => {
         const data = info(quest);

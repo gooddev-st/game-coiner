@@ -272,6 +272,29 @@ Npc.prototype.applyLevel = function (level, options) {
 
 
 /**
+ * Ранг моба: свой лист и множители здоровья/урона/скорости поверх рассчитанного уровня
+ * @param rank - запись из ranks.js
+ */
+Npc.prototype.applyRank = function (rank) {
+    if (!rank || this.level == null) return;
+
+    this.character_id = rank.character_id;
+
+    if (rank.healthX) {
+        this.maxHealth = Math.round(this.maxHealth * rank.healthX);
+        this.health = this.maxHealth;
+    }
+    if (rank.damageX) this.damageMultiplier = (this.damageMultiplier || 1) * rank.damageX;
+    if (rank.speedX) {
+        this.normalSpeed *= rank.speedX;
+        this.attackSpeed *= rank.speedX;
+        this.speed = this.normalSpeed;
+    }
+    if (rank.expX) this.exp = Math.round(this.exp * rank.expX);
+};
+
+
+/**
  * Телепортация
  * @param teleport
  */
@@ -1076,7 +1099,7 @@ Npc.prototype.giveExp = function() {
     this.damageByPlayer.forEach((damage, player) => {
         if (players.get(player.ID) !== player) return;
         player.addExp(Math.max(1, Math.round(this.exp * damage / total)));
-        player.questProgress('kill', {mob: this.kind, room: this.room_id, commander: !!this.variant});
+        player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant});
         player.journalVictory(this);
     });
 
