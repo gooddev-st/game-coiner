@@ -326,6 +326,20 @@ module.exports.addGateClaim = function (avatarId, roomId) {
 
 
 /**
+ * Печати пределов героя (этап 22): [{room_id, mask, guardian_at}]
+ */
+module.exports.getSeals = function (avatarId) {
+    return query("SELECT room_id, mask, guardian_at FROM avatar_seal WHERE avatar_id=?", [avatarId]);
+};
+
+
+module.exports.saveSeal = function (avatarId, roomId, mask, guardianAt) {
+    return query("INSERT INTO avatar_seal (avatar_id, room_id, mask, guardian_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE mask=VALUES(mask), guardian_at=VALUES(guardian_at)",
+        [avatarId, roomId, mask || 0, guardianAt || 0]);
+};
+
+
+/**
  * Лимиты появления заданий у квестодателей героя (этап 21): {room_id: {claims, lastClaimAt}}
  */
 module.exports.getQuestLimits = function (avatarId) {

@@ -21,7 +21,9 @@ let started = false,
     // Выбранная комната: отправляет кнопка «Отправиться» на ее карточке
     expanded = null,
     // Комната круга, который только что открыт: пока не нажали кнопку, вместо списка поздравление
-    celebrate = null;
+    celebrate = null,
+    // Испытание хранителя предела для текущей комнаты (приходит с circle-open)
+    trial = null;
 
 closeButton && closeButton.addEventListener('click', hide, false);
 closeX && closeX.addEventListener('click', hide, false);
@@ -84,6 +86,7 @@ function show(info) {
     opened('circle');
     expanded = null;
     celebrate = info && info.discovered ? info.room : null;
+    trial = info && info.trial ? info.trial : null;
     panel.style.display = 'block';
     render();
 
@@ -101,6 +104,7 @@ function hide() {
     if (!panel) return;
     expanded = null;
     celebrate = null;
+    trial = null;
     panel.classList.remove('circle-celebrate');
     panel.style.display = 'none';
 }
@@ -135,9 +139,37 @@ function render() {
     // Только открытые круги: мир открывается постепенно
     const list = getRooms().filter((room) => room.ID !== 'finish' && (isOpened(room.ID) || room.ID === 'start')).sort((a, b) => a.min_level - b.min_level);
 
-    content.innerHTML = list.length > 1 ? list.map((room) => cardHtml(room, level, questRooms)).join('') :
-        '<p class="inventory-hint">Других кругов ты пока не открыл. Иди пешком через проходы — встань на круг в новом пределе, и он откроется.</p>';
+    content.innerHTML = trialHtml() + (list.length > 1 ? list.map((room) => cardHtml(room, level, questRooms)).join('') :
+        '<p class="inventory-hint">Других кругов ты пока не открыл. Иди пешком через проходы — встань на круг в новом пределе, и он откроется.</p>');
     bindOnce();
+}
+
+
+function leftText(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000)),
+        min = Math.floor(total / 60),
+        sec = String(total % 60).padStart(2, '0');
+    return min + ':' + sec;
+}
+
+
+// Карточка испытания хранителя в окне круга
+function trialHtml() {
+    if (!trial) return '';
+
+    const ready = !!trial.ready;
+    let note;
+
+    if (!trial.hasSeals) note = 'нужны печати охоты и тайны';
+    else if (trial.nextAt && trial.nextAt > Date.now()) note = 'вернётся через ' + leftText(trial.nextAt - Date.now());
+    else note = trial.won ? 'испытание предела (награда раз в час)' : 'испытание предела';
+
+    return '<div class="circle-card guardian-card' + (ready ? '' : ' locked') + '">' +
+        '<button type="button" class="circle-head" data-trial' + (ready ? '' : ' aria-disabled="true"') + '>' +
+        '<b>⚔️ ' + escape(trial.name) + '</b>' +
+        '<small>' + note + '</small>' +
+        (ready ? '<span class="circle-go">Бросить вызов</span>' : '') +
+        '</button></div>';
 }
 
 
@@ -240,6 +272,15 @@ function bindOnce() {
         }
         if (e.target.closest('[data-joy-stay]')) {
             hide();
+            return;
+        }
+
+        const trialButton = e.target.closest('[data-trial]');
+        if (trialButton) {
+            if (trialButton.getAttribute('aria-disabled') !== 'true') {
+                events.add('guardian-start', {});
+                hide();
+            }
             return;
         }
 

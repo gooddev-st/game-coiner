@@ -51,6 +51,7 @@ function DungeonRoom(settings) {
         min_level: 1,
         coins_num: 0,
         coins_max_limit: 0,
+        mobs: settings.mobs || {},
     });
 
     this.instance = true;

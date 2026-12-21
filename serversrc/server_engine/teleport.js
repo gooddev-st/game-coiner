@@ -1,7 +1,7 @@
 module.exports = Teleport;
 
 const rooms = require('./rooms.js');
-const GATE_QUESTS = require('./gatequests.js');
+const seals = require('./seals.js');
 require('./constants')();
 
 const
@@ -126,7 +126,7 @@ Teleport.prototype.info = function(){
         type: this.type,
         // Вход в пещеру: глубина - для подписи над входом
         depth: this.type === 'cave' ? require('./dungeon.js').depthOf(rooms.get(this.room_id)) : undefined,
-        target: {...this.target, min_level: minLevel(this.target.room_id), quests: this.questsNeeded()}
+        target: {...this.target, min_level: minLevel(this.target.room_id), seals: this.sealsNeeded()}
     }
 };
 
@@ -178,8 +178,8 @@ Teleport.prototype.touch = function(players){
                 continue;
             }
 
-            // Проход вперед в первых пределах открывают сданные задания этого предела (gatequests.js)
-            if (this.type === 'normal' && !this.questsDone(touchers[i])) continue;
+            // Проход вперед (врата) открывают три печати этого предела (этап 22)
+            if (this.type === 'gate' && !this.sealsDone(touchers[i])) continue;
 
             // Вход в пещеру работает только с заданием; выход из пещеры засчитывает задание
             if (this.type === 'cave') {
@@ -206,21 +206,19 @@ Teleport.prototype.touch = function(players){
 };
 
 
-// Сколько заданий предела нужно сдать, чтобы пройти (0 - только уровень)
-Teleport.prototype.questsNeeded = function () {
-    return this.type === 'normal' ? GATE_QUESTS[this.room_id] || 0 : 0;
+// Сколько печатей предела нужно, чтобы пройти (0 - только уровень; из Финиша на Старт печати не нужны)
+Teleport.prototype.sealsNeeded = function () {
+    return this.type === 'gate' && this.room_id !== 'finish' ? 3 : 0;
 };
 
 
-// Сданных заданий хватает; иначе сообщаем раз за стояние
-Teleport.prototype.questsDone = function (player) {
-    const need = this.questsNeeded(),
-        have = (player.gateClaims && player.gateClaims[this.room_id]) || 0;
+// Все три печати предела собраны; иначе причина показывается плашкой на клиенте
+Teleport.prototype.sealsDone = function (player) {
+    const need = this.sealsNeeded();
 
-    if (have >= need) return true;
+    if (!need || seals.mask(player, this.room_id) === seals.ALL) return true;
 
-    // Причину показывает плашка над проходом на клиенте, уведомление не нужно
-    this.refused.set(player.ID, 'quests');
+    this.refused.set(player.ID, 'seals');
 
     return false;
 };

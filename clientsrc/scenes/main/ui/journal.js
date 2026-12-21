@@ -156,6 +156,15 @@ function describe(entry) {
             return {icon: '🧭', color: COLORS.info, html: room(d.room) + (d.min != null ? ' — мобы ' + (d.min === d.max ? d.min : d.min + '–' + d.max) + ' ур.' : '')};
         case 'circle':
             return {icon: '⭕', color: COLORS.info, html: 'Открыт каменный круг: ' + room(d.room)};
+        case 'seal': {
+            const icons = {hunt: '🔥', secret: '💎', guardian: '👑'},
+                names = {hunt: 'охоты', secret: 'тайны', guardian: 'хранителя'};
+            return {icon: icons[d.seal] || '🔖', color: COLORS.gold, html: 'Печать ' + (names[d.seal] || '') + ': ' + room(d.room)};
+        }
+        case 'guardian-enter':
+            return {icon: '⚔️', color: COLORS.info, html: 'Испытание предела: ' + room(d.room)};
+        case 'guardian-win':
+            return {icon: '👑', color: COLORS.gold, html: 'Хранитель повержен (' + room(d.room) + '): ' + reward({exp: d.exp, coins: d.coins, item: d.item})};
         case 'teleport-refuse':
             return {icon: '🔒', color: COLORS.dim, html: (ROOM_TO[d.room] || room(d.room)) + ' — с ' + d.need + ' уровня'};
         case 'notice':

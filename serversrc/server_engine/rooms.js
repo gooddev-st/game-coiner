@@ -116,7 +116,7 @@ const roomsSettings = [
         coins_max_limit: 145,
         coins_generate_interval: 0.4,
 
-        teleports_num: 2,
+        teleports_num: 0,
         cartoons_num: 10,
 
         camps: [{x: 400, y: 600, radius: 200}],
@@ -230,7 +230,7 @@ const roomsSettings = [
         coins_max_limit: 260,
         coins_generate_interval: 0.3,
 
-        teleports_num: 3,
+        teleports_num: 0,
         cartoons_num: 130,
 
         // Лагерь с Доктором: здесь сдают задания (этап 11)
@@ -268,7 +268,7 @@ const roomsSettings = [
         coins_max_limit: 60,
         coins_generate_interval: 0.3,
 
-        teleports_num: 3,
+        teleports_num: 0,
         cartoons_num: 0,
 
         // Лагерь с Доктором: здесь сдают задания (этап 11)

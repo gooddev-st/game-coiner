@@ -9,7 +9,7 @@ const balance = require('./balance.js');
 const events = require('./events.js');
 const sound_event = require('./sound_event.js');
 const journal = require('./journal.js');
-const GATE_QUESTS = require('./gatequests.js');
+const seals = require('./seals.js');
 
 const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
 
@@ -528,8 +528,8 @@ function claim(player, id) {
     }
 
     giveReward(player, quest);
-    // Первые задания предела открывают проход вперед (gatequests.js)
-    if (quest.params.giver && GATE_QUESTS[quest.params.giver]) player.addGateClaim(quest.params.giver);
+    // Печати пределов: охота и тайна (этап 22)
+    seals.onQuestClaim(player, quest);
     journal.add(player, 'quest-claim', Object.assign({text: text(quest)}, quest.reward));
     sound_event.add('eat_coin_gold', player.room_id, player.x, player.y);
     prune(player);

@@ -1046,7 +1046,10 @@ Npc.prototype.info = function(){
 
         effects: effects,
 
-        // Командир: навык (shield, berserk, charge), замах рывка и ярость - для ауры и значков
+        // Имя хранителя предела (обычные мобы берут имя из MOB_NAMES клиента)
+        name: this.guardianName || undefined,
+
+        // Командир/хранитель: навык (shield, berserk, charge), замах рывка и ярость - для ауры и значков
         variant: this.variant || undefined,
         alert: this.alert ? 1 : undefined,
         enraged: this.enraged ? 1 : undefined,
@@ -1063,6 +1066,14 @@ Npc.prototype.kill = function() {
 
 Npc.prototype.onDie = function() {
     let room = rooms.get(this.room_id);
+
+    // Хранитель предела: без обычной раздачи опыта/лута, награду выдает guardian.js
+    if (this.guardian) {
+        const winner = this.topDamager();
+        this.damageByPlayer.clear();
+        if (room && room.guardianDefeated) room.guardianDefeated(this, winner);
+        return;
+    }
 
     const killer = this.giveExp();
 
@@ -1086,6 +1097,22 @@ Npc.prototype.onDie = function() {
     //Поставим могилку
     let grave_id = Math.floor(Math.random()*characters.SPRITESET_GRAVES.size);
     room.addCartoon(this.x+20, this.y, characters.SPRITESET_GRAVES.ID, grave_id, 60.0);
+};
+
+
+// Кто нанес мобу больше всего урона среди игроков
+Npc.prototype.topDamager = function() {
+    let killer = null,
+        killerDamage = 0;
+
+    this.damageByPlayer.forEach((damage, player) => {
+        if (damage > killerDamage && players.get(player.ID) === player) {
+            killer = player;
+            killerDamage = damage;
+        }
+    });
+
+    return killer;
 };
 
 

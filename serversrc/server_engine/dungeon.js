@@ -89,6 +89,18 @@ function depthOf(room) {
 }
 
 
+// Общие арены для хранителей предела (этап 22): 2-3 темы на базе шаблонов глубины 1
+const ARENA_THEMES = {crypt: 0, lair: 1, dark: 2};
+
+function arenaTemplate(theme) {
+    const pool = templates[1] || [];
+    if (!pool.length) return null;
+
+    const index = Math.max(0, Math.min(pool.length - 1, ARENA_THEMES[theme] != null ? ARENA_THEMES[theme] : 0));
+    return pool[index];
+}
+
+
 function questFor(player, room_id) {
     return (player.quests || []).find((quest) => quest.kind === 'dungeon' && quest.state === 'active' && quest.params.room === room_id);
 }
@@ -166,6 +178,12 @@ function enterRoom(player, mouth, room) {
  */
 function leave(player, teleport) {
     const room = rooms.get(teleport.room_id);
+
+    // Арена хранителя не ждет возвращения: после выхода просто убирается как пустая
+    if (room && room.guardianRoom) {
+        player.teleport(teleport);
+        return;
+    }
 
     if (room && room.instance) {
         room.resumable = true;
@@ -245,4 +263,4 @@ function canEnter(player, room_id) {
 }
 
 
-module.exports = {enter, exit, leave, tick, depthOf, canEnter};
+module.exports = {enter, exit, leave, tick, depthOf, canEnter, arenaTemplate};

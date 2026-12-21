@@ -4,9 +4,11 @@ import Camera from "./camera";
 import units from "./units";
 import events from "../../events";
 import hero from './hero';
-import Unit, {setHeroLevel, setSelectedUnit} from "./unit";
+import Unit, {setHeroLevel, setSelectedUnit, getHeroLevel} from "./unit";
 import pickUnit from "./pick_unit";
 import Teleport, {setHeroPoint} from "./teleport";
+import teleportClick from "./teleport_click";
+import followTarget from "./follow_target";
 import LightRoom from "./rooms/lightroom";
 import LoadedRoom from "./rooms/loadedroom";
 import Loot from "./loot";
@@ -14,7 +16,7 @@ import ui from "./ui/ui";
 import controller from "./controller";
 import touch from "./touch";
 import talkClick from "./talk_click";
-import {setOpened as setCirclesOpened, setGateClaims} from "./circles";
+import {setOpened as setCirclesOpened, setSeals, sealsComplete} from "./circles";
 import atmosphere from "./atmosphere";
 import campZones from "./camps";
 import lairZones from "./lairs";
@@ -149,7 +151,14 @@ function start(callback) {
             entities.add(null, pos.x, pos.y+1, 'pointer', .35);
         }
 
-        let unit = pickUnit.pickUnit(pos.x, pos.y, document.documentElement.classList.contains('touch'));
+        const isTouchClick = document.documentElement.classList.contains('touch');
+        let unit = pickUnit.pickUnit(pos.x, pos.y, isTouchClick);
+
+        // Клик по вратам или входу в пещеру: ведем героя ко входу или показываем объяснение
+        if (!unit) {
+            const teleport = teleportClick.pickAt(pos.x, pos.y, isTouchClick);
+            if (teleport && handleTeleportClick(teleport)) return;
+        }
 
         //Если кликнули по юниту
         if(unit){
@@ -210,8 +219,10 @@ function start(callback) {
         const label = ui.inventory.pickText(item);
         hero && hero.unit && floaters.addText(hero.unit, label.text, label.color);
     });
+    teleportClick.setProvider(() => teleports);
     ui.shop.start();
     ui.circle.start();
+    ui.gateinfo.start();
     ui.dialog.start();
     ui.quests.start();
     ui.journal.start();
@@ -320,6 +331,7 @@ function stop() {
     ui.inventory.stop();
     ui.shop.stop();
     ui.circle.stop();
+    ui.gateinfo.stop();
     ui.dialog.stop();
     ui.quests.stop();
     ui.journal.stop();
@@ -708,6 +720,41 @@ function onRoom(event, type, data) {
     }
 }
 
+// Клик по вратам/пещере: закрыто - окно с объяснением, открыто - идем ко входу спереди
+function handleTeleportClick(teleport) {
+    if (teleport.kind === 'gate') {
+        if (getHeroLevel() < teleport.target.min_level || !sealsComplete(teleport.room_id)) {
+            controller.stopClickMove();
+            ui.gateinfo.openGate({
+                room: teleport.room_id,
+                target: teleport.target.room_id,
+                level: getHeroLevel(),
+                minLevel: teleport.target.min_level,
+            });
+            return true;
+        }
+        controller.stopClickMove();
+        followTarget.reset();
+        followTarget.send(teleportClick.entrancePoint(teleport));
+        return true;
+    }
+
+    if (teleport.kind === 'cave') {
+        if (!teleport.caveOpen()) {
+            controller.stopClickMove();
+            ui.gateinfo.openCave({room: teleport.room_id});
+            return true;
+        }
+        controller.stopClickMove();
+        followTarget.reset();
+        followTarget.send(teleportClick.entrancePoint(teleport));
+        return true;
+    }
+
+    return false;
+}
+
+
 function onHero(event, type, data) {
 
     if (data && data.t) netclock.sample(data.t);
@@ -717,9 +764,9 @@ function onHero(event, type, data) {
         return;
     }
 
-    // Сколько заданий сдано в пределах: проходы вперед показывают замок
-    if(type=="gates") {
-        setGateClaims(data.claimed);
+    // Печати пределов: проходы вперед показывают замок и прогресс
+    if(type=="seals") {
+        setSeals(data.list);
         return;
     }
 

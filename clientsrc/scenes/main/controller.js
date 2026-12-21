@@ -55,10 +55,11 @@ const isTyping = (e) => e.target && (e.target.tagName === 'INPUT' || e.target.ta
 //Для генерации событий движения в направлении от hero к позиции мыши  (при нажатой левой клавише)
 let interval = null,
     lastMousePos = {},
-    leftMouseDown = false;
+    leftMouseDown = false,
+    suppressNextMove = false;
 
 
-export default {start, stop, setClickPad}
+export default {start, stop, setClickPad, stopClickMove}
 
 
 /**
@@ -299,11 +300,14 @@ function onMouseDown(e) {
         else if(e.button === 0 || e.button===1) {
             // Обычный клик по мобу сразу выбирает его и ведет героя; Shift+клик только выбирает
             const selectOnly = e.shiftKey;
+            suppressNextMove = false;
 
             events.add('mouse-down-left', {x: x, y: y, selectOnly: selectOnly});
             leftMouseDown = !selectOnly;
 
-            if (!selectOnly) startMoveOnMouse();
+            // Клик по вратам/пещере сам задал цель ко входу: не перебиваем ее удержанием мыши
+            if (!selectOnly && !suppressNextMove) startMoveOnMouse();
+            suppressNextMove = false;
         }
         else if(e.button === 2){
             events.add('mouse-down-right', {x: x, y: y});
@@ -408,6 +412,7 @@ function startMoveOnMouse() {
         followTarget.reset();
 
         interval = setInterval(_ => {
+            if (anyOpen()) return;
             followTarget.send({x: worldX(lastMousePos.x), y: worldY(lastMousePos.y)});
         }, 100);
     }
@@ -416,4 +421,9 @@ function startMoveOnMouse() {
 function stopMoveOnMouse() {
     clearInterval(interval);
     interval = null;
+}
+
+function stopClickMove() {
+    stopMoveOnMouse();
+    suppressNextMove = true;
 }

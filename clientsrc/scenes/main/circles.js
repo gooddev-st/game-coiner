@@ -11,15 +11,29 @@ export function isOpened(roomId) {
     return opened.has(roomId);
 }
 
-// Сданные задания по пределам: открывают проход вперед в первых пределах (приходит с сервера)
-let gateClaims = {};
+// Печати пределов (этап 22): маска 1 - охота, 2 - тайна, 4 - хранитель; приходит с сервера
+let seals = {};
 
-export function setGateClaims(claimed) {
-    gateClaims = Object.assign({}, claimed);
+export function setSeals(list) {
+    seals = Object.assign({}, list || {});
 }
 
-export function gateClaimed(roomId) {
-    return gateClaims[roomId] || 0;
+export function sealMask(roomId) {
+    return seals[roomId] || 0;
+}
+
+export function sealCount(roomId) {
+    const mask = sealMask(roomId);
+    return (mask & 1 ? 1 : 0) + (mask & 2 ? 1 : 0) + (mask & 4 ? 1 : 0);
+}
+
+export function sealIcons(roomId) {
+    const mask = sealMask(roomId);
+    return (mask & 1 ? '🔥' : '▫') + (mask & 2 ? '💎' : '▫') + (mask & 4 ? '👑' : '▫');
+}
+
+export function sealsComplete(roomId) {
+    return sealMask(roomId) === 7;
 }
 
 export function openedList() {

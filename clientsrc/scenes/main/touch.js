@@ -8,6 +8,7 @@
 import events from '../../events.js'
 import followTarget from './follow_target.js'
 import pickUnit from './pick_unit.js'
+import teleportClick from './teleport_click.js'
 import {anyOpen} from './ui/modal.js'
 
 
@@ -171,13 +172,14 @@ function onStart(e) {
             const now = Date.now(),
                 point = clickPad && clickPad.toWorld(touch.clientX, touch.clientY),
                 unit = point && pickUnit.pickUnit(point.x, point.y, true),
-                onUnit = !!unit && !unit.isHero;
+                teleport = point && teleportClick.pickAt(point.x, point.y, true),
+                onUnit = (!!unit && !unit.isHero) || !!teleport;
 
             follow = {
                 id: touch.identifier, x: touch.clientX, y: touch.clientY,
                 startX: touch.clientX, startY: touch.clientY, time: now,
                 deferred: onUnit, selectOnly: onUnit, moved: false, longPressed: false,
-                talk: !!unit && unit.talk === 1,
+                talk: (!!unit && unit.talk === 1) || !!teleport,
             };
 
             // Касание юнита: сразу выделяем его, но с движением не спешим - тап пойдет, удержание только выберет

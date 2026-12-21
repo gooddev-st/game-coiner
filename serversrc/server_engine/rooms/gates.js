@@ -52,13 +52,57 @@ module.exports.FORWARD = FORWARD;
 function forward(room) {
     return (FORWARD[room.ID] || []).map((id) => {
         const landing = (LANDINGS[id] || [])[0] || {x: 400, y: 400};
-        return {target: {room_id: id, x: landing.x, y: landing.y, camp: true}};
+        return {target: {room_id: id, x: landing.x, y: landing.y, camp: true}, type: 'gate'};
     });
 }
 
 
+// Препятствие врат: тело арки над входом, спереди (внизу) остается свободная зона входа
+const GATE_BARRIER_WIDTH = 96,
+    GATE_BARRIER_FALLBACK_WIDTH = 70,
+    GATE_BARRIER_HEIGHT = 130;
+
+function gateBarrier(pos, width) {
+    const cx = pos.x + WIDTH / 2,
+        bottom = pos.y - HEIGHT;
+
+    return {
+        left: cx - width / 2,
+        right: cx + width / 2,
+        top: bottom - GATE_BARRIER_HEIGHT,
+        bottom,
+    };
+}
+
+
+function barrierFits(room, rect, extra) {
+    if (rect.left < 5 || rect.top < 5 || rect.right > room.width - 5 || rect.bottom > room.height - 5) return false;
+
+    const bar = {x: rect.left, y: rect.bottom, width: rect.right - rect.left, height: rect.bottom - rect.top};
+
+    if ((room.bariers || []).concat(extra || []).some((barier) => collisions.touchBar(bar, barier))) return false;
+
+    for (const camp of room.camps || []) {
+        const x = Math.max(rect.left, Math.min(camp.x, rect.right)),
+            y = Math.max(rect.top, Math.min(camp.y, rect.bottom));
+        if (Math.hypot(x - camp.x, y - camp.y) < camp.radius + 10) return false;
+    }
+
+    return true;
+}
+
+
+function barrierFor(room, pos, extra) {
+    for (const width of [GATE_BARRIER_WIDTH, GATE_BARRIER_FALLBACK_WIDTH]) {
+        const rect = gateBarrier(pos, width);
+        if (barrierFits(room, rect, extra)) return rect;
+    }
+    return null;
+}
+
+
 /**
- * Ставит в комнате постоянные телепорты
+ * Ставит в комнате постоянные телепорты (врата вперед), каждые врата становятся препятствием с проходом спереди
  * @param room
  * @param specs - [{target, type}]
  */
@@ -69,21 +113,42 @@ function place(room, specs) {
         landings = LANDINGS[room.ID] || [],
         // В загружаемых комнатах (лабиринты) выход держим у точки прихода, чтобы не искать его по всей карте
         anchor = room.isLoaded && landings[0] ? landings[0] : {x: room.width / 2, y: room.height / 2},
-        candidates = candidatePoints(room, landings, anchor);
+        candidates = candidatePoints(room, landings, anchor),
+        gates = [];
 
     // Достижимость считаем от точки прихода, а если ее нет - от самой выгодной точки
     const origin = landings[0] || candidates[0];
 
     specs.forEach((spec) => {
-        let pos = candidates.find((point) => taken.every((it) => Math.hypot(point.x - it.x, point.y - it.y) >= GAP) &&
-            isReachable(room, origin, point));
+        let pos = null,
+            barrier = null;
 
-        // Мало места: как раньше, у края
+        for (const point of candidates) {
+            if (!taken.every((it) => Math.hypot(point.x - it.x, point.y - it.y) >= GAP)) continue;
+            if (!isReachable(room, origin, point)) continue;
+
+            const rect = barrierFor(room, point, gates);
+            if (!rect) continue;
+
+            pos = point;
+            barrier = rect;
+            break;
+        }
+
+        // Мало места: как раньше, у края (без препятствия, чтобы не сломать комнату)
         if (!pos) pos = {x: 50 + taken.length * 100, y: 100};
 
         taken.push(pos);
-        room.addTeleport(pos.x, pos.y, null, spec.target, spec.type || 'normal');
+        room.addTeleport(pos.x, pos.y, null, spec.target, spec.type || 'gate');
+
+        if (barrier) {
+            gates.push(barrier);
+            room.bariers = room.bariers || [];
+            room.bariers.push(barrier);
+        }
     });
+
+    findpath.invalidate(room);
 }
 
 

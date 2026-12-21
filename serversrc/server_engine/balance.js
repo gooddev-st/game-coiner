@@ -34,8 +34,10 @@ function counter(className) {
 
 
 function roomKey(room_id) {
-    // Пещеры-экземпляры (dungeon:N) считаем одной строкой
-    return String(room_id).startsWith('dungeon:') ? 'dungeon' : room_id;
+    // Пещеры-экземпляры (dungeon:N) и арены хранителей (arena:N) считаем одной строкой
+    if (String(room_id).startsWith('dungeon:')) return 'dungeon';
+    if (String(room_id).startsWith('arena:')) return 'arena';
+    return room_id;
 }
 
 

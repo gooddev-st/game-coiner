@@ -3945,3 +3945,44 @@ body.hover-unit,
 body.hover-unit canvas{
     cursor: pointer;
 }
+
+/* Окно врат/пещеры: легенда печатей (этап 22) */
+.gate-panel{
+    width: 540px;
+}
+.gate-body{
+    font-size: 14px;
+    line-height: 1.45;
+    color: #f3ead2;
+}
+.gate-body p{
+    margin: 8px 0;
+}
+.gate-body .gate-warn{
+    color: #ff9a8a;
+    font-weight: bold;
+}
+.gate-seals{
+    list-style: none;
+    margin: 10px 0;
+    padding: 0;
+}
+.gate-seals li{
+    padding: 7px 9px;
+    margin: 6px 0;
+    border: 1px solid rgba(255,184,0,.25);
+    border-radius: 6px;
+    background: rgba(255,184,0,.06);
+}
+.gate-seals li.done{
+    border-color: rgba(143,227,107,.5);
+    background: rgba(143,227,107,.08);
+}
+.gate-seals b{
+    color: #ffb800;
+}
+.gate-progress{
+    font-size: 16px;
+    letter-spacing: 2px;
+    color: #ffb800;
+}

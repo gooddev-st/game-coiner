@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.05" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.06" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -204,6 +204,14 @@
         <div id="circle-content" class="circle-content"></div>
         <div class="panel-buttons">
             <button id="circle_close" type="button" class="inventory-close">Закрыть</button>
+        </div>
+    </div>
+    <div id="gate-panel" class="inventory-panel gate-panel" style="display: none">
+        <button id="gate_close_x" type="button" class="dialog-close" title="Закрыть (Esc)">✕</button>
+        <h2 id="gate-title"></h2>
+        <div id="gate-body" class="gate-body"></div>
+        <div class="panel-buttons">
+            <button id="gate_close" type="button" class="inventory-close">Понятно</button>
         </div>
     </div>
     <div class="game-title hidden">
@@ -504,7 +512,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=1.83',
+    var CLIENT = 'js/client.js?v=1.88',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

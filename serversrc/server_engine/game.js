@@ -13,6 +13,7 @@ const events = require('./events.js');
 const sound_event = require('./sound_event.js');//звуковые события
 const balance = require('./balance.js');
 const dungeon = require('./dungeon.js');
+const guardian = require('./guardian.js');
 
 const world = require('./world.js');
 const rooms = require('./rooms.js');
@@ -189,10 +190,10 @@ function login(account, socket, callback, fail) {
                         db.getItems(user.avatarID).catch(orEmpty("вещей")),
                         db.getQuests(user.avatarID).catch(orEmpty("заданий")),
                         db.getCircles(user.avatarID).catch(orEmpty("кругов")),
-                        db.getGates(user.avatarID).catch((err) => {
-                            log("Ошибка чтения проходов аватара " + user.avatarID);
+                        db.getSeals(user.avatarID).catch((err) => {
+                            log("Ошибка чтения печатей аватара " + user.avatarID);
                             log(err);
-                            return {};
+                            return [];
                         }),
                         db.getQuestLimits(user.avatarID).catch((err) => {
                             log("Ошибка чтения лимитов заданий аватара " + user.avatarID);
@@ -200,8 +201,8 @@ function login(account, socket, callback, fail) {
                             return {};
                         }),
                     ])
-                        .then(([itemRows, questRows, circleRows, gateClaims, questLimits]) => {
-                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows, quests: questRows, circles: circleRows, gates: gateClaims, questLimits}));
+                        .then(([itemRows, questRows, circleRows, sealRows, questLimits]) => {
+                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows, quests: questRows, circles: circleRows, seals: sealRows, questLimits}));
 
                             users.add(account.login, user);
 
@@ -350,8 +351,9 @@ function start(){
             });
         });
 
-        // Пещеры: пустые удаляем
+        // Пещеры и арены хранителей: пустые удаляем
         dungeon.tick();
+        guardian.tick();
 
         //Проверим как там телепорты
         rooms.each((room_id, room)=>{

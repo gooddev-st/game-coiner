@@ -6,6 +6,12 @@ export const MOB_NAMES = {
     gob: 'Гоблин', skeleton: 'Скелет', juk: 'Жук', gunner: 'Стрелок', dead: 'Мертвец', mag: 'Маг',
     kroko: 'Кроко', koil: 'Коил', darka: 'Тёмный', ork: 'Орк', elf: 'Эльф', pirat: 'Пират',
     gob_leader: 'Гоб-вожак', skeleton_reaper: 'Адский косарь',
+    // Хранители пределов (этап 22)
+    guardian_start: 'Хранитель Первых шагов', guardian_forest: 'Хранитель Леса',
+    guardian_glade: 'Хранитель Грибного Предела', guardian_paradise: 'Хранитель Лазурного Предела',
+    guardian_pandora: 'Хранитель Пандоры', guardian_labirint: 'Хранитель Лабиринта',
+    guardian_maze: 'Хранитель Путаницы', guardian_desert: 'Хранитель Пустыни',
+    guardian_tartar: 'Хранитель Тартара', guardian_hell: 'Хранитель Ада', guardian_sea: 'Хранитель Моря',
 };
 
 // Командиры мобов: иконка в мире/рамке, короткое имя и подсказка по навыку

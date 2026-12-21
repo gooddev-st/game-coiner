@@ -1,6 +1,7 @@
 import characters from "../../characters";
 import {getHeroLevel, caveQuestDepth} from "./unit";
-import {isOpened, gateClaimed} from "./circles";
+import {isOpened, sealCount, sealIcons, sealsComplete, sealMask} from "./circles";
+import gateArt from "./gate_art.js";
 
 // Пятно в центре телепорта - цвет комнаты, куда он ведет; тем же цветом свечение вокруг (atmosphere.js)
 export const ROOM_COLORS = {
@@ -24,6 +25,10 @@ export const ROOM_COLORS = {
 
 // Вход в пещеру, победный выход из нее и выход обратно наружу (за зельями)
 export const CAVE_KINDS = ['cave', 'cave-exit', 'cave-back'];
+
+// Кристальные врата (этап 22): 5 вариантов 128x184, анимация и запор - процедурные (gate_art.js)
+const GATE_W = 128,
+    GATE_H = 184;
 
 // Герой (для подсказки у входа в пещеру); задает index.js каждый кадр
 let heroUnit = null;
@@ -66,7 +71,7 @@ export default class {
             x: target.x,
             y: target.y,
             min_level: target.min_level || 1,
-            quests: target.quests || 0,
+            seals: target.seals || 0,
         }
     }
 
@@ -85,7 +90,7 @@ export default class {
             x: info.target.x,
             y: info.target.y,
             min_level: info.target.min_level || 1,
-            quests: info.target.quests || 0,
+            seals: info.target.seals || 0,
         };
     }
 
@@ -125,6 +130,13 @@ export default class {
             return true;
         }
 
+        // Мерцающие врата: отдельный лист, огоньки печатей и замок при блокировке
+        if (this.kind === 'gate') {
+            this.drawGate(camera, x, y);
+            this.drawSpot(camera, x, y);
+            return true;
+        }
+
         this.drawCharacter(camera, x, y);
 
         this.drawSpot(camera, x, y);
@@ -133,6 +145,29 @@ export default class {
             // Рисуем пятно коллизий
             this.drawBox(camera, x, y);
         }
+    }
+
+    // Кристальные врата: 5 вариантов с процедурной анимацией/запором, цвет цели, три печати над аркой
+    drawGate(camera, x, y){
+        const ctx = camera.context,
+            open = sealsComplete(this.room_id) && getHeroLevel() >= this.target.min_level,
+            left = x + this.width / 2 - GATE_W / 2,
+            top = y - GATE_H,
+            cx = left + GATE_W / 2,
+            color = ROOM_COLORS[this.target.room_id] || '210, 235, 255',
+            pulse = 0.5 + 0.5 * Math.sin(performance.now() / 330);
+
+        ctx.save();
+
+        const glow = ctx.createRadialGradient(cx, y - 70, 8, cx, y - 70, open ? 115 : 80);
+        glow.addColorStop(0, 'rgba(' + color + ',' + (open ? 0.28 + 0.12 * pulse : 0.10) + ')');
+        glow.addColorStop(1, 'rgba(' + color + ',0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(left - 50, top - 30, GATE_W + 100, GATE_H + 50);
+
+        gateArt.drawGate(ctx, this.room_id, open, left, top, performance.now() / 1000, sealMask(this.room_id));
+
+        ctx.restore();
     }
 
     // Каменный круг: плита с рунами и стоячие камни по эллипсу, руны пульсируют
@@ -228,6 +263,7 @@ export default class {
     glowPoint(){
         if (this.kind === 'circle') return {x: this.x + this.width / 2, y: this.y - this.height / 2};
         if (this.kind === 'cave') return {x: this.x + this.width / 2, y: this.y - 20};
+        if (this.kind === 'gate') return {x: this.x + this.width / 2, y: this.y - 72};
 
         return {
             x: this.x - (this.character.width - this.width) / 2 + this.width / 2 + 10,
@@ -271,12 +307,10 @@ export default class {
             this.drawLock(camera, cx, y - 31, '🔒' + this.target.min_level, '#ff6a6a',
                 ['Проход закрыт', 'Нужен ' + this.target.min_level + ' уровень']);
         }
-        // Уровня хватает, но не сданы задания предела
-        else if (this.target.quests > gateClaimed(this.room_id)) {
-            const giver = this.room_id === 'start' ? 'Профессора' : 'Доктора';
-
-            this.drawLock(camera, cx, y - 31, '📜' + gateClaimed(this.room_id) + '/' + this.target.quests, '#ffc83a',
-                ['Проход закрыт', 'Сдай задания ' + giver + ': ' + gateClaimed(this.room_id) + ' из ' + this.target.quests]);
+        // Уровня хватает, но не собраны все три печати предела
+        else if (this.target.seals > 0 && !sealsComplete(this.room_id)) {
+            this.drawLock(camera, cx, y - 31, '🔒' + sealCount(this.room_id) + '/3', '#ffc83a',
+                ['Проход закрыт', 'Печати: ' + sealIcons(this.room_id), 'Нужны все три печати предела']);
         }
     }
 

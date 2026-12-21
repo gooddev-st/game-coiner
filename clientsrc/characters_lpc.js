@@ -6,7 +6,7 @@ import Lpc from "./engine/lpc";
 const lpcs = {};
 
 // Менять при пересборке листов, чтобы браузер не брал старые из кэша
-const VERSION = 6;
+const VERSION = 7;
 
 const lpcs_src = {
     'blond': 'i/lpc/blond.png',
@@ -32,6 +32,18 @@ const lpcs_src = {
     'mag': 'i/lpc/mag.png',
     'doc': 'i/lpc/doc.png',
     'mentor': 'i/lpc/mentor.png',
+    // Хранители пределов (этап 22): свои имена на существующих листах
+    'guardian_start': 'i/lpc/gob_leader.png',
+    'guardian_forest': 'i/lpc/skeleton_reaper.png',
+    'guardian_glade': 'i/lpc/pirat.png',
+    'guardian_paradise': 'i/lpc/juk.png',
+    'guardian_pandora': 'i/lpc/gunner.png',
+    'guardian_labirint': 'i/lpc/ork.png',
+    'guardian_maze': 'i/lpc/mag.png',
+    'guardian_desert': 'i/lpc/kroko.png',
+    'guardian_tartar': 'i/lpc/dead.png',
+    'guardian_hell': 'i/lpc/darka.png',
+    'guardian_sea': 'i/lpc/elf.png',
     // Классы героев
     'warrior_m': 'i/lpc/warrior_m.png',
     'warrior_f': 'i/lpc/warrior_f.png',

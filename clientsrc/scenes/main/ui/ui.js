@@ -21,6 +21,7 @@ import classPanel from './classpanel'
 import inventory from './inventory'
 import shop from './shop'
 import circle from './circle'
+import gateinfo from './gateinfo'
 import dialog from './dialog'
 import quests from './quests'
 import journal from './journal'
@@ -32,4 +33,4 @@ import world from './world'
 import settings from './settings'
 
 
-export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, shop, circle, dialog, quests, journal, side, heroTab, roomName, potion, world, settings}
+export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, shop, circle, gateinfo, dialog, quests, journal, side, heroTab, roomName, potion, world, settings}

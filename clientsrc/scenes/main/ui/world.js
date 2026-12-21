@@ -2,6 +2,7 @@ import {addTab, isOpen as isSideOpen, setBadges} from "./side";
 import {roomName} from "./roomname";
 import quests from "./quests";
 import {getHeroLevel} from "../unit";
+import {sealIcons} from "../circles";
 
 /**
  * Вкладка «Мир»: карточки всех комнат по уровню входа - замок, уровни мобов, где герой, комнаты из заданий.
@@ -135,6 +136,7 @@ function card(room, locked, roomQuests) {
         '<b>' + escape(roomName(room.ID)) + '</b>' +
         (here ? '<span class="world-here">📍 Вы здесь</span>' : '') +
         '<small>' + levels + '</small>' +
+        (room.ID !== 'finish' ? '<small>Печати: ' + sealIcons(room.ID) + '</small>' : '') +
         (questLines ? '<ul>' + questLines + '</ul>' : '') +
         '</div>';
 }

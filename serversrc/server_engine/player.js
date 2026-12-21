@@ -16,6 +16,7 @@ const effects = require("./effects.js");
 
 const db = require('./db.js');
 const quests = require('./quests.js');
+const seals = require('./seals.js');
 const journal = require('./journal.js');
 
 const classes = require('./classes.js');
@@ -145,8 +146,8 @@ function Player(id, name, socket, data) {
     this.nearCircle = false;
     // Круги, на которые герой вставал (в том числе стартовый: первый раз ему там объясняют, что это). Вернуться на старт круг позволяет и без этого
     this.circles = new Set(data.circles || []);
-    // Сданные задания по пределам: открывают проход вперед в первых пределах (gatequests.js)
-    this.gateClaims = Object.assign({}, data.gates);
+    // Печати пределов (этап 22): три печати открывают проход вперед
+    seals.load(this, data.seals);
 
     this.score = data.score ? data.score : 0;
     this.exp = data.exp ? data.exp : 0;
@@ -227,7 +228,7 @@ Player.prototype.init = function () {
     quests.ensureDay(this);
     quests.send(this);
     this.sendCircles();
-    this.sendGates();
+    seals.send(this);
 
     //Отправим комнату, в которой герой
     let room = rooms.get(this.room_id);
@@ -393,6 +394,7 @@ Player.prototype.init = function () {
     this.socket.on('shop-sell', (id) => this.shopSell(id));
     this.socket.on('potion-use', () => this.usePotion());
     this.socket.on('circle-go', (data) => this.circleGo(data));
+    this.socket.on('guardian-start', () => require('./guardian.js').start(this));
     this.socket.on('quest-claim', (id) => quests.claim(this, id));
     this.socket.on('quest-accept', (kind) => quests.accept(this, kind));
     this.socket.on('target-unit', (id) => this.sendTargetInfo(id));
@@ -1152,8 +1154,9 @@ Player.prototype.teleport = function (teleport) {
 
         this.changeRoom(teleport.target.room_id);
 
-        // Вход в пещеру-экземпляр не комната мира: записи в журнал нет
-        if (!String(teleport.target.room_id).startsWith('dungeon:') && teleport.type !== 'cave-back') {
+        // Пещера/арена-экземпляр не комната мира: записи в журнал нет
+        const targetRoom = rooms.get(teleport.target.room_id);
+        if (!(targetRoom && targetRoom.instance) && teleport.type !== 'cave-back') {
             journal.add(this, 'room', Object.assign({room: teleport.target.room_id}, mobLevels(teleport.target.room_id)));
         }
     }
@@ -1202,21 +1205,6 @@ Player.prototype.updateCircle = function () {
 };
 
 
-Player.prototype.sendGates = function () {
-    events.one(this.socket, "hero", "gates", {claimed: this.gateClaims});
-};
-
-
-// Сдано задание предела room_id: считаем для прохода вперед
-Player.prototype.addGateClaim = function (room_id) {
-    this.gateClaims[room_id] = (this.gateClaims[room_id] || 0) + 1;
-    this.sendGates();
-
-    db.addGateClaim(this.db_id, room_id)
-        .catch((err) => console.log("Ошибка записи сданных заданий героя " + this.name, err));
-};
-
-
 Player.prototype.sendCircles = function () {
     events.one(this.socket, "hero", "circles", {list: Array.from(this.circles)});
 };
@@ -1246,8 +1234,10 @@ Player.prototype.openCircle = function () {
     const discovered = this.discoverCircle();
     this.nearCircle = true;
     this.changed = true;
+    const trial = require('./guardian.js').info(this, this.room_id),
+        data = Object.assign({room: this.room_id, trial}, discovered ? {discovered: true} : {});
     // Первый раз: окно сначала поздравляет с открытием, потом показывает список
-    events.one(this.socket, "hero", "circle-open", discovered ? {discovered: true, room: this.room_id} : {});
+    events.one(this.socket, "hero", "circle-open", data);
 };
 
 

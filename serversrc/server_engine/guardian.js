@@ -1,0 +1,226 @@
+/**
+ * Хранители пределов (этап 22): личный бой в арене с круга камней после печатей охоты и тайны.
+ * Первая победа - печать хранителя, редкая+ вещь и опыт; повторно раз в час - опыт и монеты.
+ */
+const rooms = require('./rooms.js');
+const players = require('./players.js');
+const dungeon = require('./dungeon.js');
+const seals = require('./seals.js');
+const journal = require('./journal.js');
+const items = require('./items.js');
+const balance = require('./balance.js');
+const log = require('./log.js');
+require('./constants')();
+
+const
+    COOLDOWN = 60 * 60 * 1000,
+    EMPTY_GRACE = 10 * 1000,
+    MAX_LIFE = 30 * 60 * 1000,
+    SEAL_NEED = seals.HUNT | seals.SECRET;
+
+// Хранитель каждого предела: семья (профиль/оружие/ИИ), лист и имя, навык командира, тема арены
+const GUARDIANS = {
+    start: {family: 'gob', character_id: 'guardian_start', name: 'Хранитель Первых шагов', skill: 'berserk', arena: 'lair'},
+    forest: {family: 'skeleton', character_id: 'guardian_forest', name: 'Хранитель Леса', skill: 'shield', arena: 'crypt'},
+    glade: {family: 'pirat', character_id: 'guardian_glade', name: 'Хранитель Грибного Предела', skill: 'charge', arena: 'lair'},
+    paradise: {family: 'juk', character_id: 'guardian_paradise', name: 'Хранитель Лазурного Предела', skill: 'shield', arena: 'crypt'},
+    pandora: {family: 'gunner', character_id: 'guardian_pandora', name: 'Хранитель Пандоры', skill: 'charge', arena: 'dark'},
+    labirint: {family: 'ork', character_id: 'guardian_labirint', name: 'Хранитель Лабиринта', skill: 'berserk', arena: 'lair'},
+    maze: {family: 'mag', character_id: 'guardian_maze', name: 'Хранитель Путаницы', skill: 'shield', arena: 'dark'},
+    desert: {family: 'kroko', character_id: 'guardian_desert', name: 'Хранитель Пустыни', skill: 'charge', arena: 'lair'},
+    tartar: {family: 'dead', character_id: 'guardian_tartar', name: 'Хранитель Тартара', skill: 'berserk', arena: 'crypt'},
+    hell: {family: 'darka', character_id: 'guardian_hell', name: 'Хранитель Ада', skill: 'shield', arena: 'dark'},
+    sea: {family: 'elf', character_id: 'guardian_sea', name: 'Хранитель Моря', skill: 'berserk', arena: 'dark'},
+};
+
+const instances = new Map(),
+    byOwner = new Map();
+
+let counter = 0;
+
+
+function nextAt(player, room_id) {
+    return seals.guardianAt(player, room_id) + COOLDOWN;
+}
+
+
+// Данные для окна круга: можно ли призвать хранителя
+function info(player, room_id) {
+    const cfg = GUARDIANS[room_id];
+    if (!cfg) return null;
+
+    const mask = seals.mask(player, room_id),
+        hasSeals = (mask & SEAL_NEED) === SEAL_NEED,
+        won = !!(mask & seals.GUARDIAN),
+        until = won ? nextAt(player, room_id) : 0;
+
+    return {
+        name: cfg.name,
+        skill: cfg.skill,
+        hasSeals,
+        won,
+        nextAt: until,
+        ready: hasSeals && (!won || Date.now() >= until),
+    };
+}
+
+
+function cleanupOwner(ownerId) {
+    const old = byOwner.get(ownerId);
+    if (!old) return;
+
+    instances.delete(old.ID);
+    byOwner.delete(ownerId);
+    rooms.remove(old.ID);
+}
+
+
+// Герой нажал «Испытание предела» на круге
+function start(player) {
+    const room = rooms.get(player.room_id);
+
+    if (!room || room.instance || !GUARDIANS[room.ID] || player.die || player.isRoomLoading()) return;
+
+    const cfg = GUARDIANS[room.ID],
+        circle = player.findCircle();
+
+    if (!circle) return;
+
+    const mask = seals.mask(player, room.ID);
+
+    if ((mask & SEAL_NEED) !== SEAL_NEED) {
+        player.notice('Нужны печати охоты и тайны');
+        return;
+    }
+
+    if (mask & seals.GUARDIAN) {
+        const readyAt = nextAt(player, room.ID);
+        if (Date.now() < readyAt) {
+            const wait = Math.ceil((readyAt - Date.now()) / 60000);
+            player.notice('Хранитель вернется через ' + wait + ' мин.');
+            return;
+        }
+    }
+
+    const template = dungeon.arenaTemplate(cfg.arena);
+    if (!template) {
+        player.notice('Арена недоступна');
+        return;
+    }
+
+    cleanupOwner(player.ID);
+
+    const GuardianRoom = require('./rooms/guardian.js'),
+        arena = new GuardianRoom({
+            ID: 'arena:' + Date.now().toString(36) + (++counter),
+            template,
+            origin: room.ID,
+            mouth: {x: circle.x, y: circle.y},
+            baseLevel: room.min_level,
+            ownerId: player.ID,
+            guardian: cfg,
+            mobs: {[cfg.family]: {level: room.min_level + 3, elite: true}},
+        });
+
+    rooms.add(arena);
+    arena.initialize();
+    instances.set(arena.ID, arena);
+    byOwner.set(player.ID, arena);
+
+    const spawn = arena.spawnPoint(player.width, player.height);
+
+    player.teleport({
+        type: 'cave',
+        room_id: circle.room_id,
+        x: circle.x,
+        y: circle.y,
+        target: {room_id: arena.ID, x: spawn.x, y: spawn.y},
+    });
+    player.journal('guardian-enter', {room: room.ID});
+    log('[guardian] ' + arena.ID + ' для ' + player.name + ': ' + cfg.name + ' (ур. ' + (room.min_level + 3) + ')');
+}
+
+
+// Хранитель побежден (вызывается из Npc.onDie до обычной раздачи опыта/лута)
+function defeated(room, npc, killer) {
+    const owner = (killer && killer.type === 'player') ? killer : players.get(room.ownerId);
+    if (!owner) return;
+
+    const origin = room.origin,
+        now = Date.now(),
+        row = seals.rowFor(owner, origin);
+
+    balance.addKill(owner, origin);
+
+    if (!(row.mask & seals.GUARDIAN)) {
+        seals.add(owner, origin, seals.GUARDIAN, now);
+        const exp = seals.grantExp(owner, 0.50);
+
+        owner.notice('Хранитель повержен: печать хранителя получена');
+        journal.add(owner, 'seal', {room: origin, seal: 'guardian'});
+
+        // Редкая+ вещь уровня хранителя
+        const item = items.generate(room.baseLevel + 3, owner.className, 1);
+
+        if (owner.freeCell() !== null) {
+            owner.pickItem(item);
+        }
+        else {
+            const originRoom = rooms.get(origin);
+            if (originRoom && originRoom.circleLanding) originRoom.addItem(originRoom.circleLanding.x, originRoom.circleLanding.y, item);
+            else if (room.guardianPos) room.addItem(room.guardianPos.x, room.guardianPos.y, item);
+        }
+        balance.addItemDrop(item.rarity);
+        journal.add(owner, 'guardian-win', {room: origin, exp, item, first: true});
+    }
+    else if (now - row.guardianAt >= COOLDOWN) {
+        row.guardianAt = now;
+        seals.save(owner, origin, row);
+
+        const exp = seals.grantExp(owner, 0.25),
+            coins = 20 * owner.level;
+
+        owner.coins_count += coins;
+        owner.changed = true;
+        owner.notice('Хранитель повержен: +' + exp + ' опыта, +' + coins + ' монет');
+        journal.add(owner, 'guardian-win', {room: origin, exp, coins});
+    }
+}
+
+
+// Пустые арены удаляем
+function tick() {
+    if (!instances.size) return;
+
+    const now = Date.now();
+
+    instances.forEach((room, id) => {
+        let inside = 0;
+        players.each((pid, player) => {
+            if (player.room_id === id) inside++;
+        });
+
+        if (inside) room.emptySince = null;
+        else if (room.emptySince == null) room.emptySince = now;
+
+        // Слишком долго сидит в арене - возвращаем к кругу
+        if (inside && now - room.createdAt > MAX_LIFE) {
+            players.each((pid, player) => {
+                if (player.room_id !== id) return;
+                player.notice('Испытание прервано');
+                player.teleport({type: 'cave-back', room_id: id, x: 0, y: 0, target: room.backTarget()});
+            });
+            return;
+        }
+
+        if (!inside && now - room.emptySince > EMPTY_GRACE) {
+            instances.delete(id);
+            if (byOwner.get(room.ownerId) === room) byOwner.delete(room.ownerId);
+            rooms.remove(id);
+            log('[guardian] ' + id + ' удалена');
+        }
+    });
+}
+
+
+module.exports = {GUARDIANS, COOLDOWN, info, start, defeated, tick};
