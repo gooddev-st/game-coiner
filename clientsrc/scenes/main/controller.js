@@ -79,6 +79,7 @@ function start() {
     window.addEventListener("mousedown", onMouseDown, false);
     window.addEventListener("mouseup", onMouseUp, false);
     window.addEventListener("mousemove", onMouseMove, false);
+    window.addEventListener("mouseout", onMouseOut, false);
     window.addEventListener("contextmenu", e=>e.preventDefault(), false);
 
 }
@@ -97,8 +98,8 @@ function stop() {
     window.removeEventListener("mousedown", onMouseDown, false);
     window.removeEventListener("mouseup", onMouseUp, false);
     window.removeEventListener("mousemove", onMouseMove, false);
-    setHoverUnit(null);
-    document.body.classList.remove('hover-unit');
+    window.removeEventListener("mouseout", onMouseOut, false);
+    clearHover();
     talkClick.stopWalk();
 }
 
@@ -267,7 +268,10 @@ function onClick(e) {
 //Мышь нажали
 function onMouseDown(e) {
     // Клик по панелям и кнопкам - не по карте; при открытом окне в мир не идем
-    if (isUiTarget(e.target) || anyOpen()) return;
+    if (isUiTarget(e.target) || anyOpen()) {
+        clearHover();
+        return;
+    }
 
 
     // Если есть по чем кликать отправим событие
@@ -373,11 +377,24 @@ function updateHover(e) {
 }
 
 
+function clearHover() {
+    setHoverUnit(null);
+    document.body.classList.remove('hover-unit');
+}
+
+
+// Курсор ушел за пределы окна
+function onMouseOut(e) {
+    if (!e.relatedTarget) clearHover();
+}
+
+
 /**
  * Если окно потеряло фокус
  */
 function onWindowBlur() {
     stopMoveOnMouse();
+    clearHover();
 
     // отожмем все клавиши
     events.add('controllerReset', true);

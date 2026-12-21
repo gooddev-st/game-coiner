@@ -7,6 +7,13 @@ export const MOB_NAMES = {
     kroko: 'Кроко', koil: 'Коил', darka: 'Тёмный', ork: 'Орк', elf: 'Эльф', pirat: 'Пират',
 };
 
+// Командиры мобов: иконка в мире/рамке, короткое имя и подсказка по навыку
+export const COMMANDERS = {
+    shield: {icon: '🛡️', title: 'щит', hint: 'ниже 50% здоровья ставит щит'},
+    berserk: {icon: '👑', title: 'берсерк', hint: 'ниже 30% здоровья впадает в ярость'},
+    charge: {icon: '🐗', title: 'рывок', hint: 'замахивается и бьёт с разгона'},
+};
+
 export const CLASS_NAMES = {warrior: 'Воин', mage: 'Маг', shooter: 'Стрелок'};
 
 // NPC, с которыми говорят (как в serversrc/server_engine/shop.js)

@@ -395,6 +395,7 @@ Player.prototype.init = function () {
     this.socket.on('circle-go', (data) => this.circleGo(data));
     this.socket.on('quest-claim', (id) => quests.claim(this, id));
     this.socket.on('quest-accept', (kind) => quests.accept(this, kind));
+    this.socket.on('target-unit', (id) => this.sendTargetInfo(id));
 
     this.socket.on('skill-change',(skill_id)=>{
         if(this.skills[skill_id]){
@@ -1085,6 +1086,26 @@ function worldInfo() {
 // Событие для заданий: 'kill', 'coins', 'reach' (quests.progress)
 Player.prototype.questProgress = function (event, data) {
     quests.progress(this, event, data);
+};
+
+
+/**
+ * Данные выбранной цели для рамки/плашки: опыт за убийство и активные задания на этого моба
+ */
+Player.prototype.sendTargetInfo = function (id) {
+    const room = rooms.get(this.room_id);
+    if (!room || id == null) return;
+
+    const npc = room.npcs.get(id);
+    if (!npc || npc.die || npc.room_id !== this.room_id) return;
+
+    const data = {id: id};
+    if (npc.level != null) {
+        data.exp = Math.max(1, Math.round(npc.exp * (this.expMultiplier || 1)));
+        data.quests = quests.forTarget(this, npc);
+    }
+
+    events.one(this.socket, "target-info", "info", data);
 };
 
 

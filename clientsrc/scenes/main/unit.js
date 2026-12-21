@@ -10,7 +10,7 @@ import Entity from "./entity";
 import camera from "./camera";
 import floaters from "./floaters";
 import netclock from "./netclock";
-import {MOB_NAMES} from "./names";
+import {MOB_NAMES, COMMANDERS} from "./names";
 
 const CHARACTER_DEFAULT = 'blond';
 
@@ -34,9 +34,9 @@ let heroLevel = 1;
 
 // Командиры мобов: подкраска листа, цвет кольца и значок по навыку (этап 17)
 const VARIANTS = {
-    shield: {tint: 'rgba(60, 130, 255, 0.40)', ring: '#4a90ff', icon: '🛡️'},
-    berserk: {tint: 'rgba(230, 40, 40, 0.40)', ring: '#ff4040', icon: '👑'},
-    charge: {tint: 'rgba(255, 150, 20, 0.40)', ring: '#ff9a1f', icon: '🐗'},
+    shield: {tint: 'rgba(60, 130, 255, 0.40)', icon: COMMANDERS.shield.icon},
+    berserk: {tint: 'rgba(230, 40, 40, 0.40)', icon: COMMANDERS.berserk.icon},
+    charge: {tint: 'rgba(255, 150, 20, 0.40)', icon: COMMANDERS.charge.icon},
 };
 
 
@@ -399,8 +399,6 @@ export default class Unit{
 
         this.drawShadow(camera.context, x, y);
 
-        if(this.variant) this.drawAura(camera.context, x, y);
-
         const selected = selectedId !== null && this.ID === selectedId && !this.isHero;
         if(selected) this.drawSelection(camera.context, x, y);
         else if(hoverId !== null && this.ID === hoverId && !this.isHero) this.drawHover(camera.context, x, y);
@@ -536,30 +534,7 @@ export default class Unit{
      * @param level
      */
     /**
-     * Командир: кольцо цвета навыка под ногами, пульсирует
-     */
-    drawAura(context, x, y){
-        const variant = VARIANTS[this.variant];
-        if(!variant) return;
-
-        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 250);
-
-        context.save();
-        context.beginPath();
-        context.ellipse(x + this.width / 2, y - 4, this.width * 0.7, this.width * 0.28, 0, 0, 2 * Math.PI);
-        context.lineWidth = 2.5;
-        context.strokeStyle = variant.ring;
-        context.globalAlpha = 0.55 + 0.35 * pulse;
-        context.stroke();
-        context.globalAlpha = 0.12 + 0.1 * pulse;
-        context.fillStyle = variant.ring;
-        context.fill();
-        context.restore();
-    }
-
-
-    /**
-     * Выбранный юнит: вращающийся пунктир на цветном кольце под ногами, шире ауры командира
+     * Выбранный юнит: вращающийся пунктир на цветном кольце под ногами
      */
     selectionColor(){
         if(this.talk === 1) return SELECT_COLORS.npc;
@@ -611,13 +586,11 @@ export default class Unit{
         const top = sy - (this.variant ? 20 : 0),
             isMob = this.level != undefined && !this.name && this.talk !== 1;
 
-        if(isMob) {
-            const name = MOB_NAMES[this.data.character_id];
-            if(name) this.drawName(context, sx, top, name, null, false);
-        }
+        const mobName = isMob ? MOB_NAMES[this.data.character_id] : null;
+        if(mobName) this.drawName(context, sx, top, mobName, null, false);
 
         // Над плашкой имени (21 px) или над облачком разговора (30 px) стрелка; без плашки - над полосой здоровья
-        const gap = this.talk === 1 ? 40 : (this.name || isMob ? 25 : 8),
+        const gap = this.talk === 1 ? 40 : (this.name || mobName ? 25 : 8),
             bob = Math.sin(performance.now() / 180) * 2,
             tip = top - gap + bob,
             cx = sx + this.width / 2;

@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=0.97" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.04" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -267,6 +267,18 @@
             </div>
         </div>
     </div>
+    <!-- Телефон: плашка выбранной цели под верхней полосой героя -->
+    <div id="target-plaque" class="target-plaque">
+        <canvas id="target-plaque-portrait" class="target-plaque-portrait" width="22" height="26"></canvas>
+        <span id="target-plaque-level" class="frame-level"></span>
+        <span class="target-plaque-main">
+            <b id="target-plaque-name"></b>
+            <small id="target-plaque-info"></small>
+        </span>
+        <span id="target-plaque-states" class="target-plaque-states"></span>
+        <span id="target-plaque-hp" class="target-plaque-hp"><i id="target-plaque-hp-bar"></i><em id="target-plaque-hp-text"></em></span>
+        <button id="target-plaque-close" class="target-plaque-close" type="button" title="Снять цель">×</button>
+    </div>
     <!-- ПК: рамка героя и выбранной цели, меню иконками. На телефоне вместо них #hero-panel -->
     <div id="unit-frames" class="unit-frames mode-double" style="display: none">
     <div class="frames-switch" title="Вид панели героя">
@@ -285,6 +297,11 @@
         <div class="frame-name"><span id="target-level" class="frame-level"></span><b id="target-name"></b><small id="target-kind"></small></div>
         <canvas id="target-portrait" class="frame-figure" width="76" height="120"></canvas>
         <div class="frame-bar frame-hp"><div id="target-hp-bar"></div><span id="target-hp-text"></span></div>
+        <div id="target-states" class="frame-states"></div>
+        <div id="target-note" class="frame-note"></div>
+        <div id="target-hint" class="frame-hint"></div>
+        <div id="target-xp" class="frame-reward"></div>
+        <div id="target-quest" class="frame-quest"></div>
     </div>
     </div>
     <div id="desk-menu" class="desk-menu">
@@ -487,7 +504,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=1.72',
+    var CLIENT = 'js/client.js?v=1.77',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

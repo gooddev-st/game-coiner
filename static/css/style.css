@@ -2798,8 +2798,9 @@ span.quest-claimed{
     }
 }
 @media (orientation: portrait){
+    /* ниже плашки выбранной цели, чтобы не закрывать её правый край и крестик */
     .touch .side-panel .side-handle{
-        top: calc(64px + env(safe-area-inset-top));
+        top: calc(84px + env(safe-area-inset-top));
     }
 }
 /* Низкий экран телефона в альбомной: ячейки меньше */
@@ -3361,6 +3362,159 @@ span.quest-claimed{
     }
 }
 
+/* Телефон: однострочная плашка выбранной цели под полосой героя */
+.target-plaque{
+    display: none;
+}
+.touch .target-plaque.show{
+    position: fixed;
+    z-index: 6;
+    top: calc(40px + env(safe-area-inset-top));
+    left: 50%;
+    -webkit-transform: translateX(-50%);
+    transform: translateX(-50%);
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 4px;
+    max-width: calc(100vw - 12px);
+    box-sizing: border-box;
+    padding: 2px 3px 2px 4px;
+    background: rgba(18,15,8,0.86);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    color: #f3ead2;
+    font: 11px Arial, sans-serif;
+    /* касания проходят сквозь плашку, кроме крестика */
+    pointer-events: none;
+}
+.touch .target-plaque-portrait{
+    -webkit-flex: none;
+    flex: none;
+    width: 22px;
+    height: 26px;
+    image-rendering: pixelated;
+}
+.target-plaque-main{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-flex: 1 1 auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 130px;
+    line-height: 11px;
+}
+.target-plaque-main b,
+.target-plaque-main small{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.target-plaque-main b{
+    color: #ffb800;
+    font-size: 11px;
+}
+.target-plaque-main small{
+    color: #b8a978;
+    font-size: 9px;
+}
+.target-plaque-states{
+    -webkit-flex: none;
+    flex: none;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+}
+.target-plaque-states:empty{
+    display: none;
+}
+.target-plaque-hp{
+    position: relative;
+    -webkit-flex: none;
+    flex: none;
+    width: 50px;
+    height: 10px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.12);
+    border-radius: 3px;
+}
+.target-plaque-hp i{
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    background: linear-gradient(#e2483a, #a8261b);
+    transition: width 0.25s;
+}
+.target-plaque-hp em{
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    font: bold 7px/10px Arial, sans-serif;
+    font-style: normal;
+    text-align: center;
+    color: #fff;
+    text-shadow: 0 1px 1px #000;
+    white-space: nowrap;
+}
+.target-plaque .frame-level{
+    min-width: 17px;
+    height: 17px;
+    padding: 0 3px;
+    font-size: 9px;
+    line-height: 14px;
+}
+.target-plaque-close{
+    pointer-events: auto;
+    -webkit-flex: none;
+    flex: none;
+    margin-left: auto;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    background: none;
+    border: 1px solid rgba(255,184,0,0.4);
+    border-radius: 5px;
+    color: #ffb800;
+    font: bold 15px/20px Arial, sans-serif;
+    text-align: center;
+    cursor: pointer;
+}
+@media (orientation: landscape){
+    /* слева от верхней панели героя, на одной линии с ней; трекер заданий не двигается */
+    .touch .target-plaque.show{
+        top: calc(4px + env(safe-area-inset-top));
+        left: auto;
+        right: calc(14px + env(safe-area-inset-right) + var(--hero-panel-width, 300px));
+        -webkit-transform: none;
+        transform: none;
+        max-width: calc(100vw - var(--hero-panel-width, 300px) - 90px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    }
+}
+@media (orientation: landscape) and (max-width: 640px){
+    /* на узком альбомном экране полоска здоровья уступает место имени */
+    .touch .target-plaque-hp{
+        display: none;
+    }
+}
+@media (orientation: portrait){
+    /* под полосой героя, справа от индикатора связи; трекер заданий остаётся на месте */
+    .touch .target-plaque.show{
+        top: calc(42px + env(safe-area-inset-top));
+        left: calc(76px + env(safe-area-inset-left));
+        right: calc(8px + env(safe-area-inset-right));
+        -webkit-transform: none;
+        transform: none;
+        max-width: none;
+    }
+}
+
 /* ПК: рамка героя и цели, меню иконками. На телефоне - верхняя полоса #hero-panel */
 html:not(.touch) #hero-panel{
     display: none !important;
@@ -3549,6 +3703,46 @@ html:not(.touch) #hero-panel{
     font-size: 9px;
     line-height: 10px;
 }
+/* Рамка цели: состояния, командир и подсказка по навыку */
+.frame-states{
+    margin: -1px 0 3px;
+    color: #ffd23f;
+    font-size: 10px;
+    line-height: 13px;
+}
+.frame-note{
+    margin-top: 2px;
+    color: #ffb86b;
+    font-size: 11px;
+    line-height: 13px;
+}
+.frame-hint{
+    margin-top: 1px;
+    color: #c9bc98;
+    font-size: 10px;
+    line-height: 12px;
+}
+.frame-reward{
+    margin-top: 3px;
+    color: #8fd36f;
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 13px;
+}
+.frame-quest{
+    margin-top: 2px;
+    color: #f3ead2;
+    font-size: 10px;
+    line-height: 12px;
+    white-space: pre-line;
+}
+.frame-states:empty,
+.frame-note:empty,
+.frame-hint:empty,
+.frame-reward:empty,
+.frame-quest:empty{
+    display: none;
+}
 .frame-meta{
     display: -webkit-flex;
     display: flex;
@@ -3576,7 +3770,12 @@ html:not(.touch) #hero-panel{
 .mode-compact .frame-name b,
 .mode-compact .frame-name small,
 .mode-compact .frame-bar span,
-.mode-compact .frame-room{
+.mode-compact .frame-room,
+.mode-compact .frame-states,
+.mode-compact .frame-note,
+.mode-compact .frame-hint,
+.mode-compact .frame-reward,
+.mode-compact .frame-quest{
     display: none;
 }
 .mode-compact .frame-name{

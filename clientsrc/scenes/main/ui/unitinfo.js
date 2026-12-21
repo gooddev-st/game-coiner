@@ -1,13 +1,13 @@
 import hero from "../hero";
-import {levelColor} from "../unit";
-import {MOB_NAMES, CLASS_NAMES, NPC_NAMES} from "../names";
+import {levelColor, getHeroLevel} from "../unit";
+import {MOB_NAMES, COMMANDERS, CLASS_NAMES, NPC_NAMES} from "../names";
 
 /**
  * Рамки героя и цели на ПК: сверху имя и уровень, под ними фигура целиком, ниже полоски здоровья и опыта.
  * Цель - выбранный кликом юнит; рамка цели видна, пока выбран не сам герой.
- * На телефоне вместо них верхняя полоса панели героя (heroinfo)
+ * На телефоне вместо рамок верхняя полоса панели героя (heroinfo) и плашка выбранной цели под ней
  */
-export default {start, stop, update, updateHero, setRoom}
+export default {start, stop, update, updateHero, setRoom, setClearHandler, setTargetInfo}
 
 
 const MODES = ['single', 'double', 'compact'],
@@ -15,6 +15,7 @@ const MODES = ['single', 'double', 'compact'],
 
 const frames = document.getElementById('unit-frames'),
     deskMenu = document.getElementById('desk-menu'),
+    heroPanel = document.getElementById('hero-panel'),
     playerFrame = document.getElementById('player-frame'),
     playerPortrait = document.getElementById('player-portrait'),
     playerLevel = document.getElementById('player-level'),
@@ -27,19 +28,53 @@ const frames = document.getElementById('unit-frames'),
     playerCoins = document.getElementById('player-coins'),
     playerRoom = document.getElementById('player-room'),
 
+    targetFrame = document.getElementById('target-frame'),
     targetPortrait = document.getElementById('target-portrait'),
     targetLevel = document.getElementById('target-level'),
     targetName = document.getElementById('target-name'),
     targetKind = document.getElementById('target-kind'),
+    targetStates = document.getElementById('target-states'),
+    targetNote = document.getElementById('target-note'),
+    targetHint = document.getElementById('target-hint'),
+    targetXp = document.getElementById('target-xp'),
+    targetQuest = document.getElementById('target-quest'),
     targetHpBar = document.getElementById('target-hp-bar'),
-    targetHpText = document.getElementById('target-hp-text');
+    targetHpText = document.getElementById('target-hp-text'),
+
+    plaque = document.getElementById('target-plaque'),
+    plaquePortrait = document.getElementById('target-plaque-portrait'),
+    plaqueLevel = document.getElementById('target-plaque-level'),
+    plaqueName = document.getElementById('target-plaque-name'),
+    plaqueInfo = document.getElementById('target-plaque-info'),
+    plaqueStates = document.getElementById('target-plaque-states'),
+    plaqueHp = document.getElementById('target-plaque-hp'),
+    plaqueHpBar = document.getElementById('target-plaque-hp-bar'),
+    plaqueHpText = document.getElementById('target-plaque-hp-text'),
+    plaqueClose = document.getElementById('target-plaque-close');
 
 // Кадр юнита рисуем сначала сюда, потом вырезаем голову в портрет
 const buffer = document.createElement('canvas');
 
 let lastHealth = null,
     hitTimer = null,
-    shownTarget = null;
+    shownTarget = null,
+    clearHandler = null,
+    targetInfo = null;
+
+if (plaqueClose) {
+    plaqueClose.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (clearHandler) clearHandler();
+    }, false);
+}
+
+// В альбомной ориентации плашка стоит слева от верхней панели героя
+function syncPlaqueOffset() {
+    if (!plaque || !heroPanel) return;
+    plaque.style.setProperty('--hero-panel-width', heroPanel.offsetWidth + 'px');
+}
+
+window.addEventListener('resize', syncPlaqueOffset, false);
 
 
 // Вид панели героя: single - одна рамка (цель, если выбрана, иначе герой), double - обе рядом, compact - маленькие
@@ -75,8 +110,11 @@ function stop() {
     frames.style.display = 'none';
     deskMenu.classList.remove('shown');
     frames.classList.remove('has-target');
+    plaque && plaque.classList.remove('show');
+    document.documentElement.classList.remove('has-target-unit');
     lastHealth = null;
     shownTarget = null;
+    targetInfo = null;
 }
 
 
@@ -92,25 +130,104 @@ function update(unit) {
         shownTarget = target;
         frames.classList.toggle('has-target', !!target);
     }
+    plaque && plaque.classList.toggle('show', !!target);
+    document.documentElement.classList.toggle('has-target-unit', !!target);
+    if (target) syncPlaqueOffset();
+
     if (!target) return;
 
     const id = target.data.character_id,
         isNpc = target.talk === 1,
         isMob = !target.name && !isNpc,
-        level = isNpc ? null : target.level;
+        level = isNpc ? null : target.level,
+        color = isMob ? levelColor(level) : '',
+        name = target.name || (isNpc ? NPC_NAMES[id] : MOB_NAMES[id]) || (isNpc ? 'Житель' : 'Моб'),
+        kind = isNpc ? 'поговорить' : isMob ? 'моб · ' + dangerName(level) : 'игрок',
+        commander = isMob && target.variant ? COMMANDERS[target.variant] : null,
+        statuses = statusItems(target),
+        extra = targetInfo && targetInfo.id === target.ID ? targetInfo : null,
+        exp = extra && extra.exp != null ? extra.exp : null,
+        questList = extra && extra.quests ? extra.quests : [];
 
-    targetName.textContent = target.name || (isNpc ? NPC_NAMES[id] : MOB_NAMES[id]) || (isNpc ? 'Житель' : 'Моб');
-    targetKind.textContent = isNpc ? 'поговорить' : isMob ? 'моб' : 'игрок';
+    targetName.textContent = name;
+    targetKind.textContent = kind;
     targetHpBar.parentNode.style.display = isNpc ? 'none' : '';
+    targetFrame.style.borderColor = color;
 
     targetLevel.style.display = level != null ? '' : 'none';
     targetLevel.textContent = level != null ? level : '';
-    targetLevel.style.color = isMob ? levelColor(level) : '';
-    targetLevel.style.borderColor = isMob ? levelColor(level) : '';
+    targetLevel.style.color = color;
+    targetLevel.style.borderColor = color;
+
+    targetStates.textContent = statuses.map((s) => s.label).join(' · ');
+    targetNote.textContent = commander ? commander.icon + ' командир · ' + commander.title : '';
+    targetHint.textContent = commander ? commander.hint : '';
+    targetXp.textContent = exp != null ? '+' + exp + ' XP' : '';
+    targetQuest.textContent = questList.map((q) => '📜 ' + q.progress + ' / ' + q.need + ' · ' + q.text).join('\n');
 
     setBar(targetHpBar, targetHpText, target.health, target.maxHealth);
-
     drawPortrait(targetPortrait, target);
+
+    // Телефон: однострочная плашка цели под полосой героя
+    if (plaque) {
+        plaqueLevel.style.display = level != null ? '' : 'none';
+        plaqueLevel.textContent = level != null ? level : '';
+        plaqueLevel.style.color = color;
+        plaqueLevel.style.borderColor = color;
+        plaqueName.textContent = name;
+        const plaqueParts = [kind];
+        if (commander) plaqueParts.push(commander.icon + ' ' + commander.title);
+        if (exp != null) plaqueParts.push('+' + exp + ' XP');
+        if (questList.length) plaqueParts.push('📜 ' + questList[0].progress + '/' + questList[0].need);
+        plaqueInfo.textContent = plaqueParts.join(' · ');
+        plaqueInfo.title = plaqueInfo.textContent;
+        plaqueStates.textContent = statuses.map((s) => s.icon).join(' ');
+        plaqueStates.title = statuses.map((s) => s.label).join(' · ');
+        plaqueHp.style.display = isNpc ? 'none' : '';
+        plaque.style.borderColor = color || '';
+        setBar(plaqueHpBar, plaqueHpText, target.health, target.maxHealth);
+        drawPortrait(plaquePortrait, target);
+    }
+}
+
+
+/**
+ * Данные выбранной цели с сервера: опыт за убийство и активные задания
+ */
+function setTargetInfo(data) {
+    targetInfo = data || null;
+}
+
+
+/**
+ * Снять выбранную цель по крестику на плашке телефона
+ */
+function setClearHandler(handler) {
+    clearHandler = handler;
+}
+
+
+// Опасность моба словом по разнице уровней с героем
+function dangerName(level) {
+    const diff = level - getHeroLevel();
+    if (diff >= 3) return 'смертельный';
+    if (diff >= 1) return 'сильный';
+    if (diff <= -1) return 'слабый';
+    return 'равный';
+}
+
+
+// Состояния цели: замах, ярость, заморозка, щит
+function statusItems(unit) {
+    const effects = unit.effects || [],
+        list = [];
+
+    if (unit.alert) list.push({icon: '❗', label: 'замах'});
+    if (unit.enraged) list.push({icon: '💢', label: 'ярость'});
+    if ('freeze' in effects) list.push({icon: '❄️', label: 'заморожен'});
+    if ('shield' in effects) list.push({icon: '🛡️', label: 'щит'});
+
+    return list;
 }
 
 
@@ -140,6 +257,7 @@ function updateHero(info) {
     playerXpText.textContent = maxLevel ? 'макс. уровень' : info.levelupCounter + ' / ' + info.levelupValue;
 
     playerCoins.textContent = info.coins_count;
+    syncPlaqueOffset();
 }
 
 

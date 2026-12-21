@@ -135,6 +135,7 @@ function start(callback) {
     events.on("room", onRoom);
     events.on("hero", onHero);
     events.on("sound", onSound);
+    events.on("target-info", onTargetInfo);
 
     //На клик мышью
     //TODO: в метод, в котором выделение юнита или отправка клика на сервер
@@ -342,6 +343,7 @@ function stop() {
     events.off("room", onRoom);
     events.off("hero", onHero);
     events.off("sound", onSound);
+    events.off("target-info", onTargetInfo);
 
     events.off("click");
     events.off("entity");
@@ -782,6 +784,10 @@ function onHero(event, type, data) {
 
             selectUnit(hero.unit);
             ui.unitInfo.start();
+            ui.unitInfo.setClearHandler(() => {
+                selectUnit(hero.unit);
+                ui.unitInfo.update(null);
+            });
             ui.unitInfo.update(currentUnit);
 
             ui.waitScreen.hide();
@@ -1178,7 +1184,18 @@ function roomInit(settings, players, heroUnit){
  */
 function selectUnit(unit) {
     currentUnit = unit;
-    setSelectedUnit(unit && unit !== hero.unit ? unit.ID : null);
+    const id = unit && unit !== hero.unit ? unit.ID : null;
+    setSelectedUnit(id);
+    ui.unitInfo && ui.unitInfo.setTargetInfo(null);
+    events.add('target-unit', id);
+}
+
+
+// Ответ сервера по выбранной цели: опыт за убийство и активные задания на этого моба
+function onTargetInfo(eventName, type, data) {
+    if (!data || !currentUnit || data.id !== currentUnit.ID) return;
+    ui.unitInfo && ui.unitInfo.setTargetInfo(data);
+    ui.unitInfo && ui.unitInfo.update(currentUnit);
 }
 
 

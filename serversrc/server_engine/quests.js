@@ -355,6 +355,27 @@ function progress(player, event, data) {
 }
 
 
+/**
+ * Активные задания, которые засчитаются за убийство этого моба (для рамки цели)
+ */
+function forTarget(player, npc) {
+    if (!player.quests || !npc || npc.level == null) return [];
+
+    return player.quests.filter((quest) => {
+        if (quest.state !== 'active') return false;
+
+        const params = quest.params || {};
+        if (quest.kind === 'killAny') return true;
+        if (quest.kind === 'kill' && params.mob === npc.kind && params.room === npc.room_id) return true;
+        if (quest.kind === 'commander' && npc.variant && params.mob === npc.kind && params.room === npc.room_id) return true;
+        return false;
+    }).map((quest) => {
+        const data = info(quest);
+        return {id: data.id, kind: data.kind, text: data.text, progress: data.progress, need: data.need};
+    });
+}
+
+
 function save(quest) {
     quest.dirty = false;
     if (quest.id) db.updateQuest(quest);
@@ -442,4 +463,4 @@ function claim(player, id) {
 }
 
 
-module.exports = {load, ensureDay, progress, update, flush, claim, accept, send, info, today, offersFor};
+module.exports = {load, ensureDay, progress, update, flush, claim, accept, send, info, today, offersFor, forTarget};
