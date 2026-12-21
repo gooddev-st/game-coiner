@@ -206,10 +206,11 @@ git remote add prod root@a.good-dev.tech:/opt/game-coiner.git
 git -c credential.helper= -c credential.helper='!f() { echo username=gooddev-st; echo "password=$(gh auth token -u gooddev-st)"; }; f' push origin master
 ```
 
-Выкладка на сервер — push ветки `master`:
+Выкладка на серверы — push ветки `master` в оба remote:
 
 ```bash
 git push prod master
+git push prod2 master
 ```
 
 Хук `deploy/post-receive` выкладывает код в `/opt/game-coiner`, запускает `npm ci` в `serversrc/`, если изменился `package-lock.json`, и перезапускает `game-coiner`. Результат выводится в консоль push. Push других веток код не выкладывает. Клиент собирается локально: перед деплоем собрать его в режиме production (`./build-client.sh`), закоммитить `static/js/` и поднять версию скрипта в `static/game.html` (и `static/chat.html`, если менялся чат).

@@ -37,6 +37,6 @@ docker compose -f docker-compose.local.yml down    # ./stop.sh --clean also drop
 ## DB and deploy
 
 - Add each schema change as a new `deploy/migrations/NNN-name.sql` (re-runnable, one operation per file), mirror it in `local/init.sql`, and apply migrations to prod **before** deploying server code that needs them.
-- Client is built and committed locally; the VPS (`/opt/game-coiner`) does not build it. `git push prod master` deploys only `master` via `deploy/post-receive` (installs server deps if lockfile changed, restarts systemd unit). Changes to the hook itself require re-installing it on the VPS (see `readme.MD`).
+- Client is built and committed locally; the VPS (`/opt/game-coiner`) does not build it. Deploy to both servers with `git push prod master` and `git push prod2 master`; each deploys only `master` via `deploy/post-receive` (installs server deps if lockfile changed, restarts systemd unit). Changes to the hook itself require re-installing it on the VPS (see `readme.MD`).
 - Pushing to GitHub `origin` should use account `gooddev-st`; the one-off credential command is in `readme.MD` ("Деплой").
 - Do not commit `serversrc/.vapid.json` or `serversrc/.balance` (gitignored; prod equivalents are env vars / `/var/lib/game-coiner`).
