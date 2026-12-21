@@ -182,6 +182,16 @@ LoadedRoom.prototype.initialize = function () {
         this.randomTeleports(this.teleports_num);
         // this.addCartoons(this.cartoons_num);
 
+        // Вход в пещеру в загружаемой комнате (этап 21): достижимое место от лагеря/точки прихода
+        if (this.cave) {
+            const spot = gates.findCaveSpot(this);
+            if (spot) {
+                this.addCave(spot);
+                findpath.invalidate(this);
+            }
+            else log('[cave] нет места для входа: ' + this.ID);
+        }
+
         this.generateNpcs();
     });
 

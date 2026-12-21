@@ -194,9 +194,14 @@ function login(account, socket, callback, fail) {
                             log(err);
                             return {};
                         }),
+                        db.getQuestLimits(user.avatarID).catch((err) => {
+                            log("Ошибка чтения лимитов заданий аватара " + user.avatarID);
+                            log(err);
+                            return {};
+                        }),
                     ])
-                        .then(([itemRows, questRows, circleRows, gateClaims]) => {
-                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows, quests: questRows, circles: circleRows, gates: gateClaims}));
+                        .then(([itemRows, questRows, circleRows, gateClaims, questLimits]) => {
+                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows, quests: questRows, circles: circleRows, gates: gateClaims, questLimits}));
 
                             users.add(account.login, user);
 

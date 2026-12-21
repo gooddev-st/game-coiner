@@ -16,8 +16,8 @@ const log = require('./log');
 require('./constants.js')();
 
 
-// mob_level - прибавка к уровню рожденных в комнате мобов: +15% здоровья и урона и +20% опыта за уровень (TODO.md, этап 4)
-// min_level - с какого уровня героя пускает телепорт в комнату (этап 7а)
+// mob_level - легаси-прибавка к уровню для комнат без mobs/пещер (этап 4); основные уровни мобов - в mobs (этап 21)
+// min_level - с какого уровня героя пускает телепорт в комнату (этап 7а, растянуто на 2 уровня в этапе 21)
 const roomsSettings = [
     {
         ID: 'start',
@@ -95,10 +95,11 @@ const roomsSettings = [
 
     {
         ID: 'hell',
+        cave: true,
         mob_level: 6,
-        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {koil: {level: 10, variant: {skill: 'berserk', chance: 0.3}}, kroko: {level: 11}},
-        min_level: 10,
+        // Уровни мобов по типам (этап 21): уровень, элита, здоровье и число задаются здесь
+        mobs: {koil: {level: 18, variant: {skill: 'berserk', chance: 0.3}}, kroko: {level: 19}},
+        min_level: 18,
         type: 'random',
         width: 800,
         height: 800,
@@ -132,9 +133,9 @@ const roomsSettings = [
         // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
         cave: true,
         mob_level: 2,
-        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {juk: {level: 5, variant: {skill: 'shield', chance: 0.3}}},
-        min_level: 4,
+        // Уровни мобов по типам (этап 21)
+        mobs: {koil: {level: 6}, juk: {level: 7, variant: {skill: 'shield', chance: 0.3}}},
+        min_level: 6,
         type: 'random',
         width: 1000,
         height: 3000,
@@ -160,6 +161,7 @@ const roomsSettings = [
         populations: {
             'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 360, top: 1360, right: 640, bottom: 1640}},
             'juk': {maxNum:6, interval: 10.0},
+            'koil': {maxNum:4, interval: 10.0},
         },
     },
 
@@ -168,9 +170,9 @@ const roomsSettings = [
         // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
         cave: true,
         mob_level: 2,
-        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {gunner: {level: 6, variant: {skill: 'shield', chance: 0.3}}},
-        min_level: 5,
+        // Уровни мобов по типам (этап 21)
+        mobs: {koil: {level: 8}, gunner: {level: 9, variant: {skill: 'shield', chance: 0.3}}},
+        min_level: 8,
         type: 'random',
         width: 3000,
         height: 400,
@@ -196,6 +198,7 @@ const roomsSettings = [
         populations: {
             'doc': {maxNum: 1, interval: 30.0, stayHome: true, location: {left: 1360, top: 100, right: 1640, bottom: 300}},
             'gunner': {maxNum:8, interval: 10.0},
+            'koil': {maxNum:4, interval: 10.0},
         },
     },
 
@@ -204,13 +207,13 @@ const roomsSettings = [
         // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
         cave: true,
         mob_level: 4,
-        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        // Уровни мобов по типам (этап 21)
         mobs: {
             // В Тартаре скелеты - только ранг «Адский косарь»
-            skeleton: {ranks: [{kind: 'skeleton_reaper', weight: 1, level: 10}]}, mag: {level: 10},
-            dead: {level: 11, elite: true, health: 800, maxNum: 2},
+            skeleton: {ranks: [{kind: 'skeleton_reaper', weight: 1, level: 17}]}, mag: {level: 16},
+            dead: {level: 19, elite: true, health: 1110, maxNum: 2},
         },
-        min_level: 9,
+        min_level: 16,
         type: 'random',
         width: 3000,
         height: 3000,
@@ -246,9 +249,9 @@ const roomsSettings = [
         // Вход в пещеру для заданий «Пройди пещеру» (этап 11)
         cave: true,
         mob_level: 6,
-        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {darka: {level: 11}, ork: {level: 12, variant: {skill: 'charge', chance: 0.3}}, pirat: {level: 12}, elf: {level: 13}},
-        min_level: 11,
+        // Уровни мобов по типам (этап 21)
+        mobs: {darka: {level: 20}, ork: {level: 21, variant: {skill: 'charge', chance: 0.3}}, pirat: {level: 21}, elf: {level: 22}},
+        min_level: 20,
         type: 'random',
         width: 3000,
         height: 3000,
@@ -317,12 +320,14 @@ const roomsSettings = [
         ID: 'glade',
         // Доктор у лагеря: задания предела (этап 16)
         quest_giver: 'doc',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 21)
+        cave: true,
         // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
         camp: true,
         mob_level: 1,
-        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {gob: {level: 3}, pirat: {level: 4, variant: {skill: 'charge', chance: 0.3}}},
-        min_level: 3,
+        // Уровни мобов по типам (этап 21)
+        mobs: {gob: {level: 4}, pirat: {level: 5, variant: {skill: 'charge', chance: 0.3}}},
+        min_level: 4,
         type: 'loaded',
 
         file: 'glade.json',
@@ -334,19 +339,21 @@ const roomsSettings = [
 
     {
         ID: 'labirint',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 21)
+        cave: true,
         // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
         camp: true,
         mob_level: 2,
-        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        // Уровни мобов по типам (этап 21)
         mobs: {
             // Гоблины в Лабиринте - только ранг «Гоб-вожак»
-            gob: {ranks: [{kind: 'gob_leader', weight: 1, level: 6}]}, koil: {level: 5}, juk: {level: 5},
-            kroko: {level: 6}, skeleton: {level: 6}, ork: {level: 6, variant: {skill: 'charge', chance: 0.3}}, pirat: {level: 6},
-            elf: {level: 7}, darka: {level: 7},
-            // Рядовых мертвецов нет: они были в 10 раз толще остальных
+            gob: {ranks: [{kind: 'gob_leader', weight: 1, level: 11}]}, koil: {level: 10}, juk: {level: 10},
+            kroko: {level: 11}, skeleton: {level: 11}, ork: {level: 11, variant: {skill: 'charge', chance: 0.3}}, pirat: {level: 11},
+            elf: {level: 12}, darka: {level: 11},
+            // Рядовых мертвецов нет
             dead: {off: true},
         },
-        min_level: 6,
+        min_level: 10,
         type: 'loaded',
 
         file: 'labirint.json',
@@ -362,12 +369,14 @@ const roomsSettings = [
         ID: 'desert',
         // Доктор у лагеря: задания предела (этап 16)
         quest_giver: 'doc',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 21)
+        cave: true,
         // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
         camp: true,
         mob_level: 4,
-        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
-        mobs: {koil: {level: 8}, kroko: {level: 9, variant: {skill: 'charge', chance: 0.3}}},
-        min_level: 8,
+        // Уровни мобов по типам (этап 21)
+        mobs: {koil: {level: 14}, kroko: {level: 15, variant: {skill: 'charge', chance: 0.3}}},
+        min_level: 14,
         type: 'loaded',
 
         file: 'desert.json',
@@ -379,18 +388,20 @@ const roomsSettings = [
 
     {
         ID: 'maze',
+        // Вход в пещеру для заданий «Пройди пещеру» (этап 21)
+        cave: true,
         // Лагерь с каменным кругом: место ищется у точки прихода (rooms/loaded.js)
         camp: true,
         mob_level: 2,
-        // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
+        // Уровни мобов по типам (этап 21)
         mobs: {
             // В Путанице гоблины и скелеты - только ранги
-            gob: {ranks: [{kind: 'gob_leader', weight: 1, level: 7}]}, koil: {level: 6}, juk: {level: 6},
-            gunner: {level: 7}, kroko: {level: 7}, skeleton: {ranks: [{kind: 'skeleton_reaper', weight: 1, level: 8}]}, mag: {level: 7, variant: {skill: 'shield', chance: 0.3}}, ork: {level: 7}, pirat: {level: 7},
-            elf: {level: 8}, darka: {level: 8},
-            dead: {level: 8, elite: true, health: 500, maxNum: 1},
+            gob: {ranks: [{kind: 'gob_leader', weight: 1, level: 13}]}, koil: {level: 12}, juk: {level: 12},
+            gunner: {level: 13}, kroko: {level: 13}, skeleton: {ranks: [{kind: 'skeleton_reaper', weight: 1, level: 14}]}, mag: {level: 13, variant: {skill: 'shield', chance: 0.3}}, ork: {level: 13}, pirat: {level: 13},
+            elf: {level: 14}, darka: {level: 14},
+            dead: {level: 15, elite: true, health: 930, maxNum: 1},
         },
-        min_level: 7,
+        min_level: 12,
         type: 'loaded',
 
         // Сгенерирована tools/generate-maze.js

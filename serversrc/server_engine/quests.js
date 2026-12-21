@@ -1,5 +1,5 @@
 /**
- * Задания героя (этап 7б): берутся у квестодателя (у каждого - задания его комнаты и «дойди»); задания комнаты сдаются только ему, «дойди» и старые без giver - любому.
+ * Задания героя (этап 7б): берутся у квестодателя (у каждого - задания его комнаты и одноразовое «пробуди круг»); задания комнаты сдаются только ему, «пробуди круг» и старые без giver - любому.
  * Выданное на сутки доживает до конца суток: начатое, но не сделанное, проваливается, нетронутое пропадает
  */
 const db = require('./db.js');
@@ -23,10 +23,10 @@ const ROOM_NAMES = {
     maze: 'Путаница', desert: 'Пустыня', tartar: 'Тартар', hell: 'Ад', sea: 'Море', finish: 'Чистилище',
 };
 
-// «Дойди до ...»: название в родительном падеже, без слова «предел»
-const ROOM_GENITIVE = {
-    start: 'Первых шагов', forest: 'Леса', glade: 'Грибного Предела', paradise: 'Лазурного Предела', pandora: 'Пандоры',
-    labirint: 'Лабиринта', maze: 'Путаницы', desert: 'Пустыни', tartar: 'Тартара', hell: 'Ада', sea: 'Моря', finish: 'Чистилища',
+// «Пробуди круг в ...»: название в предложном падеже
+const ROOM_PREPOSITIONAL = {
+    start: 'Первых шагах', forest: 'Лесу', glade: 'Грибном Пределе', paradise: 'Лазурном Пределе', pandora: 'Пандоре',
+    labirint: 'Лабиринте', maze: 'Путанице', desert: 'Пустыне', tartar: 'Тартаре', hell: 'Аду', sea: 'Море', finish: 'Чистилище',
 };
 
 const KILL_MIN = 8,
@@ -36,10 +36,13 @@ const KILL_MIN = 8,
     DUNGEON_MIN_LEVEL = 3,
     // Сколько сданных и проваленных заданий помним
     HISTORY_MAX = 30,
-    // Награда: доля опыта до следующего уровня (накопленного, TO_LEVELS) и монеты за уровень героя
-    REWARD_EXP = 0.15,
+    // Награда: доля шага текущего уровня (этап 21) и монеты за уровень героя
+    REWARD_EXP = 0.10,
     REWARD_EXP_MIN = 20,
     REWARD_COINS = 10,
+    // Лимит сдач: 3 подряд, дальше каждая следующая не чаще раза в 5 минут (этап 21)
+    QUEST_FREE_CLAIMS = 3,
+    QUEST_CLAIM_COOLDOWN = 5 * 60 * 1000,
     // Как часто проверять смену суток и сохранять прогресс по монетам, секунд
     DAY_CHECK = 60,
     SAVE_EVERY = 5;
@@ -73,14 +76,16 @@ function mobTypes(room) {
 }
 
 
-// Ступень комнаты по порогу входа: 1, 3, 5, 7, 9 -> 1..5
+// Ступень комнаты по порогу входа (этап 21): входы 1..20 с шагом ~2 -> 1..10
 function tier(room) {
-    return Math.max(1, Math.round((room.min_level + 1) / 2));
+    return 1 + Math.floor((room.min_level - 1) / 2);
 }
 
 
 // Виды заданий, которые предлагает квестодатель: по одному каждого вида
 const OFFER_KINDS = ['kill', 'commander', 'coins', 'reach', 'dungeon'];
+// Повторяемые задания: только они расходуют лимит появления у квестодателя; «пробуди круг» одноразовое
+const REPEATABLE_KINDS = new Set(['kill', 'commander', 'coins', 'dungeon']);
 
 
 // Комнаты, куда герою можно попасть по уровню
@@ -93,8 +98,19 @@ function allowedRooms(level) {
 }
 
 
+// Одноразовое «пробуди круг» для комнаты уже выполняется/выполнено или круг уже открыт
+function reachDone(player, room_id) {
+    if (player.circles && player.circles.has(room_id)) return true;
+
+    return player.quests.some((quest) => quest.kind === 'reach' && quest.params.room === room_id &&
+        (quest.state === 'active' || quest.state === 'done' || quest.state === 'claimed'));
+}
+
+
 // Предложение вида kind от квестодателя комнаты room; null - в этой комнате такого задания нет
-function buildOffer(kind, room, level) {
+function buildOffer(kind, room, player) {
+    const level = player.level;
+
     switch (kind) {
         case 'kill': {
             const mobs = mobTypes(room);
@@ -108,9 +124,9 @@ function buildOffer(kind, room, level) {
         case 'coins':
             return room.coins_num || room.coins_max_limit ? {kind, params: {room: room.ID, giver: room.ID}, need: COINS_PER_TIER * tier(room)} : null;
         case 'reach': {
-            // Только следующие комнаты по лесенке проходов (rooms/gates.js FORWARD): задание - открыть там круг
+            // Одноразовое: только следующая комната по цепочке, круг в ней еще не открыт и задание на нее не брали
             const next = require('./rooms/gates.js').FORWARD[room.ID] || [],
-                targets = allowedRooms(level).filter((it) => next.includes(it.ID));
+                targets = allowedRooms(level).filter((it) => next.includes(it.ID) && !reachDone(player, it.ID));
             return targets.length ? {kind, params: {room: pick(targets).ID, from: room.ID}, need: 1} : null;
         }
         case 'dungeon':
@@ -153,11 +169,20 @@ function offersFor(player) {
 
     player.offers = player.offers || {};
     const slots = player.offers[room.ID] = player.offers[room.ID] || {},
-        reward = rewardFor(player);
+        reward = rewardFor(player),
+        // После 3 заданий подряд новое у этого квестодателя появляется не раньше чем через 5 минут
+        blocked = Date.now() < offerNextAt(player, room.ID);
 
     return OFFER_KINDS.filter((kind) => !isTaken(player, kind, room)).map((kind) => {
-        if (!slots[kind]) slots[kind] = buildOffer(kind, room, player.level);
-        const offer = slots[kind];
+        // Уже появившиеся предложения остаются; новые повторяемые не создаем, пока идет пауза; «пробуди круг» не ждет паузу
+        if (!slots[kind] && (!REPEATABLE_KINDS.has(kind) || !blocked)) slots[kind] = buildOffer(kind, room, player);
+        let offer = slots[kind];
+
+        // Круг в целевой комнате могли открыть раньше, чем взяли предложение: оно больше не нужно
+        if (kind === 'reach' && offer && reachDone(player, offer.params.room)) {
+            delete slots[kind];
+            offer = null;
+        }
 
         return offer && Object.assign(info({id: null, kind, params: offer.params, need: offer.need, progress: 0, state: 'offered',
             reward: rewardOf(offer, reward)}), {key: kind});
@@ -176,6 +201,11 @@ function accept(player, kind) {
         offer = slots && slots[kind];
 
     if (!offer || isTaken(player, kind, room)) return;
+    if (offer.kind === 'reach' && reachDone(player, offer.params.room)) {
+        delete slots[kind];
+        send(player);
+        return;
+    }
 
     // На его месте через время встанет новое случайное
     delete slots[kind];
@@ -221,7 +251,7 @@ function text(quest) {
         case 'coins':
             return 'Собери ' + quest.need + ' монет (' + room + ')';
         case 'reach':
-            return 'Дойди до ' + (ROOM_GENITIVE[quest.params.room] || room);
+            return 'Пробуди круг в ' + (ROOM_PREPOSITIONAL[quest.params.room] || room);
         case 'dungeon':
             return 'Пройди пещеру (' + room + ')';
     }
@@ -248,19 +278,52 @@ function info(quest) {
 }
 
 
+// Лимит появления заданий у квестодателя (этап 21): по герою и комнате квестодателя
+function limitFor(player, room_id) {
+    player.questLimits = player.questLimits || {};
+
+    if (!player.questLimits[room_id]) player.questLimits[room_id] = {claims: 0, lastClaimAt: 0};
+
+    return player.questLimits[room_id];
+}
+
+
+// Когда у квестодателя снова появится новое задание (0 - паузы нет)
+function offerNextAt(player, room_id) {
+    const limit = limitFor(player, room_id);
+
+    return limit.claims >= QUEST_FREE_CLAIMS ? limit.lastClaimAt + QUEST_CLAIM_COOLDOWN : 0;
+}
+
+
+function limitInfo(player) {
+    return {nextAt: offerNextAt(player, player.room_id)};
+}
+
+
 function send(player) {
-    events.one(player.socket, "quests", "update", {list: player.quests.map(info), offers: offersFor(player)});
+    events.one(player.socket, "quests", "update", {list: player.quests.map(info), offers: offersFor(player), limit: limitInfo(player)});
 }
 
 
 /**
  * Задания героя из БД при входе: все, включая сданные и проваленные (история)
  */
-function load(player, rows) {
+function load(player, rows, limits) {
     player.quests = rows || [];
     player.offers = {};
+    player.questLimits = Object.assign({}, limits || {});
     player.questTimer = 0;
     player.questSaveTimer = 0;
+
+    // Старое активное «пробуди круг» для уже открытого круга считаем выполненным
+    player.quests.forEach((quest) => {
+        if (quest.kind === 'reach' && quest.state === 'active' && player.circles && player.circles.has(quest.params.room)) {
+            quest.progress = quest.need;
+            quest.state = 'done';
+            if (quest.id) db.updateQuest(quest);
+        }
+    });
 }
 
 
@@ -452,6 +515,17 @@ function claim(player, id) {
     if (!player.findTalker('quests')) return;
     // Убить, собрать, пройти пещеру сдаются только тому, кто дал
     if (quest.params.giver && quest.params.giver !== player.room_id) return;
+
+    // Лимит появления новых заданий расходуют только повторяемые задания
+    if (REPEATABLE_KINDS.has(quest.kind)) {
+        const giver = quest.params.giver || player.room_id,
+            limit = limitFor(player, giver);
+
+        limit.claims++;
+        limit.lastClaimAt = Date.now();
+        db.saveQuestLimit(player.db_id, giver, limit)
+            .catch((err) => console.log("Ошибка записи лимита заданий героя " + player.name, err));
+    }
 
     giveReward(player, quest);
     // Первые задания предела открывают проход вперед (gatequests.js)

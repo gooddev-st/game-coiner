@@ -7,15 +7,13 @@ module.exports = Darka;
 const Heal = require("./heal");
 const Weapon = require("../weapons").Magicsword;
 const Weapon3 = require("../weapons").Curezzler;
+const profiles = require("./profiles.js");
 const characters = require('../characters.js');
 
 const
     WIDTH = 44.0,
     HEIGHT = 44.0,
-    SPEED = 100,
-    ATTACK_SPEED = 150,
-    VIEW_DISTANCE = 250,
-    ATTACK_DISTANCE = 100;
+    VIEW_DISTANCE = 250;
 
 /**
  * Доктор
@@ -30,19 +28,20 @@ function Darka(ID, x, y, room_id, population_id) {
 
     Heal.call(this, ID, x, y, room_id, characters.CHARACTER_DARKA, population_id);
 
+    const profile = profiles.get('darka');
+
     this.width = WIDTH;
     this.height = HEIGHT;
-    this.initSpeed(SPEED, ATTACK_SPEED);
+    this.initSpeed(profile.speed);
 
-    this.health = 100;
-    this.maxHealth = 100;
+    this.maxHealth = this.health = profiles.baseHealth(profile);
 
     this.armor = 0;
 
     this.viewDistance = VIEW_DISTANCE;
-    this.attackDistance = ATTACK_DISTANCE;
+    this.attackDistance = profile.distance;
 
-    this.weapons['weapon1'] = new Weapon(30,200);
+    this.weapons['weapon1'] = new Weapon(profile.hit, profiles.increment(profile));
 
     this.exp = 25;
 

@@ -81,12 +81,11 @@ function load() {
 
 
 /**
- * Глубина пещеры по комнате входа: ступень комнаты (как tier() в quests.js) -> 1..3
+ * Глубина пещеры по комнате входа (этап 21): пределы растянуты на ~2 уровня,
+ * 1 - входы до 4 уровня, 2 - до 10, 3 - выше
  */
 function depthOf(room) {
-    const tier = Math.max(1, Math.round((room.min_level + 1) / 2));
-
-    return tier <= 2 ? 1 : tier <= 4 ? 2 : 3;
+    return room.min_level <= 4 ? 1 : room.min_level <= 10 ? 2 : 3;
 }
 
 
@@ -138,7 +137,7 @@ function enter(player, mouth) {
             depth,
             origin: origin.ID,
             mouth: {x: mouth.x, y: mouth.y},
-            mob_level: origin.mob_level,
+            baseLevel: origin.min_level,
             ownerId: player.ID,
         });
 

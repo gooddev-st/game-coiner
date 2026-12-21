@@ -6,16 +6,14 @@ module.exports = Mag;
 
 const Npc = require("./npc");
 const Weapon = require("../weapons").MagicPaw;
+const profiles = require("./profiles.js");
 const characters = require('../characters.js');
 const players = require("../players.js");
 
 const
     WIDTH = 44.0,
     HEIGHT = 44.0,
-    SPEED = 100,
-    ATTACK_SPEED = 400,
     VIEW_DISTANCE = 300,
-    ATTACK_DISTANCE = 250,
     ESCAPE_DISTANCE = 150;
 
 /**
@@ -30,16 +28,19 @@ function Mag(ID, x, y, room_id, population_id) {
 
     Npc.call(this, ID, x, y, room_id, characters.CHARACTER_MAG, population_id);
 
+    const profile = profiles.get('mag');
+
     this.width = WIDTH;
     this.height = HEIGHT;
-    this.initSpeed(SPEED, ATTACK_SPEED);
+    this.initSpeed(profile.speed);
 
     this.viewDistance = VIEW_DISTANCE;
-    this.attackDistance = ATTACK_DISTANCE;
+    this.attackDistance = profile.distance;
 
     this.escapeDistance = ESCAPE_DISTANCE;
 
-    this.weapons['weapon1'] = new Weapon(30);
+    this.maxHealth = this.health = profiles.baseHealth(profile);
+    this.weapons['weapon1'] = new Weapon(profile.hit, profiles.increment(profile));
 
     this.exp = 20;
 

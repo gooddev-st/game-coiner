@@ -325,6 +325,23 @@ module.exports.addGateClaim = function (avatarId, roomId) {
 };
 
 
+/**
+ * Лимиты появления заданий у квестодателей героя (этап 21): {room_id: {claims, lastClaimAt}}
+ */
+module.exports.getQuestLimits = function (avatarId) {
+    return query("SELECT room_id, claims, last_claim_at FROM avatar_quest_limit WHERE avatar_id=?", [avatarId])
+        .then((rows) => rows.reduce((all, row) => Object.assign(all, {
+            [row.room_id]: {claims: row.claims || 0, lastClaimAt: Number(row.last_claim_at) || 0}
+        }), {}));
+};
+
+
+module.exports.saveQuestLimit = function (avatarId, roomId, limit) {
+    return query("INSERT INTO avatar_quest_limit (avatar_id, room_id, claims, last_claim_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE claims=VALUES(claims), last_claim_at=VALUES(last_claim_at)",
+        [avatarId, roomId, limit.claims || 0, limit.lastClaimAt || 0]);
+};
+
+
 module.exports.addCircle = function (avatarId, roomId) {
     return query("INSERT IGNORE INTO avatar_circle SET ?", {avatar_id: avatarId, room_id: roomId});
 };

@@ -134,19 +134,21 @@ function caveRockWalls(x, y, width, height) {
 }
 
 
-Room.prototype.addCave = function(){
+Room.prototype.addCave = function(givenPos){
     const width = 70, height = 50;
-    let pos = this.randomPos(width, height);
+    let pos = givenPos || this.randomPos(width, height);
 
-    for (let i = 0; i < 30; i++) {
-        const nearCamp = (this.camps || []).some((camp) => Math.hypot(pos.x - camp.x, pos.y - camp.y) < camp.radius + 200),
-            nearTeleport = this.teleports.some((teleport) => Math.hypot(pos.x - teleport.x, pos.y - teleport.y) < 250);
-        if (!nearCamp && !nearTeleport) break;
-        pos = this.randomPos(width, height);
+    if (!givenPos) {
+        for (let i = 0; i < 30; i++) {
+            const nearCamp = (this.camps || []).some((camp) => Math.hypot(pos.x - camp.x, pos.y - camp.y) < camp.radius + 200),
+                nearTeleport = this.teleports.some((teleport) => Math.hypot(pos.x - teleport.x, pos.y - teleport.y) < 250);
+            if (!nearCamp && !nearTeleport) break;
+            pos = this.randomPos(width, height);
+        }
+
+        if (this.avoidLairs) this.avoidLairs(pos);
+        if (this.correctPosition) this.correctPosition(pos, width, height);
     }
-
-    if (this.avoidLairs) this.avoidLairs(pos);
-    if (this.correctPosition) this.correctPosition(pos, width, height);
 
     // За входом - груда камней (рисует клиент): места над ним должно хватать
     pos.y = Math.max(pos.y, CAVE_ROCK_HEIGHT + 8);

@@ -27,9 +27,8 @@ const HALL_MOBS_PER_TILE = 1 / 14,
     HALL_MOBS_MIN = 2,
     HALL_MOBS_MAX = 5;
 
-// Финальная группа: на глубине 1 - 4, дальше по одному больше; уровень +2 сверх комнаты, здоровье в 2 раза
+// Финальная группа: на глубине 1 - 4, дальше по одному больше; уровень +2 сверх обычных мобов пещеры, здоровье в 2 раза
 const FINAL_MOBS = 4,
-    FINAL_LEVEL_BONUS = 2,
     FINAL_HEALTH_MULTIPLIER = 2;
 
 // Темы: чем населена пещера (по глубине берется один из наборов)
@@ -41,14 +40,14 @@ const THEMES = [
 
 
 /**
- * @param settings {ID, template, depth, origin, mob_level, ownerId}
+ * @param settings {ID, template, depth, origin, baseLevel, ownerId}
  */
 function DungeonRoom(settings) {
     LoadedRoom.call(this, {
         ID: settings.ID,
         type: 'loaded',
         file: settings.template.file,
-        mob_level: settings.mob_level,
+        mob_level: 0,
         min_level: 1,
         coins_num: 0,
         coins_max_limit: 0,
@@ -58,6 +57,8 @@ function DungeonRoom(settings) {
     this.template = settings.template;
     this.depth = settings.depth;
     this.origin = settings.origin;
+    // Уровень комнаты входа: мобы пещеры - от него, глубина прибавляет уровень
+    this.baseLevel = settings.baseLevel || 1;
     // Где вход в комнате мира: сюда возвращает телепорт «наружу»
     this.mouth = settings.mouth;
     this.ownerId = settings.ownerId;
@@ -170,10 +171,12 @@ DungeonRoom.prototype.addPopulation = function (spawn) {
 
         this.correctPosition(pos, UNIT_WIDTH, UNIT_HEIGHT);
 
-        const npc = this.npcs.add(this.ID, index, pos.x, pos.y, type);
+        const npc = this.npcs.add(this.ID, index, pos.x, pos.y, type),
+            level = this.baseLevel + this.depth - 1 + (kind === 'final' ? 2 : 0);
+
+        npc.applyLevel(level);
 
         if (kind === 'final') {
-            npc.applyRoomLevel(FINAL_LEVEL_BONUS);
             npc.maxHealth = Math.round(npc.maxHealth * FINAL_HEALTH_MULTIPLIER);
             npc.health = npc.maxHealth;
         }

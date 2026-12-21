@@ -36,9 +36,49 @@ let started = false,
     lastChange = {},
     // Предложения квестодателя, которые герой уже видел во вкладке: красная точка про них больше не горит
     seenOffers = '',
-    canClaim = false;
+    canClaim = false,
+    // Лимит сдач (этап 21): {claims, nextAt} - после 3 сдач следующая доступна по времени nextAt
+    limit = {claims: 0, nextAt: 0},
+    limitTimer = null;
 
 const listeners = [];
+
+// После 3 заданий подряд новое у квестодателя появляется с паузой; сдача взятых заданий не ограничена
+function offerCooldownText() {
+    if (!limit || !limit.nextAt || Date.now() >= limit.nextAt) return '';
+
+    const total = Math.max(0, Math.ceil((limit.nextAt - Date.now()) / 1000)),
+        min = Math.floor(total / 60),
+        sec = String(total % 60).padStart(2, '0');
+
+    return 'Новое задание появится через ' + min + ':' + sec;
+}
+
+
+function claimButton(quest, enabled) {
+    return '<button type="button" data-claim="' + quest.id + '"' + (enabled ? '' : ' disabled') + '>Сдать</button>';
+}
+
+
+// Раз в секунду обновляем подпись таймера, пока он идет
+function scheduleLimitTimer() {
+    if (limitTimer) {
+        clearInterval(limitTimer);
+        limitTimer = null;
+    }
+
+    if (!limit || !limit.nextAt || Date.now() >= limit.nextAt) return;
+
+    limitTimer = setInterval(() => {
+        if (!limit || !limit.nextAt || Date.now() >= limit.nextAt) {
+            clearInterval(limitTimer);
+            limitTimer = null;
+        }
+
+        if (isOpen()) render();
+        listeners.forEach((fn) => fn());
+    }, 1000);
+}
 
 backButton && backButton.addEventListener('click', () => back(), false);
 
@@ -93,13 +133,15 @@ function fillGiver(element) {
     let html = '';
     if (ready.length) {
         html += '<h4 class="quest-section-title">Сдать <span class="quest-section-count">' + ready.length + '</span></h4>' +
-            ready.map((quest) => row(quest, '<button type="button" data-claim="' + quest.id + '"' + (quest.id ? '' : ' disabled') + '>Сдать</button>')).join('');
+            ready.map((quest) => row(quest, claimButton(quest, !!quest.id))).join('');
     }
 
     if (offers.length) {
         html += '<h4 class="quest-section-title">Можно взять <span class="quest-section-count">' + offers.length + '</span></h4>' +
             offers.map((offer) => row(offer, '<button type="button" data-accept="' + escape(offer.key) + '">Взять</button>')).join('');
     }
+
+    if (offerCooldownText()) html += '<p class="inventory-hint">' + offerCooldownText() + '</p>';
 
     if (!html) html = '<p class="inventory-hint">Нечего сдавать и новых заданий нет. Загляни позже.</p>';
 
@@ -138,6 +180,11 @@ function stop() {
     list = [];
     offers = [];
     canClaim = false;
+    limit = {claims: 0, nextAt: 0};
+    if (limitTimer) {
+        clearInterval(limitTimer);
+        limitTimer = null;
+    }
     setQuestsReady(false);
     setCaveQuests([]);
     setBadges('quests', []);
@@ -205,11 +252,13 @@ function onQuests(eventName, type, data) {
     loaded = true;
     list = data.list;
     offers = data.offers || [];
+    limit = data.limit || {claims: 0, nextAt: 0};
     // Вкладка открыта: предложения тут же на виду
     if (isSideOpen('quests')) seenOffers = offersKey();
     setQuestsReady(readyCount() > 0);
     setCaveQuests(list);
     showBadges();
+    scheduleLimitTimer();
     render();
     renderTracker(changes);
     changes.done.forEach(showDoneBanner);
@@ -392,7 +441,7 @@ function render() {
         }
 
         html += ready.concat(taken).map((quest) => card(quest, quest.state === 'done' ?
-            '<button type="button" data-claim="' + quest.id + '"' + (canClaim && quest.id && claimableHere(quest) ? '' : ' disabled') + '>Сдать</button>' : '')).join('');
+            claimButton(quest, canClaim && !!quest.id && claimableHere(quest)) : '')).join('');
 
         if (!ready.length && !taken.length) {
             html += '<p class="inventory-hint">Взятых заданий нет.</p>';
@@ -404,6 +453,10 @@ function render() {
         }
         else if (!canClaim) {
             html += '<p class="inventory-hint">Задания выдают Профессор и Доктора. Подойди к одному из них. Начатое и не сделанное к концу суток считается проваленным.</p>';
+        }
+
+        if (canClaim && offerCooldownText()) {
+            html += '<p class="inventory-hint">' + offerCooldownText() + '</p>';
         }
     }
     else {

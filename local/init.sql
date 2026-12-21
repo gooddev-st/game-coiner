@@ -96,6 +96,14 @@ CREATE TABLE IF NOT EXISTS `avatar_gate` (
     PRIMARY KEY (`avatar_id`, `room_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS `avatar_quest_limit` (
+    `avatar_id` INT UNSIGNED NOT NULL,
+    `room_id` VARCHAR(64) NOT NULL,
+    `claims` INT NOT NULL DEFAULT 0,
+    `last_claim_at` BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (`avatar_id`, `room_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS `journal` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `avatar_id` INT UNSIGNED NOT NULL,

@@ -159,7 +159,7 @@ function Player(id, name, socket, data) {
     this.items = loadItems(data.items || []);
 
     // Задания на сутки: сегодняшние из БД, остальные заменит ensureDay при входе
-    quests.load(this, data.quests);
+    quests.load(this, data.quests, data.questLimits);
 
     // Зелья лечения из лавки и когда можно выпить следующее
     this.potions = Math.max(0, Math.min(shop.POTION.max, data.potions || 0));
@@ -1109,9 +1109,10 @@ Player.prototype.sendTargetInfo = function (id) {
 };
 
 
-// Сколько всего опыта нужно до следующего уровня
+// Сколько опыта нужно набрать в текущем уровне до следующего (шаг уровня, а не накопленный порог)
 Player.prototype.expForNextLevel = function () {
-    return TO_LEVELS[Math.min(this.level, MAX_LEVEL)];
+    if (this.level >= MAX_LEVEL) return 0;
+    return TO_LEVELS[this.level] - TO_LEVELS[this.level - 1];
 };
 
 
@@ -1151,9 +1152,8 @@ Player.prototype.teleport = function (teleport) {
 
         this.changeRoom(teleport.target.room_id);
 
-        // Вход в пещеру-экземпляр не комната мира: ни «дойти», ни записи в журнал
+        // Вход в пещеру-экземпляр не комната мира: записи в журнал нет
         if (!String(teleport.target.room_id).startsWith('dungeon:') && teleport.type !== 'cave-back') {
-            this.questProgress('reach', {room: teleport.target.room_id});
             journal.add(this, 'room', Object.assign({room: teleport.target.room_id}, mobLevels(teleport.target.room_id)));
         }
     }
@@ -1231,6 +1231,8 @@ Player.prototype.discoverCircle = function () {
     journal.add(this, 'circle', {room: room_id});
     sound_event.add('level_up', room_id, this.x, this.y);
     this.sendCircles();
+    // Одноразовое задание «Пробуди круг в ...» завершается первым открытием круга в целевом пределе
+    this.questProgress('reach', {room: room_id});
 
     db.addCircle(this.db_id, room_id)
         .catch((err) => console.log("Ошибка записи круга героя " + this.name, err));

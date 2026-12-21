@@ -6,14 +6,13 @@ module.exports = Gunner;
 
 const Npc = require("./npc");
 const Weapon = require("../weapons").Pistol;
+const profiles = require("./profiles.js");
 const characters = require('../characters.js');
 
 const
     WIDTH = 44.0,
     HEIGHT = 44.0,
-    SPEED = 100,
-    VIEW_DISTANCE = 250,
-    ATTACK_DISTANCE = 100;
+    VIEW_DISTANCE = 250;
 
 /**
  * Стрелок
@@ -27,14 +26,17 @@ function Gunner(ID, x, y, room_id, population_id) {
 
     Npc.call(this, ID, x, y, room_id, characters.CHARACTER_GUNNER, population_id);
 
+    const profile = profiles.get('gunner');
+
     this.width = WIDTH;
     this.height = HEIGHT;
-    this.initSpeed(SPEED);
+    this.initSpeed(profile.speed);
 
     this.viewDistance = VIEW_DISTANCE;
-    this.attackDistance = ATTACK_DISTANCE;
+    this.attackDistance = profile.distance;
 
-    this.weapons['weapon1'] = new Weapon(28, 300);
+    this.maxHealth = this.health = profiles.baseHealth(profile);
+    this.weapons['weapon1'] = new Weapon(profile.hit, profiles.increment(profile));
 
     this.exp = 15;
 

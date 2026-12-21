@@ -6,7 +6,7 @@ const findpath = require('../lib/findpath');
 const collisions = require('../lib/collisions');
 require('../constants')();
 
-module.exports = {place, forward, findCampSpot};
+module.exports = {place, forward, findCampSpot, findCaveSpot};
 
 const
     WIDTH = 70,
@@ -155,6 +155,44 @@ function findCampSpot(room, radius) {
     points.sort((a, b) => a.distance - b.distance);
 
     return points.find((point) => isReachable(room, landing || points[0], point)) || null;
+}
+
+
+/**
+ * Место для входа в пещеру в загружаемой комнате (этап 21): свободная точка, достижимая от лагеря/точки прихода,
+ * не у лагеря, телепортов и стойбищ; сверху оставлено место под груду камней
+ * @returns {{x, y}|null}
+ */
+function findCaveSpot(room) {
+    const CAVE_WIDTH = 70,
+        CAVE_HEIGHT = 50,
+        ROCK_MARGIN = 132, // CAVE_ROCK_HEIGHT + 8 из rooms/room.js
+        CAVE_EDGE = 80,
+        CAVE_TELEPORT_GAP = 250,
+        CAVE_CAMP_EXTRA = 200,
+        landing = (LANDINGS[room.ID] || [])[0],
+        camp = room.camps && room.camps[0],
+        anchor = landing || (camp ? {x: camp.x, y: camp.y} : (room.circleLanding || {x: room.width / 2, y: room.height / 2})),
+        origin = landing || (camp ? {x: camp.x, y: camp.y} : anchor),
+        landings = LANDINGS[room.ID] || [],
+        points = [];
+
+    for (let x = CAVE_EDGE; x <= room.width - CAVE_EDGE - CAVE_WIDTH; x += STEP) {
+        for (let y = Math.max(CAVE_EDGE + CAVE_HEIGHT, ROCK_MARGIN); y <= room.height - CAVE_EDGE; y += STEP) {
+            const cx = x + CAVE_WIDTH / 2,
+                cy = y - CAVE_HEIGHT / 2;
+
+            if (!isFree(room, x, y, landings)) continue;
+            if (camps.find(room, cx, cy, CAVE_CAMP_EXTRA)) continue;
+            if ((room.teleports || []).some((it) => Math.hypot(cx - (it.x + it.width / 2), cy - (it.y - it.height / 2)) < CAVE_TELEPORT_GAP)) continue;
+
+            points.push({x, y, distance: Math.hypot(cx - anchor.x, cy - anchor.y)});
+        }
+    }
+
+    points.sort((a, b) => a.distance - b.distance);
+
+    return points.find((point) => isReachable(room, origin, point)) || null;
 }
 
 

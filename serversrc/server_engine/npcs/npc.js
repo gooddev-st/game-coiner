@@ -21,6 +21,7 @@ const Claws = require("../weapons").Claws;
 const balance = require("../balance.js");
 const camps = require("../camps.js");
 const commander = require("./commander.js");
+const profiles = require("./profiles.js");
 const items = require("../items.js");
 const shop = require("../shop.js");
 
@@ -46,13 +47,20 @@ const
     LEASH_HEAL = 0.25, // доля здоровья в секунду, пока моб возвращается в стойбище
     LEASH_HEAL_DELAY = 10000, // мс: столько моб не лечится после последнего урона (иначе толчком за поводок его вылечить)
     IGNORE_TARGET_TIME = 5, // в секундах, сколько не выбирать игрока или моба, к которому нет пути
-    MOB_LEVEL_POWER_BONUS = 0.15, // здоровье и урон моба за уровень прибавки комнаты
-    MOB_LEVEL_EXP_BONUS = 0.2, // опыт за моба за уровень прибавки комнаты
-    MOB_POWER_MIN = 0.5, // здоровье и урон не ниже этой доли базы, если уровень ниже базового
-    ELITE_EXP = 1.2; // элита дает больше опыта, чем рядовой того же уровня
+    MOB_LEVEL_POWER_BONUS = 0.15, // здоровье и урон моба за уровень прибавки комнаты (легаси applyRoomLevel)
+    MOB_LEVEL_EXP_BONUS = 0.2, // опыт за моба за уровень прибавки комнаты (легаси applyRoomLevel)
+    MOB_POWER_MIN = 0.5, // здоровье и урон не ниже этой доли базы, если уровень ниже базового (легаси)
+    MOB_HEALTH_BASE = 100, // здоровье моба 1 уровня
+    MOB_HEALTH_PER_LEVEL = 0.15, // +15% здоровья за уровень
+    MOB_DAMAGE_PER_LEVEL = 0.10, // +10% урона за уровень
+    ELITE_EXP = 1.5; // элита дает больше опыта, чем рядовой того же уровня
 
-// Опыт за моба по его уровню (этап 16): не зависит от базы типа, чтобы верхние пределы давали достаточно. Выше таблицы - последнее значение
-const MOB_EXP_BY_LEVEL = [0, 10, 12, 14, 18, 23, 32, 43, 60, 78, 100, 125, 145, 165];
+// Опыт за моба по его уровню (этап 21): темп от 5 убийств на уровень в start до 36 в sea. Выше таблицы - последнее значение
+const MOB_EXP_BY_LEVEL = [0,
+    10, 12, 13, 20, 29, 40, 53, 73, 100, 130,
+    167, 222, 292, 375, 482, 610, 767, 965, 1212, 1535,
+    1944, 3000, 4000, 5250, 7250, 8750, 12500, 17500, 22500
+];
 
 
 /**
@@ -251,8 +259,8 @@ Npc.prototype.applyRoomLevel = function (bonus) {
 
 
 /**
- * Уровень моба в комнате по типу (этап 16): здоровье и урон от разницы с базовым уровнем типа (+15% за уровень),
- * опыт - из таблицы по уровню. Мирных (level == null) не трогаем
+ * Уровень моба в комнате по типу (этап 21): здоровье и урон только от итогового уровня и профиля типа,
+ * а не от базового уровня типа. Опыт - из таблицы по уровню. Мирных (level == null) не трогаем
  * @param level - уровень моба в этой комнате
  * @param options - {elite, health}: элита дает больше опыта, health - здоровье числом вместо формулы
  */
@@ -261,12 +269,14 @@ Npc.prototype.applyLevel = function (level, options) {
 
     options = options || {};
 
-    const power = Math.max(MOB_POWER_MIN, 1 + MOB_LEVEL_POWER_BONUS * (level - this.level));
+    const profile = profiles.get(this.family),
+        healthPower = 1 + MOB_HEALTH_PER_LEVEL * (level - 1),
+        damagePower = 1 + MOB_DAMAGE_PER_LEVEL * (level - 1);
 
     this.level = level;
-    this.maxHealth = options.health || Math.round(this.maxHealth * power);
+    this.maxHealth = options.health || Math.round(MOB_HEALTH_BASE * healthPower * profile.hpX);
     this.health = this.maxHealth;
-    this.damageMultiplier = power;
+    this.damageMultiplier = damagePower;
     this.exp = Math.round(MOB_EXP_BY_LEVEL[Math.min(level, MOB_EXP_BY_LEVEL.length - 1)] * (options.elite ? ELITE_EXP : 1));
 };
 
