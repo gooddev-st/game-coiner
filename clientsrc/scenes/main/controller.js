@@ -9,7 +9,7 @@ import {isUiTarget} from './touch.js'
 import followTarget from './follow_target.js'
 import talkClick from './talk_click.js'
 import pickUnit from './pick_unit.js'
-import {getSelectedUnit, setHoverUnit} from './unit.js'
+import {setHoverUnit} from './unit.js'
 import {anyOpen} from './ui/modal.js'
 
 
@@ -245,8 +245,9 @@ function onKeyup(e) {
  * @param e
  */
 function onClick(e) {
-    // Клик по панелям и кнопкам - не по карте; при открытом окне в мир не идем
-    if (isUiTarget(e.target) || anyOpen()) return;
+    // Клик по панелям и кнопкам - не по карте; при открытом окне в мир не идем.
+    // Shift+клик только выбирает юнит: без разговора с NPC и без движения
+    if (isUiTarget(e.target) || anyOpen() || e.shiftKey) return;
 
 
     // Если есть по чем кликать отправим событие
@@ -292,12 +293,11 @@ function onMouseDown(e) {
         }
 
         else if(e.button === 0 || e.button===1) {
-            // Первое нажатие по юниту только выбирает его; к выбранному идем со следующего
-            const unit = pickUnit.pickUnit(x, y, false),
-                selectOnly = unit && !unit.isHero && unit.ID !== getSelectedUnit();
+            // Обычный клик по мобу сразу выбирает его и ведет героя; Shift+клик только выбирает
+            const selectOnly = e.shiftKey;
 
-            events.add('mouse-down-left', {x: x, y: y});
-            leftMouseDown = true;
+            events.add('mouse-down-left', {x: x, y: y, selectOnly: selectOnly});
+            leftMouseDown = !selectOnly;
 
             if (!selectOnly) startMoveOnMouse();
         }

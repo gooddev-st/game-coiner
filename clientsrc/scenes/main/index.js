@@ -139,7 +139,12 @@ function start(callback) {
     //На клик мышью
     //TODO: в метод, в котором выделение юнита или отправка клика на сервер
     events.on("mouse-down-left", (eventName, pos)=>{
-        if(pos) {
+        if(!pos) return;
+
+        // Shift+клик на ПК или долгое нажатие на телефоне: только выбрать, герой не идет
+        const selectOnly = !!pos.selectOnly;
+
+        if(!selectOnly) {
             entities.add(null, pos.x, pos.y+1, 'pointer', .35);
         }
 
@@ -148,21 +153,30 @@ function start(callback) {
         //Если кликнули по юниту
         if(unit){
 
-            //Если юнит уже выделен
-            if(currentUnit && currentUnit.ID===unit.ID){
-                //событие "цельмышью" для сервера
-                events.add('hero-target', pos);
-
+            // Сам герой: снимаем выбор с другого юнита, к себе не идем
+            if(unit.isHero) {
+                if(currentUnit !== hero.unit) selectUnit(hero.unit);
+                return;
             }
-            else {
+
+            // Если юнит еще не выбран
+            if(!currentUnit || currentUnit.ID !== unit.ID){
                 selectUnit(unit);
                 //событие выбора игрока
                 events.add('selectUnit', unit.ID);
             }
+
+            if(selectOnly) return;
+
+            //событие "цельмышью" для сервера
+            events.add('hero-target', pos);
         }
         else{
             // Клик в мир снимает выбор: сохранить цель можно, двигаясь клавишами или джойстиком
             if(currentUnit !== hero.unit) selectUnit(hero.unit);
+
+            if(selectOnly) return;
+
             events.add('hero-target', pos);
         }
     });

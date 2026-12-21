@@ -8,7 +8,6 @@
 import events from '../../events.js'
 import followTarget from './follow_target.js'
 import pickUnit from './pick_unit.js'
-import {getSelectedUnit} from './unit.js'
 import {anyOpen} from './ui/modal.js'
 
 
@@ -55,6 +54,7 @@ const DEAD_ZONE = 12; // px: ближе к центру - стоим
 const FOLLOW_INTERVAL = 100; // мс, как часто шлем точку под пальцем
 const TAP_TIME = 400; // мс: касание короче - тап
 const TAP_SHIFT = 12; // px: палец сдвинулся меньше - тап
+const LONG_PRESS_TIME = 500; // мс: удержание на юните без сдвига - только выбрать его
 
 // Касания по интерфейсу оставляем ему
 const UI_SELECTOR = '.game-title, .inventory-panel, #circle-panel, #unit-frames, #quest-tracker, #quest-banner, #net-banner, #login-panel, #class-panel, #dialog-panel, #side-panel, #side-backdrop, #shop-panel, #skills-panel, #hero-panel, #top10-panel, #settings-panel, #fx-panel, #desk-menu, #chat-panel, #minimap, button, input, textarea, a';
@@ -168,16 +168,35 @@ function onStart(e) {
             moveKnob(touch.clientX - stick.x, touch.clientY - stick.y);
         }
         else if (!follow) {
-            follow = {id: touch.identifier, x: touch.clientX, y: touch.clientY, startX: touch.clientX, startY: touch.clientY, time: Date.now()};
-            // Первое касание юнита только выбирает его, герой не бежит; к выбранному идем со следующего
-            const point = clickPad && clickPad.toWorld(follow.x, follow.y),
-                unit = point && pickUnit.pickUnit(point.x, point.y, true);
-            follow.selectOnly = !!unit && !unit.isHero && unit.ID !== getSelectedUnit();
-            pointerDown(follow.x, follow.y);
+            const now = Date.now(),
+                point = clickPad && clickPad.toWorld(touch.clientX, touch.clientY),
+                unit = point && pickUnit.pickUnit(point.x, point.y, true),
+                onUnit = !!unit && !unit.isHero;
+
+            follow = {
+                id: touch.identifier, x: touch.clientX, y: touch.clientY,
+                startX: touch.clientX, startY: touch.clientY, time: now,
+                deferred: onUnit, selectOnly: onUnit, moved: false, longPressed: false,
+                talk: !!unit && unit.talk === 1,
+            };
+
+            // Касание юнита: сразу выделяем его, но с движением не спешим - тап пойдет, удержание только выберет
+            pointerDown(follow.x, follow.y, onUnit);
             followTarget.reset();
-            // Сразу, не дожидаясь интервала: короткий тап иначе не успевает отправить цель
-            sendFollow();
+            if (!onUnit) {
+                // Сразу, не дожидаясь интервала: короткий тап иначе не успевает отправить цель
+                sendFollow();
+            }
             follow.timer = setInterval(sendFollow, FOLLOW_INTERVAL);
+
+            if (onUnit) {
+                const started = follow;
+                follow.longTimer = setTimeout(() => {
+                    if (follow !== started || started.moved) return;
+                    started.longPressed = true;
+                    try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
+                }, LONG_PRESS_TIME);
+            }
         }
     }
 }
@@ -202,6 +221,16 @@ function onMove(e) {
             ours = true;
             follow.x = touch.clientX;
             follow.y = touch.clientY;
+
+            // Повели палец с юнита - это уже удержание «иди за пальцем», а не выбор
+            if (follow.selectOnly && !follow.longPressed &&
+                Math.hypot(follow.x - follow.startX, follow.y - follow.startY) > TAP_SHIFT) {
+                follow.moved = true;
+                follow.selectOnly = false;
+                clearTimeout(follow.longTimer);
+                followTarget.reset();
+                sendFollow();
+            }
         }
     }
 
@@ -254,8 +283,10 @@ function sendFollow() {
 
 
 // Как нажатие мыши: метка в точке, выбор юнита под пальцем или путь героя
-function pointerDown(x, y) {
-    if (clickPad) events.add('mouse-down-left', clickPad.toWorld(x, y));
+function pointerDown(x, y, selectOnly) {
+    if (!clickPad) return;
+    const point = clickPad.toWorld(x, y);
+    events.add('mouse-down-left', {x: point.x, y: point.y, selectOnly: !!selectOnly});
 }
 
 
@@ -273,13 +304,24 @@ function releaseStick() {
 
 function releaseFollow() {
     const ended = follow;
+    if (!ended) return;
+
+    clearInterval(ended.timer);
+    clearTimeout(ended.longTimer);
+
+    const held = Date.now() - ended.time,
+        isTap = held < TAP_TIME && Math.hypot(ended.x - ended.startX, ended.y - ended.startY) < TAP_SHIFT;
+
+    // Короткий тап по юниту: идем в точку. Долгое нажатие (longPressed) только выбрало юнита
+    if (ended.deferred && !ended.longPressed && !ended.moved && held < LONG_PRESS_TIME && !ended.talk && clickPad) {
+        followTarget.reset();
+        followTarget.send(clickPad.toWorld(ended.x, ended.y));
+    }
 
     pointerUp(ended.x, ended.y);
-    clearInterval(ended.timer);
     follow = null;
 
     // Тап (не удержание и не протяжка) по квестодателю - разговор; браузер click тут не шлет
-    const isTap = Date.now() - ended.time < TAP_TIME && Math.hypot(ended.x - ended.startX, ended.y - ended.startY) < TAP_SHIFT;
     if (isTap && clickPad) {
         const point = clickPad.toWorld(ended.x, ended.y);
         if (tapHandler) tapHandler(point.x, point.y);
