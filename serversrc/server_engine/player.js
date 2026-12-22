@@ -1117,7 +1117,7 @@ function worldInfo() {
 }
 
 
-// Событие для заданий: 'kill', 'coins', 'reach' (quests.progress)
+// Событие для заданий: 'kill', 'coins', 'dungeon' (quests.progress)
 Player.prototype.questProgress = function (event, data) {
     quests.progress(this, event, data);
 };
@@ -1251,8 +1251,6 @@ Player.prototype.discoverCircle = function () {
     journal.add(this, 'circle', {room: room_id});
     sound_event.add('level_up', room_id, this.x, this.y);
     this.sendCircles();
-    // Одноразовое задание «Пробуди круг в ...» завершается первым открытием круга в целевом пределе
-    this.questProgress('reach', {room: room_id});
 
     db.addCircle(this.db_id, room_id)
         .catch((err) => console.log("Ошибка записи круга героя " + this.name, err));

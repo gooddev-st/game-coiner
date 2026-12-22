@@ -83,28 +83,9 @@ function tier(room) {
 
 
 // Виды заданий, которые предлагает квестодатель: по одному каждого вида
-const OFFER_KINDS = ['kill', 'commander', 'coins', 'reach', 'dungeon'];
-// Повторяемые задания: только они расходуют лимит появления у квестодателя; «пробуди круг» одноразовое
+const OFFER_KINDS = ['kill', 'commander', 'coins', 'dungeon'];
+// Повторяемые задания: только они расходуют лимит появления у квестодателя
 const REPEATABLE_KINDS = new Set(['kill', 'commander', 'coins', 'dungeon']);
-
-
-// Комнаты, куда герою можно попасть по уровню
-function allowedRooms(level) {
-    const allowed = [];
-    rooms.each((id, room) => {
-        if (room.ID !== 'finish' && !room.instance && room.min_level <= level) allowed.push(room);
-    });
-    return allowed;
-}
-
-
-// Одноразовое «пробуди круг» для комнаты уже выполняется/выполнено или круг уже открыт
-function reachDone(player, room_id) {
-    if (player.circles && player.circles.has(room_id)) return true;
-
-    return player.quests.some((quest) => quest.kind === 'reach' && quest.params.room === room_id &&
-        (quest.state === 'active' || quest.state === 'done' || quest.state === 'claimed'));
-}
 
 
 // Предложение вида kind от квестодателя комнаты room; null - в этой комнате такого задания нет
@@ -123,12 +104,6 @@ function buildOffer(kind, room, player) {
         }
         case 'coins':
             return room.coins_num || room.coins_max_limit ? {kind, params: {room: room.ID, giver: room.ID}, need: COINS_PER_TIER * tier(room)} : null;
-        case 'reach': {
-            // Одноразовое: только следующая комната по цепочке, круг в ней еще не открыт и задание на нее не брали
-            const next = require('./rooms/gates.js').FORWARD[room.ID] || [],
-                targets = allowedRooms(level).filter((it) => next.includes(it.ID) && !reachDone(player, it.ID));
-            return targets.length ? {kind, params: {room: pick(targets).ID, from: room.ID}, need: 1} : null;
-        }
         case 'dungeon':
             return room.cave && level >= DUNGEON_MIN_LEVEL ?
                 {kind, params: {room: room.ID, depth: require('./dungeon.js').depthOf(room), giver: room.ID}, need: 1} : null;
@@ -140,7 +115,7 @@ function buildOffer(kind, room, player) {
 // Такое задание у героя уже взято и не сдано: второго пока не предлагаем
 function isTaken(player, kind, room) {
     return player.quests.some((quest) => (quest.state === 'active' || quest.state === 'done') && quest.kind === kind &&
-        (kind === 'reach' ? quest.params.from === room.ID : quest.params.room === room.ID));
+        quest.params.room === room.ID);
 }
 
 
@@ -178,12 +153,6 @@ function offersFor(player) {
         if (!slots[kind] && (!REPEATABLE_KINDS.has(kind) || !blocked)) slots[kind] = buildOffer(kind, room, player);
         let offer = slots[kind];
 
-        // Круг в целевой комнате могли открыть раньше, чем взяли предложение: оно больше не нужно
-        if (kind === 'reach' && offer && reachDone(player, offer.params.room)) {
-            delete slots[kind];
-            offer = null;
-        }
-
         return offer && Object.assign(info({id: null, kind, params: offer.params, need: offer.need, progress: 0, state: 'offered',
             reward: rewardOf(offer, reward)}), {key: kind});
     }).filter(Boolean);
@@ -201,12 +170,6 @@ function accept(player, kind) {
         offer = slots && slots[kind];
 
     if (!offer || isTaken(player, kind, room)) return;
-    if (offer.kind === 'reach' && reachDone(player, offer.params.room)) {
-        delete slots[kind];
-        send(player);
-        return;
-    }
-
     // На его месте через время встанет новое случайное
     delete slots[kind];
 
@@ -310,20 +273,12 @@ function send(player) {
  * Задания героя из БД при входе: все, включая сданные и проваленные (история)
  */
 function load(player, rows, limits) {
-    player.quests = rows || [];
+    // Незавершенные «Пробуди круг в ...» больше не нужны: спящий круг показывает клиент
+    player.quests = (rows || []).filter((quest) => !(quest.kind === 'reach' && quest.state === 'active'));
     player.offers = {};
     player.questLimits = Object.assign({}, limits || {});
     player.questTimer = 0;
     player.questSaveTimer = 0;
-
-    // Старое активное «пробуди круг» для уже открытого круга считаем выполненным
-    player.quests.forEach((quest) => {
-        if (quest.kind === 'reach' && quest.state === 'active' && player.circles && player.circles.has(quest.params.room)) {
-            quest.progress = quest.need;
-            quest.state = 'done';
-            if (quest.id) db.updateQuest(quest);
-        }
-    });
 }
 
 
@@ -379,7 +334,7 @@ function ensureDay(player) {
 /**
  * Событие героя: убил моба, подобрал монеты, вошел в комнату
  * @param player
- * @param event - 'kill' {mob, room}, 'coins' {room, amount}, 'reach' {room}, 'dungeon' {room}
+ * @param event - 'kill' {mob, room}, 'coins' {room, amount}, 'dungeon' {room}
  * @param data
  */
 function progress(player, event, data) {
@@ -395,7 +350,6 @@ function progress(player, event, data) {
         if (event === 'kill' && quest.kind === 'killAny') add = 1;
         if (event === 'kill' && quest.kind === 'commander' && data.commander && quest.params.mob === data.mob && quest.params.room === data.room) add = 1;
         if (event === 'coins' && quest.kind === 'coins' && quest.params.room === data.room) add = data.amount;
-        if (event === 'reach' && quest.kind === 'reach' && quest.params.room === data.room) add = 1;
         if (event === 'dungeon' && quest.kind === 'dungeon' && quest.params.room === data.room) add = 1;
         if (!add) return;
 

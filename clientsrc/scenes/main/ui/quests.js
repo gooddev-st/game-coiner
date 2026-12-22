@@ -10,7 +10,7 @@ import {roomName} from "./roomname";
  * Задания (этап 7б): берутся у квестодателя, вкладка панели героя; из разговора с квестодателем (dialog.js)
  * открывается она же. Взять и сдать можно, пока он рядом. Трекер на экране - на ПК, пока панель закрыта
  */
-export default {start, stop, update, open: show, readyCount, offerCount, subscribe, list: () => list, fillGiver, bindActions};
+export default {start, stop, update, open: show, readyCount, offerCount, subscribe, list: () => list, fillGiver, bindActions, setSleepingCircle};
 
 const panel = document.getElementById('side-tab-quests'),
     content = document.getElementById('quests-content'),
@@ -39,7 +39,9 @@ let started = false,
     canClaim = false,
     // Лимит сдач (этап 21): {claims, nextAt} - после 3 сдач следующая доступна по времени nextAt
     limit = {claims: 0, nextAt: 0},
-    limitTimer = null;
+    limitTimer = null,
+    // Комната, где круг камней еще спит: цель без квестодателя и наград, засчитывается самим открытием круга
+    sleepingCircle = null;
 
 const listeners = [];
 
@@ -181,6 +183,7 @@ function stop() {
     offers = [];
     canClaim = false;
     limit = {claims: 0, nextAt: 0};
+    sleepingCircle = null;
     if (limitTimer) {
         clearInterval(limitTimer);
         limitTimer = null;
@@ -188,6 +191,17 @@ function stop() {
     setQuestsReady(false);
     setCaveQuests([]);
     setBadges('quests', []);
+    renderTracker();
+}
+
+
+/**
+ * @param roomId - комната со спящим кругом или null
+ */
+function setSleepingCircle(roomId) {
+    if (roomId === sleepingCircle) return;
+    sleepingCircle = roomId;
+    render();
     renderTracker();
 }
 
@@ -440,10 +454,15 @@ function render() {
             html += '<p class="inventory-warning shop-away">Чтобы сдать, подойди к тому, кто дал задание.</p>';
         }
 
+        if (sleepingCircle) {
+            html += '<div class="quest-card quest-active"><span class="quest-icon">⭕</span><div class="quest-body">' +
+                '<b>Пробуди круг</b><div class="quest-giver">Встань на круг камней у костра (' + escape(roomName(sleepingCircle)) + ')</div></div></div>';
+        }
+
         html += ready.concat(taken).map((quest) => card(quest, quest.state === 'done' ?
             claimButton(quest, canClaim && !!quest.id && claimableHere(quest)) : '')).join('');
 
-        if (!ready.length && !taken.length) {
+        if (!ready.length && !taken.length && !sleepingCircle) {
             html += '<p class="inventory-hint">Взятых заданий нет.</p>';
         }
 
@@ -494,17 +513,20 @@ function renderTracker(changes) {
         (b.state === 'done') - (a.state === 'done') ||
         b.progress / b.need - a.progress / a.need);
 
-    tracker.style.display = active.length ? '' : 'none';
+    tracker.style.display = active.length || sleepingCircle ? '' : 'none';
 
     // Изменилось - снова яркая, через TRACKER_IDLE_MS без перемен бледнеет, чтобы не мешать
     tracker.classList.remove('idle');
     clearTimeout(trackerIdleTimer);
     trackerIdleTimer = setTimeout(() => tracker.classList.add('idle'), TRACKER_IDLE_MS);
 
-    const shown = active.slice(0, touch ? TRACKER_LINES_TOUCH : TRACKER_LINES_DESKTOP),
+    // Строка спящего круга идет первой и занимает одно из мест
+    const circleLine = sleepingCircle ? '<div class="quest-line"><div class="quest-line-head">' +
+            '<span class="quest-line-text">⭕ Пробуди круг</span></div></div>' : '',
+        shown = active.slice(0, (touch ? TRACKER_LINES_TOUCH : TRACKER_LINES_DESKTOP) - (sleepingCircle ? 1 : 0)),
         hidden = active.length - shown.length;
 
-    tracker.innerHTML = shown.map((quest) => {
+    tracker.innerHTML = circleLine + shown.map((quest) => {
         const done = quest.state === 'done',
             percent = Math.min(100, Math.round(100 * quest.progress / quest.need));
 

@@ -16,7 +16,7 @@ import ui from "./ui/ui";
 import controller from "./controller";
 import touch from "./touch";
 import talkClick from "./talk_click";
-import {setOpened as setCirclesOpened, setSeals, sealsComplete, rematchReady} from "./circles";
+import {setOpened as setCirclesOpened, setSeals, sealsComplete, rematchReady, isOpened as isCircleOpened} from "./circles";
 import atmosphere from "./atmosphere";
 import campZones from "./camps";
 import lairZones from "./lairs";
@@ -1145,6 +1145,9 @@ function draw(camera){
     floaters.draw(camera);
 
     minimap.draw({camera, units: units.toArray(), teleports, loots, camps, lairs});
+
+    const circle = Object.values(teleports).find((teleport) => teleport.kind === 'circle');
+    ui.quests.setSleepingCircle(circle && !isCircleOpened(circle.room_id) ? circle.room_id : null);
 
     roomLoading.draw(camera, room);
     reportRoomReady(room);

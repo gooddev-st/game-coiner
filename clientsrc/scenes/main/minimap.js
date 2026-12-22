@@ -168,10 +168,10 @@ class MapView {
                 circleClosed = teleport.kind === 'circle' && !isCircleOpened(teleport.room_id),
                 colors = teleport.kind === 'cave' ?
                     (caveClosed ? {dot: '#777777', text: '#999999'} : {dot: '#ffb800', text: '#ffb800'}) :
-                    circleClosed ? {dot: '#777777', text: '#999999'} :
+                    circleClosed ? {dot: '#ffd54a', text: '#ffd54a'} :
                     teleportColors(teleport.roomKey || target.room_id),
                 chosen = id === selectedId,
-                name = roomName(teleport.roomKey || target.room_id);
+                name = circleClosed ? 'Пробуди круг' : roomName(teleport.roomKey || target.room_id);
 
             this.hits.push({id, x: x * this.scale, y: y * this.scale});
 

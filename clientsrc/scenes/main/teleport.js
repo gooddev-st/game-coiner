@@ -267,7 +267,7 @@ export default class {
         context.textBaseline = 'bottom';
         context.lineWidth = 3;
         context.strokeStyle = 'rgba(0, 0, 0, 0.7)';
-        const title = opened ? 'Каменный круг' : 'Круг не открыт — встань на него';
+        const title = opened ? 'Каменный круг' : 'Круг спит — встань на него';
         context.strokeText(title, cx, cy - ry - 16);
         context.fillStyle = opened ? 'rgb(160, 215, 255)' : 'rgb(190, 190, 200)';
         context.fillText(title, cx, cy - ry - 16);
