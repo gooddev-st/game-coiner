@@ -466,8 +466,8 @@ export default class {
                             new EntityTiled(this.imageManager, this.tiles.get(obj.gid), x, y)
                         );
                     }
-                    //Кроме преград, популяций и меток пещер (markers - для сервера)
-                    else if(it.name!=='bariers' && it.name!=='populations' && it.name!=='markers') {
+                    //Кроме преград, популяций, меток пещер и меток декораций (lairs - для сервера)
+                    else if(it.name!=='bariers' && it.name!=='populations' && it.name!=='markers' && it.name!=='lairs') {
                         this.objects.push({tileGid: obj.gid, x: x, y: y});
                     }
                 }

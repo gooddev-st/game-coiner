@@ -1,7 +1,8 @@
 /**
- * Генератор карты Леса (этап 24): загружаемая комната 60x40 тайлов с лагерем, рекой, стойбищами и будущей зоной за квестом.
+ * Генератор карты Леса (этап 24): загружаемая комната 60x40 тайлов.
+ * Густой лес: сплошные заросли вокруг редких троп и полян (лагерь, деревня, стойбища, кладбище),
+ * тёмная лесная земля, трава только мелкими пятнами на полянах.
  * Запуск: node tools/generate-forest.js [файл]
- * Тайлы: static/i/tilesets/terrain_atlas.png и деревья tree_XX.png (как у maze/glade).
  */
 const fs = require('fs');
 const path = require('path');
@@ -10,14 +11,13 @@ const COLS = 60,
     ROWS = 40,
     TILE = 64,
     TREE_SIZE = 128,
-    TREE_FIRSTGID = 1025,
-    TREE_IMAGES = [0, 1, 2, 3, 8, 10, 11, 16, 17, 18, 23, 26],
-    TREE_STEP = 72;
+    TREE_FIRSTGID = 1025;
 
 // Тайлы terrain_atlas (gid = индекс + 1)
-const GRASS = [769, 770, 771, 772, 773, 770, 770],
-    DIRT = [680, 681, 682, 683, 684, 682, 682],
-    FLOOR_DECOR = [828, 829, 830, 924, 987, 1019],
+const SOIL = [583, 647, 648, 647, 583],
+    PATH = [683, 684, 715, 716, 747, 748],
+    GRASS = [674, 675, 738, 739],
+    DECOR = [810, 811, 812, 813, 828, 829, 830, 924, 970, 1003, 987, 1019],
     WATER_GROUP = [
         [362, 363, 364],
         [394, 395, 396],
@@ -25,12 +25,14 @@ const GRASS = [769, 770, 771, 772, 773, 770, 770],
     ];
 
 const CAMP = {x: 8, y: 8},
-    // Мосты через реку: ряды, где вода и барьер выключаются
-    BRIDGES = [12, 13, 14, 27, 28, 29],
+    // Мосты через реку: ряды без воды и барьеров, по ним проходит тропа
+    BRIDGE_GROUPS = [[12, 13, 14], [27, 28, 29]],
+    BRIDGES = BRIDGE_GROUPS.flat(),
     // Будущая зона «Старое кладбище»: стены по периметру, проход в левой стене
     ZONE = {left: 35, top: 4, right: 57, bottom: 23, gap: [13, 15]},
     // Внутренняя перегородка зоны с проходом посередине
-    ZONE_WALL = {x: 45, parts: [[5, 9], [18, 22]]};
+    ZONE_WALL = {x: 45, parts: [[5, 9], [18, 22]]},
+    CAVE = {x: 24.5, y: 19.5};
 
 const out = process.argv[2] || path.join(__dirname, '../static/maps/forest.json');
 
@@ -62,27 +64,48 @@ function riverCols(r) {
     return Array.from({length: width}, (_, i) => from + i);
 }
 
+const idx = (c, r) => r * COLS + c;
 const water = Array.from({length: ROWS}, () => new Array(COLS).fill(false));
 for (let r = 0; r < ROWS; r++) {
     if (isBridge(r)) continue;
     riverCols(r).forEach((c) => { if (inMap(c, r)) water[r][c] = true; });
 }
 
-const grass = new Array(COLS * ROWS),
-    dirt = new Array(COLS * ROWS).fill(false);
+// Проходимые клетки: поляны и тропы. Всё остальное — сплошные заросли с барьерами.
+const walkable = Array.from({length: ROWS}, () => new Array(COLS).fill(false)),
+    pathMask = Array.from({length: ROWS}, () => new Array(COLS).fill(false)),
+    clearingKind = Array.from({length: ROWS}, () => new Array(COLS).fill(null));
 
-for (let i = 0; i < COLS * ROWS; i++) grass[i] = pick(GRASS);
-
-function isDirt(c, r) {
-    return inMap(c, r) && dirt[r * COLS + c];
+function markWalkable(c, r, kind) {
+    if (!inMap(c, r)) return;
+    walkable[r][c] = true;
+    if (kind) clearingKind[r][c] = kind;
 }
 
-function paintDirt(c, r) {
-    if (inMap(c, r)) dirt[r * COLS + c] = true;
+function clearEllipse(cx, cy, rx, ry, kind) {
+    for (let r = Math.floor(cy - ry); r <= Math.ceil(cy + ry); r++) {
+        for (let c = Math.floor(cx - rx); c <= Math.ceil(cx + rx); c++) {
+            if (!inMap(c, r)) continue;
+            const dx = (c + 0.5 - cx) / rx,
+                dy = (r + 0.5 - cy) / ry;
+            if (dx * dx + dy * dy <= 1) markWalkable(c, r, kind);
+        }
+    }
 }
 
-// Толстая линия из тайлов пути
-function paintPath(points, radius = 0) {
+function clearRect(x0, y0, x1, y1, kind) {
+    for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) markWalkable(c, r, kind);
+}
+
+function carvePath(points, width = 2) {
+    const paint = (c, r) => {
+        for (let dr = 0; dr < width; dr++) for (let dc = 0; dc < width; dc++) {
+            if (!inMap(c + dc, r + dr)) continue;
+            walkable[r + dr][c + dc] = true;
+            pathMask[r + dr][c + dc] = true;
+        }
+    };
+
     for (let i = 0; i < points.length - 1; i++) {
         let [c0, r0] = points[i], [c1, r1] = points[i + 1],
             dc = Math.abs(c1 - c0), dr = Math.abs(r1 - r0),
@@ -90,11 +113,7 @@ function paintPath(points, radius = 0) {
             err = dc - dr;
 
         for (;;) {
-            for (let drr = -radius; drr <= radius; drr++) {
-                for (let dcc = -radius; dcc <= radius; dcc++) {
-                    if (Math.abs(drr) + Math.abs(dcc) <= radius) paintDirt(c0 + dcc, r0 + drr);
-                }
-            }
+            paint(c0, r0);
             if (c0 === c1 && r0 === r1) break;
             const e2 = 2 * err;
             if (e2 > -dr) { err -= dr; c0 += sc; }
@@ -103,47 +122,43 @@ function paintPath(points, radius = 0) {
     }
 }
 
-// Лагерь: вытоптанная земля вокруг центра
-for (let r = CAMP.y - 5; r <= CAMP.y + 5; r++) {
-    for (let c = CAMP.x - 5; c <= CAMP.x + 5; c++) {
-        const dx = c - CAMP.x, dy = r - CAMP.y;
-        if (dx * dx + dy * dy <= 24 && !water[r]?.[c]) paintDirt(c, r);
+// Поляны
+clearEllipse(8.5, 8.5, 6.2, 6.2, 'camp');
+clearEllipse(18, 30, 9, 6.5, 'goblin');
+clearEllipse(47, 32, 9.5, 5.5, 'village');
+clearEllipse(21, 5.5, 6, 4, 'cemetery');
+clearEllipse(CAVE.x, CAVE.y, 4.5, 4, 'cave');
+clearRect(36, 5, 56, 22, 'zone');
+clearRect(33, 13, 36, 15, 'zone');
+
+// Тропы
+carvePath([[8, 8], [8, 13], [27, 13], [35, 14]], 2);
+carvePath([[36, 14], [39, 14], [43, 12]], 2);
+carvePath([[39, 14], [45, 13], [47, 16], [51, 18]], 2);
+carvePath([[8, 8], [8, 26], [14, 28], [21, 32]], 2);
+carvePath([[21, 32], [27, 28], [33, 28], [38, 30], [44, 30]], 2);
+carvePath([[8, 8], [8, 4], [20, 4], [21, 5]], 2);
+carvePath([[22, 13], [22, 21], [24, 21]], 2);
+
+// Мосты: на всю ширину русла в рядах моста
+for (const group of BRIDGE_GROUPS) {
+    let minC = COLS, maxC = 0;
+    for (const r of group) {
+        const cols = riverCols(r);
+        minC = Math.min(minC, ...cols);
+        maxC = Math.max(maxC, ...cols);
+    }
+    for (const r of group) {
+        for (let c = minC - 1; c <= maxC + 1; c++) {
+            if (!inMap(c, r)) continue;
+            water[r][c] = false;
+            walkable[r][c] = true;
+            pathMask[r][c] = true;
+        }
     }
 }
 
-// Основные тропы: лагерь -> северный мост -> калитка кладбища; лагерь -> гоблины -> южный мост; лагерь -> скелеты снаружи
-paintPath([[8, 8], [8, 13], [27, 13]], 1);
-paintPath([[27, 13], [32, 13], [34, 14], [35, 14]], 1);
-paintPath([[8, 8], [8, 26], [14, 28], [21, 32]], 1);
-paintPath([[21, 32], [27, 28], [33, 28], [38, 30], [46, 31]], 1);
-paintPath([[8, 8], [8, 4], [20, 4], [21, 5]], 0);
-
-// Зона кладбища: тропа от калитки к двум стойбищам
-paintPath([[35, 14], [39, 14], [43, 12]], 1);
-paintPath([[39, 14], [45, 13], [47, 16], [51, 18]], 1);
-
-// Мосты: заменяем воду и траву на землю на всю ширину русла в рядах моста
-for (const r of BRIDGES) {
-    const cols = riverCols(r),
-        from = Math.min(...cols) - 1,
-        to = Math.max(...cols) + 1;
-
-    for (let c = from; c <= to; c++) {
-        if (!inMap(c, r)) continue;
-        water[r][c] = false;
-        paintDirt(c, r);
-    }
-}
-
-// Декор на траве: мелкие грибы/цветы/камешки, без дорог и воды
-const decor = new Array(COLS * ROWS).fill(0);
-for (let r = 1; r < ROWS - 1; r++) {
-    for (let c = 1; c < COLS - 1; c++) {
-        if (!isDirt(c, r) && !water[r][c] && random() < 0.035) decor[r * COLS + c] = pick(FLOOR_DECOR);
-    }
-}
-
-// Вода рисуется отдельным слоем: 3x3-группа по соседям
+// Вода: 3x3-группа по соседям
 const waterData = new Array(COLS * ROWS).fill(0);
 for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -154,52 +169,84 @@ for (let r = 0; r < ROWS; r++) {
             e = inMap(c + 1, r) && water[r][c + 1],
             row = !n ? 0 : !s ? 2 : 1,
             col = !w ? 0 : !e ? 2 : 1;
-        waterData[r * COLS + c] = WATER_GROUP[row][col];
+        waterData[idx(c, r)] = WATER_GROUP[row][col];
     }
 }
 
-const baseTiles = new Array(COLS * ROWS);
-for (let i = 0; i < COLS * ROWS; i++) baseTiles[i] = dirt[i] ? pick(DIRT) : grass[i];
+// Земля: тёмная лесная подстилка, светлые тропы, трава — только редкими пятнами на полянах
+const baseTiles = new Array(COLS * ROWS),
+    decor = new Array(COLS * ROWS).fill(0);
+let grassCount = 0;
 
-// Преграды в тайлах: внешний бордюр, река, стены старого кладбища и внутренняя перегородка
-const barriers = [],
-    treeBarriers = [];
+for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+        const i = idx(c, r),
+            kind = clearingKind[r][c];
+        let tile;
 
-function addBarrier(rect, withTrees = true) {
-    barriers.push(rect);
-    if (withTrees) treeBarriers.push(rect);
-}
+        if (pathMask[r][c]) {
+            tile = pick(PATH);
+        }
+        else if (!walkable[r][c]) {
+            tile = pick(SOIL);
+        }
+        else if (kind === 'camp' || kind === 'village') {
+            const roll = random();
+            if (roll < 0.05) { tile = pick(GRASS); grassCount++; }
+            else if (roll < 0.42) tile = pick(PATH);
+            else tile = pick(SOIL);
+        }
+        else if (kind === 'goblin') {
+            tile = random() < 0.22 ? pick(PATH) : pick(SOIL);
+        }
+        else if (kind === 'cemetery' || kind === 'zone' || kind === 'cave') {
+            tile = random() < 0.10 ? pick(PATH) : pick(SOIL);
+        }
+        else {
+            tile = pick(SOIL);
+        }
+        baseTiles[i] = tile;
 
-// Внешний бордюр
-addBarrier({x: 0, y: 0, w: COLS, h: 1});
-addBarrier({x: 0, y: ROWS - 1, w: COLS, h: 1});
-addBarrier({x: 0, y: 0, w: 1, h: ROWS});
-addBarrier({x: COLS - 1, y: 0, w: 1, h: ROWS});
-
-// Река: объединяем подряд идущие по вертикали клетки в один барьер (деревьями не засаживаем)
-for (let c = 27; c <= 32; c++) {
-    let from = null;
-    for (let r = 0; r <= ROWS; r++) {
-        const wet = r < ROWS && water[r][c];
-        if (wet && from === null) from = r;
-        if (!wet && from !== null) {
-            addBarrier({x: c, y: from, w: 1, h: r - from}, false);
-            from = null;
+        if (!pathMask[r][c] && walkable[r][c] && !water[r][c] && random() < 0.035) {
+            decor[i] = pick(DECOR);
         }
     }
 }
 
-// Стены зоны старого кладбища
-addBarrier({x: ZONE.left, y: ZONE.top, w: ZONE.right - ZONE.left + 1, h: 1});
-addBarrier({x: ZONE.left, y: ZONE.bottom, w: ZONE.right - ZONE.left + 1, h: 1});
-addBarrier({x: ZONE.right, y: ZONE.top, w: 1, h: ZONE.bottom - ZONE.top + 1});
-addBarrier({x: ZONE.left, y: ZONE.top, w: 1, h: ZONE.gap[0] - ZONE.top});
-addBarrier({x: ZONE.left, y: ZONE.gap[1] + 1, w: 1, h: ZONE.bottom - ZONE.gap[1]});
-for (const [from, to] of ZONE_WALL.parts) {
-    addBarrier({x: ZONE_WALL.x, y: from, w: 1, h: to - from + 1});
+// Преграды: все непроходимые клетки (лес, вода, стены зоны, внешний бордюр) — прямоугольниками
+const blocked = Array.from({length: ROWS}, () => new Array(COLS).fill(false));
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) blocked[r][c] = !walkable[r][c];
+
+function mergeBlocked() {
+    const used = Array.from({length: ROWS}, () => new Array(COLS).fill(false)),
+        rects = [];
+
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            if (!blocked[r][c] || used[r][c]) continue;
+
+            let w = 0;
+            while (c + w < COLS && blocked[r][c + w] && !used[r][c + w]) w++;
+
+            let h = 1;
+            grow:
+            while (r + h < ROWS) {
+                for (let dx = 0; dx < w; dx++) {
+                    if (!blocked[r + h][c + dx] || used[r + h][c + dx]) break grow;
+                }
+                h++;
+            }
+
+            for (let dr = 0; dr < h; dr++) for (let dx = 0; dx < w; dx++) used[r + dr][c + dx] = true;
+            rects.push({x: c, y: r, w, h});
+        }
+    }
+    return rects;
 }
 
-// Стойбища: прямоугольник задает место обитания (центр = home), lair - тип декораций
+const barriers = mergeBlocked();
+
+// Стойбища: центр прямоугольника = home
 const lairs = [
     {name: 'goblin1', x: 11, y: 25, w: 8, h: 8, monster: 'gob', maxNum: 2, lair: 'goblin'},
     {name: 'goblin2', x: 18, y: 29, w: 7, h: 7, monster: 'gob', maxNum: 2, lair: 'goblin'},
@@ -208,87 +255,63 @@ const lairs = [
     {name: 'skeleton_zone2', x: 47, y: 14, w: 8, h: 8, monster: 'skeleton', maxNum: 3, lair: 'graveyard'},
 ];
 
-// Деревья вдоль стен-преград: их кроны закрывают барьер и он читается как лес
-const treeObjects = [];
+// Декоративные метки: деревни/хижины и плотные кладбища (кресты/надгробия)
+const marks = [
+    {kind: 'hut', c: 5, r: 11},
+    {kind: 'hut', c: 12, r: 5},
+    {kind: 'village', c: 47, r: 32},
+    {kind: 'cemetery', c: 21, r: 5},
+    {kind: 'cemetery', c: 42, r: 10},
+    {kind: 'cemetery', c: 52, r: 18},
+];
+
+// Деревья в зарослях: у кромки леса плотнее, в глубине — тоже сплошной массой
+const trees = [];
 
 function treeAt(c, r) {
-    const cx = (c + 0.5) * TILE + (random() - 0.5) * 18,
+    const cx = (c + 0.5) * TILE + (random() - 0.5) * 16,
         cy = (r + 0.5) * TILE + (random() - 0.5) * 14;
-    treeObjects.push({
-        gid: TREE_FIRSTGID + pick(TREE_IMAGES),
+    trees.push({
+        gid: TREE_FIRSTGID + Math.floor(random() * 32),
         x: Math.round(cx - TREE_SIZE / 2),
         y: Math.round(cy - 100 + TREE_SIZE),
     });
 }
 
-function treeLine(rect, spacing = TREE_STEP) {
-    const horizontal = rect.w >= rect.h,
-        length = (horizontal ? rect.w : rect.h) * TILE,
-        count = Math.max(1, Math.round(length / spacing));
-
-    for (let i = 0; i < count; i++) {
-        const along = (i + 0.5) / count;
-        if (horizontal) {
-            treeAt(rect.x + along * rect.w - 0.5, rect.y + rect.h / 2 - 0.5);
-        }
-        else {
-            treeAt(rect.x + rect.w / 2 - 0.5, rect.y + along * rect.h - 0.5);
-        }
-    }
-}
-
-treeBarriers.forEach((rect) => treeLine(rect));
-
-// Второй ряд деревьев у края карты, чтобы лес был гуще
-[
-    {x: 1, y: 1, w: COLS - 2, h: 1},
-    {x: 1, y: ROWS - 2, w: COLS - 2, h: 1},
-    {x: 1, y: 1, w: 1, h: ROWS - 2},
-    {x: COLS - 2, y: 1, w: 1, h: ROWS - 2},
-].forEach((rect) => treeLine(rect, 96));
-
-// Проверка: центры стойбищ и тропы не должны оказаться внутри преград
-const blocked = Array.from({length: ROWS}, () => new Array(COLS).fill(false));
-barriers.forEach((b) => {
-    for (let r = b.y; r < b.y + b.h; r++) for (let c = b.x; c < b.x + b.w; c++) {
-        if (inMap(c, r)) blocked[r][c] = true;
-    }
-});
-
-// Лес по всей карте: деревья на свободной траве, не на тропах, у воды, в лагере и стойбищах
-const clearRects = lairs.map((lair) => ({
-    left: lair.x - 1, top: lair.y - 1, right: lair.x + lair.w + 1, bottom: lair.y + lair.h + 1,
-}));
-const nearDirt = (c, r) => {
+const nearWalkable = (c, r) => {
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
         if (!dr && !dc) continue;
-        if (isDirt(c + dc, r + dr)) return true;
+        if (inMap(c + dc, r + dr) && walkable[r + dr][c + dc]) return true;
     }
     return false;
 };
-const inRect = (c, r, rect) => c >= rect.left && c < rect.right && r >= rect.top && r < rect.bottom;
 
-for (let r = 2; r < ROWS - 2; r++) {
-    for (let c = 2; c < COLS - 2; c++) {
-        if (blocked[r][c] || water[r][c] || isDirt(c, r) || nearDirt(c, r)) continue;
-        if (Math.hypot(c - CAMP.x, r - CAMP.y) <= 6.5) continue;
-        if (clearRects.some((rect) => inRect(c, r, rect))) continue;
-
-        const insideZone = c > ZONE.left && c < ZONE.right && r > ZONE.top && r < ZONE.bottom,
-            southEast = c > ZONE.left + 1 && r > ZONE.bottom + 2,
-            chance = insideZone ? 0.09 : southEast ? 0.34 : 0.26;
-
+for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+        if (!blocked[r][c] || water[r][c]) continue;
+        const edge = nearWalkable(c, r),
+            chance = edge ? 0.95 : 0.62;
         if (random() < chance) treeAt(c, r);
     }
 }
 
-for (const lair of lairs) {
-    const cx = lair.x + lair.w / 2 - 0.5,
-        cy = lair.y + lair.h / 2 - 0.5;
-    if (blocked[Math.floor(cy)]?.[Math.floor(cx)]) throw new Error('Стойбище ' + lair.name + ' внутри преграды');
+// Редкие деревья на полянах (не на тропах и не в центре лагерей/стоибищ)
+const clearRects = lairs.map((lair) => ({
+    left: lair.x - 1, top: lair.y - 1, right: lair.x + lair.w + 1, bottom: lair.y + lair.h + 1,
+}));
+const inRect = (c, r, rect) => c >= rect.left && c < rect.right && r >= rect.top && r < rect.bottom;
+
+for (let r = 1; r < ROWS - 1; r++) {
+    for (let c = 1; c < COLS - 1; c++) {
+        if (!walkable[r][c] || pathMask[r][c] || water[r][c]) continue;
+        if (Math.hypot(c - CAMP.x, r - CAMP.y) <= 5.5) continue;
+        if (clearRects.some((rect) => inRect(c, r, rect))) continue;
+        if (marks.some((mark) => mark.kind === 'village' && Math.hypot(c - mark.c, r - mark.r) <= 4)) continue;
+        if (random() < 0.07) treeAt(c, r);
+    }
 }
 
-// Простая проверка связности по тайлам от лагеря до всех стойбищ и прохода в зону
+// Проверка: все стойбища и важные точки достижимы от лагеря по тайлам
 function reachable(fromC, fromR) {
     const seen = Array.from({length: ROWS}, () => new Array(COLS).fill(false)),
         queue = [[fromC, fromR]];
@@ -298,7 +321,7 @@ function reachable(fromC, fromR) {
         const [c, r] = queue.shift();
         [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dc, dr]) => {
             const nc = c + dc, nr = r + dr;
-            if (!inMap(nc, nr) || seen[nr][nc] || blocked[nr][nc]) return;
+            if (!inMap(nc, nr) || seen[nr][nc] || !walkable[nr][nc]) return;
             seen[nr][nc] = true;
             queue.push([nc, nr]);
         });
@@ -310,10 +333,13 @@ const seen = reachable(CAMP.x, CAMP.y);
 function reachCheck(name, c, r) {
     if (!seen[Math.floor(r)]?.[Math.floor(c)]) throw new Error('Не достижимо от лагеря: ' + name + ' (' + c + ',' + r + ')');
 }
+
 lairs.forEach((lair) => reachCheck(lair.name, lair.x + lair.w / 2 - 0.5, lair.y + lair.h / 2 - 0.5));
+marks.forEach((mark) => reachCheck(mark.kind, mark.c, mark.r));
 reachCheck('вход в зону', ZONE.left, ZONE.gap[0] + 1);
 reachCheck('северный мост', 28, 13);
 reachCheck('южный мост', 28, 28);
+reachCheck('пещера', CAVE.x, CAVE.y + 1);
 
 // Объекты Tiled
 let nextId = 1;
@@ -322,7 +348,7 @@ const barierObjects = barriers.map((b) => ({
     width: b.w * TILE, x: b.x * TILE, y: b.y * TILE,
 }));
 
-const treeLayerObjects = treeObjects.map((tree) => ({
+const treeLayerObjects = trees.map((tree) => ({
     gid: tree.gid, height: TREE_SIZE, id: nextId++, name: '', rotation: 0, type: '', visible: true,
     width: TREE_SIZE, x: tree.x, y: tree.y,
 }));
@@ -340,6 +366,20 @@ const populationObjects = lairs.map((lair) => ({
     width: lair.w * TILE, x: lair.x * TILE, y: lair.y * TILE,
 }));
 
+const lairObjects = marks.map((mark) => ({
+    height: 0, id: nextId++, name: mark.kind,
+    properties: {kind: mark.kind},
+    propertytypes: {kind: 'string'},
+    rotation: 0, type: 'lair', visible: true,
+    width: 0, x: (mark.c + 0.5) * TILE, y: (mark.r + 0.5) * TILE,
+}));
+
+const markerObjects = [{
+    height: 50, id: nextId++, name: 'cave', type: 'cave', rotation: 0, visible: true, width: 70,
+    properties: {},
+    x: CAVE.x * TILE - 35, y: CAVE.y * TILE,
+}];
+
 const tileLayer = (name, data) => ({
     data, height: ROWS, name, opacity: 1, type: 'tilelayer', visible: true, width: COLS, x: 0, y: 0,
 });
@@ -356,6 +396,8 @@ const map = {
         objectLayer('bariers', barierObjects),
         objectLayer('cartoons', treeLayerObjects),
         objectLayer('populations', populationObjects),
+        objectLayer('lairs', lairObjects),
+        objectLayer('markers', markerObjects),
     ],
     nextobjectid: nextId,
     orientation: 'orthogonal', renderorder: 'left-up', tiledversion: '1.1.4',
@@ -374,4 +416,4 @@ const map = {
 };
 
 fs.writeFileSync(out, JSON.stringify(map));
-console.log(`Карта ${out}: ${COLS}x${ROWS}, преград ${barierObjects.length}, деревьев ${treeLayerObjects.length}, стойбищ ${populationObjects.length}, воды ${waterData.filter(Boolean).length}`);
+console.log(`Карта ${out}: ${COLS}x${ROWS}, преград ${barierObjects.length}, деревьев ${treeLayerObjects.length}, стойбищ ${populationObjects.length}, меток ${lairObjects.length}, травы ${grassCount}, воды ${waterData.filter(Boolean).length}`);

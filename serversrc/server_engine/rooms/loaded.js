@@ -51,6 +51,10 @@ function LoadedRoom(settings) {
     this.extraPopulations = settings.populations || [];
     // Квестодатель, которого карта не содержит: встает у лагеря (этап 16)
     this.questGiver = settings.quest_giver || null;
+    // Декоративные метки карты: деревни, хижины, старые кладбища
+    this.lairMarks = [];
+    // Явная точка пещеры из слоя markers (иначе ищется автоматически)
+    this.mapCave = null;
 }
 
 LoadedRoom.prototype = Object.create(Room.prototype);
@@ -158,6 +162,22 @@ LoadedRoom.prototype.parseMap = function (map) {
     }
 
     this.extraPopulations.forEach((population) => this.populations.push(Object.assign({}, population)));
+
+    // Метки-декорации: деревни, хижины, кладбища
+    const lairsLayer = map.layers.find((it) => it.type === 'objectgroup' && it.name === 'lairs');
+    if (lairsLayer) {
+        this.lairMarks = (lairsLayer.objects || []).map((o) => ({
+            x: o.x + (o.width || 0) / 2,
+            y: o.y + (o.height || 0) / 2,
+            kind: (o.properties && o.properties.kind) || o.name,
+        }));
+    }
+
+    const markersLayer = map.layers.find((it) => it.type === 'objectgroup' && it.name === 'markers');
+    if (markersLayer) {
+        const cave = (markersLayer.objects || []).find((o) => o.type === 'cave' || o.name === 'cave');
+        if (cave) this.mapCave = {x: cave.x, y: cave.y};
+    }
 };
 
 
@@ -193,9 +213,9 @@ LoadedRoom.prototype.initialize = function () {
         this.randomTeleports(this.teleports_num);
         // this.addCartoons(this.cartoons_num);
 
-        // Вход в пещеру в загружаемой комнате (этап 21): достижимое место от лагеря/точки прихода
+        // Вход в пещеру: явная метка карты или достижимое место от лагеря/точки прихода
         if (this.cave) {
-            const spot = gates.findCaveSpot(this);
+            const spot = this.mapCave || gates.findCaveSpot(this);
             if (spot) {
                 this.addCave(spot);
                 findpath.invalidate(this);
@@ -220,9 +240,9 @@ LoadedRoom.prototype.initialize = function () {
 LoadedRoom.prototype.info = function(){
     const infoData = Room.prototype.info.call(this);
     infoData.map_file = this.mapFile;
-    infoData.lairs = (this.populations || [])
+    infoData.lairs = (this.lairMarks || []).concat((this.populations || [])
         .filter((population) => population.home && population.lair)
-        .map((population) => ({x: population.home.x, y: population.home.y, kind: population.lair}));
+        .map((population) => ({x: population.home.x, y: population.home.y, kind: population.lair})));
     return infoData;
 };
 
