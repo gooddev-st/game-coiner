@@ -75,6 +75,48 @@ export default class {
         }
     }
 
+    // Границы нарисованного объекта в координатах мира (с запасом на свечение, камни и подписи)
+    drawBounds(){
+        const cx = this.x + this.width / 2;
+
+        if (this.kind === 'gate') {
+            return {
+                left: cx - GATE_W / 2 - 55,
+                right: cx + GATE_W / 2 + 55,
+                top: this.y - GATE_H - 40,
+                bottom: this.y + 60,
+            };
+        }
+
+        if (this.kind === 'cave') {
+            return {
+                left: cx - 145,
+                right: cx + 145,
+                top: this.y - 185,
+                bottom: this.y + 100,
+            };
+        }
+
+        if (this.kind === 'circle') {
+            return {
+                left: cx - this.width / 2 - 20,
+                right: cx + this.width / 2 + 20,
+                top: this.y - this.height - 40,
+                bottom: this.y + 20,
+            };
+        }
+
+        const characterWidth = this.character ? this.character.width : 40,
+            characterHeight = this.character ? this.character.height : 80;
+
+        return {
+            left: cx - characterWidth / 2 - 60,
+            right: cx + characterWidth / 2 + 60,
+            top: this.y - characterHeight - 20,
+            bottom: this.y + 20,
+        };
+    }
+
     set(info){
         if (info.type) this.kind = info.type;
         if (info.depth) this.depth = info.depth;
@@ -107,13 +149,14 @@ export default class {
         let x = this.x - camera.x,
             y = this.y - camera.y;
 
-        // не рисуем вне камеры
-        let xdiff = (this.width - this.character.width)/2;//выступ чарактера за объект
-        if(
-            x < - this.character.width  - xdiff||
-            y < 0 ||
-            x > camera.width + xdiff ||
-            y > camera.height + this.character.height
+        // Не рисуем вне камеры, но проверяем именно границы нарисованного объекта:
+        // врата и вход в пещеру выше/шире своего спрайта, иначе они пропадают до края экрана
+        const bounds = this.drawBounds();
+        if (
+            bounds.right < camera.x ||
+            bounds.left > camera.x + camera.width ||
+            bounds.bottom < camera.y ||
+            bounds.top > camera.y + camera.height
         ) {
             return true;
         }
