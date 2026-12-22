@@ -17,6 +17,8 @@ let deathRooms = {};
 // Убийства и опыт по уровню героя: {уровень: {kills, exp}}
 let levelStats = {};
 let itemDrops = {};
+// Убийства рангов мобов по виду (этап 18)
+let rankKills = {};
 // Лавка: монеты, потраченные на покупки, и полученные за продажу вещей
 let shop = {spent: 0, sold: 0};
 // Сданные задания по видам
@@ -67,6 +69,12 @@ function addItemDrop(rarity) {
 }
 
 
+function addRankKill(rank) {
+    if (!rank) return;
+    rankKills[rank] = (rankKills[rank] || 0) + 1;
+}
+
+
 function addShopSpent(coins) {
     shop.spent += coins;
 }
@@ -107,7 +115,7 @@ function sum(target, source) {
 
 
 function newDay(date) {
-    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, deathRooms: {}, levels: {}, drops: {}, quests: {}, shop: {spent: 0, sold: 0}, peakOnline: 0};
+    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, deathRooms: {}, levels: {}, drops: {}, ranks: {}, quests: {}, shop: {spent: 0, sold: 0}, peakOnline: 0};
 }
 
 
@@ -140,7 +148,7 @@ function report() {
 
     // Холостые минуты (никто ничего не сделал) в лог не пишем
     const active = Object.keys(counters).length || Object.keys(roomKills).length || Object.keys(itemDrops).length ||
-        shop.spent || shop.sold || Object.keys(questsClaimed).length;
+        Object.keys(rankKills).length || shop.spent || shop.sold || Object.keys(questsClaimed).length;
 
     if (active) {
         const classes = new Set([...Object.keys(online), ...Object.keys(counters)]);
@@ -166,6 +174,9 @@ function report() {
 
         const drops = Object.keys(itemDrops).sort().map((rarity) => rarity + ' ' + itemDrops[rarity]);
         if (drops.length) parts.push('items dropped: ' + drops.join(', '));
+
+        const ranksList = Object.keys(rankKills).sort().map((rank) => rank + ' ' + rankKills[rank]);
+        if (ranksList.length) parts.push('ranks killed: ' + ranksList.join(', '));
         if (shop.spent || shop.sold) parts.push('shop: spent ' + shop.spent + ', sold ' + shop.sold);
 
         const claimed = Object.keys(questsClaimed).sort().map((kind) => kind + ' ' + questsClaimed[kind]);
@@ -185,7 +196,7 @@ function report() {
 
         append('minutes-' + date + '.jsonl', {
             t: now.toISOString(), online: onlineTotal, classes: classStats,
-            rooms: roomKills, deathRooms, levels: levelStats, drops: itemDrops, shop, quests: questsClaimed,
+            rooms: roomKills, deathRooms, levels: levelStats, drops: itemDrops, ranks: rankKills, shop, quests: questsClaimed,
         });
 
         if (day.date !== date) {
@@ -203,6 +214,7 @@ function report() {
         sum(day.deathRooms, deathRooms);
         sumLevels(day.levels, levelStats);
         sum(day.drops, itemDrops);
+        sum(day.ranks, rankKills);
         sum(day.quests, questsClaimed);
         day.shop.spent += shop.spent;
         day.shop.sold += shop.sold;
@@ -213,6 +225,7 @@ function report() {
     deathRooms = {};
     levelStats = {};
     itemDrops = {};
+    rankKills = {};
     shop = {spent: 0, sold: 0};
     questsClaimed = {};
 }
@@ -231,4 +244,4 @@ function stop() {
 }
 
 
-module.exports = {addExp, addKill, addDeath, addItemDrop, addShopSpent, addShopSold, addQuest, start, stop};
+module.exports = {addExp, addKill, addDeath, addItemDrop, addRankKill, addShopSpent, addShopSold, addQuest, start, stop};

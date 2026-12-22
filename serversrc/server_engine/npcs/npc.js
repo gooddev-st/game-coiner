@@ -42,6 +42,7 @@ const
     SEPARATION_FACTOR = 0.8, // мобы расходятся, если ближе этой доли от своего размера
     SEPARATION_SPEED = 60, // пикселей в секунду
     COMMANDER_DROP_BONUS = 0.4, // прибавка к шансу вещи с командира
+    RANK_DROP_BONUS = 0.2, // прибавка к шансу вещи с ранга (отдельно от командира)
     CAMP_WANDER = 0.8, // доля радиуса лагеря, в которой гуляет квестодатель
     HOME_MARGIN = 100, // px: насколько моб может выйти за свое место обитания в погоне
     LEASH = 600, // px: дальше этого от центра стойбища моб бросает погоню и возвращается
@@ -1082,8 +1083,10 @@ Npc.prototype.onDie = function() {
     const killer = this.giveExp();
 
     // Вещь - с уровнем моба, оружие - класса того, кто нанес больше урона. Мирные (level == null) не роняют
-    if (killer && this.level != null && items.rollDrop(this.level, this.variant ? COMMANDER_DROP_BONUS : 0)) {
-        // Командир роняет вещь не ниже редкой
+    const dropBonus = this.variant ? COMMANDER_DROP_BONUS : (this.rank ? RANK_DROP_BONUS : 0);
+
+    if (killer && this.level != null && items.rollDrop(this.level, dropBonus)) {
+        // Командир роняет вещь не ниже редкой; ранг только получает прибавку к шансу
         const item = items.generate(this.level, killer.className, this.variant ? 1 : undefined);
         room.addItem(this.x + 20, this.y + 6, item);
         balance.addItemDrop(item.rarity);
@@ -1135,12 +1138,15 @@ Npc.prototype.giveExp = function() {
     });
 
     // Убийство засчитываем тому, кто нанес больше всех урона
-    if (killer) balance.addKill(killer, this.room_id);
+    if (killer) {
+        balance.addKill(killer, this.room_id);
+        if (this.rank) balance.addRankKill(this.rank);
+    }
 
     this.damageByPlayer.forEach((damage, player) => {
         if (players.get(player.ID) !== player) return;
         player.addExp(Math.max(1, Math.round(this.exp * damage / total)));
-        player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant});
+        player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant, rank: this.rank || null});
         player.journalVictory(this);
     });
 

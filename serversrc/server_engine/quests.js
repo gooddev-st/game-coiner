@@ -10,6 +10,7 @@ const events = require('./events.js');
 const sound_event = require('./sound_event.js');
 const journal = require('./journal.js');
 const seals = require('./seals.js');
+const ranks = require('./ranks.js');
 
 const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
 
@@ -31,6 +32,8 @@ const ROOM_PREPOSITIONAL = {
 
 const KILL_MIN = 8,
     KILL_MAX = 12,
+    RANK_KILL_MIN = 3,
+    RANK_KILL_MAX = 5,
     COINS_PER_TIER = 40,
     // Пещеру предлагают с этого уровня
     DUNGEON_MIN_LEVEL = 3,
@@ -83,9 +86,9 @@ function tier(room) {
 
 
 // Виды заданий, которые предлагает квестодатель: по одному каждого вида
-const OFFER_KINDS = ['kill', 'commander', 'coins', 'dungeon'];
+const OFFER_KINDS = ['kill', 'commander', 'rank', 'coins', 'dungeon'];
 // Повторяемые задания: только они расходуют лимит появления у квестодателя
-const REPEATABLE_KINDS = new Set(['kill', 'commander', 'coins', 'dungeon']);
+const REPEATABLE_KINDS = new Set(['kill', 'commander', 'rank', 'coins', 'dungeon']);
 
 
 // Предложение вида kind от квестодателя комнаты room; null - в этой комнате такого задания нет
@@ -101,6 +104,18 @@ function buildOffer(kind, room, player) {
             // Командиры комнаты: типы, у которых в mobs есть variant
             const types = Object.keys(room.mobs || {}).filter((type) => room.mobs[type].variant && MOB_NAMES[type]);
             return types.length ? {kind, params: {room: room.ID, mob: pick(types), giver: room.ID}, need: 1} : null;
+        }
+        case 'rank': {
+            // Ранги комнаты: все виды из mobs[семья].ranks, которые реально могут родиться
+            const kinds = [];
+            Object.keys(room.mobs || {}).forEach((family) => {
+                const list = (room.mobs[family] && room.mobs[family].ranks) || [];
+                list.forEach((entry) => {
+                    if (!entry || !entry.kind || !ranks.get(entry.kind) || entry.weight === 0 || kinds.includes(entry.kind)) return;
+                    kinds.push(entry.kind);
+                });
+            });
+            return kinds.length ? {kind, params: {room: room.ID, mob: pick(kinds), giver: room.ID}, need: random(RANK_KILL_MIN, RANK_KILL_MAX)} : null;
         }
         case 'coins':
             return room.coins_num || room.coins_max_limit ? {kind, params: {room: room.ID, giver: room.ID}, need: COINS_PER_TIER * tier(room)} : null;
@@ -130,7 +145,7 @@ function rewardFor(player) {
 // Награда задания: за пещеру растет с глубиной, вещь - за «убей»
 function rewardOf(quest, reward) {
     if (quest.kind === 'dungeon') return {exp: reward.exp * (1 + quest.params.depth), coins: reward.coins * (1 + quest.params.depth)};
-    if (quest.kind === 'commander') return {exp: reward.exp * 2, coins: reward.coins * 2, item: true};
+    if (quest.kind === 'commander' || quest.kind === 'rank') return {exp: reward.exp * 2, coins: reward.coins * 2, item: true};
     return Object.assign({}, reward, quest.kind === 'kill' ? {item: true} : {});
 }
 
@@ -209,6 +224,10 @@ function text(quest) {
             return 'Убей ' + quest.need + ' ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
         case 'commander':
             return 'Убей командира ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
+        case 'rank': {
+            const rank = ranks.get(quest.params.mob);
+            return 'Убей ' + quest.need + ' ' + ((rank && rank.genitive) || quest.params.mob) + ' (' + room + ')';
+        }
         case 'killAny':
             return 'Победи ' + quest.need + ' мобов';
         case 'coins':
@@ -349,6 +368,7 @@ function progress(player, event, data) {
         if (event === 'kill' && quest.kind === 'kill' && quest.params.mob === data.mob && quest.params.room === data.room) add = 1;
         if (event === 'kill' && quest.kind === 'killAny') add = 1;
         if (event === 'kill' && quest.kind === 'commander' && data.commander && quest.params.mob === data.mob && quest.params.room === data.room) add = 1;
+        if (event === 'kill' && quest.kind === 'rank' && data.rank && quest.params.mob === data.rank && quest.params.room === data.room) add = 1;
         if (event === 'coins' && quest.kind === 'coins' && quest.params.room === data.room) add = data.amount;
         if (event === 'dungeon' && quest.kind === 'dungeon' && quest.params.room === data.room) add = 1;
         if (!add) return;
@@ -385,6 +405,7 @@ function forTarget(player, npc) {
         if (quest.kind === 'killAny') return true;
         if (quest.kind === 'kill' && params.mob === npc.family && params.room === npc.room_id) return true;
         if (quest.kind === 'commander' && npc.variant && params.mob === npc.family && params.room === npc.room_id) return true;
+        if (quest.kind === 'rank' && npc.rank && params.mob === npc.rank && params.room === npc.room_id) return true;
         return false;
     }).map((quest) => {
         const data = info(quest);
