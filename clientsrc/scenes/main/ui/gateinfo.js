@@ -1,11 +1,11 @@
 import {register, opened} from "./modal";
 import {roomName} from "./roomname";
-import {sealMask, sealCount, sealIcons} from "../circles";
+import {sealMask, sealCount, sealIcons, shardCount} from "../circles";
 
 /**
  * Окно врат и пещеры (этап 22): почему закрыто и что делать. Легенда печатей показывается всегда полностью.
  */
-export default {start, stop, openGate, openCave, hide};
+export default {start, stop, openGate, openRematch, openCave, hide};
 
 const panel = document.getElementById('gate-panel'),
     title = document.getElementById('gate-title'),
@@ -81,11 +81,26 @@ export function openGate(info) {
         '<ul class="gate-seals">' +
             sealRow(1, '🔥', 'Печать охоты', 'сдать задание «Убей …» или «Убей командира» у ' + giverName(room) + ' в этом пределе.') +
             sealRow(2, '💎', 'Печать тайны', 'пройти пещеру этого предела и сдать задание «Пройди пещеру» у ' + giverName(room) + '.') +
-            sealRow(4, '👑', 'Печать хранителя', 'победить хранителя предела: призови его с каменного круга в лагере после первых двух печатей.') +
+            sealRow(8, '🧩', 'Осколки ключа ' + (mask & 8 ? 5 : shardCount(room)) + '/5', 'падают с мобов этого предела всем, кто их бил; с командира сразу два.') +
         '</ul>' +
+        '<p>С тремя печатями врата ведут в арену: победи хранителя, чтобы пройти дальше.</p>' +
         '<p>Собрано печатей: <span class="gate-progress">' + sealIcons(room) + '</span> (' + sealCount(room) + ' из 3)</p>';
 
     show('Врата в ' + roomName(info.target), html);
+}
+
+
+// Хранитель уже побежден и вернулся: пройти дальше или сразиться снова
+export function openRematch(info) {
+    show('Врата в ' + roomName(info.target),
+        '<p>Проход открыт. Хранитель вернулся: за повторную победу дают опыт и монеты.</p>' +
+        '<div class="panel-buttons"><button type="button" data-gate="pass">Пройти</button>' +
+        '<button type="button" data-gate="fight">Сразиться снова</button></div>');
+
+    body.querySelectorAll('[data-gate]').forEach((button) => button.addEventListener('click', () => {
+        hide();
+        info[button.dataset.gate]();
+    }, false));
 }
 
 

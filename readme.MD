@@ -10,7 +10,7 @@
 | `nginx/` | шаблон конфига nginx для `static-web` |
 | `local/init.sql` | схема БД |
 | `deploy/` | конфиги и хук деплоя для запуска на VPS без Docker |
-| `tools/` | генераторы и утилиты: лабиринт (`generate-maze.js`), пещеры (`generate-dungeon.js`, `validate-dungeon.js`, `decorate-dungeon.js`, страница просмотра `dungeon-preview/`), подложки миникарты, спрайты |
+| `tools/` | генераторы и утилиты: лабиринт (`generate-maze.js`), пещеры (`generate-dungeon.js`, `validate-dungeon.js`, `decorate-dungeon.js`, страница просмотра `dungeon-preview/`), арены хранителей (`generate-arenas.js`), подложки миникарты, спрайты |
 
 ## Карты пещер (этап 11)
 

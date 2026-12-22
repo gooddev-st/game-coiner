@@ -160,7 +160,7 @@ function trialHtml() {
     const ready = !!trial.ready;
     let note;
 
-    if (!trial.hasSeals) note = 'нужны печати охоты и тайны';
+    if (!trial.hasSeals) note = 'нужны все три печати предела';
     else if (trial.nextAt && trial.nextAt > Date.now()) note = 'вернётся через ' + leftText(trial.nextAt - Date.now());
     else note = trial.won ? 'испытание предела (награда раз в час)' : 'испытание предела';
 

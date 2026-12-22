@@ -16,7 +16,7 @@ import ui from "./ui/ui";
 import controller from "./controller";
 import touch from "./touch";
 import talkClick from "./talk_click";
-import {setOpened as setCirclesOpened, setSeals, sealsComplete} from "./circles";
+import {setOpened as setCirclesOpened, setSeals, sealsComplete, rematchReady} from "./circles";
 import atmosphere from "./atmosphere";
 import campZones from "./camps";
 import lairZones from "./lairs";
@@ -734,8 +734,29 @@ function handleTeleportClick(teleport) {
             return true;
         }
         controller.stopClickMove();
-        followTarget.reset();
-        followTarget.send(teleportClick.entrancePoint(teleport));
+
+        const walk = () => {
+            followTarget.reset();
+            followTarget.send(teleportClick.entrancePoint(teleport));
+        };
+
+        // Побежденного хранителя можно вызвать снова: спросим, пройти или сразиться
+        if (rematchReady(teleport.room_id)) {
+            ui.gateinfo.openRematch({
+                target: teleport.target.room_id,
+                pass: () => {
+                    events.add('guardian-pass', {});
+                    walk();
+                },
+                fight: () => {
+                    events.add('guardian-rematch', {});
+                    walk();
+                },
+            });
+            return true;
+        }
+
+        walk();
         return true;
     }
 
@@ -766,7 +787,7 @@ function onHero(event, type, data) {
 
     // Печати пределов: проходы вперед показывают замок и прогресс
     if(type=="seals") {
-        setSeals(data.list);
+        setSeals(data);
         return;
     }
 

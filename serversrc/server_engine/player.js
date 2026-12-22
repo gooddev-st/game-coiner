@@ -425,6 +425,8 @@ Player.prototype.init = function () {
     this.on('potion-use', () => this.usePotion());
     this.on('circle-go', (data) => this.circleGo(data));
     this.on('guardian-start', () => require('./guardian.js').start(this));
+    this.on('guardian-rematch', () => require('./guardian.js').rematch(this));
+    this.on('guardian-pass', () => { this.rematch = null; });
     this.on('quest-claim', (id) => quests.claim(this, id));
     this.on('quest-accept', (kind) => quests.accept(this, kind));
     this.on('target-unit', (id) => this.sendTargetInfo(id));

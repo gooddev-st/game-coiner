@@ -1,7 +1,6 @@
 module.exports = Teleport;
 
 const rooms = require('./rooms.js');
-const seals = require('./seals.js');
 require('./constants')();
 
 const
@@ -178,8 +177,18 @@ Teleport.prototype.touch = function(players){
                 continue;
             }
 
-            // Проход вперед (врата) открывают три печати этого предела (этап 22)
-            if (this.type === 'gate' && !this.sealsDone(touchers[i])) continue;
+            // Врата вперед ведут к хранителю предела, а после победы - дальше (этап 22)
+            if (this.sealsNeeded()) {
+                const way = require('./guardian.js').atGate(touchers[i], this);
+
+                if (way === 'closed') this.refused.set(touchers[i].ID, 'seals');
+                else if (way === 'arena') {
+                    this.standing.delete(touchers[i].ID);
+                    this.workTime = 3.0;
+                }
+
+                if (way !== 'pass') continue;
+            }
 
             // Вход в пещеру работает только с заданием; выход из пещеры засчитывает задание
             if (this.type === 'cave') {
@@ -209,18 +218,6 @@ Teleport.prototype.touch = function(players){
 // Сколько печатей предела нужно, чтобы пройти (0 - только уровень; из Финиша на Старт печати не нужны)
 Teleport.prototype.sealsNeeded = function () {
     return this.type === 'gate' && this.room_id !== 'finish' ? 3 : 0;
-};
-
-
-// Все три печати предела собраны; иначе причина показывается плашкой на клиенте
-Teleport.prototype.sealsDone = function (player) {
-    const need = this.sealsNeeded();
-
-    if (!need || seals.mask(player, this.room_id) === seals.ALL) return true;
-
-    this.refused.set(player.ID, 'seals');
-
-    return false;
 };
 
 

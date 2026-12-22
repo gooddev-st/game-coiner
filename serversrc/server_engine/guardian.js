@@ -1,6 +1,6 @@
 /**
- * Хранители пределов (этап 22): личный бой в арене с круга камней после печатей охоты и тайны.
- * Первая победа - печать хранителя, редкая+ вещь и опыт; повторно раз в час - опыт и монеты.
+ * Хранители пределов (этап 22): личный бой в арене за вратами после трех печатей (из Моря врат нет - вызов с круга).
+ * Первая победа - открытый проход, редкая+ вещь и опыт; повторно раз в час - опыт и монеты.
  */
 const rooms = require('./rooms.js');
 const players = require('./players.js');
@@ -13,10 +13,9 @@ const log = require('./log.js');
 require('./constants')();
 
 const
-    COOLDOWN = 60 * 60 * 1000,
+    COOLDOWN = seals.COOLDOWN,
     EMPTY_GRACE = 10 * 1000,
-    MAX_LIFE = 30 * 60 * 1000,
-    SEAL_NEED = seals.HUNT | seals.SECRET;
+    MAX_LIFE = 30 * 60 * 1000;
 
 // Хранитель каждого предела: семья (профиль/оружие/ИИ), лист и имя, навык командира, тема арены
 const GUARDIANS = {
@@ -44,24 +43,61 @@ function nextAt(player, room_id) {
 }
 
 
+function hasSeals(player, room_id) {
+    return (seals.mask(player, room_id) & seals.READY) === seals.READY;
+}
+
+
+function isWon(player, room_id) {
+    return !!(seals.mask(player, room_id) & seals.GUARDIAN);
+}
+
+
+// Из комнаты без врат вперед хранителя вызывают с круга
+function byCircle(room_id) {
+    return !require('./rooms/gates.js').FORWARD[room_id];
+}
+
+
 // Данные для окна круга: можно ли призвать хранителя
 function info(player, room_id) {
     const cfg = GUARDIANS[room_id];
-    if (!cfg) return null;
+    if (!cfg || !byCircle(room_id)) return null;
 
-    const mask = seals.mask(player, room_id),
-        hasSeals = (mask & SEAL_NEED) === SEAL_NEED,
-        won = !!(mask & seals.GUARDIAN),
+    const ready = hasSeals(player, room_id),
+        won = isWon(player, room_id),
         until = won ? nextAt(player, room_id) : 0;
 
     return {
         name: cfg.name,
         skill: cfg.skill,
-        hasSeals,
+        hasSeals: ready,
         won,
         nextAt: until,
-        ready: hasSeals && (!won || Date.now() >= until),
+        ready: won ? Date.now() >= until : ready,
     };
+}
+
+
+/**
+ * Герой встал во врата
+ * @returns {'pass'|'arena'|'closed'}
+ */
+function atGate(player, gate) {
+    const room_id = gate.room_id;
+
+    if (isWon(player, room_id)) {
+        // Выбрал в окне врат «Сразиться снова»
+        if (player.rematch !== room_id || Date.now() < nextAt(player, room_id)) return 'pass';
+    }
+    else if (!hasSeals(player, room_id)) return 'closed';
+
+    return open(player, rooms.get(room_id), {x: gate.x, y: gate.y}, {...gate.target}) ? 'arena' : 'closed';
+}
+
+
+function rematch(player) {
+    if (isWon(player, player.room_id) && Date.now() >= nextAt(player, player.room_id)) player.rematch = player.room_id;
 }
 
 
@@ -79,43 +115,49 @@ function cleanupOwner(ownerId) {
 function start(player) {
     const room = rooms.get(player.room_id);
 
-    if (!room || room.instance || !GUARDIANS[room.ID] || player.die || player.isRoomLoading()) return;
+    if (!room || room.instance || !GUARDIANS[room.ID] || !byCircle(room.ID)) return;
 
-    const cfg = GUARDIANS[room.ID],
-        circle = player.findCircle();
+    const circle = player.findCircle(),
+        cfg = info(player, room.ID);
 
     if (!circle) return;
 
-    const mask = seals.mask(player, room.ID);
-
-    if ((mask & SEAL_NEED) !== SEAL_NEED) {
-        player.notice('Нужны печати охоты и тайны');
+    if (!cfg.ready) {
+        player.notice(cfg.won ? 'Хранитель еще не вернулся' : 'Нужны все три печати предела');
         return;
     }
 
-    if (mask & seals.GUARDIAN) {
-        const readyAt = nextAt(player, room.ID);
-        if (Date.now() < readyAt) {
-            const wait = Math.ceil((readyAt - Date.now()) / 60000);
-            player.notice('Хранитель вернется через ' + wait + ' мин.');
-            return;
-        }
-    }
+    open(player, room, {x: circle.x, y: circle.y}, null);
+}
 
-    const template = dungeon.arenaTemplate(cfg.arena);
+
+/**
+ * Личная арена хранителя
+ * @param mouth - куда возвращает выход назад
+ * @param forward - куда ведет выход после победы, null - только назад
+ * @returns {boolean}
+ */
+function open(player, room, mouth, forward) {
+    if (!room || room.instance || player.die || player.isRoomLoading()) return false;
+
+    const cfg = GUARDIANS[room.ID],
+        template = cfg && dungeon.arenaTemplate(cfg.arena);
+
     if (!template) {
         player.notice('Арена недоступна');
-        return;
+        return false;
     }
 
     cleanupOwner(player.ID);
+    player.rematch = null;
 
     const GuardianRoom = require('./rooms/guardian.js'),
         arena = new GuardianRoom({
             ID: 'arena:' + Date.now().toString(36) + (++counter),
             template,
             origin: room.ID,
-            mouth: {x: circle.x, y: circle.y},
+            mouth,
+            forward,
             baseLevel: room.min_level,
             ownerId: player.ID,
             guardian: cfg,
@@ -131,13 +173,15 @@ function start(player) {
 
     player.teleport({
         type: 'cave',
-        room_id: circle.room_id,
-        x: circle.x,
-        y: circle.y,
+        room_id: room.ID,
+        x: mouth.x,
+        y: mouth.y,
         target: {room_id: arena.ID, x: spawn.x, y: spawn.y},
     });
     player.journal('guardian-enter', {room: room.ID});
     log('[guardian] ' + arena.ID + ' для ' + player.name + ': ' + cfg.name + ' (ур. ' + (room.min_level + 3) + ')');
+
+    return true;
 }
 
 
@@ -156,7 +200,7 @@ function defeated(room, npc, killer) {
         seals.add(owner, origin, seals.GUARDIAN, now);
         const exp = seals.grantExp(owner, 0.50);
 
-        owner.notice('Хранитель повержен: печать хранителя получена');
+        owner.notice('Хранитель повержен: проход открыт');
         journal.add(owner, 'seal', {room: origin, seal: 'guardian'});
 
         // Редкая+ вещь уровня хранителя
@@ -176,6 +220,7 @@ function defeated(room, npc, killer) {
     else if (now - row.guardianAt >= COOLDOWN) {
         row.guardianAt = now;
         seals.save(owner, origin, row);
+        seals.send(owner);
 
         const exp = seals.grantExp(owner, 0.25),
             coins = 20 * owner.level;
@@ -223,4 +268,4 @@ function tick() {
 }
 
 
-module.exports = {GUARDIANS, COOLDOWN, info, start, defeated, tick};
+module.exports = {GUARDIANS, info, atGate, rematch, start, defeated, tick};

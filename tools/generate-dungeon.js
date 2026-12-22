@@ -663,6 +663,6 @@ function cli() {
 }
 
 
-module.exports = {generate, ascii, DEPTHS, TILE};
+module.exports = {generate, ascii, buildMap, DEPTHS, TILE};
 
 if (require.main === module) cli();

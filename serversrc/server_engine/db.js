@@ -403,13 +403,13 @@ module.exports.addGateClaim = function (avatarId, roomId) {
  * Печати пределов героя (этап 22): [{room_id, mask, guardian_at}]
  */
 module.exports.getSeals = function (avatarId) {
-    return query("SELECT room_id, mask, guardian_at FROM avatar_seal WHERE avatar_id=?", [avatarId]);
+    return query("SELECT room_id, mask, shards, guardian_at FROM avatar_seal WHERE avatar_id=?", [avatarId]);
 };
 
 
-module.exports.saveSeal = function (avatarId, roomId, mask, guardianAt) {
-    return query("INSERT INTO avatar_seal (avatar_id, room_id, mask, guardian_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE mask=VALUES(mask), guardian_at=VALUES(guardian_at)",
-        [avatarId, roomId, mask || 0, guardianAt || 0]);
+module.exports.saveSeal = function (avatarId, roomId, mask, guardianAt, shards) {
+    return query("INSERT INTO avatar_seal (avatar_id, room_id, mask, shards, guardian_at) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE mask=VALUES(mask), shards=VALUES(shards), guardian_at=VALUES(guardian_at)",
+        [avatarId, roomId, mask || 0, shards || 0, guardianAt || 0]);
 };
 
 

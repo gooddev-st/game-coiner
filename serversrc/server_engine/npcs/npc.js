@@ -5,6 +5,7 @@
 module.exports = Npc;
 
 
+const seals = require('../seals.js');
 const events = require("../events.js");
 const rooms = require("../rooms.js");
 const players = require("../players.js");
@@ -1139,6 +1140,9 @@ Npc.prototype.giveExp = function() {
         player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant});
         player.journalVictory(this);
     });
+
+    seals.onMobKill(this.room_id, !!this.variant,
+        [...this.damageByPlayer.keys()].filter((player) => players.get(player.ID) === player));
 
     this.damageByPlayer.clear();
 

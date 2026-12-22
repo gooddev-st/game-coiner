@@ -157,8 +157,8 @@ function describe(entry) {
         case 'circle':
             return {icon: '⭕', color: COLORS.info, html: 'Открыт каменный круг: ' + room(d.room)};
         case 'seal': {
-            const icons = {hunt: '🔥', secret: '💎', guardian: '👑'},
-                names = {hunt: 'охоты', secret: 'тайны', guardian: 'хранителя'};
+            const icons = {hunt: '🔥', secret: '💎', shards: '🧩', guardian: '👑'},
+                names = {hunt: 'охоты', secret: 'тайны', shards: 'осколков', guardian: 'хранителя'};
             return {icon: icons[d.seal] || '🔖', color: COLORS.gold, html: 'Печать ' + (names[d.seal] || '') + ': ' + room(d.room)};
         }
         case 'guardian-enter':

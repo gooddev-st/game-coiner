@@ -542,7 +542,7 @@ function shadowOf(id) {
 const SOCKETS = [
     {x: 42, y: 60, bit: 1, color: [255, 155, 70], glyph: 'flame'},
     {x: 64, y: 46, bit: 2, color: [120, 235, 255], glyph: 'diamond'},
-    {x: 86, y: 60, bit: 4, color: [255, 220, 130], glyph: 'crown'},
+    {x: 86, y: 60, bit: 8, color: [255, 220, 130], glyph: 'shard'},
 ];
 
 function drawSockets(ctx, mask) {
@@ -619,13 +619,12 @@ function drawSockets(ctx, mask) {
             ctx.closePath();
         }
         else {
-            ctx.moveTo(-2.8, 2.2);
-            ctx.lineTo(-3.1, -1.5);
-            ctx.lineTo(-1.3, 0.1);
-            ctx.lineTo(0, -2.4);
-            ctx.lineTo(1.3, 0.1);
-            ctx.lineTo(3.1, -1.5);
-            ctx.lineTo(2.8, 2.2);
+            // Осколок кристалла
+            ctx.moveTo(-0.6, -3.4);
+            ctx.lineTo(2.6, -0.8);
+            ctx.lineTo(0.9, 3.2);
+            ctx.lineTo(-0.8, 0.9);
+            ctx.lineTo(-2.7, 1.6);
             ctx.closePath();
         }
         ctx.fill();
@@ -637,7 +636,7 @@ function drawSockets(ctx, mask) {
 
 /**
  * Нарисовать врата в world-координатах: left/top - левый верхний угол кадра 128x184 (низ = top + 184)
- * mask - маска печатей комнаты (1 охота, 2 тайна, 4 хранитель) для гнёзд рун
+ * mask - маска печатей комнаты (1 охота, 2 тайна, 8 осколки) для гнёзд рун
  */
 function drawGate(ctx, roomId, open, left, top, time, mask) {
     if (!canvas) {

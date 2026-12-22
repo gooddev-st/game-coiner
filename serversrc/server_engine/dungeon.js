@@ -10,6 +10,7 @@ const rooms = require('./rooms.js');
 const log = require('./log');
 
 const DIR = path.resolve(__dirname, '../../static/maps/dungeons'),
+    ARENA_DIR = path.resolve(__dirname, '../../static/maps/arenas'),
     TILE = 64,
     // Пустая пещера живет еще столько после ухода героя (смерть, закрытие вкладки): потом удаляется
     EMPTY_GRACE = 10 * 1000,
@@ -20,6 +21,8 @@ const DIR = path.resolve(__dirname, '../../static/maps/dungeons'),
 
 // Глубина -> шаблоны карт
 const templates = {1: [], 2: [], 3: []};
+// Тема -> арена хранителя
+const arenas = {};
 
 const instances = new Map();
 // Герой -> его пещера
@@ -42,7 +45,7 @@ function parse(file, map) {
         of = (type) => markers.filter((m) => m.type === type);
 
     return {
-        file: 'dungeons/' + file,
+        file,
         depth: Number(map.properties.depth),
         width: map.width * TILE,
         height: map.height * TILE,
@@ -54,6 +57,7 @@ function parse(file, map) {
             spawns: of('spawn'),
             gates: of('gate'),
             traps: of('trap'),
+            guardian: of('guardian')[0],
         },
     };
 }
@@ -69,10 +73,19 @@ function load() {
 
     files.forEach((file) => {
         try {
-            const template = parse(file, JSON.parse(fs.readFileSync(path.join(DIR, file), 'utf8')));
+            const template = parse('dungeons/' + file, JSON.parse(fs.readFileSync(path.join(DIR, file), 'utf8')));
             if (templates[template.depth]) templates[template.depth].push(template);
         } catch (e) {
             log('[dungeon] карта ' + file + ' не прочитана: ' + e.message);
+        }
+    });
+
+    ['crypt', 'lair', 'dark'].forEach((theme) => {
+        const file = theme + '.json';
+        try {
+            arenas[theme] = parse('arenas/' + file, JSON.parse(fs.readFileSync(path.join(ARENA_DIR, file), 'utf8')));
+        } catch (e) {
+            log('[dungeon] арена ' + file + ' не прочитана: ' + e.message);
         }
     });
 
@@ -89,15 +102,9 @@ function depthOf(room) {
 }
 
 
-// Общие арены для хранителей предела (этап 22): 2-3 темы на базе шаблонов глубины 1
-const ARENA_THEMES = {crypt: 0, lair: 1, dark: 2};
-
+// Арена хранителя по теме (tools/generate-arenas.js)
 function arenaTemplate(theme) {
-    const pool = templates[1] || [];
-    if (!pool.length) return null;
-
-    const index = Math.max(0, Math.min(pool.length - 1, ARENA_THEMES[theme] != null ? ARENA_THEMES[theme] : 0));
-    return pool[index];
+    return arenas[theme] || null;
 }
 
 

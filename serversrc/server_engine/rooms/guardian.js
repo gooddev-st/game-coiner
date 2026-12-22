@@ -1,6 +1,6 @@
 /**
- * Арена хранителя предела (этап 22): личная комната-инстанс из общего шаблона пещеры глубины 1.
- * Вход - у круга в комнате мира, выход - телепорт «назад» у входа; бой с одним хранителем.
+ * Арена хранителя предела (этап 22): личная комната-инстанс из маленькой карты static/maps/arenas.
+ * Вход - из врат предела (из Моря - с круга), выход назад - за спиной героя, после победы открывается выход вперед.
  */
 module.exports = GuardianRoom;
 
@@ -12,7 +12,10 @@ require('../constants')();
 const
     TELEPORT_WIDTH = 70,
     TELEPORT_HEIGHT = 50,
-    TILE = 64;
+    TILE = 64,
+    // Хранитель гуляет у своей метки (дальше обзора от точки появления героя); поводок больше арены, чтобы он не уходил лечиться посреди боя
+    HOME_RADIUS = TILE,
+    LEASH = 40 * TILE;
 
 function GuardianRoom(settings) {
     DungeonRoom.call(this, {
@@ -30,7 +33,9 @@ function GuardianRoom(settings) {
     this.guardianRoom = true;
     this.guardianConfig = settings.guardian;
     this.guardianNpc = null;
+    this.theme = {name: settings.guardian.arena};
     this.defeatedAt = null;
+    this.forward = settings.forward;
 }
 
 GuardianRoom.prototype = Object.create(DungeonRoom.prototype);
@@ -43,8 +48,8 @@ GuardianRoom.prototype.initialize = function () {
     this.addTeleport(entry.x - TELEPORT_WIDTH / 2, entry.y + TELEPORT_HEIGHT / 2, null, this.backTarget(), 'cave-back');
     findpath.invalidate(this);
 
-    const spawn = this.spawnPoint(UNIT_WIDTH, UNIT_HEIGHT),
-        pos = this.guardianSpot(spawn, entry),
+    const mark = this.template.markers.guardian,
+        pos = {x: (mark.left + mark.right - UNIT_WIDTH) / 2, y: (mark.top + mark.bottom + UNIT_HEIGHT) / 2},
         family = this.guardianConfig.family;
 
     // Население для cleanUp (он уменьшает num убитого моба)
@@ -56,6 +61,8 @@ GuardianRoom.prototype.initialize = function () {
         interval: 0,
         spawnTime: Infinity,
         faza: 0,
+        home: {x: pos.x, y: pos.y, radius: HOME_RADIUS},
+        leash: LEASH,
     });
 
     const npc = this.npcs.add(this.ID, 0, pos.x, pos.y, family);
@@ -71,28 +78,11 @@ GuardianRoom.prototype.initialize = function () {
 };
 
 
-// Свободное место для хранителя недалеко от входа, достижимое от точки появления героя
-GuardianRoom.prototype.guardianSpot = function (spawn, entry) {
-    const offsets = [
-        [0, -3 * TILE], [2 * TILE, -2 * TILE], [-2 * TILE, -2 * TILE],
-        [3 * TILE, -TILE], [-3 * TILE, -TILE], [TILE, -4 * TILE], [-TILE, -4 * TILE],
-        [0, -TILE], [2 * TILE, 0], [-2 * TILE, 0],
-    ];
+// Герой появляется выше входа: выход за спиной, а не на пути к хранителю
+GuardianRoom.prototype.spawnPoint = function (width, height) {
+    const entry = this.entrySpot();
 
-    for (const [dx, dy] of offsets) {
-        const pos = {x: entry.x - UNIT_WIDTH / 2 + dx, y: entry.y + dy};
-
-        this.correctPosition(pos, UNIT_WIDTH, UNIT_HEIGHT);
-
-        const path = findpath.findPath(this, {x: spawn.x, y: spawn.y}, {x: pos.x, y: pos.y}, UNIT_WIDTH, UNIT_HEIGHT),
-            last = path[path.length - 1];
-
-        if (last && Math.hypot(last.x - pos.x, last.y - pos.y) < 20 && Math.hypot(pos.x - spawn.x, pos.y - spawn.y) > 120) {
-            return pos;
-        }
-    }
-
-    return {x: entry.x - UNIT_WIDTH / 2, y: entry.y - TILE};
+    return {x: entry.x - width / 2, y: entry.y - 2 * TILE + height / 2};
 };
 
 
@@ -113,4 +103,12 @@ GuardianRoom.prototype.guardianDefeated = function (npc, killer) {
     this.defeatedAt = Date.now();
 
     require('../guardian.js').defeated(this, npc, killer);
+
+    if (!this.forward) return;
+
+    // Выше метки хранителя: герой, добивший его вблизи, не уйдет в проход случайно
+    const pos = this.guardianPos;
+
+    this.addTeleport(pos.x + UNIT_WIDTH / 2 - TELEPORT_WIDTH / 2, pos.y - UNIT_HEIGHT / 2 - TILE + TELEPORT_HEIGHT / 2,
+        null, this.forward, 'cave-exit');
 };
