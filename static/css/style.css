@@ -1546,7 +1546,7 @@ html.touch,
     margin: 0;
 }
 .shop-panel{
-    width: 860px;
+    width: 900px;
     /* Верх окна на месте: при смене вкладки и продаже кнопки не уезжают из-под курсора */
     top: calc(112px + env(safe-area-inset-top));
     -webkit-transform: translateX(-50%);
@@ -1722,17 +1722,6 @@ html.touch,
     font: bold 10px sans-serif;
     white-space: nowrap;
 }
-.shop-equipment-title{
-    margin-bottom: 3px;
-    font-size: 11px;
-    color: rgba(243,234,210,.7);
-}
-.shop-equipment-slots{
-    display: grid;
-    grid-template-columns: repeat(4, 56px);
-    gap: 6px;
-    margin-bottom: 8px;
-}
 .shop-filters{
     margin-bottom: 6px;
 }
@@ -1804,22 +1793,25 @@ html.touch,
     color: #ffb800;
     text-transform: uppercase;
 }
-.shop-sell-main{
+.shop-items{
     display: -webkit-flex;
     display: flex;
     align-items: flex-start;
-    gap: 10px;
+    gap: 12px;
 }
-.shop-sell-main > #shop-sell{
-    -webkit-flex: 0 0 auto;
-    flex: 0 0 auto;
-    min-width: 0;
+.shop-bag{
+    -webkit-flex: 0 0 242px;
+    flex: 0 0 242px;
 }
-.shop-sell-card{
+.shop-detail{
     -webkit-flex: 1;
     flex: 1;
     min-width: 0;
-    margin-top: 0;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 0;
+}
+.shop-sell-card{
     padding: 8px;
     box-sizing: border-box;
     background: rgba(255,255,255,.03);
@@ -1828,12 +1820,28 @@ html.touch,
     text-align: center;
     font-size: 12px;
 }
+.shop-actions{
+    display: -webkit-flex;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+.shop-actions button{
+    -webkit-flex: 1 1 130px;
+    flex: 1 1 130px;
+    white-space: nowrap;
+}
+.inventory-panel .shop-actions .shop-sell-button{
+    background: transparent;
+    color: #ff9a7a;
+    border: 1px solid #ff7a5a;
+}
 .shop-sell-card h3{
     margin: 0 0 2px;
+    padding: 0;
+    border: 0;
     font-size: 16px;
-}
-.shop-sell-card button{
-    margin-top: 6px;
 }
 .shop-sell-card .item-stats{
     display: inline-block;
@@ -1993,13 +2001,32 @@ html.touch,
     .shop-panel.mobile-sell .shop-col-buy{
         display: none;
     }
-    .shop-sell-main{
+    .shop-items{
         -webkit-flex-direction: column;
         flex-direction: column;
         align-items: stretch;
     }
-    .shop-sell-main .shop-sell-card{
-        width: 100%;
+    .shop-bag{
+        -webkit-flex: none;
+        flex: none;
+        width: 242px;
+        margin: 0 auto;
+    }
+    /* Карточка прижата к низу экрана: кнопки под пальцем, листать до них не надо */
+    .shop-detail{
+        top: auto;
+        bottom: 0;
+        max-height: 45vh;
+        max-height: 45dvh;
+        overflow-y: auto;
+        background: #100d05;
+        border-radius: 6px;
+    }
+    .shop-detail.empty{
+        position: static;
+    }
+    .shop-actions button{
+        min-height: 44px;
     }
     .shop-offer-buy{
         width: 104px;

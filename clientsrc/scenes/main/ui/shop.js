@@ -4,7 +4,7 @@ import inventory, {ICONS, RARITY_COLORS, RARITY_NAMES, iconKey, itemName, itemDe
 
 /**
  * Лавка (вариант B): товары и инвентарь в одном окне.
- * Слева/сверху - покупка зелий пачкой и заточка, справа/снизу - мультивыбор и продажа вещей.
+ * Слева - покупка зелий и заточка, справа - герой с надетым и сумка: двойной клик надевает и снимает, продажа только кнопкой.
  * Все цены и проверки - на сервере, клиент только показывает присланное и шлет запросы
  */
 export default {start, stop, update, open: show};
@@ -12,7 +12,9 @@ export default {start, stop, update, open: show};
 const panel = document.getElementById('shop-panel'),
     buyElement = document.getElementById('shop-buy'),
     sellElement = document.getElementById('shop-sell'),
-    equipmentElement = document.getElementById('shop-equipment'),
+    slotsElements = {left: document.getElementById('shop-slots-left'), right: document.getElementById('shop-slots-right')},
+    portrait = document.getElementById('shop-portrait'),
+    detailElement = document.getElementById('shop-detail'),
     filtersElement = document.getElementById('shop-filters'),
     sellCard = document.getElementById('shop-sell-card'),
     confirmElement = document.getElementById('shop-confirm'),
@@ -25,7 +27,16 @@ const panel = document.getElementById('shop-panel'),
     closeX = document.getElementById('shop_close_x'),
     backButton = document.getElementById('shop_back');
 
+const SLOTS = {left: [['helmet', 'Шлем'], ['armor', 'Броня']], right: [['weapon', 'Оружие'], ['amulet', 'Амулет']]};
+
+// Пауза перед следующей продажей: привычный двойной клик по кнопке не должен продать две вещи
+const SELL_PAUSE = 400;
+
 let started = false,
+    heroUnit = null,
+    // Что выбрать после продажи
+    nextId = null,
+    sellAfter = 0,
     canShop = false,
     coins = 0,
     potions = 0,
@@ -91,9 +102,12 @@ function stop() {
 /**
  * Данные героя: монеты, зелья, рядом ли торговец
  * @param info
+ * @param unit - герой, для портрета
  */
-function update(info) {
+function update(info, unit) {
     if (!panel) return;
+    heroUnit = unit;
+    drawPortrait();
 
     const before = coins + '|' + potions + '|' + canShop;
 
@@ -138,6 +152,7 @@ function hide() {
 function resetSelection() {
     confirm = null;
     activeId = null;
+    nextId = null;
     potionCount = 1;
 }
 
@@ -187,7 +202,7 @@ function render() {
     if (!data.shop) {
         buyElement.innerHTML = '<p class="inventory-hint">Загрузка…</p>';
         sellElement.innerHTML = '';
-        equipmentElement.innerHTML = '';
+        for (const side in slotsElements) slotsElements[side].innerHTML = '';
         filtersElement.innerHTML = '';
         sellCard.innerHTML = '';
         confirmElement.style.display = 'none';
@@ -306,36 +321,63 @@ function renderBuy() {
 }
 
 
-// Надетое - как слоты на герое в инвентаре: отдельно от сумки, можно нажать и посмотреть свойства
-function renderEquipment() {
-    const slots = [['weapon', 'Оружие'], ['armor', 'Броня'], ['helmet', 'Шлем'], ['amulet', 'Амулет']];
+function drawPortrait() {
+    if (!isOpen() || !portrait || !heroUnit || !heroUnit.drawCharacter) return;
+    const context = portrait.getContext('2d');
+    context.clearRect(0, 0, portrait.width, portrait.height);
+    heroUnit.drawCharacter(context, 20, 0);
+}
 
-    let html = '<div class="shop-equipment-title">Надето на герое</div><div class="shop-equipment-slots">';
-    slots.forEach(([slot, label]) => {
-        const item = (data.items || []).find((it) => it.equipped && it.slot === slot);
-        if (!item) {
-            html += '<div class="inventory-cell inventory-slot empty"><span class="inventory-slot-label">' + label + '</span></div>';
-            return;
-        }
-        html += '<div class="inventory-cell rarity-' + item.rarity + (item.id === activeId ? ' selected' : '') +
-            '" data-id="' + item.id + '" title="' + escape(itemName(item)) + '">' +
-            '<span class="inventory-icon">' + ICONS[iconKey(item)] + '</span>' +
-            '<span class="inventory-level">' + item.level + '</span>' +
-            '</div>';
-    });
-    html += '</div>';
-    equipmentElement.innerHTML = html;
 
-    equipmentElement.querySelectorAll('.inventory-cell[data-id]').forEach((cell) => {
-        cell.addEventListener('click', () => selectItem(+cell.dataset.id, true), false);
+function fits(item) {
+    return item.slot !== 'weapon' || item.class === data.heroClass;
+}
+
+
+function findItem(id) {
+    return (data.items || []).find((it) => it.id === id);
+}
+
+
+// Надеть и снять можно и вдали от торговца
+function toggleEquip(item) {
+    if (!item || pending) return;
+
+    confirm = null;
+    if (item.equipped) events.add('item-unequip', item.id);
+    else if (fits(item)) events.add('item-equip', item.id);
+}
+
+
+function bindCells(element) {
+    element.querySelectorAll('.inventory-cell[data-id]').forEach((cell) => {
+        cell.addEventListener('click', () => selectItem(+cell.dataset.id), false);
+        cell.addEventListener('dblclick', () => toggleEquip(findItem(+cell.dataset.id)), false);
     });
 }
 
 
-// На телефоне карточка под сеткой: после выбора вещи подкручиваем окно к ней
-function revealCard() {
-    if (!window.matchMedia || !window.matchMedia('(max-width: 700px)').matches) return;
-    sellCard.scrollIntoView({block: 'nearest'});
+function cellHtml(item, extra) {
+    return '<div class="inventory-cell rarity-' + item.rarity + (fits(item) ? '' : ' unfit') + (item.id === activeId ? ' selected' : '') +
+        (extra.slot ? ' inventory-slot' : '') + '" data-id="' + item.id + '" title="' + escape(extra.title) + '">' +
+        '<span class="inventory-icon">' + ICONS[iconKey(item)] + '</span>' +
+        '<span class="inventory-level">' + item.level + '</span>' +
+        (extra.price ? '<span class="shop-price">' + item.sellPrice + '</span>' : '') +
+        '</div>';
+}
+
+
+// Надетое - слоты по бокам героя, как в инвентаре
+function renderEquipment() {
+    for (const side in SLOTS) {
+        slotsElements[side].innerHTML = SLOTS[side].map(([slot, label]) => {
+            const item = (data.items || []).find((it) => it.equipped && it.slot === slot);
+            return item ? cellHtml(item, {slot: true, title: itemName(item) + ' — двойной клик — снять'}) :
+                '<div class="inventory-cell inventory-slot empty"><span class="inventory-slot-label">' + label + '</span></div>';
+        }).join('');
+        bindCells(slotsElements[side]);
+    }
+    drawPortrait();
 }
 
 
@@ -370,89 +412,78 @@ function renderSellGrid() {
     const list = visibleItems();
 
     if (!list.length) {
-        sellElement.innerHTML = '<p class="inventory-hint">В сумке нет вещей для продажи — они падают с мобов.</p>';
+        sellElement.innerHTML = '<p class="inventory-hint">Сумка пуста — вещи падают с мобов.</p>';
         return;
     }
 
-    let html = '<div class="inventory-grid shop-grid">';
-    list.forEach((item) => {
-        const selected = activeId === item.id,
-            title = itemName(item) + ' — ' + item.sellPrice + ' 🪙, двойной клик — продать';
-
-        html += '<div class="inventory-cell rarity-' + item.rarity +
-            (selected ? ' selected' : '') +
-            '" data-id="' + item.id + '" title="' + escape(title) + '">' +
-            '<span class="inventory-icon">' + ICONS[iconKey(item)] + '</span>' +
-            '<span class="inventory-level">' + item.level + '</span>' +
-            '<span class="shop-price">' + item.sellPrice + '</span>' +
-            '</div>';
-    });
-    html += '</div>';
-    sellElement.innerHTML = html;
-
-    sellElement.querySelectorAll('.inventory-cell').forEach((cell) => {
-        cell.addEventListener('click', () => selectItem(+cell.dataset.id, true), false);
-        cell.addEventListener('dblclick', () => {
-            const item = (data.items || []).find((it) => it.id === +cell.dataset.id);
-            if (item) sellItem(item);
-        }, false);
-    });
+    sellElement.innerHTML = '<div class="inventory-grid shop-grid">' + list.map((item) =>
+        cellHtml(item, {price: true, title: itemName(item) + ' — ' + item.sellPrice + ' 🪙' + (fits(item) ? ', двойной клик — надеть' : '')})).join('') + '</div>';
+    bindCells(sellElement);
 }
 
 
 // Выбранная вещь: подсвечиваем ячейку без пересоздания сетки, чтобы работал двойной клик
-function selectItem(id, reveal) {
+function selectItem(id) {
     activeId = id;
     confirm = null;
-    [equipmentElement, sellElement].forEach((element) => {
-        element.querySelectorAll('.inventory-cell[data-id]').forEach((cell) => {
-            cell.classList.toggle('selected', +cell.dataset.id === activeId);
-        });
+    panel.querySelectorAll('.shop-items .inventory-cell[data-id]').forEach((cell) => {
+        cell.classList.toggle('selected', +cell.dataset.id === activeId);
     });
     renderSellCard();
     renderConfirm();
-    reveal && revealCard();
 }
 
 
-// Продажа одной вещи: обычная - сразу, заточенная - через подтверждение
+// Продажа одной вещи: заточенная и эпическая - через подтверждение
 function sellItem(item) {
-    if (!item || item.equipped || !canShop || pending) return;
+    if (!item || item.equipped || !canShop || pending || Date.now() < sellAfter) return;
 
-    if (item.sharpen) {
-        confirm = {ids: [item.id], total: item.sellPrice, sharpened: [item]};
+    if (item.sharpen || item.rarity === 'epic') {
+        confirm = {ids: [item.id], total: item.sellPrice, item};
         renderConfirm();
         return;
     }
 
-    activeId = item.id;
-    markPending();
-    events.add('shop-sell', item.id);
+    sendSell(item.id);
 }
 
 
+function sendSell(id) {
+    const list = visibleItems(),
+        index = list.findIndex((it) => it.id === id),
+        next = list[index + 1] || list[index - 1];
+
+    activeId = id;
+    nextId = next ? next.id : null;
+    markPending();
+    events.add('shop-sell', id);
+}
+
+
+// Кнопки вверху карточки, чтобы не прыгали от вещи к вещи
 function renderSellCard() {
-    const item = (data.items || []).find((it) => it.id === activeId);
+    const item = findItem(activeId),
+        touch = document.documentElement.classList.contains('touch');
+
+    detailElement.classList.toggle('empty', !item);
 
     if (!item) {
-        sellCard.innerHTML = '<p class="inventory-hint">Нажми на вещь, чтобы посмотреть свойства. Двойной клик — продать.</p>';
+        sellCard.innerHTML = '<p class="inventory-hint">Нажми на вещь, чтобы посмотреть.' + (touch ? '' : ' Двойной клик — надеть или снять.') + '</p>';
         return;
     }
 
-    let html = '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + ICONS[iconKey(item)] + ' ' + itemName(item) + '</h3>' +
+    let actions = item.equipped ?
+        '<button type="button" data-action="toggle">Снять</button>' :
+        '<button type="button" data-action="toggle"' + (fits(item) ? '' : ' disabled') + '>Надеть</button>' +
+            '<button type="button" class="shop-sell-button" data-action="sell-one"' + (!canShop || pending ? ' disabled' : '') + '>Продать за ' + item.sellPrice + ' 🪙</button>';
+
+    sellCard.innerHTML = '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + ICONS[iconKey(item)] + ' ' + itemName(item) + '</h3>' +
         '<p class="inventory-rarity">' + RARITY_NAMES[item.rarity] + (item.sharpen ? ', при продаже заточка пропадёт' : '') + '</p>' +
-        itemDetails(item, data.items, data.heroClass);
+        '<div class="shop-actions">' + actions + '</div>' +
+        itemDetails(item, data.items, data.heroClass) +
+        (item.equipped ? '<p class="inventory-hint">Чтобы продать, сначала сними.</p>' : '');
 
-    if (item.equipped) {
-        html += '<p class="inventory-hint">Вещь надета — сними её во вкладке «Герой», чтобы продать.</p>';
-    }
-    else {
-        const disabled = !canShop || pending;
-        html += '<button type="button" data-action="sell-one"' + (disabled ? ' disabled' : '') + '>Продать за ' + item.sellPrice + ' 🪙</button>';
-    }
-
-    sellCard.innerHTML = html;
-
+    sellCard.querySelector('button[data-action="toggle"]').addEventListener('click', () => toggleEquip(item), false);
     const sellButton = sellCard.querySelector('button[data-action="sell-one"]');
     sellButton && sellButton.addEventListener('click', () => sellItem(item), false);
 }
@@ -465,13 +496,12 @@ function renderConfirm() {
         return;
     }
 
-    const count = confirm.ids.length,
+    const item = confirm.item,
         disabled = !canShop || pending,
-        warn = confirm.sharpened.length ?
-            '<p class="inventory-warning">Заточка сгорит: ' + confirm.sharpened.map((item) => escape(itemName(item))).join(', ') + '</p>' : '';
+        warn = '<p class="inventory-warning">' + [item.rarity === 'epic' ? 'Эпическая вещь.' : '', item.sharpen ? 'Заточка сгорит.' : ''].join(' ') + '</p>';
 
     confirmElement.style.display = '';
-    confirmElement.innerHTML = '<p>Продать ' + (count === 1 ? 'вещь' : count + ' вещи') + ' за <b>' + confirm.total + ' 🪙</b>?</p>' + warn +
+    confirmElement.innerHTML = '<p>Точно продать ' + escape(itemName(item)) + ' за <b>' + confirm.total + ' 🪙</b>?</p>' + warn +
         '<div class="shop-confirm-buttons">' +
             '<button type="button" data-action="confirm-sell"' + (disabled ? ' disabled' : '') + '>Продать</button>' +
             '<button type="button" data-action="cancel-sell" class="discard">Отмена</button>' +
@@ -481,8 +511,7 @@ function renderConfirm() {
         if (!confirm || pending) return;
         const id = confirm.ids[0];
         confirm = null;
-        markPending();
-        events.add('shop-sell', id);
+        sendSell(id);
     }, false);
 
     confirmElement.querySelector('button[data-action="cancel-sell"]').addEventListener('click', () => {
@@ -523,9 +552,9 @@ function onShopResult(eventName, type, result) {
         showToast(message, true);
 
         if (result.action === 'sell') {
-            const sold = new Set(result.ids || []);
-            if (activeId != null && sold.has(activeId)) activeId = null;
+            activeId = nextId;
             confirm = null;
+            sellAfter = Date.now() + SELL_PAUSE;
         }
         if (result.action === 'buy-potion') potionCount = 1;
     }

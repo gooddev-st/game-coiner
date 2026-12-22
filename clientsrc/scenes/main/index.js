@@ -842,7 +842,7 @@ function onHero(event, type, data) {
             ui.heroInfo.start();
             ui.heroInfo.update(info);
             ui.classPanel.update(info);
-            ui.shop.update(info);
+            ui.shop.update(info, hero.unit);
             ui.circle.update(info);
             ui.world.update(info);
             ui.dialog.update(info);
@@ -923,7 +923,7 @@ function onHero(event, type, data) {
 
             ui.heroInfo.update(info, info.ID);
             ui.classPanel.update(info);
-            ui.shop.update(info);
+            ui.shop.update(info, hero.unit);
             ui.circle.update(info);
             ui.world.update(info);
             ui.dialog.update(info);
