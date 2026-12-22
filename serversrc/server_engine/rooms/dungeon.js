@@ -241,9 +241,10 @@ DungeonRoom.prototype.scatterCoins = function (point, count, radius) {
 };
 
 
+// Вещь в пещере - уровня предела входа, а не героя; класс - по владельцу пещеры
 DungeonRoom.prototype.dropItem = function (point, minRarity) {
     const owner = this.owner(),
-        item = items.generate(owner ? owner.level : 1 + this.depth * 2, owner && owner.className, minRarity);
+        item = items.generate(this.baseLevel || 1, owner && owner.className, minRarity);
 
     this.addItem(point.x, point.y, item);
 };

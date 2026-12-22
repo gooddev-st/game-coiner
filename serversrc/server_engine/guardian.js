@@ -15,7 +15,9 @@ require('./constants')();
 const
     COOLDOWN = seals.COOLDOWN,
     EMPTY_GRACE = 10 * 1000,
-    MAX_LIFE = 30 * 60 * 1000;
+    MAX_LIFE = 30 * 60 * 1000,
+    // Выбрал «Сразиться снова», но передумал и отошел от врат - через это время снова спросим
+    REMATCH_WINDOW = 60 * 1000;
 
 // Хранитель каждого предела: семья (профиль/оружие/ИИ), лист и имя, навык командира, тема арены
 const GUARDIANS = {
@@ -87,8 +89,14 @@ function atGate(player, gate) {
     const room_id = gate.room_id;
 
     if (isWon(player, room_id)) {
-        // Выбрал в окне врат «Сразиться снова»
-        if (player.rematch !== room_id || Date.now() < nextAt(player, room_id)) return 'pass';
+        // Выбрал в окне врат «Сразиться снова»: только недолго после выбора и когда хранитель вернулся
+        const chosen = player.rematch === room_id && player.rematchAt && Date.now() - player.rematchAt <= REMATCH_WINDOW;
+
+        if (!chosen || Date.now() < nextAt(player, room_id)) {
+            player.rematch = null;
+            player.rematchAt = 0;
+            return 'pass';
+        }
     }
     else if (!hasSeals(player, room_id)) return 'closed';
 
@@ -97,7 +105,10 @@ function atGate(player, gate) {
 
 
 function rematch(player) {
-    if (isWon(player, player.room_id) && Date.now() >= nextAt(player, player.room_id)) player.rematch = player.room_id;
+    if (isWon(player, player.room_id) && Date.now() >= nextAt(player, player.room_id)) {
+        player.rematch = player.room_id;
+        player.rematchAt = Date.now();
+    }
 }
 
 
@@ -150,6 +161,7 @@ function open(player, room, mouth, forward) {
 
     cleanupOwner(player.ID);
     player.rematch = null;
+    player.rematchAt = 0;
 
     const GuardianRoom = require('./rooms/guardian.js'),
         arena = new GuardianRoom({

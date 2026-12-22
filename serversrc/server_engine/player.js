@@ -426,7 +426,7 @@ Player.prototype.init = function () {
     this.on('mentor-return', () => this.mentorReturn());
     this.on('guardian-start', () => require('./guardian.js').start(this));
     this.on('guardian-rematch', () => require('./guardian.js').rematch(this));
-    this.on('guardian-pass', () => { this.rematch = null; });
+    this.on('guardian-pass', () => { this.rematch = null; this.rematchAt = 0; });
     this.on('quest-claim', (id) => quests.claim(this, id));
     this.on('quest-accept', (kind) => quests.accept(this, kind));
     this.on('target-unit', (id) => this.sendTargetInfo(id));
@@ -1237,6 +1237,10 @@ Player.prototype.notice = function (text) {
  * @param teleport
  */
 Player.prototype.teleport = function (teleport) {
+    // Любой перенос (в т.ч. в другую комнату) отменяет выбранный повторный бой
+    this.rematch = null;
+    this.rematchAt = 0;
+
     this.x = teleport.target.x;
     this.y = teleport.target.y;
 
