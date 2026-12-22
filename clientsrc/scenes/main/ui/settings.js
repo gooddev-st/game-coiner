@@ -125,14 +125,14 @@ function chosen() {
 function brighter() {
     let value = null;
     try { value = localStorage.getItem(LIGHT_KEY); } catch (e) {}
-    return value === 'light';
+    return value !== 'normal';
 }
 
 
 function chosenLight() {
     let value = null;
     try { value = localStorage.getItem(LIGHT_KEY); } catch (e) {}
-    return LIGHTS.includes(value) ? value : 'normal';
+    return LIGHTS.includes(value) ? value : 'light';
 }
 
 
