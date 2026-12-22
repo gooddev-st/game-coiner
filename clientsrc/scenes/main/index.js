@@ -1082,8 +1082,9 @@ function draw(camera){
 
     // Телепорты
     setHeroPoint(hero.unit);
+    // Врата и входы в пещеры - ниже, по глубине
     for (let i in teleports) {
-        teleports[i].draw(camera);
+        if (!teleports[i].standing()) teleports[i].draw(camera);
     }
 
     // Круги лагерей и вытоптанная земля стойбищ - на земле, под юнитами
@@ -1095,6 +1096,11 @@ function draw(camera){
 
 
     let renderArray = [];
+
+    // Врата и входы в пещеры
+    for (let i in teleports) {
+        if (teleports[i].standing()) renderArray.push({y: teleports[i].baseY(), item: teleports[i]});
+    }
 
     // Лут
     for (let i in loots) {
@@ -1130,6 +1136,10 @@ function draw(camera){
 
     for(let i in renderArray){
         renderArray[i].item.draw(camera);
+    }
+
+    for (let i in teleports) {
+        teleports[i].drawOverlay(camera);
     }
 
     projectiles.draw(camera);

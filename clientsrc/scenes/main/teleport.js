@@ -344,6 +344,27 @@ export default class {
         camera.context.fill();
         camera.context.restore();
 
+        // У врат плашка замка рисуется отдельно, поверх деревьев и юнитов (drawOverlay)
+        if (this.kind !== 'gate') this.drawLockHint(camera, x, y);
+    }
+
+    // Врата и вход в пещеру стоят на земле: рисуются по глубине вместе с юнитами
+    standing(){
+        return this.kind === 'gate' || this.kind === 'cave';
+    }
+
+    // Нижний край арки: кто ниже него, тот перед ней
+    baseY(){
+        return this.y - this.height;
+    }
+
+    drawOverlay(camera){
+        if (this.kind !== 'gate' || !this.character) return;
+
+        this.drawLockHint(camera, this.x - camera.x - (this.character.width - this.width) / 2, this.y - camera.y);
+    }
+
+    drawLockHint(camera, x, y){
         const cx = x + this.width/2 + 10;
 
         if (getHeroLevel() < this.target.min_level) {
