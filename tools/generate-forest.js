@@ -162,36 +162,41 @@ const baseTiles = new Array(COLS * ROWS);
 for (let i = 0; i < COLS * ROWS; i++) baseTiles[i] = dirt[i] ? pick(DIRT) : grass[i];
 
 // Преграды в тайлах: внешний бордюр, река, стены старого кладбища и внутренняя перегородка
-const barriers = [
-    {x: 0, y: 0, w: COLS, h: 1},
-    {x: 0, y: ROWS - 1, w: COLS, h: 1},
-    {x: 0, y: 0, w: 1, h: ROWS},
-    {x: COLS - 1, y: 0, w: 1, h: ROWS},
-];
+const barriers = [],
+    treeBarriers = [];
 
-// Река: объединяем подряд идущие по вертикали клетки в один барьер
+function addBarrier(rect, withTrees = true) {
+    barriers.push(rect);
+    if (withTrees) treeBarriers.push(rect);
+}
+
+// Внешний бордюр
+addBarrier({x: 0, y: 0, w: COLS, h: 1});
+addBarrier({x: 0, y: ROWS - 1, w: COLS, h: 1});
+addBarrier({x: 0, y: 0, w: 1, h: ROWS});
+addBarrier({x: COLS - 1, y: 0, w: 1, h: ROWS});
+
+// Река: объединяем подряд идущие по вертикали клетки в один барьер (деревьями не засаживаем)
 for (let c = 27; c <= 32; c++) {
     let from = null;
     for (let r = 0; r <= ROWS; r++) {
         const wet = r < ROWS && water[r][c];
         if (wet && from === null) from = r;
         if (!wet && from !== null) {
-            barriers.push({x: c, y: from, w: 1, h: r - from});
+            addBarrier({x: c, y: from, w: 1, h: r - from}, false);
             from = null;
         }
     }
 }
 
 // Стены зоны старого кладбища
-barriers.push(
-    {x: ZONE.left, y: ZONE.top, w: ZONE.right - ZONE.left + 1, h: 1},
-    {x: ZONE.left, y: ZONE.bottom, w: ZONE.right - ZONE.left + 1, h: 1},
-    {x: ZONE.right, y: ZONE.top, w: 1, h: ZONE.bottom - ZONE.top + 1},
-    {x: ZONE.left, y: ZONE.top, w: 1, h: ZONE.gap[0] - ZONE.top},
-    {x: ZONE.left, y: ZONE.gap[1] + 1, w: 1, h: ZONE.bottom - ZONE.gap[1]},
-);
+addBarrier({x: ZONE.left, y: ZONE.top, w: ZONE.right - ZONE.left + 1, h: 1});
+addBarrier({x: ZONE.left, y: ZONE.bottom, w: ZONE.right - ZONE.left + 1, h: 1});
+addBarrier({x: ZONE.right, y: ZONE.top, w: 1, h: ZONE.bottom - ZONE.top + 1});
+addBarrier({x: ZONE.left, y: ZONE.top, w: 1, h: ZONE.gap[0] - ZONE.top});
+addBarrier({x: ZONE.left, y: ZONE.gap[1] + 1, w: 1, h: ZONE.bottom - ZONE.gap[1]});
 for (const [from, to] of ZONE_WALL.parts) {
-    barriers.push({x: ZONE_WALL.x, y: from, w: 1, h: to - from + 1});
+    addBarrier({x: ZONE_WALL.x, y: from, w: 1, h: to - from + 1});
 }
 
 // Стойбища: прямоугольник задает место обитания (центр = home), lair - тип декораций
@@ -216,10 +221,10 @@ function treeAt(c, r) {
     });
 }
 
-function treeLine(rect) {
+function treeLine(rect, spacing = TREE_STEP) {
     const horizontal = rect.w >= rect.h,
         length = (horizontal ? rect.w : rect.h) * TILE,
-        count = Math.max(1, Math.round(length / TREE_STEP));
+        count = Math.max(1, Math.round(length / spacing));
 
     for (let i = 0; i < count; i++) {
         const along = (i + 0.5) / count;
@@ -232,7 +237,15 @@ function treeLine(rect) {
     }
 }
 
-barriers.forEach(treeLine);
+treeBarriers.forEach((rect) => treeLine(rect));
+
+// Второй ряд деревьев у края карты, чтобы лес был гуще
+[
+    {x: 1, y: 1, w: COLS - 2, h: 1},
+    {x: 1, y: ROWS - 2, w: COLS - 2, h: 1},
+    {x: 1, y: 1, w: 1, h: ROWS - 2},
+    {x: COLS - 2, y: 1, w: 1, h: ROWS - 2},
+].forEach((rect) => treeLine(rect, 96));
 
 // Проверка: центры стойбищ и тропы не должны оказаться внутри преград
 const blocked = Array.from({length: ROWS}, () => new Array(COLS).fill(false));
@@ -241,6 +254,33 @@ barriers.forEach((b) => {
         if (inMap(c, r)) blocked[r][c] = true;
     }
 });
+
+// Лес по всей карте: деревья на свободной траве, не на тропах, у воды, в лагере и стойбищах
+const clearRects = lairs.map((lair) => ({
+    left: lair.x - 1, top: lair.y - 1, right: lair.x + lair.w + 1, bottom: lair.y + lair.h + 1,
+}));
+const nearDirt = (c, r) => {
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        if (isDirt(c + dc, r + dr)) return true;
+    }
+    return false;
+};
+const inRect = (c, r, rect) => c >= rect.left && c < rect.right && r >= rect.top && r < rect.bottom;
+
+for (let r = 2; r < ROWS - 2; r++) {
+    for (let c = 2; c < COLS - 2; c++) {
+        if (blocked[r][c] || water[r][c] || isDirt(c, r) || nearDirt(c, r)) continue;
+        if (Math.hypot(c - CAMP.x, r - CAMP.y) <= 6.5) continue;
+        if (clearRects.some((rect) => inRect(c, r, rect))) continue;
+
+        const insideZone = c > ZONE.left && c < ZONE.right && r > ZONE.top && r < ZONE.bottom,
+            southEast = c > ZONE.left + 1 && r > ZONE.bottom + 2,
+            chance = insideZone ? 0.09 : southEast ? 0.34 : 0.26;
+
+        if (random() < chance) treeAt(c, r);
+    }
+}
 
 for (const lair of lairs) {
     const cx = lair.x + lair.w / 2 - 0.5,
