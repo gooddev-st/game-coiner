@@ -63,6 +63,25 @@ RandomRoom.prototype.initialize = function () {
     this.npcs.each((id, npc) => npc.pushOutOfCircle(this));
 
     if (this.cave) this.addCave();
+
+    // Деревья и кусты не должны закрывать лагерь, круг, врата и вход в пещеру
+    this.clearEntranceCartoons();
+};
+
+
+RandomRoom.prototype.clearEntranceCartoons = function () {
+    const points = (this.camps || []).map((c) => ({x: c.x, y: c.y, r: c.radius + 40}));
+
+    (this.teleports || []).forEach((t) => {
+        const kind = t.type,
+            x = t.x + (t.width || 70) / 2,
+            y = t.y - (t.height || 50) / 2,
+            r = kind === 'cave' ? 210 : kind === 'gate' ? 180 : 150;
+        points.push({x, y, r});
+    });
+
+    this.cartoons = (this.cartoons || []).filter((c) => c.spriteset_id === 'campfire' ||
+        !points.some((p) => Math.hypot(c.x - p.x, c.y - p.y) < p.r));
 };
 
 /**

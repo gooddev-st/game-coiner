@@ -265,17 +265,43 @@ const marks = [
     {kind: 'cemetery', c: 52, r: 18},
 ];
 
-// Деревья в зарослях: у кромки леса плотнее, в глубине — тоже сплошной массой
-const trees = [];
+// Деревья в зарослях: у кромки леса плотнее, в глубине — тоже сплошной массой.
+// Входы пещеры/будущей зоны и площадки у построек не загораживаем кронами.
+const trees = [],
+    protectedRects = [
+        // Пещера: груда камней и подход спереди
+        {left: (CAVE.x - 2.6) * TILE, top: (CAVE.y - 3.2) * TILE, right: (CAVE.x + 2.6) * TILE, bottom: (CAVE.y + 2.2) * TILE},
+        // Проход в будущую зону старого кладбища
+        {left: 32 * TILE, top: 11 * TILE, right: 38 * TILE, bottom: 17 * TILE},
+        // Лагерь: круг, врата, костёр, хижины
+        {left: (8.5 - 6.2) * TILE, top: (8.5 - 6.2) * TILE, right: (8.5 + 6.2) * TILE, bottom: (8.5 + 6.2) * TILE},
+        // Деревня: хижины и плетни
+        {left: (47 - 9.5) * TILE, top: (32 - 5.5) * TILE, right: (47 + 9.5) * TILE, bottom: (32 + 5.5) * TILE},
+    ];
+
+function treeOverlapsProtected(x, y) {
+    const top = y - TREE_SIZE,
+        bottom = y,
+        left = x,
+        right = x + TREE_SIZE;
+
+    return protectedRects.some((rect) => left < rect.right && right > rect.left && top < rect.bottom && bottom > rect.top);
+}
 
 function treeAt(c, r) {
     const cx = (c + 0.5) * TILE + (random() - 0.5) * 16,
-        cy = (r + 0.5) * TILE + (random() - 0.5) * 14;
+        cy = (r + 0.5) * TILE + (random() - 0.5) * 14,
+        x = Math.round(cx - TREE_SIZE / 2),
+        y = Math.round(cy - 100 + TREE_SIZE);
+
+    if (treeOverlapsProtected(x, y)) return false;
+
     trees.push({
         gid: TREE_FIRSTGID + Math.floor(random() * 32),
-        x: Math.round(cx - TREE_SIZE / 2),
-        y: Math.round(cy - 100 + TREE_SIZE),
+        x,
+        y,
     });
+    return true;
 }
 
 const nearWalkable = (c, r) => {
@@ -290,24 +316,8 @@ for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
         if (!blocked[r][c] || water[r][c]) continue;
         const edge = nearWalkable(c, r),
-            chance = edge ? 0.95 : 0.62;
+            chance = edge ? 1.0 : 0.8;
         if (random() < chance) treeAt(c, r);
-    }
-}
-
-// Редкие деревья на полянах (не на тропах и не в центре лагерей/стоибищ)
-const clearRects = lairs.map((lair) => ({
-    left: lair.x - 1, top: lair.y - 1, right: lair.x + lair.w + 1, bottom: lair.y + lair.h + 1,
-}));
-const inRect = (c, r, rect) => c >= rect.left && c < rect.right && r >= rect.top && r < rect.bottom;
-
-for (let r = 1; r < ROWS - 1; r++) {
-    for (let c = 1; c < COLS - 1; c++) {
-        if (!walkable[r][c] || pathMask[r][c] || water[r][c]) continue;
-        if (Math.hypot(c - CAMP.x, r - CAMP.y) <= 5.5) continue;
-        if (clearRects.some((rect) => inRect(c, r, rect))) continue;
-        if (marks.some((mark) => mark.kind === 'village' && Math.hypot(c - mark.c, r - mark.r) <= 4)) continue;
-        if (random() < 0.07) treeAt(c, r);
     }
 }
 
