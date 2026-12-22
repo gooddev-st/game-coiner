@@ -20,15 +20,13 @@ function remove(ID) {
     if(ID in units) delete units[ID];
 }
 
-function reset() {
+/**
+ * @param keepHero - оставить юнит героя (смена комнаты); при выходе/смене персонажа убираем и его
+ */
+function reset(keepHero) {
     for(const i in units){
-        if(!units[i].isHero){
-            delete units[i];
-        }
-        else{
-            units[i].destroy();
-        }
-
+        if(units[i].isHero) units[i].destroy();
+        if(!keepHero || !units[i].isHero) delete units[i];
     }
 }
 

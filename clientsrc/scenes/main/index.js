@@ -1160,7 +1160,7 @@ function roomInit(settings, players, heroUnit){
     teleports = {};
     room = null;
     entities.reset();
-    units.reset();
+    units.reset(true);
     projectiles.reset();
 
 
