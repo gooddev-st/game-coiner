@@ -6,6 +6,7 @@ import events from '../../events.js'
 import ui from './ui/ui'
 import followTarget from './follow_target.js'
 import units from './units.js'
+import teleportClick from './teleport_click.js'
 
 
 export default {tapAt, stopWalk};
@@ -20,6 +21,12 @@ let walkTimer = null;
  * @returns {boolean} true - в точке квестодатель, клик обработан
  */
 function tapAt(x, y) {
+    // Клик по каменному кругу не должен открывать диалог с квестодателем поверх него
+    if (teleportClick.circleAt(x, y, true)) {
+        ui.dialog.cancelTalkTo();
+        return true;
+    }
+
     const talker = findTalker(x, y);
 
     if (!talker) {

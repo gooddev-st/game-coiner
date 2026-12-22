@@ -459,6 +459,9 @@ Npc.prototype.correctPosition = function () {
     // Моб не остается в лагере
     if (this.avoidsCamp() && camps.pushOut(room, this)) this.resetPath();
 
+    // Квестодатель не стоит на каменном круге: иначе клик по кругу попадает в него
+    if (this.pushOutOfCircle(room)) this.resetPath();
+
     // Если уперлись в границу карты
     collisions.correctByRoomBorder(this, room);
 };
@@ -746,6 +749,8 @@ Npc.prototype.targetNpc = function() {
  * @param pos
  */
 Npc.prototype.inHome = function (pos) {
+    if (this.isTalker() && this.onCircle(pos)) return false;
+
     const population = this.population(),
         home = population && population.home,
         location = population && population.stayHome && population.location;
@@ -860,11 +865,27 @@ Npc.prototype.targetRandom = function () {
         return {x: home.x + Math.cos(angle) * distance, y: home.y + Math.sin(angle) * distance};
     };
 
+    const circle = camp && this.isTalker() ? this.circle() : null,
+        // Квестодатель гуляет только по свою сторону от круга, чтобы не проходить и не вставать на него
+        sideOk = (pos) => {
+            if (!camp || !circle) return true;
+
+            const x = pos.x + this.width / 2;
+
+            return circle.x >= camp.x ?
+                x <= circle.x - CIRCLE_MARGIN - 1 :
+                x >= circle.x + circle.width + CIRCLE_MARGIN + 1;
+        };
+
     let pos = random();
 
     // Точка в лагере недостижима: пробуем другую
-    for (let i = 0; i < 10 && (this.inCampPoint(pos) || this.onCircle(pos)); i++) {
+    for (let i = 0; i < 20 && (this.inCampPoint(pos) || this.onCircle(pos) || !sideOk(pos)); i++) {
         pos = random();
+    }
+
+    if (camp && (this.onCircle(pos) || !sideOk(pos))) {
+        pos = {x: camp.x - camp.radius * CAMP_WANDER * 0.5, y: camp.y};
     }
 
     return pos;
@@ -874,9 +895,15 @@ Npc.prototype.targetRandom = function () {
 // Каменный круг лагеря (этап 13) с запасом: квестодатель на нем не стоит, иначе клик по кругу попадает в него
 const CIRCLE_MARGIN = 40;
 
+Npc.prototype.circle = function (room) {
+    room = room || rooms.get(this.room_id);
+
+    return room && room.teleports ? room.teleports.find((teleport) => teleport.type === 'circle') || null : null;
+};
+
+
 Npc.prototype.onCircle = function (pos) {
-    const room = rooms.get(this.room_id),
-        circle = room && room.teleports && room.teleports.find((teleport) => teleport.type === 'circle');
+    const circle = this.circle();
 
     if (!circle) return false;
 
@@ -885,6 +912,45 @@ Npc.prototype.onCircle = function (pos) {
 
     return x > circle.x - CIRCLE_MARGIN && x < circle.x + circle.width + CIRCLE_MARGIN &&
         y > circle.y - circle.height - CIRCLE_MARGIN && y < circle.y + CIRCLE_MARGIN;
+};
+
+
+/**
+ * Вытолкнуть квестодателя из зоны каменного круга на ближайшую сторону
+ * @returns {boolean} - сдвинули ли
+ */
+Npc.prototype.pushOutOfCircle = function (room) {
+    if (!this.isTalker()) return false;
+
+    const circle = this.circle(room);
+
+    if (!circle) return false;
+
+    const cx = this.x + this.width / 2,
+        cy = this.y - this.height / 2,
+        left = circle.x - CIRCLE_MARGIN,
+        right = circle.x + circle.width + CIRCLE_MARGIN,
+        top = circle.y - circle.height - CIRCLE_MARGIN,
+        bottom = circle.y + CIRCLE_MARGIN;
+
+    if (cx <= left || cx >= right || cy <= top || cy >= bottom) return false;
+
+    const dl = cx - left,
+        dr = right - cx,
+        dt = cy - top,
+        db = bottom - cy;
+
+    let nx = cx, ny = cy;
+
+    if (dl <= dr && dl <= dt && dl <= db) nx = left - 1;
+    else if (dr <= dt && dr <= db) nx = right + 1;
+    else if (dt <= db) ny = top - 1;
+    else ny = bottom + 1;
+
+    this.x = nx - this.width / 2;
+    this.y = ny + this.height / 2;
+
+    return true;
 };
 
 

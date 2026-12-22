@@ -337,7 +337,8 @@ LoadedRoom.prototype.generateNpcs = function (){
 
             character_id = this.populations[k].monster || 'skeleton';
 
-            this.npcs.add(this.ID, k, pos.x, pos.y, character_id);
+            const npc = this.npcs.add(this.ID, k, pos.x, pos.y, character_id);
+            npc.pushOutOfCircle(this);
         }
 
         //Отметим сколько их теперь
@@ -413,6 +414,7 @@ LoadedRoom.prototype.genNpcs = function () {
                 let character_id = population.monster;
 
                 let npc = this.npcs.add(this.ID, k, pos.x, pos.y, character_id);
+                npc.pushOutOfCircle(this);
                 population.num++;
 
                 events.room(this.ID, "room", "npc-create", {info: npc.info()});

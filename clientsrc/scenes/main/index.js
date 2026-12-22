@@ -152,6 +152,11 @@ function start(callback) {
         }
 
         const isTouchClick = document.documentElement.classList.contains('touch');
+
+        // Каменный круг: приоритет над квестодателем, даже если тот стоит рядом/на нем
+        const circle = teleportClick.circleAt(pos.x, pos.y, isTouchClick);
+        if (circle && handleTeleportClick(circle)) return;
+
         let unit = pickUnit.pickUnit(pos.x, pos.y, isTouchClick);
 
         // Клик по вратам или входу в пещеру: ведем героя ко входу или показываем объяснение
@@ -722,6 +727,13 @@ function onRoom(event, type, data) {
 
 // Клик по вратам/пещере: закрыто - окно с объяснением, открыто - идем ко входу спереди
 function handleTeleportClick(teleport) {
+    if (teleport.kind === 'circle') {
+        controller.stopClickMove();
+        followTarget.reset();
+        followTarget.send(teleportClick.entrancePoint(teleport));
+        return true;
+    }
+
     if (teleport.kind === 'gate') {
         if (getHeroLevel() < teleport.target.min_level || !sealsComplete(teleport.room_id)) {
             controller.stopClickMove();

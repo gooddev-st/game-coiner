@@ -171,15 +171,18 @@ function onStart(e) {
         else if (!follow) {
             const now = Date.now(),
                 point = clickPad && clickPad.toWorld(touch.clientX, touch.clientY),
-                unit = point && pickUnit.pickUnit(point.x, point.y, true),
-                teleport = point && teleportClick.pickAt(point.x, point.y, true),
-                onUnit = (!!unit && !unit.isHero) || !!teleport;
+                circle = point && teleportClick.circleAt(point.x, point.y, true),
+                unit = !circle && point && pickUnit.pickUnit(point.x, point.y, true),
+                teleport = !circle && point && teleportClick.pickAt(point.x, point.y, true),
+                onUnit = (!!unit && !unit.isHero) || !!teleport,
+                fixed = circle ? teleportClick.entrancePoint(circle) : null;
 
             follow = {
                 id: touch.identifier, x: touch.clientX, y: touch.clientY,
                 startX: touch.clientX, startY: touch.clientY, time: now,
                 deferred: onUnit, selectOnly: onUnit, moved: false, longPressed: false,
                 talk: (!!unit && unit.talk === 1) || !!teleport,
+                fixed, noTalk: !!circle,
             };
 
             // Касание юнита: сразу выделяем его, но с движением не спешим - тап пойдет, удержание только выберет
@@ -280,7 +283,7 @@ function press(directions) {
 
 
 function sendFollow() {
-    if (follow && !follow.selectOnly && clickPad) followTarget.send(clickPad.toWorld(follow.x, follow.y));
+    if (follow && !follow.selectOnly && clickPad) followTarget.send(follow.fixed || clickPad.toWorld(follow.x, follow.y));
 }
 
 
@@ -324,7 +327,7 @@ function releaseFollow() {
     follow = null;
 
     // Тап (не удержание и не протяжка) по квестодателю - разговор; браузер click тут не шлет
-    if (isTap && clickPad) {
+    if (isTap && clickPad && !ended.noTalk) {
         const point = clickPad.toWorld(ended.x, ended.y);
         if (tapHandler) tapHandler(point.x, point.y);
     }

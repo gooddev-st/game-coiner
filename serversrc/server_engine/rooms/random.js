@@ -59,6 +59,9 @@ RandomRoom.prototype.initialize = function () {
 
     this.addCircle();
 
+    // Круг появился после стартовой генерации NPC: выталкиваем квестодателей из его зоны
+    this.npcs.each((id, npc) => npc.pushOutOfCircle(this));
+
     if (this.cave) this.addCave();
 };
 
@@ -207,7 +210,8 @@ RandomRoom.prototype.generateNpcs = function (){
         //До максимального количества
         for(let i=0; i<this.populations[character_id].maxNum;i++){
             let pos = this.populationPos(this.populations[character_id], 100, 100);
-            this.npcs.add(this.ID, character_id, pos.x, pos.y, this.populations[character_id].monster || character_id);
+            const npc = this.npcs.add(this.ID, character_id, pos.x, pos.y, this.populations[character_id].monster || character_id);
+            npc.pushOutOfCircle(this);
         }
 
         //Отметим сколько их теперь
@@ -261,6 +265,7 @@ RandomRoom.prototype.genNpcs = function () {
                 //Создаем моба
                 let pos = this.populationPos(character, 44, 22),
                     npc = this.npcs.add(this.ID, character_id, pos.x, pos.y, character.monster || character_id);
+                npc.pushOutOfCircle(this);
                 character.num++;
 
                 events.room(this.ID, "room", "npc-create", {info: npc.info()});
