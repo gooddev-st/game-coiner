@@ -191,5 +191,39 @@
         "body": "Skeleton brown",
         "head": "Skeleton brown",
         "weapon": "Scythe scythe"
+    },
+    "flibuster": {
+        "body": "Body Color green",
+        "head": "Orc male green",
+        "expression": "Neutral green",
+        "bandana": "Pirate Bandana blue",
+        "clothes": "Longsleeve white",
+        "jacket": "Frock coat brown",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown",
+        "weapon": "Scimitar scimitar"
+    },
+    "corsair": {
+        "body": "Body Color green",
+        "head": "Orc male green",
+        "expression": "Neutral green",
+        "hat": "Tricorne black",
+        "clothes": "Longsleeve maroon",
+        "jacket": "Frock coat black",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown",
+        "weapon": "Saber saber"
+    },
+    "bone_guard": {
+        "body": "Skeleton white",
+        "head": "Skeleton white",
+        "armour": "Plate steel",
+        "arms": "Armour steel",
+        "legs": "Armour steel",
+        "shoes": "Armour steel",
+        "shield": "Heater Shield Base oak",
+        "shield_trim": "Heater Shield Trim steel",
+        "shield_paint": "Heater Shield Paint maroon",
+        "weapon": "Saber saber"
     }
 }

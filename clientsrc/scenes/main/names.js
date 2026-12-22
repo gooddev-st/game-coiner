@@ -6,6 +6,7 @@ export const MOB_NAMES = {
     gob: 'Гоблин', skeleton: 'Скелет', juk: 'Жук', gunner: 'Стрелок', dead: 'Мертвец', mag: 'Маг',
     kroko: 'Кроко', koil: 'Коил', darka: 'Тёмный', ork: 'Орк', elf: 'Эльф', pirat: 'Пират',
     gob_leader: 'Гоб-вожак', skeleton_reaper: 'Адский косарь',
+    flibuster: 'Флибустьер', corsair: 'Корсар', bone_guard: 'Костяной страж',
     // Хранители пределов (этап 22)
     guardian_start: 'Хранитель Первых шагов', guardian_forest: 'Хранитель Леса',
     guardian_glade: 'Хранитель Грибного Предела', guardian_paradise: 'Хранитель Лазурного Предела',

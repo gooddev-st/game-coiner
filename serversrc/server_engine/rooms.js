@@ -209,8 +209,12 @@ const roomsSettings = [
         mob_level: 4,
         // Уровни мобов по типам (этап 21)
         mobs: {
-            // В Тартаре скелеты - только ранг «Адский косарь»
-            skeleton: {ranks: [{kind: 'skeleton_reaper', weight: 1, level: 17}]}, mag: {level: 16},
+            // В Тартаре скелеты - ранги: адский косарь и костяной страж
+            skeleton: {ranks: [
+                {kind: 'skeleton_reaper', weight: 2, level: 17},
+                {kind: 'bone_guard', weight: 1, level: 18},
+            ]},
+            mag: {level: 16},
             dead: {level: 19, elite: true, health: 1110, maxNum: 2},
         },
         min_level: 16,
@@ -250,7 +254,11 @@ const roomsSettings = [
         cave: true,
         mob_level: 6,
         // Уровни мобов по типам (этап 21)
-        mobs: {darka: {level: 20}, ork: {level: 21, variant: {skill: 'charge', chance: 0.3}}, pirat: {level: 21}, elf: {level: 22}},
+        mobs: {
+            darka: {level: 20}, ork: {level: 21, variant: {skill: 'charge', chance: 0.3}},
+            pirat: {ranks: [{kind: 'flibuster', weight: 2, level: 21}, {kind: 'corsair', weight: 1, level: 22}]},
+            elf: {level: 22},
+        },
         min_level: 20,
         type: 'random',
         width: 3000,
@@ -397,7 +405,7 @@ const roomsSettings = [
         mobs: {
             // В Путанице гоблины и скелеты - только ранги
             gob: {ranks: [{kind: 'gob_leader', weight: 1, level: 13}]}, koil: {level: 12}, juk: {level: 12},
-            gunner: {level: 13}, kroko: {level: 13}, skeleton: {ranks: [{kind: 'skeleton_reaper', weight: 1, level: 14}]}, mag: {level: 13, variant: {skill: 'shield', chance: 0.3}}, ork: {level: 13}, pirat: {level: 13},
+            gunner: {level: 13}, kroko: {level: 13}, skeleton: {ranks: [{kind: 'skeleton_reaper', weight: 1, level: 14}]}, mag: {level: 13, variant: {skill: 'shield', chance: 0.3}}, ork: {level: 13}, pirat: {ranks: [{kind: 'flibuster', weight: 1, level: 13}]},
             elf: {level: 14}, darka: {level: 14},
             dead: {level: 15, elite: true, health: 930, maxNum: 1},
         },

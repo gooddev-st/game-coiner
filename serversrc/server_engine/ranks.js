@@ -20,6 +20,36 @@ const RANKS = {
         damageX: 1.25,
         skill: 'sweep',
     },
+    flibuster: {
+        family: 'pirat',
+        name: 'Флибустьер',
+        genitive: 'флибустьеров',
+        character_id: 'flibuster',
+        healthX: 1.35,
+        damageX: 1.15,
+        speedX: 1.05,
+        skill: 'charge',
+    },
+    corsair: {
+        family: 'pirat',
+        name: 'Корсар',
+        genitive: 'корсаров',
+        character_id: 'corsair',
+        healthX: 1.6,
+        damageX: 1.3,
+        speedX: 1.05,
+        skill: 'berserk',
+    },
+    bone_guard: {
+        family: 'skeleton',
+        name: 'Костяной страж',
+        genitive: 'костяных стражей',
+        character_id: 'bone_guard',
+        healthX: 1.7,
+        damageX: 1.2,
+        speedX: 0.95,
+        skill: 'shield',
+    },
 };
 
 
