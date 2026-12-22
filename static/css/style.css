@@ -3854,7 +3854,7 @@ html:not(.touch) #hero-panel{
 /* индикатор связи на ПК - левее меню */
 html:not(.touch) .net-status{
     top: 17px;
-    right: 172px;
+    right: 250px;
 }
 /* задания - под меню, а не под старой панелью героя */
 html:not(.touch) .quest-tracker{
