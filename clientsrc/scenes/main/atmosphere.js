@@ -322,7 +322,8 @@ let roomId = null,
     dark = null,
     lastTime = null,
     lastCamera = null,
-    elapsed = 0;
+    elapsed = 0,
+    brightNow = false;
 
 
 export default {setRoom, draw};
@@ -363,6 +364,13 @@ function draw(camera, scene) {
     const level = settings.effects(dt);
     if (!config || level === 'off' || !camera) return;
     if (!sprites) sprites = makeSprites();
+
+    // Настройка «Освещение»: светлее - меньше полумрака/краёв и шире свет вокруг героя
+    const bright = settings.brighter();
+    if (bright !== brightNow) {
+        brightNow = bright;
+        overlayKey = '';
+    }
 
     const ctx = camera.context,
         full = level === 'full',
@@ -408,17 +416,19 @@ function drawOverlay(ctx) {
 function makeOverlay(w, h) {
     return sprite(w, h, (ctx) => {
         const [r, g, b, a] = config.tint || [0, 0, 0, 0];
-        if (a > 0) {
-            ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+        const tintAlpha = a * (brightNow ? 0.75 : 1);
+        if (tintAlpha > 0) {
+            ctx.fillStyle = `rgba(${r},${g},${b},${tintAlpha})`;
             ctx.fillRect(0, 0, w, h);
         }
 
         if (config.vignette) {
-            const cx = w / 2, cy = h / 2,
+            const vignette = config.vignette * (brightNow ? 0.55 : 1),
+                cx = w / 2, cy = h / 2,
                 radius = Math.hypot(cx, cy),
                 gradient = ctx.createRadialGradient(cx, cy, radius * 0.3, cx, cy, radius);
             gradient.addColorStop(0, 'rgba(0,0,0,0)');
-            gradient.addColorStop(1, `rgba(0,0,0,${config.vignette})`);
+            gradient.addColorStop(1, `rgba(0,0,0,${vignette})`);
             ctx.fillStyle = gradient;
             ctx.fillRect(0, 0, w, h);
         }
@@ -460,10 +470,12 @@ function eachLight(camera, scene, motion, fn) {
  */
 function drawDark(ctx, camera, scene, full) {
     const [r, g, b] = config.darkColor || [0, 0, 0];
+    const darkScale = brightNow ? 0.55 : 1,
+        heroLightScale = brightNow ? 1.35 : 1;
 
     if (!full) {
         ctx.save();
-        ctx.fillStyle = `rgba(${r},${g},${b},${config.dark * 0.7})`;
+        ctx.fillStyle = `rgba(${r},${g},${b},${config.dark * 0.7 * darkScale})`;
         ctx.fillRect(0, 0, camera.width, camera.height);
         ctx.restore();
         return;
@@ -477,7 +489,7 @@ function drawDark(ctx, camera, scene, full) {
         motion = !settings.reducedMotion();
     d.globalCompositeOperation = 'source-over';
     d.clearRect(0, 0, w, h);
-    d.fillStyle = `rgba(${r},${g},${b},${config.dark})`;
+    d.fillStyle = `rgba(${r},${g},${b},${config.dark * darkScale})`;
     d.fillRect(0, 0, w, h);
 
     d.globalCompositeOperation = 'destination-out';
@@ -486,7 +498,7 @@ function drawDark(ctx, camera, scene, full) {
         d.globalAlpha = Math.min(1, strength);
         d.drawImage(sprites.light, (x - camera.x) * DARK_SCALE - size / 2, (y - camera.y) * DARK_SCALE - size / 2, size, size);
     };
-    if (scene && scene.hero) hole(scene.hero.x, scene.hero.y - 30, config.heroLight || HERO_LIGHT, 1);
+    if (scene && scene.hero) hole(scene.hero.x, scene.hero.y - 30, (config.heroLight || HERO_LIGHT) * heroLightScale, 1);
     eachLight(camera, scene, motion, (x, y, kind, k) => {
         hole(x, y, (kind === 'fire' ? FIRE_LIGHT : TELEPORT_LIGHT) * k, kind === 'fire' ? 0.75 : 0.6);
     });

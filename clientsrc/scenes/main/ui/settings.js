@@ -7,11 +7,13 @@
 import {register, opened} from "./modal";
 import {isTouchDevice, isJoystickOn, setJoystickEnabled} from "../touch";
 
-export default {start, show, hide, isActive, effects, reducedMotion, isLowered};
+export default {start, show, hide, isActive, effects, reducedMotion, isLowered, brighter};
 
 const EFFECTS_KEY = 'coiner_effects',
+    LIGHT_KEY = 'coiner_light',
     TRACKER_KEY = 'coiner_quest_tracker',
     LEVELS = ['full', 'simple', 'off'],
+    LIGHTS = ['normal', 'light'],
     // Автоснижение: окно замера и порог
     FPS_WINDOW = 5,
     FPS_MIN = 40,
@@ -65,6 +67,14 @@ function start() {
         }, false);
     }
 
+    for (const input of panel.querySelectorAll('input[name="light"]')) {
+        input.addEventListener('change', () => {
+            if (!input.checked) return;
+            try { localStorage.setItem(LIGHT_KEY, input.value); } catch (e) {}
+            render();
+        }, false);
+    }
+
     const tracker = document.getElementById('settings-tracker');
     tracker && tracker.addEventListener('change', () => setTracker(tracker.checked), false);
 
@@ -106,6 +116,23 @@ function chosen() {
     try { value = localStorage.getItem(EFFECTS_KEY); } catch (e) {}
     if (LEVELS.includes(value)) return value;
     return isTouchDevice ? 'simple' : 'full';
+}
+
+
+/**
+ * Светлее ли пещеры и тёмные пределы (настройка «Освещение»)
+ */
+function brighter() {
+    let value = null;
+    try { value = localStorage.getItem(LIGHT_KEY); } catch (e) {}
+    return value === 'light';
+}
+
+
+function chosenLight() {
+    let value = null;
+    try { value = localStorage.getItem(LIGHT_KEY); } catch (e) {}
+    return LIGHTS.includes(value) ? value : 'normal';
 }
 
 
@@ -180,6 +207,11 @@ function render() {
     const level = chosen();
     for (const input of panel.querySelectorAll('input[name="effects"]')) {
         input.checked = input.value === level;
+    }
+
+    const light = chosenLight();
+    for (const input of panel.querySelectorAll('input[name="light"]')) {
+        input.checked = input.value === light;
     }
     if (note) {
         const notes = [];
