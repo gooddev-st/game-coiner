@@ -124,23 +124,34 @@ LoadedRoom.prototype.parseMap = function (map) {
     //Популяции мобов
     if(populationsLayer){
         for(let i in populationsLayer.objects){
-            let population = populationsLayer.objects[i];
-
-            // Настройка мобов комнаты (этап 16): выключенные типы пропускаем, у элит свое число
-            const tuned = this.mobs[population.properties.monster || 'skeleton'];
-            if (tuned && tuned.off) continue;
-
-            this.populations.push({
-                location: {
+            let population = populationsLayer.objects[i],
+                properties = population.properties || {},
+                location = {
                     left: population.x,
                     top: population.y,
                     right: population.x + population.width,
                     bottom: population.y + population.height
                 },
-                maxNum: (tuned && tuned.maxNum) || population.properties.maxNum || 1,
-                monster: population.properties.monster || 'skeleton',
-                spawnTime: population.properties.spawnTime || 1.0,
+                // Стойбище из карты: лагерь мобов вокруг центра области (декорации и поводок)
+                home = properties.lair ? {
+                    x: (location.left + location.right) / 2,
+                    y: (location.top + location.bottom) / 2,
+                    radius: Math.min(location.right - location.left, location.bottom - location.top) / 2,
+                } : null;
 
+            // Настройка мобов комнаты (этап 16): выключенные типы пропускаем, у элит свое число
+            const tuned = this.mobs[properties.monster || 'skeleton'];
+            if (tuned && tuned.off) continue;
+
+            this.populations.push({
+                location,
+                maxNum: (tuned && tuned.maxNum) || properties.maxNum || 1,
+                monster: properties.monster || 'skeleton',
+                spawnTime: properties.spawnTime || 1.0,
+                home,
+                lair: properties.lair || null,
+                leash: Number(properties.leash) || 600,
+                stayHome: !!properties.stayHome,
             });
         }
         // log(this.populations);
@@ -209,6 +220,9 @@ LoadedRoom.prototype.initialize = function () {
 LoadedRoom.prototype.info = function(){
     const infoData = Room.prototype.info.call(this);
     infoData.map_file = this.mapFile;
+    infoData.lairs = (this.populations || [])
+        .filter((population) => population.home && population.lair)
+        .map((population) => ({x: population.home.x, y: population.home.y, kind: population.lair}));
     return infoData;
 };
 
@@ -320,6 +334,17 @@ LoadedRoom.prototype.randomLoot = function(num, width, height){
 
 
 
+// Точка рождения популяции: в круге стойбища (home) или в заданном прямоугольнике
+LoadedRoom.prototype.populationPos = function (population, width, height) {
+    if (!population.home) return this.randomPos(width, height, population.location);
+
+    const angle = Math.random() * Math.PI * 2,
+        distance = population.home.radius * Math.sqrt(Math.random());
+
+    return {x: population.home.x + Math.cos(angle) * distance, y: population.home.y + Math.sin(angle) * distance};
+};
+
+
 //Генерим мобов
 LoadedRoom.prototype.generateNpcs = function (){
 
@@ -331,7 +356,7 @@ LoadedRoom.prototype.generateNpcs = function (){
 
         //До максимального количества
         for(let i=0; i<this.populations[k].maxNum;i++){
-            let pos = this.randomPos(100, 100, this.populations[k].location);
+            let pos = this.populationPos(this.populations[k], 100, 100);
 
             this.correctPosition(pos, 100, 100);
 
@@ -407,7 +432,7 @@ LoadedRoom.prototype.genNpcs = function () {
             if (population.num < population.maxNum) {
 
                 //Создаем моба
-                let pos = this.randomPos(44, 44, population.location);
+                let pos = this.populationPos(population, 44, 44);
 
                 this.correctPosition(pos, 44, 44);
 

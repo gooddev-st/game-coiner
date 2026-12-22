@@ -64,12 +64,11 @@ const roomsSettings = [
         // Уровни мобов по типам (этап 16): уровень, элита, здоровье и число задаются здесь
         mobs: {gob: {level: 2}, skeleton: {level: 3, variant: {skill: 'berserk', chance: 0.3}}},
         min_level: 2,
-        type: 'random',
-        width: 2000,
-        height: 2000,
-
-        environment_id: 0,
-        entities_num: 250,
+        // Лес - загружаемая карта (этап 24): лагерь, река, стойбища и старое кладбище за квест-зоной
+        type: 'loaded',
+        file: 'forest.json',
+        camp: true,
+        quest_giver: 'doc',
 
         dead_zone_left: 10,
         dead_zone_top: 65,
@@ -81,16 +80,6 @@ const roomsSettings = [
         coins_generate_interval: 2.0,
 
         teleports_num: 0,
-        cartoons_num: 100,
-
-        camps: [{x: 600, y: 600, radius: 200}],
-
-        populations: {
-            'gob-camp': {monster: 'gob', lair: 'goblin', maxNum: 2, interval: 10.0, home: {x: 1050, y: 950, radius: 250}, leash: 600},
-            'skeleton-north': {monster: 'skeleton', lair: 'graveyard', maxNum: 3, interval: 10.0, home: {x: 1700, y: 1200, radius: 250}, leash: 600},
-            'skeleton-south': {monster: 'skeleton', lair: 'graveyard', maxNum: 3, interval: 10.0, home: {x: 1600, y: 1650, radius: 250}, leash: 600},
-            'doc': {maxNum:1, interval: 30.0, stayHome: true, location: {left: 460, top: 460, right: 740, bottom: 740}},
-        },
     },
 
     {

@@ -22,7 +22,7 @@ const
 // Куда ведут постоянные телепорты в эти комнаты
 const LANDINGS = {
     start: [{x: PLAYER_START_X, y: PLAYER_START_Y}],
-    forest: [{x: 300, y: 300}],
+    forest: [{x: 544, y: 544}],
     glade: [{x: 400, y: 400}],
     labirint: [{x: 400, y: 400}],
     maze: [{x: 100, y: 220}],
