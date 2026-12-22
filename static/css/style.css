@@ -3986,3 +3986,224 @@ body.hover-unit canvas{
     letter-spacing: 2px;
     color: #ffb800;
 }
+
+/* Экран выбора персонажей (этап 23) */
+.characters-panel{
+    position: fixed;
+    z-index: 48;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    box-sizing: border-box;
+    background: rgba(0,0,0,0.72);
+    font-family: sans-serif;
+}
+.characters-box{
+    width: 620px;
+    max-width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 14px 16px 16px;
+    background: rgba(12,10,4,0.96);
+    border: 1px solid #ffb800;
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+    color: #f3ead2;
+}
+.characters-head{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+.characters-head h2{
+    margin: 0;
+    color: #ffb800;
+    font-size: 21px;
+}
+.characters-box h3{
+    margin: 14px 0 8px;
+    color: #ffb800;
+    font-size: 16px;
+}
+.characters-box button{
+    padding: 6px 12px;
+    background: #ffb800;
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    font: bold 13px sans-serif;
+    cursor: pointer;
+}
+.characters-box button:disabled{
+    opacity: .45;
+    cursor: default;
+}
+.characters-logout{
+    background: transparent !important;
+    color: #ffb800 !important;
+    border: 1px solid rgba(255,184,0,.5) !important;
+}
+.characters-error{
+    min-height: 18px;
+    margin-bottom: 6px;
+    color: #ff7b6b;
+    font-size: 13px;
+    font-weight: bold;
+    text-align: center;
+}
+.characters-empty{
+    padding: 12px 0;
+    color: #b8a97a;
+    text-align: center;
+    font-size: 14px;
+}
+.characters-list{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.character-card{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 10px;
+    border: 1px solid rgba(255,184,0,.35);
+    border-radius: 8px;
+    background: rgba(255,184,0,.05);
+}
+.character-card.archived{
+    opacity: .8;
+}
+.character-info{
+    min-width: 0;
+    flex: 1;
+}
+.character-name{
+    display: block;
+    color: #ffb800;
+    font-size: 16px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+.character-meta{
+    display: block;
+    margin-top: 3px;
+    color: #c9b98a;
+    font-size: 12px;
+}
+.character-actions{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+.character-actions button{
+    white-space: nowrap;
+}
+.character-actions .character-archive{
+    background: transparent;
+    color: #ff9b8c;
+    border: 1px solid rgba(255,123,107,.5);
+}
+.character-actions .character-rename,
+.character-actions .character-restore{
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid rgba(255,184,0,.5);
+}
+.character-rename-input{
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 6px;
+    background: #f4cb4a;
+    border: 2px solid #000;
+    outline: 1px solid #ffb800;
+    font: bold 14px sans-serif;
+}
+.characters-new{
+    width: 100%;
+    margin-bottom: 8px;
+}
+.characters-create{
+    padding: 10px;
+    margin-bottom: 8px;
+    border: 1px solid rgba(255,184,0,.35);
+    border-radius: 8px;
+}
+.characters-create h3{
+    margin-top: 0;
+    text-align: center;
+}
+.characters-create input#character-name{
+    display: block;
+    width: 220px;
+    max-width: 100%;
+    margin: 0 auto 8px;
+    padding: 6px 8px;
+    box-sizing: border-box;
+    background: #f4cb4a;
+    border: 2px solid #000;
+    outline: 1px solid #ffb800;
+    font: bold 14px sans-serif;
+    text-align: center;
+}
+.characters-create .class-gender{
+    text-align: center;
+    margin-bottom: 8px;
+}
+.characters-create .class-gender button{
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid rgba(255,184,0,.5);
+}
+.characters-create .class-gender button.active{
+    background: #ffb800;
+    color: #000;
+}
+.characters-create .class-card{
+    cursor: pointer;
+}
+.characters-create .class-pick{
+    padding: 4px 8px;
+    font-size: 12px;
+}
+.characters-create-buttons{
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+.characters-create-buttons .characters-cancel{
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid rgba(255,184,0,.5);
+}
+.characters-archive-wrap h3{
+    color: #c9b98a;
+}
+@media (max-width: 520px){
+    .character-card{
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .character-actions{
+        justify-content: flex-start;
+    }
+    .characters-create .class-cards{
+        flex-direction: column;
+    }
+    .characters-create .class-card canvas{
+        width: 64px;
+        height: 64px;
+    }
+}

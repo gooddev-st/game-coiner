@@ -73,7 +73,7 @@ function init(callback, event) {
     on('logged', (eventName, type, data) => {
         if (type === 'success' && !logged) {
             logged = true;
-            onLogged();
+            onLogged(data || {});
         }
 
         // Неверный пароль: сохраненный вход забываем и спрашиваем заново

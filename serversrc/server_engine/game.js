@@ -17,6 +17,7 @@ const guardian = require('./guardian.js');
 
 const world = require('./world.js');
 const rooms = require('./rooms.js');
+const classes = require('./classes.js');
 const users = require("./users"); //Пользователи
 const players = require("./players.js");//,// игроки
 const effects = require("./effects.js");
@@ -68,7 +69,11 @@ function run(io) {
 
                 db.updateUser(user.login);
 
-                events.one(socket, "logged", "success", {message: message, chat: user.chatAllowed});
+                events.one(socket, "logged", "success", {
+                    message: message,
+                    chat: user.chatAllowed,
+                    hasAvatar: !!user.avatar,
+                });
 
                 if (user.chatAllowed) chat.join(user.login, socket);
             }, (message) => {
@@ -101,12 +106,49 @@ function run(io) {
 
         //При получении запроса на аватара
         socket.on('need-avatar', _ => {
-            if (!user || players.get(user.avatar.ID) === user.avatar) return;
+            if (!user || !user.avatar || players.get(user.avatar.ID) === user.avatar) return;
 
             //"Покажем" аватара клиенту
             user.avatar.init();
 
             players.add(user.avatar.ID, user.avatar);
+        });
+
+        // Экран выбора персонажей (этап 23)
+        socket.on('characters-open', () => {
+            if (!user) return;
+            leaveAvatar(user);
+            sendCharacters(user);
+        });
+
+        socket.on('characters-list', () => {
+            if (!user || !user.id) return;
+            sendCharacters(user);
+        });
+
+        socket.on('character-select', (data) => {
+            if (!user || !user.id) return;
+            selectCharacter(user, data && typeof data === 'object' ? data.id : data, socket);
+        });
+
+        socket.on('character-create', (data) => {
+            if (!user || !user.id) return;
+            createCharacter(user, data, socket);
+        });
+
+        socket.on('character-rename', (data) => {
+            if (!user || !user.id) return;
+            renameCharacter(user, data, socket);
+        });
+
+        socket.on('character-archive', (data) => {
+            if (!user || !user.id) return;
+            archiveCharacter(user, data && typeof data === 'object' ? data.id : data, socket);
+        });
+
+        socket.on('character-restore', (data) => {
+            if (!user || !user.id) return;
+            restoreCharacter(user, data && typeof data === 'object' ? data.id : data, socket);
         });
 
         socket.on('disconnect', () => {
@@ -116,11 +158,10 @@ function run(io) {
                 chat.leave(user.login, socket);
 
                 db.updateUser(user.login);
-                user.avatar && user.avatar.destroy();
 
-                players.remove(user.avatar.ID);
+                leaveAvatar(user);
 
-                if(users.get(user.login)){
+                if (users.get(user.login) === user) {
                     users.remove(user.login);
                 }
             }
@@ -143,145 +184,425 @@ function login(account, socket, callback, fail) {
         return;
     }
 
-
-    let user = users.get(account.login);
+    const existing = users.get(account.login);
 
     // Если есть вошедший с таким логином и сокетом - отдаем этого
-    if(user && socket===user.socket){
-
-        callback(user, "пользователь уже авторизован");
-
+    if (existing && socket === existing.socket) {
+        callback(existing, "пользователь уже авторизован");
+        return;
     }
-    else{
 
-        //Посмотрим в БД такого пользователя (типа авторизация)
-        db.getUser(account, (res)=>{
-            let userData;
+    //Посмотрим в БД такого пользователя (типа авторизация)
+    db.getUser(account, (res) => {
 
-            //Если есть
-            if(res.length>0){
+        //Если есть
+        if (res.length > 0) {
 
-                //Если уже вошли с таким акком и это не тот же
-                // - дисконнектим старого и коннектим нового
-                if(user){
-                    events.one(user.socket, 'another-coming', 'simple', {message: "Кто-то вошел с тем же логином"});
-                    user.socket.disconnect(true);
+            //Если уже вошли с таким акком и это не тот же
+            // - сохраняем его героя, дисконнектим старого и коннектим нового
+            if (existing) {
+                events.one(existing.socket, 'another-coming', 'simple', {message: "Кто-то вошел с тем же логином"});
 
-                    //Пристегиваем к пользователю новый сокет
-                    user.reset(socket);
+                leaveAvatar(existing);
+
+                existing.socket.disconnect(true);
+
+                if (users.get(account.login) === existing) {
+                    users.remove(account.login);
                 }
+            }
 
-                userData = {
-                    current_avatar: res[0].current_avatar
-                };
+            const row = res[0];
+            const user = new User(account, socket, {
+                id: row.id,
+                current_avatar: row.current_avatar,
+            });
+            user.chatAllowed = !!row.chat_allowed;
 
-                user = new User( account, socket, userData );
-                user.chatAllowed = !!res[0].chat_allowed;
+            // Последний персонаж активен - входим в него сразу; архивный/отсутствует - покажем выбор
+            db.getAvatarRow(row.current_avatar)
+                .then((avatarRow) => {
+                    if (!avatarRow || avatarRow.archived_at || Number(avatarRow.user_id) !== Number(user.id)) {
+                        return false;
+                    }
+                    return loadAvatarForUser(user, avatarRow.id);
+                })
+                .catch((err) => {
+                    log("Ошибка загрузки персонажа " + row.current_avatar);
+                    log(err);
+                    return false;
+                })
+                .then(() => {
+                    if (!socket.connected) return;
 
-                db.getAvatar(user.avatarID, (res)=>{
-                    // Вещи и задания героя - до создания аватара: от вещей зависят параметры. Не прочитались - входим без них
-                    const orEmpty = (what) => (err) => {
-                        log("Ошибка чтения " + what + " аватара " + user.avatarID);
-                        log(err);
-                        return [];
-                    };
+                    users.add(account.login, user);
 
-                    Promise.all([
-                        db.getItems(user.avatarID).catch(orEmpty("вещей")),
-                        db.getQuests(user.avatarID).catch(orEmpty("заданий")),
-                        db.getCircles(user.avatarID).catch(orEmpty("кругов")),
-                        db.getSeals(user.avatarID).catch((err) => {
-                            log("Ошибка чтения печатей аватара " + user.avatarID);
-                            log(err);
-                            return [];
-                        }),
-                        db.getQuestLimits(user.avatarID).catch((err) => {
-                            log("Ошибка чтения лимитов заданий аватара " + user.avatarID);
-                            log(err);
-                            return {};
-                        }),
-                    ])
-                        .then(([itemRows, questRows, circleRows, sealRows, questLimits]) => {
-                            user.makeAvatar(Object.assign({}, res[0], {items: itemRows, quests: questRows, circles: circleRows, seals: sealRows, questLimits}));
+                    if (user.avatar) {
+                        db.touchCharacter(user.avatarID).catch((err) => log(err));
+                    }
 
-                            users.add(account.login, user);
-
-                            callback(user, "успешный вход");
-                        });
+                    callback(user, "успешный вход");
                 });
-            }
+        }
 
-            //Если нет - создадим и вернем
-                //TODO: Тут можно сделать выбор аватара
-            else{
-                // Логин занят, а пароль не подошел - отказ, а не новый пользователь
-                db.userExists(account.login).then((exists) => {
-                    if (exists) {
-                        fail("Неверный пароль");
-                    }
-                    else {
-                        createUser(account, socket, callback);
-                    }
-                }).catch(() => fail("Ошибка сервера, попробуйте позже"));
-            }
-        });
-
-    }
+        //Если нет - создадим и вернем
+        else{
+            // Логин занят, а пароль не подошел - отказ, а не новый пользователь
+            db.userExists(account.login).then((exists) => {
+                if (exists) {
+                    fail("Неверный пароль");
+                }
+                else {
+                    createUser(account, socket, callback, fail);
+                }
+            }).catch(() => fail("Ошибка сервера, попробуйте позже"));
+        }
+    });
 }
 
 
-function createUser(account, socket, callback) {
-    let user, userData;
+function createUser(account, socket, callback, fail) {
+    // Новый аккаунт создаётся без персонажа: клиент сразу откроет форму создания первого
+    db.createUser(account, null)
+        .then((userId) => {
+            if (!socket.connected) return;
 
-    //Параметры нового аватара
-    const avatarData = {
-        name: account.login,
-        character_id: false, //Выдаст случайный
+            const user = new User(account, socket, {
+                id: userId,
+                current_avatar: null,
+            });
 
-        coins_count: 0,
+            users.add(account.login, user);
 
-        level: 1,
-        score: 0,
-        exp: 0,
+            log('создан новый пользователь: [' + account.login + ']');
 
-        speed: PLAYER_START_SPEED,
-        normal_speed: PLAYER_START_SPEED,
-        attack_speed: PLAYER_START_SPEED,
+            callback(user, "создан новый пользователь");
+        })
+        .catch(() => {
+            if (fail) fail("Ошибка сервера, попробуйте позже");
+        });
+}
 
-        room_id: PLAYER_START_ROOM,
-        x: PLAYER_START_X,
-        y: PLAYER_START_Y,
 
-        health: PLAYER_START_HEALTH,
-        maxHealth: PLAYER_START_HEALTH,
+/**
+ * Снять текущего героя с мира: сохранить, убрать из игроков и отписать сокет от игровых событий
+ */
+function leaveAvatar(user) {
+    if (!user || !user.avatar) return;
 
-    };
+    const player = user.avatar;
 
-    log('Создадим аватара');
-    log(avatarData);
+    user.avatar = null;
+    user.avatarID = null;
 
-    //Создадим аватара
-    db.createAvatar(avatarData, (avatarID) => {
+    players.remove(player.ID);
 
-        //Создадим пользователя
-        //TODO: тут можно бы ругаться на отсутствие игрока или уже существующий логин
-        db.createUser(account, avatarID);
+    player.destroy();
+}
 
-        userData = {
-            current_avatar: avatarID,
+
+/**
+ * Загрузить героя по id (вещи, задания, круги, печати, лимиты) и создать объект Player
+ * @returns {Promise<boolean>} false - если персонаж не найден/чужой/в архиве
+ */
+function loadAvatarForUser(user, avatarId) {
+    return db.getAvatarRow(avatarId).then((row) => {
+        if (!row || row.archived_at || Number(row.user_id) !== Number(user.id)) {
+            return false;
+        }
+
+        // Вещи и задания героя - до создания аватара: от вещей зависят параметры. Не прочитались - входим без них
+        const orEmpty = (what) => (err) => {
+            log("Ошибка чтения " + what + " аватара " + avatarId);
+            log(err);
+            return [];
         };
 
-        user = new User(account, socket, userData);
-
-        avatarData.ID = 'avatar'+avatarID;
-        user.makeAvatar(avatarData);
-
-        users.add(account.login, user);
-
-        log('создан новый пользователь: [' + account.login + ']');
-
-        callback(user, "создан новый пользователь");
+        return Promise.all([
+            db.getItems(avatarId).catch(orEmpty("вещей")),
+            db.getQuests(avatarId).catch(orEmpty("заданий")),
+            db.getCircles(avatarId).catch(orEmpty("кругов")),
+            db.getSeals(avatarId).catch((err) => {
+                log("Ошибка чтения печатей аватара " + avatarId);
+                log(err);
+                return [];
+            }),
+            db.getQuestLimits(avatarId).catch((err) => {
+                log("Ошибка чтения лимитов заданий аватара " + avatarId);
+                log(err);
+                return {};
+            }),
+        ]).then(([itemRows, questRows, circleRows, sealRows, questLimits]) => {
+            user.makeAvatar(Object.assign({}, row, {
+                items: itemRows,
+                quests: questRows,
+                circles: circleRows,
+                seals: sealRows,
+                questLimits,
+            }));
+            return true;
+        });
     });
+}
+
+
+function friendlyError(message) {
+    const err = new Error(message);
+    err.friendly = true;
+    return err;
+}
+
+
+function characterErrorMessage(err, fallback) {
+    if (err && err.friendly) return err.message;
+    if (err && (err.code === 'ER_DUP_ENTRY' || /Duplicate entry/i.test(err.message || ''))) return 'Это имя уже занято';
+    return fallback;
+}
+
+
+function sendCharacters(user) {
+    if (!user || !user.id) return;
+
+    db.listCharacters(user.id)
+        .then((list) => {
+            events.one(user.socket, "characters", "list", {
+                active: list.active,
+                archived: list.archived,
+            });
+        })
+        .catch((err) => {
+            log("Ошибка чтения персонажей " + user.login);
+            log(err);
+            events.one(user.socket, "characters", "error", {message: "Не удалось загрузить список персонажей"});
+        });
+}
+
+
+function sendCharactersError(socket, message) {
+    events.one(socket, "characters", "error", {message});
+}
+
+
+/**
+ * Имя персонажа: те же правила, что у логина, до 20 символов; null - неверное
+ */
+function validateCharacterName(value) {
+    if (typeof value !== 'string') return null;
+
+    const name = value.trim();
+
+    if (!name || [...name].length > 20) return null;
+    if (!/^[a-zA-Zа-яА-ЯёЁ0-9 +.\-_:"()]+$/.test(name)) return null;
+
+    return name;
+}
+
+
+function enterCharacter(user, avatarId, socket) {
+    return loadAvatarForUser(user, avatarId).then((ok) => {
+        if (!ok) throw friendlyError('Персонаж недоступен');
+
+        user.avatarID = Number(avatarId);
+
+        db.setCurrentAvatar(user.id, user.avatarID).catch((err) => log(err));
+        db.touchCharacter(user.avatarID).catch((err) => log(err));
+
+        events.one(socket, "characters", "selected", {id: user.avatarID, message: "Персонаж выбран"});
+    });
+}
+
+
+function selectCharacter(user, id, socket) {
+    if (user.loading) return;
+
+    const avatarId = Number(id);
+    if (!avatarId) {
+        sendCharactersError(socket, 'Персонаж недоступен');
+        return;
+    }
+
+    user.loading = true;
+
+    leaveAvatar(user);
+
+    enterCharacter(user, avatarId, socket).then(
+        () => { user.loading = false; },
+        (err) => {
+            user.loading = false;
+            if (!err || !err.friendly) {
+                log("Ошибка выбора персонажа " + user.login);
+                log(err);
+            }
+            sendCharactersError(socket, characterErrorMessage(err, 'Не удалось выбрать персонажа'));
+        }
+    );
+}
+
+
+function createCharacter(user, data, socket) {
+    if (user.loading) return;
+
+    const name = validateCharacterName(data && data.name);
+    if (!name) {
+        sendCharactersError(socket, 'Имя: до 20 символов, буквы, цифры, пробел и +.-_:"()');
+        return;
+    }
+
+    const classId = data && data.class;
+    if (!classes.exists(classId)) {
+        sendCharactersError(socket, 'Выберите класс');
+        return;
+    }
+
+    const gender = data.gender === 'f' ? 'f' : 'm';
+
+    user.loading = true;
+
+    db.characterNameExists(name)
+        .then((exists) => {
+            if (exists) throw friendlyError('Это имя уже занято');
+
+            const avatarData = {
+                user_id: user.id,
+                name,
+                class: classId,
+                character_id: classes.get(classId).characters[gender],
+
+                coins_count: 0,
+                level: 1,
+                score: 0,
+                exp: 0,
+
+                speed: PLAYER_START_SPEED,
+                normal_speed: PLAYER_START_SPEED,
+                attack_speed: PLAYER_START_SPEED,
+
+                room_id: PLAYER_START_ROOM,
+                x: PLAYER_START_X,
+                y: PLAYER_START_Y,
+
+                health: PLAYER_START_HEALTH,
+                maxHealth: PLAYER_START_HEALTH,
+                potions: 0,
+            };
+
+            return db.createAvatar(avatarData);
+        })
+        .then((avatarId) => {
+            leaveAvatar(user);
+            return enterCharacter(user, avatarId, socket);
+        })
+        .then(
+            () => { user.loading = false; },
+            (err) => {
+                user.loading = false;
+                if (!err || !err.friendly) {
+                    log("Ошибка создания персонажа " + user.login);
+                    log(err);
+                }
+                sendCharactersError(socket, characterErrorMessage(err, 'Не удалось создать персонажа'));
+            }
+        );
+}
+
+
+function renameCharacter(user, data, socket) {
+    const avatarId = Number(data && data.id);
+    const name = validateCharacterName(data && data.name);
+
+    if (!avatarId) {
+        sendCharactersError(socket, 'Персонаж недоступен');
+        return;
+    }
+    if (!name) {
+        sendCharactersError(socket, 'Имя: до 20 символов, буквы, цифры, пробел и +.-_:"()');
+        return;
+    }
+
+    db.getAvatarRow(avatarId)
+        .then((row) => {
+            if (!row || Number(row.user_id) !== Number(user.id) || row.archived_at) {
+                throw friendlyError('Персонаж недоступен');
+            }
+            return db.characterNameExists(name, avatarId);
+        })
+        .then((exists) => {
+            if (exists) throw friendlyError('Это имя уже занято');
+            return db.renameCharacter(avatarId, name);
+        })
+        .then(() => {
+            if (user.avatar && Number(user.avatar.db_id) === avatarId) {
+                user.avatar.name = name;
+            }
+            sendCharacters(user);
+        })
+        .catch((err) => {
+            if (!err || !err.friendly) {
+                log("Ошибка переименования персонажа " + avatarId);
+                log(err);
+            }
+            sendCharactersError(socket, characterErrorMessage(err, 'Не удалось переименовать персонажа'));
+        });
+}
+
+
+function archiveCharacter(user, id, socket) {
+    const avatarId = Number(id);
+    if (!avatarId) {
+        sendCharactersError(socket, 'Персонаж недоступен');
+        return;
+    }
+
+    db.getAvatarRow(avatarId)
+        .then((row) => {
+            if (!row || Number(row.user_id) !== Number(user.id)) {
+                throw friendlyError('Персонаж недоступен');
+            }
+            if (row.archived_at) return null;
+            return db.archiveCharacter(avatarId);
+        })
+        .then((result) => {
+            if (result === null) return;
+
+            if (user.avatar && Number(user.avatar.db_id) === avatarId) {
+                leaveAvatar(user);
+            }
+            db.clearCurrentAvatar(user.id, avatarId).catch((err) => log(err));
+
+            sendCharacters(user);
+        })
+        .catch((err) => {
+            if (!err || !err.friendly) {
+                log("Ошибка архивации персонажа " + avatarId);
+                log(err);
+            }
+            sendCharactersError(socket, characterErrorMessage(err, 'Не удалось отправить персонажа в архив'));
+        });
+}
+
+
+function restoreCharacter(user, id, socket) {
+    const avatarId = Number(id);
+    if (!avatarId) {
+        sendCharactersError(socket, 'Персонаж недоступен');
+        return;
+    }
+
+    db.getAvatarRow(avatarId)
+        .then((row) => {
+            if (!row || Number(row.user_id) !== Number(user.id) || !row.archived_at) {
+                throw friendlyError('Персонаж недоступен');
+            }
+            return db.restoreCharacter(avatarId);
+        })
+        .then(() => sendCharacters(user))
+        .catch((err) => {
+            if (!err || !err.friendly) {
+                log("Ошибка восстановления персонажа " + avatarId);
+                log(err);
+            }
+            sendCharactersError(socket, characterErrorMessage(err, 'Не удалось восстановить персонажа'));
+        });
 }
 
 

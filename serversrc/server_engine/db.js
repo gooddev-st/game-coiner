@@ -44,15 +44,16 @@ module.exports.createUser = function (account, avatarID) {
     const data = {
         login: account.login,
         password: account.password,
-        current_avatar: avatarID,
+        current_avatar: avatarID || null,
         lastvisit: moment().format("YYYY-MM-DD HH:mm:ss")
     };
 
-    query("INSERT INTO user SET ?", data)
-        .then(()=>{})
+    return query("INSERT INTO user SET ?", data)
+        .then((res)=>res.insertId)
         .catch((err)=>{
-            log("Ошибка записи игрока "+data.ID);
+            log("Ошибка записи игрока "+account.login);
             log(err);
+            throw err;
         });
 };
 
@@ -81,13 +82,18 @@ module.exports.updateUser = function (login) {
  */
 module.exports.createAvatar = function(data, callback) {
 
-    query("INSERT INTO avatar SET ?", data)
+    const row = Object.assign({}, data);
+    if (!row.last_played_at) row.last_played_at = now();
+
+    return query("INSERT INTO avatar SET ?", row)
         .then((res)=>{
-            callback(res.insertId);
+            callback && callback(res.insertId);
+            return res.insertId;
         })
         .catch((err)=>{
-            log("Ошибка создания аватара "+data.ID);
+            log("Ошибка создания аватара "+(data.ID || data.name));
             log(err);
+            throw err;
         });
 };
 
@@ -149,6 +155,74 @@ module.exports.getAvatar = function (id, callback) {
             log("Ошибка чтения аватара " + id);
             log(err);
         });
+};
+
+
+/**
+ * Строка аватара по id (без вещей/заданий), null если нет
+ * @returns {Promise<object|null>}
+ */
+module.exports.getAvatarRow = function (id) {
+    return query("SELECT * FROM avatar WHERE id=?", [id]).then((res) => res[0] || null);
+};
+
+
+/**
+ * Список персонажей аккаунта: активные и архивные (этап 23)
+ * @returns {Promise<{active: Array, archived: Array}>}
+ */
+module.exports.listCharacters = function (userId) {
+    return query(
+        "SELECT id, name, class, level, character_id, room_id, archived_at, last_played_at FROM avatar " +
+        "WHERE user_id=? ORDER BY last_played_at IS NULL, last_played_at DESC, id ASC",
+        [userId]
+    ).then((rows) => {
+        const active = [], archived = [];
+        rows.forEach((row) => {
+            (row.archived_at ? archived : active).push(row);
+        });
+        return {active, archived};
+    });
+};
+
+
+/**
+ * Занято ли имя персонажа (с учётом архива); exceptId - сам персонаж при переименовании
+ * @returns {Promise<boolean>}
+ */
+module.exports.characterNameExists = function (name, exceptId) {
+    return query("SELECT id FROM avatar WHERE name=?", [name])
+        .then((rows) => rows.some((row) => !exceptId || Number(row.id) !== Number(exceptId)));
+};
+
+
+module.exports.renameCharacter = function (id, name) {
+    return query("UPDATE avatar SET name=? WHERE id=?", [name, id]);
+};
+
+
+module.exports.archiveCharacter = function (id) {
+    return query("UPDATE avatar SET archived_at=? WHERE id=?", [now(), id]);
+};
+
+
+module.exports.restoreCharacter = function (id) {
+    return query("UPDATE avatar SET archived_at=NULL WHERE id=?", [id]);
+};
+
+
+module.exports.touchCharacter = function (id) {
+    return query("UPDATE avatar SET last_played_at=? WHERE id=?", [now(), id]);
+};
+
+
+module.exports.setCurrentAvatar = function (userId, avatarId) {
+    return query("UPDATE user SET current_avatar=? WHERE id=?", [avatarId, userId]);
+};
+
+
+module.exports.clearCurrentAvatar = function (userId, avatarId) {
+    return query("UPDATE user SET current_avatar=NULL WHERE id=? AND current_avatar=?", [userId, avatarId]);
 };
 
 
@@ -386,8 +460,8 @@ module.exports.trimJournal = function (avatarId, keep) {
  */
 module.exports.getStatistic = function(callback) {
     Promise.all([
-        query("SELECT name AS ID, level, exp FROM avatar ORDER BY exp DESC LIMIT 10"),
-        query("SELECT name AS ID, level, score FROM avatar ORDER BY score DESC LIMIT 10"),
+        query("SELECT name AS ID, level, exp FROM avatar WHERE archived_at IS NULL ORDER BY exp DESC LIMIT 10"),
+        query("SELECT name AS ID, level, score FROM avatar WHERE archived_at IS NULL ORDER BY score DESC LIMIT 10"),
     ])
         .then(([byExp, byScore])=>{
             callback({byExp, byScore});

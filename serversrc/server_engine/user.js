@@ -19,6 +19,7 @@ const events = require("./events.js");
  */
 function User(account, socket, data) {
 
+    this.id = data && data.id ? data.id : null;
     this.login = account.login;
     this.password = account.password;
     this.socket = socket;
@@ -26,6 +27,7 @@ function User(account, socket, data) {
     this.avatarID = data ? data.current_avatar : null;
 
     this.avatar = null;
+    this.loading = false;
 }
 
 
@@ -36,7 +38,9 @@ User.prototype.makeAvatar = function (avatarData) {
         return;
     }
 
-    this.avatar = new Player( this.avatarID, this.login, this.socket, avatarData );
+    const id = avatarData.id || this.avatarID;
+    this.avatarID = id;
+    this.avatar = new Player( id, avatarData.name || this.login, this.socket, avatarData );
 
 };
 

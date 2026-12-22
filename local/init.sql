@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS `user` (
 
 CREATE TABLE IF NOT EXISTS `avatar` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id` INT UNSIGNED NULL,
     `name` VARCHAR(64) NOT NULL,
     `character_id` VARCHAR(64) NULL,
     `class` VARCHAR(16) NULL,
@@ -27,7 +28,11 @@ CREATE TABLE IF NOT EXISTS `avatar` (
     `maxHealth` FLOAT NULL,
     `health` FLOAT NULL,
     `potions` TINYINT UNSIGNED NOT NULL DEFAULT 0,
-    PRIMARY KEY (`id`)
+    `archived_at` DATETIME NULL,
+    `last_played_at` DATETIME NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `avatar_name` (`name`),
+    KEY `avatar_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `chat_message` (

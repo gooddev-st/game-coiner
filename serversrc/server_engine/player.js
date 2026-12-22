@@ -210,7 +210,36 @@ function Player(id, name, socket, data) {
     this.neededLoot = {'coin':1, 'sack':1, 'item':1};
 
     this.alredyInit = false;
+
+    // Обработчики сокета этого героя: снимаем их при смене персонажа, не трогая чат и логин
+    this.listeners = [];
+    this.anyHandler = null;
 }
+
+
+/**
+ * Подписать сокет на событие игры с запоминанием, чтобы снять при выходе из мира
+ */
+Player.prototype.on = function (eventName, handler) {
+    this.socket.on(eventName, handler);
+    this.listeners.push([eventName, handler]);
+};
+
+
+/**
+ * Снять обработчики игрока с сокета (при смене персонажа или отключении)
+ */
+Player.prototype.detach = function () {
+    for (const [eventName, handler] of this.listeners) {
+        this.socket.off(eventName, handler);
+    }
+    this.listeners = [];
+
+    if (this.anyHandler) {
+        this.socket.offAny(this.anyHandler);
+        this.anyHandler = null;
+    }
+};
 
 
 
@@ -270,14 +299,15 @@ Player.prototype.init = function () {
     // Любое событие от клиента - игрок здесь; вкладку в фоне клиент сообщает сам
     this.lastActivity = Date.now();
     this.visible = true;
-    this.socket.onAny(() => {
+    this.anyHandler = () => {
         this.lastActivity = Date.now();
-    });
-    this.socket.on('visibility', (visible) => {
+    };
+    this.socket.onAny(this.anyHandler);
+    this.on('visibility', (visible) => {
         this.visible = !!visible;
     });
 
-    this.socket.on('keydown', (key_name) => {
+    this.on('keydown', (key_name) => {
         switch(key_name){
 
             case "left":
@@ -294,7 +324,7 @@ Player.prototype.init = function () {
         // log('Нажата клавиша '+key_name);
     });
 
-    this.socket.on('keyup', (key_name) => {
+    this.on('keyup', (key_name) => {
         switch(key_name){
             case "left":
                 this.controller.left = false;
@@ -347,30 +377,30 @@ Player.prototype.init = function () {
         }
     });
 
-    this.socket.on('hero-target', (target) => {
+    this.on('hero-target', (target) => {
 
         this.controller.click = target;
 
     });
 
     // Клиент загрузил карту и картинки комнаты
-    this.socket.on('room-ready', () => {
+    this.on('room-ready', () => {
         this.loadingUntil = 0;
     });
 
-    this.socket.on('mouse-down-left', (target) => {
+    this.on('mouse-down-left', (target) => {
 
         this.controller.mouseLeft = true;
 
     });
 
-    this.socket.on('mouse-up-left', (target) => {
+    this.on('mouse-up-left', (target) => {
 
         this.controller.mouseLeft = false;
 
     });
 
-    this.socket.on('controllerReset', _ => {
+    this.on('controllerReset', _ => {
         this.controller.tapped = {};
         this.controller.left = false;
         this.controller.up = false;
@@ -384,22 +414,22 @@ Player.prototype.init = function () {
         this.targetOfAttack = null;
     });
 
-    this.socket.on('select-class', (data) => this.selectClass(data));
+    this.on('select-class', (data) => this.selectClass(data));
 
-    this.socket.on('item-equip', (id) => this.equipItem(id));
-    this.socket.on('item-unequip', (id) => this.unequipItem(id));
-    this.socket.on('item-discard', (id) => this.discardItem(id));
+    this.on('item-equip', (id) => this.equipItem(id));
+    this.on('item-unequip', (id) => this.unequipItem(id));
+    this.on('item-discard', (id) => this.discardItem(id));
 
-    this.socket.on('shop-buy', (data) => this.shopBuy(data));
-    this.socket.on('shop-sell', (id) => this.shopSell(id));
-    this.socket.on('potion-use', () => this.usePotion());
-    this.socket.on('circle-go', (data) => this.circleGo(data));
-    this.socket.on('guardian-start', () => require('./guardian.js').start(this));
-    this.socket.on('quest-claim', (id) => quests.claim(this, id));
-    this.socket.on('quest-accept', (kind) => quests.accept(this, kind));
-    this.socket.on('target-unit', (id) => this.sendTargetInfo(id));
+    this.on('shop-buy', (data) => this.shopBuy(data));
+    this.on('shop-sell', (id) => this.shopSell(id));
+    this.on('potion-use', () => this.usePotion());
+    this.on('circle-go', (data) => this.circleGo(data));
+    this.on('guardian-start', () => require('./guardian.js').start(this));
+    this.on('quest-claim', (id) => quests.claim(this, id));
+    this.on('quest-accept', (kind) => quests.accept(this, kind));
+    this.on('target-unit', (id) => this.sendTargetInfo(id));
 
-    this.socket.on('skill-change',(skill_id)=>{
+    this.on('skill-change',(skill_id)=>{
         if(this.skills[skill_id]){
             this.currentSkill = skill_id;
         }
@@ -2015,7 +2045,7 @@ Player.prototype.destroy = function(){
 
     events.room_not_me(this.room_id, this.ID, "room", "player-leave", {room_id: this.room_id, ID: this.ID});
 
-    this.socket.removeAllListeners();
+    this.detach();
 
     quests.flush(this);
     db.updateAvatar(this.info());

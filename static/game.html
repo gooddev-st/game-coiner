@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.06" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.07" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -237,6 +237,7 @@
                 <div id="hero-menu" class="hero-menu">
                     <button id="menu_inventory" type="button">Вещи</button>
                     <button id="menu_top10" type="button">Топ-10</button>
+                    <button id="menu_characters" type="button">Персонажи</button>
                     <button id="menu_settings" type="button">Настройки</button>
                     <button id="menu_help" type="button">Как играть</button>
                     <button id="menu_signout" type="button">Выйти</button>
@@ -315,6 +316,7 @@
     <div id="desk-menu" class="desk-menu">
         <button id="inventory_button" type="button" title="Вещи (I)">🎒</button>
         <button id="top10_desk_button" type="button" title="Топ-10 (T)">🏆</button>
+        <button id="characters_button" type="button" title="Персонажи">👥</button>
         <button id="settings_button" type="button" title="Настройки">⚙️</button>
         <button id="help_button" type="button" title="Как играть">❔</button>
         <button id="signout_button" type="button" title="Выйти">🚪</button>
@@ -469,6 +471,54 @@
 
 
 
+<div id="characters-panel" class="characters-panel" style="display: none">
+    <div class="characters-box">
+        <header class="characters-head">
+            <h2>Персонажи</h2>
+            <button id="characters_logout" type="button" class="characters-logout" title="Выйти из аккаунта">🚪 Выйти</button>
+        </header>
+        <div id="characters-error" class="characters-error"></div>
+        <div id="characters-empty" class="characters-empty" style="display: none">Персонажей пока нет — создайте первого!</div>
+        <div id="characters-list" class="characters-list"></div>
+        <button id="characters_new" type="button" class="characters-new">➕ Создать персонажа</button>
+        <form id="characters-create" class="characters-create" style="display: none">
+            <h3>Новый персонаж</h3>
+            <input id="character-name" type="text" maxlength="20" placeholder="Имя персонажа" autocomplete="off">
+            <div class="class-gender">
+                <button type="button" data-gender="m">Мужской</button>
+                <button type="button" data-gender="f">Женский</button>
+            </div>
+            <div class="class-cards">
+                <div class="class-card" data-class="warrior">
+                    <canvas width="96" height="96"></canvas>
+                    <h3>Воин</h3>
+                    <p>Бьет вблизи, крепкий, со щитом.</p>
+                    <button type="button" class="class-pick">Выбрать</button>
+                </div>
+                <div class="class-card" data-class="mage">
+                    <canvas width="96" height="96"></canvas>
+                    <h3>Маг</h3>
+                    <p>Колдует со средней дистанции, хрупкий.</p>
+                    <button type="button" class="class-pick">Выбрать</button>
+                </div>
+                <div class="class-card" data-class="shooter">
+                    <canvas width="96" height="96"></canvas>
+                    <h3>Стрелок</h3>
+                    <p>Бьет издалека, быстрый.</p>
+                    <button type="button" class="class-pick">Выбрать</button>
+                </div>
+            </div>
+            <div class="characters-create-buttons">
+                <button type="submit" class="characters-create-submit">Создать</button>
+                <button type="button" id="characters-create-cancel" class="characters-cancel">Отмена</button>
+            </div>
+        </form>
+        <div id="characters-archive-wrap" style="display: none">
+            <h3>Архив</h3>
+            <div id="characters-archive" class="characters-list"></div>
+        </div>
+    </div>
+</div>
 <div id="login-panel" class="login-panel" style="display: none"></div>
 <div id="login-form" class="login-form" style="display: none">
     <div>
@@ -512,7 +562,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=1.88',
+    var CLIENT = 'js/client.js?v=1.89',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 
