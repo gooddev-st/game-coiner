@@ -138,9 +138,8 @@ function Player(id, name, socket, data) {
 
 
     this.className = classes.exists(data.class) ? data.class : null;
-    // С кем рядом можно поговорить {npc, name, character_id, options} и что он дает: лавку, смену класса
+    // С кем рядом можно поговорить {npc, name, character_id, options} и что он дает: задания, лавку, возвращение после смерти
     this.talk = null;
-    this.canChangeClass = false;
     this.canShop = false;
     // Стоит на каменном круге: можно выбрать комнату (этап 13)
     this.nearCircle = false;
@@ -424,6 +423,7 @@ Player.prototype.init = function () {
     this.on('shop-sell', (id) => this.shopSell(id));
     this.on('potion-use', () => this.usePotion());
     this.on('circle-go', (data) => this.circleGo(data));
+    this.on('mentor-return', () => this.mentorReturn());
     this.on('guardian-start', () => require('./guardian.js').start(this));
     this.on('guardian-rematch', () => require('./guardian.js').rematch(this));
     this.on('guardian-pass', () => { this.rematch = null; });
@@ -634,7 +634,8 @@ Player.prototype.setupClass = function () {
  */
 Player.prototype.selectClass = function (data) {
     if (!data || !classes.exists(data.class)) return;
-    if (this.className && !this.findTalker('class')) return;
+    // Класс выбирается один раз: другой класс - это новый персонаж
+    if (this.className) return;
 
     const gender = data.gender === 'f' ? 'f' : 'm';
 
@@ -658,7 +659,7 @@ Player.prototype.selectClass = function (data) {
 
 /**
  * Параметры героя - в одном месте: база класса -> бонусы уровня -> надетые вещи.
- * Ничего не накапливается: пересчитывается целиком при входе, левелапе, смене класса и вещей
+ * Ничего не накапливается: пересчитывается целиком при входе, левелапе, выборе класса и смене вещей
  */
 Player.prototype.recalcStats = function () {
     const bonusLevels = this.level - 1,
@@ -855,7 +856,7 @@ Player.prototype.sendInventory = function () {
 /**
  * Ближайший NPC для разговора (shop.TALKERS) или null.
  * Начатый разговор держится до большего расстояния - NPC бродит
- * @param option - только тот, кто это дает ('shop', 'class')
+ * @param option - только тот, кто это дает ('shop', 'quests', 'return')
  */
 Player.prototype.findTalker = function (option) {
     const room = rooms.get(this.room_id);
@@ -888,12 +889,75 @@ Player.prototype.updateTalk = function () {
         hadQuests = !!(this.talk && this.talk.options.includes('quests'));
 
     this.talk = npc ? {npc: npc.ID, name: talker.name, character_id: npc.character_id, options: talker.options} : null;
+    if (this.talk && talker.options.includes('return')) this.talk.back = this.returnOffer();
     this.canShop = !!talker && talker.options.includes('shop');
-    this.canChangeClass = !!talker && talker.options.includes('class');
     this.changed = true;
 
     // Квестодатель рядом: показываем его предложения, отошел - убираем
     if (hadQuests || (talker && talker.options.includes('quests'))) quests.send(this);
+};
+
+
+/**
+ * Последняя смерть из журнала (новые записи первыми): куда Наставник вернет после перезахода
+ * @param entries
+ */
+Player.prototype.recallDeath = function (entries) {
+    if (this.lastDeath) return;
+
+    const entry = entries.find((it) => it.type === 'death' && it.data && (it.data.origin || it.data.room) !== 'finish');
+    if (!entry) return;
+
+    const data = entry.data;
+    this.lastDeath = {room: data.origin || data.room, mob: data.mob, level: data.level, player: data.player};
+};
+
+
+/**
+ * Что Наставник предлагает: {room, mob, level, player, price, open} или null
+ */
+Player.prototype.returnOffer = function () {
+    const death = this.lastDeath;
+    if (!death || !rooms.get(death.room)) return null;
+
+    return Object.assign({
+        price: shop.returnPrice(this.level),
+        open: death.room === 'start' || this.circles.has(death.room),
+    }, death);
+};
+
+
+Player.prototype.mentorReturn = function () {
+    if (this.die || this.isRoomLoading() || !this.findTalker('return')) return;
+
+    const offer = this.returnOffer();
+    if (!offer) return;
+
+    if (!offer.open) {
+        this.notice('Круг в этом пределе еще спит');
+        return;
+    }
+    if (!this.pay(offer.price)) {
+        this.notice('Не хватает монет');
+        return;
+    }
+
+    const room = rooms.get(offer.room);
+    let landing = room.circleLanding;
+
+    if (!landing) {
+        landing = room.randomPos(UNIT_WIDTH, UNIT_HEIGHT);
+        if (room.avoidLairs) room.avoidLairs(landing);
+        if (room.correctPosition) room.correctPosition(landing, UNIT_WIDTH, UNIT_HEIGHT);
+    }
+
+    this.teleport({
+        type: 'circle',
+        room_id: this.room_id,
+        x: this.x,
+        y: this.y,
+        target: {room_id: offer.room, x: landing.x, y: landing.y},
+    });
 };
 
 
@@ -1635,7 +1699,12 @@ Player.prototype.isDie = function(){
  */
 Player.prototype.makeDie = function(){
     balance.addDeath(this);
-    journal.add(this, 'death', Object.assign({room: this.room_id}, killerInfo(this.lastAttacker)));
+    const killer = killerInfo(this.lastAttacker),
+        // Из пещеры и арены возвращать некуда: берем комнату, из которой в них вошли
+        origin = (rooms.get(this.room_id) || {}).origin;
+    journal.add(this, 'death', Object.assign({room: this.room_id}, origin ? {origin} : {}, killer));
+    // Гибель по пути через Чистилище не меняет, куда возвращать
+    if (this.room_id !== 'finish') this.lastDeath = Object.assign({room: origin || this.room_id}, killer);
     this.lastAttacker = null;
     this.die = false;
     this.damage = 0;
@@ -2013,7 +2082,6 @@ Player.prototype.allInfo = function(){
         level: this.level,
         class: this.className,
         talk: this.talk,
-        canChangeClass: this.canChangeClass,
         canShop: this.canShop,
         nearCircle: this.nearCircle,
         potions: this.potions,

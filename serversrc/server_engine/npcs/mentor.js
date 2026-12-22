@@ -1,5 +1,5 @@
 /**
- * Наставник: в finish, у него меняют класс. Лечит, как Доктор
+ * Наставник: в finish, возвращает погибшего туда, где тот погиб. Героев не лечит - после смерти они здоровы
  */
 module.exports = Mentor;
 
@@ -14,3 +14,8 @@ function Mentor(ID, x, y, room_id, population_id) {
 }
 
 Mentor.prototype = Object.create(Heal.prototype);
+
+const hostile = (target, self) => target.fraction !== self.fraction;
+
+Mentor.prototype.targetPlayerCondition = hostile;
+Mentor.prototype.targetOfAttackPlayerCondition = hostile;

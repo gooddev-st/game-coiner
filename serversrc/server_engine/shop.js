@@ -3,24 +3,34 @@
  * Покупки и продажа считаются только на сервере (player.js), клиент лишь шлет запрос
  */
 
-// С кем можно поговорить (персонаж в комнате) и что он дает: лавку, смену класса
+// С кем можно поговорить (персонаж в комнате) и что он дает: задания, лавку, возвращение после смерти
 const TALKERS = [
-    {room: 'start', npc: 'prof', name: 'Профессор', options: ['quests', 'shop', 'class']},
+    {room: 'start', npc: 'prof', name: 'Профессор', options: ['quests', 'shop']},
     {room: 'forest', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'glade', npc: 'doc', name: 'Доктор', options: ['quests']},
-    {room: 'labirint', npc: 'doc', name: 'Доктор', options: ['quests']},
-    {room: 'maze', npc: 'doc', name: 'Доктор', options: ['quests']},
-    {room: 'desert', npc: 'doc', name: 'Доктор', options: ['quests']},
-    {room: 'hell', npc: 'doc', name: 'Доктор', options: ['quests']},
-    {room: 'paradise', npc: 'doc', name: 'Доктор', options: ['quests']},
-    {room: 'pandora', npc: 'doc', name: 'Доктор', options: ['quests']},
-    {room: 'tartar', npc: 'doc', name: 'Доктор', options: ['quests']},
-    {room: 'sea', npc: 'doc', name: 'Доктор', options: ['quests']},
-    {room: 'finish', npc: 'mentor', name: 'Наставник', options: ['class']},
+    {room: 'glade', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'labirint', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'maze', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'desert', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'hell', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'paradise', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'pandora', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'tartar', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'sea', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
+    {room: 'finish', npc: 'mentor', name: 'Наставник', options: ['return']},
 ];
 const TALK_DISTANCE = 150;
 // NPC бродит: начатый разговор обрывается, только когда отошли дальше этого
 const TALK_KEEP_DISTANCE = 250;
+
+// Проводник в Чистилище: вернуть к кругу предела, где погиб. Новичкам бесплатно
+const RETURN_PRICE_PER_LEVEL = 5,
+    RETURN_FREE_BELOW = 3;
+
+
+function returnPrice(level) {
+    return level < RETURN_FREE_BELOW ? 0 : level * RETURN_PRICE_PER_LEVEL;
+}
+
 
 // Зелье лечения
 const POTION = {
@@ -68,4 +78,4 @@ function sellPrice(item) {
 }
 
 
-module.exports = {TALKERS, TALK_DISTANCE, TALK_KEEP_DISTANCE, talker, POTION, SHARPEN_BONUS, SHARPEN_MAX, sharpenPrice, sellPrice};
+module.exports = {TALKERS, TALK_DISTANCE, TALK_KEEP_DISTANCE, talker, POTION, SHARPEN_BONUS, SHARPEN_MAX, sharpenPrice, sellPrice, returnPrice};

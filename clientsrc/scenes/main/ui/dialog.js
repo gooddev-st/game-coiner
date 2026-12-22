@@ -1,24 +1,25 @@
+import events from "../../../events";
+import {MOB_NAMES} from "../names";
+import {roomName} from "./roomname";
 import charactersLpc from "../../../characters_lpc";
 import {register, opened, setBack} from "./modal";
 import shop from './shop';
-import classPanel from './classpanel';
 import quests from './quests';
 
 /**
  * Разговор с NPC: клик или тап по NPC (издалека герой сначала подходит) или клавиша E, пока рядом тот, с кем можно говорить (talk от сервера),
- * окно с портретом и вариантами - задания, лавка, смена класса. Что дает NPC, решает сервер (shop.js TALKERS)
+ * окно с портретом и вариантами - задания, лавка, возвращение после смерти. Что дает NPC, решает сервер (shop.js TALKERS)
  */
 export default {start, stop, update, talkTo, cancelTalkTo, isWalking};
 
 const OPTIONS = {
     shop: {icon: '🏪', label: 'Лавка', hint: 'Зелья и заточка', open: () => shop.open()},
-    class: {icon: '🛡', label: 'Класс', hint: 'Сменить класс', open: () => classPanel.open()},
 };
 
 const PHRASES = {
     prof: 'Чем помочь, путник?',
     doc: 'Подлечить? Или зелий в дорогу?',
-    mentor: 'Смерть — не конец. Хочешь пойти другим путем?',
+    mentor: 'Смерть — не конец. Дорога назад лежит на восток.',
 };
 
 // Портрет: верх кадра "идет на юг" из LPC-листа
@@ -150,7 +151,7 @@ function roleFor(options) {
     const parts = [];
     if (options.includes('quests')) parts.push('Квестодатель');
     if (options.includes('shop')) parts.push('Торговец');
-    if (options.includes('class')) parts.push('Наставник');
+    if (options.includes('return')) parts.push('Проводник');
     return parts.join(' · ');
 }
 
@@ -164,7 +165,7 @@ function render() {
         roleElement.textContent = role;
         roleElement.style.display = role ? '' : 'none';
     }
-    phraseElement.textContent = PHRASES[talk.character_id] || 'Слушаю тебя.';
+    phraseElement.textContent = talk.back ? deathPhrase(talk.back) : PHRASES[talk.character_id] || 'Слушаю тебя.';
 
     // Задания квестодателя - прямо в окне разговора
     const hasQuests = talk.options.includes('quests');
@@ -173,14 +174,36 @@ function render() {
         hasQuests && quests.fillGiver(questsElement);
     }
 
-    // Лавка и смена класса - крупные кнопки с подписями под фразой
+    // Лавка - крупная кнопка с подписями под фразой
     toolsElement.textContent = '';
     talk.options.forEach((id) => {
         const option = OPTIONS[id];
         if (option && option.icon) toolsElement.appendChild(makeTool(option));
     });
+    if (talk.back) toolsElement.appendChild(makeTool(returnTool(talk.back)));
 
     drawPortrait();
+}
+
+
+function deathPhrase(back) {
+    const killer = back.player ? 'Тебя убил игрок ' + back.player :
+        back.mob ? 'Тебя убил ' + (MOB_NAMES[back.mob] || back.mob) + (back.level ? ' ' + back.level + ' ур.' : '') : 'Ты погиб';
+
+    return killer + ' — ' + roomName(back.room) + '. Вернуть тебя туда?';
+}
+
+
+function returnTool(back) {
+    const price = back.price ? back.price + ' 🪙' : 'бесплатно';
+
+    return {
+        icon: '🧭',
+        label: 'Вернуться',
+        hint: back.open ? roomName(back.room) + ', к кругу камней · ' + price : 'Круг там ещё спит — иди пешком',
+        disabled: !back.open,
+        open: () => events.add('mentor-return'),
+    };
 }
 
 
@@ -192,6 +215,7 @@ function makeTool(option) {
     button.innerHTML = '<span class="dialog-tool-icon">' + option.icon + '</span>' +
         '<span class="dialog-tool-text"><b>' + option.label + '</b>' +
         (option.hint ? '<small>' + option.hint + '</small>' : '') + '</span>';
+    button.disabled = !!option.disabled;
     button.addEventListener('click', option.open, false);
     return button;
 }

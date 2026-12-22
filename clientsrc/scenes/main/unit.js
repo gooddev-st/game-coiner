@@ -271,7 +271,7 @@ export default class Unit{
         this.levelupValue = data.levelupValue;
         this.levelupCounter = data.levelupCounter;
 
-        // Максимум меняется со сменой класса и уровня - иначе полоска считается от старого
+        // Максимум меняется с выбором класса и с уровнем - иначе полоска считается от старого
         this.maxHealth = data.maxHealth;
         this.health = data.health;
 

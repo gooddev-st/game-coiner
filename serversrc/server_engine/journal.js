@@ -37,7 +37,10 @@ function add(player, type, data) {
  */
 function sendHistory(player) {
     db.getJournal(player.db_id, HISTORY)
-        .then((list) => events.one(player.socket, "journal", "history", {list}))
+        .then((list) => {
+            player.recallDeath(list);
+            events.one(player.socket, "journal", "history", {list});
+        })
         .then(() => db.trimJournal(player.db_id, KEEP))
         .catch((err) => {
             log("Ошибка чтения журнала героя " + player.name);

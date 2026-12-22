@@ -819,10 +819,6 @@ html.touch,
     border: 1px solid rgba(255,184,0,.35);
     border-radius: 8px;
 }
-.class-card.current{
-    border-color: #ffb800;
-    background: rgba(255,184,0,.1);
-}
 .class-card canvas{
     width: 96px;
     height: 96px;
@@ -839,14 +835,6 @@ html.touch,
     margin: 0 0 8px;
     font-size: 12px;
     line-height: 1.35;
-}
-.class-hint{
-    margin: 10px 0 0;
-    font-size: 12px;
-    color: #ffb800;
-}
-.class-close{
-    margin-top: 10px;
 }
 /* Низкий экран телефона в альбомной: карточки компактнее */
 @media (max-height: 420px){
@@ -1491,6 +1479,10 @@ html.touch,
 .dialog-tool:hover{
     background: #ffcb3d;
 }
+.dialog-tool:disabled{
+    opacity: .5;
+    cursor: default;
+}
 
 /* Телефон: разговор на весь экран, шапка и кнопки на месте, список заданий скроллится */
 @media (max-width: 600px){
@@ -1550,8 +1542,7 @@ html.touch,
     gap: 8px;
     margin-top: 10px;
 }
-.panel-buttons .inventory-close,
-.panel-buttons .class-close{
+.panel-buttons .inventory-close{
     margin: 0;
 }
 .shop-panel{
