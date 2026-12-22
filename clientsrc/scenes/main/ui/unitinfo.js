@@ -143,6 +143,7 @@ function update(unit) {
         color = isMob ? levelColor(level) : '',
         name = target.name || (isNpc ? NPC_NAMES[id] : MOB_NAMES[id]) || (isNpc ? 'Житель' : 'Моб'),
         kind = isNpc ? 'поговорить' : isMob ? 'моб · ' + dangerName(level) : 'игрок',
+        skill = isMob ? COMMANDERS[target.skill || target.variant] : null,
         commander = isMob && target.variant ? COMMANDERS[target.variant] : null,
         statuses = statusItems(target),
         extra = targetInfo && targetInfo.id === target.ID ? targetInfo : null,
@@ -160,8 +161,9 @@ function update(unit) {
     targetLevel.style.borderColor = color;
 
     targetStates.textContent = statuses.map((s) => s.label).join(' · ');
-    targetNote.textContent = commander ? commander.icon + ' командир · ' + commander.title : '';
-    targetHint.textContent = commander ? commander.hint : '';
+    targetNote.textContent = commander ? commander.icon + ' командир · ' + commander.title :
+        (skill ? skill.icon + ' ' + skill.title : '');
+    targetHint.textContent = commander ? commander.hint : (skill ? skill.hint : '');
     targetXp.textContent = exp != null ? '+' + exp + ' XP' : '';
     targetQuest.textContent = questList.map((q) => '📜 ' + q.progress + ' / ' + q.need + ' · ' + q.text).join('\n');
 
@@ -177,6 +179,7 @@ function update(unit) {
         plaqueName.textContent = name;
         const plaqueParts = [kind];
         if (commander) plaqueParts.push(commander.icon + ' ' + commander.title);
+        else if (skill) plaqueParts.push(skill.icon + ' ' + skill.title);
         if (exp != null) plaqueParts.push('+' + exp + ' XP');
         if (questList.length) plaqueParts.push('📜 ' + questList[0].progress + '/' + questList[0].need);
         plaqueInfo.textContent = plaqueParts.join(' · ');

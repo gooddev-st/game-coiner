@@ -1,6 +1,5 @@
 /**
- * Ранги мобов (этап 18): отдельные виды с общей семьёй, своим листом и статами.
- * Навыки рангов добавим вторым шагом.
+ * Ранги мобов (этап 18): отдельные виды с общей семьёй, своим листом, статами и навыком из skills.js.
  */
 const RANKS = {
     gob_leader: {
@@ -9,6 +8,7 @@ const RANKS = {
         character_id: 'gob_leader',
         healthX: 1.5,
         damageX: 1.15,
+        skill: 'leader_rage',
     },
     skeleton_reaper: {
         family: 'skeleton',
@@ -16,6 +16,7 @@ const RANKS = {
         character_id: 'skeleton_reaper',
         healthX: 1.4,
         damageX: 1.25,
+        skill: 'sweep',
     },
 };
 

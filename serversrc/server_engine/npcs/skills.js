@@ -1,0 +1,308 @@
+/**
+ * Навыки NPC (этап 17-18): общий реестр для командиров и рангов мобов.
+ * init() привязывает навык к мобу, control() вызывается из Npc.update до выбора цели.
+ */
+const players = require('../players.js');
+const sound_event = require('../sound_event.js');
+const Shield = require('../effects/shield.js');
+require('../constants')();
+
+const
+    // Щит: ниже доли здоровья, держится секунд, откат секунд, сколько урона гасит за удар
+    SHIELD_BELOW = 0.5, SHIELD_COOLDOWN = 20, SHIELD_PROTECT = 60,
+    // Берсерк: ниже доли здоровья скорость и урон растут
+    BERSERK_BELOW = 0.3, BERSERK_X = 1.5,
+    // Удар с разгона: дальность запуска, замах, скорость и длительность рывка, урон, отдых после, откат (секунды)
+    CHARGE_MIN = 150, CHARGE_MAX = 300, CHARGE_WINDUP = 0.5, CHARGE_SPEED = 330, CHARGE_TIME = 0.8,
+    CHARGE_DAMAGE_X = 2, CHARGE_REST = 2, CHARGE_COOLDOWN = 8, CHARGE_REACH = 45,
+    // Ярость вожака: ниже доли здоровья, радиус по семье, длительность, откат, множители
+    RAGE_BELOW = 0.6, RAGE_RADIUS = 250, RAGE_TIME = 6, RAGE_COOLDOWN = 25, RAGE_X = 1.25,
+    // Широкий замах: дальность запуска, замах, радиус, половина угла (градусы), урон, отдых, откат
+    SWEEP_TRIGGER = 110, SWEEP_WINDUP = 0.5, SWEEP_RADIUS = 120, SWEEP_HALF_ANGLE = 70,
+    SWEEP_DAMAGE_X = 1.6, SWEEP_REST = 0.45, SWEEP_COOLDOWN = 6,
+    SWEEP_COS = Math.cos(SWEEP_HALF_ANGLE * Math.PI / 180);
+
+const SKILLS = {
+    shield: {control: shield},
+    berserk: {control: berserk},
+    charge: {control: charge},
+    leader_rage: {control: leaderRage},
+    sweep: {control: sweep},
+};
+
+module.exports = {init, control, has, SKILLS};
+
+
+function has(skill) {
+    return !!skill && skill in SKILLS;
+}
+
+
+/**
+ * Привязать навык к мобу (у командира и ранга он один)
+ */
+function init(npc, skill) {
+    if (!has(skill) || npc.level == null) return false;
+
+    npc.skill = skill;
+    npc.skillState = {phase: null, readyAt: 0};
+
+    return true;
+}
+
+
+/**
+ * Навык на этом тике. true - моб занят навыком и обычную цель не выбирает и не ходит.
+ * Здесь же снимаем истекшую ярость вожака с любого моба, даже без своего навыка
+ */
+function control(npc) {
+    expireRage(npc);
+
+    const skill = npc.skill && SKILLS[npc.skill];
+
+    return skill ? !!skill.control(npc) : false;
+}
+
+
+function shield(npc) {
+    const st = npc.skillState;
+
+    if (npc.health >= npc.maxHealth * SHIELD_BELOW || npc.age < st.readyAt || 'shield' in npc.effects) return;
+
+    const effect = new Shield(npc);
+    effect.protect = SHIELD_PROTECT;
+    npc.effects.shield = effect;
+    st.readyAt = npc.age + SHIELD_COOLDOWN;
+    sound_event.add('shield-effect', npc.room_id, npc.x, npc.y);
+    npc.changed = true;
+}
+
+
+function berserk(npc) {
+    const st = npc.skillState;
+
+    if (st.enraged || npc.health >= npc.maxHealth * BERSERK_BELOW) return;
+
+    st.enraged = true;
+    npc.damageMultiplier *= BERSERK_X;
+    npc.normalSpeed *= BERSERK_X;
+    npc.attackSpeed *= BERSERK_X;
+    npc.speed = npc.normalSpeed;
+    npc.enraged = true;
+    npc.changed = true;
+}
+
+
+/**
+ * Вожак: при здоровье ниже 60% на 6 с усиливает себя и гоблинов рядом (урон и скорость ×1.25)
+ */
+function leaderRage(npc) {
+    const st = npc.skillState;
+
+    if (npc.age < st.readyAt || npc.health >= npc.maxHealth * RAGE_BELOW) return false;
+
+    st.readyAt = npc.age + RAGE_COOLDOWN;
+
+    const rooms = require('../rooms.js'),
+        room = rooms.get(npc.room_id);
+
+    if (room && room.npcs) {
+        room.npcs.each((id, other) => {
+            if (other === npc) return;
+            if (other.die || other.room_id !== npc.room_id || other.family !== 'gob') return;
+            if (Math.hypot(other.x - npc.x, other.y - npc.y) > RAGE_RADIUS) return;
+            applyRage(other, npc.age + RAGE_TIME);
+        });
+    }
+    applyRage(npc, npc.age + RAGE_TIME);
+
+    sound_event.add('shield-effect', npc.room_id, npc.x, npc.y);
+    npc.changed = true;
+
+    return false;
+}
+
+
+function applyRage(npc, until) {
+    if (!npc.rageBuff) {
+        npc.rageBuff = true;
+        npc.damageMultiplier = (npc.damageMultiplier || 1) * RAGE_X;
+        npc.normalSpeed *= RAGE_X;
+        npc.attackSpeed *= RAGE_X;
+        npc.speed = npc.normalSpeed;
+    }
+
+    npc.rageUntil = until;
+    npc.changed = true;
+}
+
+
+function expireRage(npc) {
+    if (!npc.rageBuff || npc.age < npc.rageUntil) return;
+
+    npc.rageBuff = false;
+    npc.rageUntil = 0;
+    npc.damageMultiplier = (npc.damageMultiplier || 1) / RAGE_X;
+    npc.normalSpeed /= RAGE_X;
+    npc.attackSpeed /= RAGE_X;
+    npc.speed = npc.normalSpeed;
+    npc.changed = true;
+}
+
+
+function face(npc, dx, dy) {
+    npc.direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : (dy > 0 ? 'south' : 'north');
+}
+
+
+function charge(npc) {
+    const st = npc.skillState;
+
+    if (!st.phase) {
+        if (npc.age < st.readyAt) return false;
+
+        const found = players.nearest(npc.room_id, npc.x, npc.y, npc.targetOfAttackPlayerCondition, npc);
+        if (!found || found.distance < CHARGE_MIN || found.distance > CHARGE_MAX) return false;
+
+        // Замах: стоит и смотрит на цель, клиент рисует «!»
+        st.phase = 'windup';
+        st.until = npc.age + CHARGE_WINDUP;
+        st.dx = (found.pos.x - npc.x) / found.distance;
+        st.dy = (found.pos.y - npc.y) / found.distance;
+        st.last = null;
+        npc.alert = true;
+        npc.changed = true;
+    }
+
+    npc.target = null;
+    npc.targetOfAttack = null;
+    npc.resetPath();
+
+    if (st.phase === 'windup') {
+        face(npc, st.dx, st.dy);
+        npc.state = 'default';
+        if (npc.age >= st.until) {
+            st.phase = 'dash';
+            st.until = npc.age + CHARGE_TIME;
+            npc.alert = false;
+            sound_event.add('push-effect', npc.room_id, npc.x, npc.y);
+        }
+        return true;
+    }
+
+    if (st.phase === 'dash') {
+        // В прошлом шаге уперлись в препятствие (позицию поправили назад) - рывок кончился
+        const blocked = st.last && Math.hypot(npc.x - st.last.x, npc.y - st.last.y) < CHARGE_SPEED * STEP * 0.4;
+
+        const victim = players.nearest(npc.room_id, npc.x, npc.y, npc.targetOfAttackPlayerCondition, npc);
+        if (victim && victim.distance <= CHARGE_REACH) {
+            const player = players.get(victim.id),
+                weapon = npc.weapons.weapon1;
+
+            if (player && weapon) {
+                sound_event.add(weapon.getSound(), player.room_id, player.x, player.y);
+                player.hit(weapon.hitPoints * (npc.damageMultiplier || 1) * CHARGE_DAMAGE_X, npc);
+            }
+            return endDash(npc);
+        }
+
+        if (blocked || npc.age >= st.until) return endDash(npc);
+
+        st.last = {x: npc.x, y: npc.y};
+        npc.x += st.dx * CHARGE_SPEED * STEP;
+        npc.y += st.dy * CHARGE_SPEED * STEP;
+        face(npc, st.dx, st.dy);
+        npc.state = 'run';
+        return true;
+    }
+
+    // Отдых после рывка
+    if (npc.age >= st.until) {
+        st.phase = null;
+        st.readyAt = npc.age + CHARGE_COOLDOWN;
+        return false;
+    }
+    npc.state = 'default';
+    return true;
+}
+
+
+function endDash(npc) {
+    const st = npc.skillState;
+
+    st.phase = 'rest';
+    st.until = npc.age + CHARGE_REST;
+    npc.state = 'default';
+    return true;
+}
+
+
+/**
+ * Косарь: замах и удар по всем игрокам в секторе перед собой
+ */
+function sweep(npc) {
+    const st = npc.skillState;
+
+    if (!st.phase) {
+        if (npc.age < st.readyAt) return false;
+
+        const found = players.nearest(npc.room_id, npc.x, npc.y, npc.targetOfAttackPlayerCondition, npc);
+        if (!found || found.distance > SWEEP_TRIGGER) return false;
+
+        st.phase = 'windup';
+        st.until = npc.age + SWEEP_WINDUP;
+        st.dx = found.distance ? (found.pos.x - npc.x) / found.distance : 1;
+        st.dy = found.distance ? (found.pos.y - npc.y) / found.distance : 0;
+        npc.alert = true;
+        npc.changed = true;
+    }
+
+    npc.target = null;
+    npc.targetOfAttack = null;
+    npc.resetPath();
+
+    if (st.phase === 'windup') {
+        face(npc, st.dx, st.dy);
+        npc.state = 'default';
+
+        if (npc.age >= st.until) {
+            sweepHit(npc, st);
+            st.phase = 'rest';
+            st.until = npc.age + SWEEP_REST;
+            npc.alert = false;
+            npc.changed = true;
+        }
+        return true;
+    }
+
+    // Отдых после замаха
+    if (npc.age >= st.until) {
+        st.phase = null;
+        st.readyAt = npc.age + SWEEP_COOLDOWN;
+        return false;
+    }
+    npc.state = 'default';
+    return true;
+}
+
+
+function sweepHit(npc, st) {
+    const weapon = npc.weapons.weapon1 || npc.weapons[npc.currentWeapon];
+
+    if (weapon) sound_event.add(weapon.getSound(), npc.room_id, npc.x, npc.y);
+
+    players.each((id, player) => {
+        if (player.room_id !== npc.room_id || player.die) return;
+        if (!npc.targetOfAttackPlayerCondition(player, npc)) return;
+
+        const dx = player.x - npc.x,
+            dy = player.y - npc.y,
+            distance = Math.hypot(dx, dy);
+
+        if (distance > SWEEP_RADIUS) return;
+        if (distance > 1 && (dx * st.dx + dy * st.dy) / distance < SWEEP_COS) return;
+        if (!weapon) return;
+
+        player.hit(weapon.hitPoints * (npc.damageMultiplier || 1) * SWEEP_DAMAGE_X, npc);
+    });
+}

@@ -148,6 +148,7 @@ export default class Unit{
 
         this.level = data.level;
         this.variant = data.variant || null;
+        this.skill = data.skill || data.variant || null;
         this.alert = !!data.alert;
         this.enraged = !!data.enraged;
         this.talk = data.talk;
@@ -264,6 +265,7 @@ export default class Unit{
 
         this.level = data.level;
         this.variant = data.variant || null;
+        this.skill = data.skill || data.variant || null;
         this.alert = !!data.alert;
         this.enraged = !!data.enraged;
         this.talk = data.talk;
@@ -405,7 +407,7 @@ export default class Unit{
 
         this.drawCharacter(camera.context, chx, chy);
 
-        if(this.variant) this.drawVariantBadge(camera.context, chx, chy);
+        if(this.skill) this.drawVariantBadge(camera.context, chx, chy);
 
         if(camera.isShowCollision) {
             // this.drawBox(camera, x, y);
@@ -582,8 +584,8 @@ export default class Unit{
      * Выбранный юнит: стрелка над головой, у моба еще и имя
      */
     drawSelectionMarker(context, sx, sy){
-        // У командира над полосой значок навыка: плашку и стрелку поднимаем
-        const top = sy - (this.variant ? 20 : 0),
+        // У моба с навыком над полосой значок: плашку и стрелку поднимаем
+        const top = sy - (this.skill ? 20 : 0),
             isMob = this.level != undefined && !this.name && this.talk !== 1;
 
         const mobName = isMob ? MOB_NAMES[this.data.character_id] : null;
@@ -612,11 +614,11 @@ export default class Unit{
 
 
     /**
-     * Командир: значок над головой (навык), «!» перед рывком
+     * Моб с навыком (командир или ранг): значок над головой, «!» перед замахом/рывком
      */
     drawVariantBadge(context, sx, sy){
-        const variant = VARIANTS[this.variant];
-        if(!variant) return;
+        const skill = COMMANDERS[this.skill];
+        if(!skill) return;
 
         const x = sx + this.width / 2,
             y = sy - 12;
@@ -627,7 +629,7 @@ export default class Unit{
         context.textBaseline = "middle";
         context.lineWidth = 3;
         context.strokeStyle = "rgba(0,0,0,0.75)";
-        const text = this.alert ? '❗' : (this.enraged ? '💢' : variant.icon);
+        const text = this.alert ? '❗' : (this.enraged ? '💢' : skill.icon);
         context.strokeText(text, x, y);
         context.fillText(text, x, y);
         context.restore();

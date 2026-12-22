@@ -21,7 +21,7 @@ const findpath = require('../lib/findpath'),
 const Claws = require("../weapons").Claws;
 const balance = require("../balance.js");
 const camps = require("../camps.js");
-const commander = require("./commander.js");
+const skills = require("./skills.js");
 const profiles = require("./profiles.js");
 const items = require("../items.js");
 const shop = require("../shop.js");
@@ -302,6 +302,7 @@ Npc.prototype.applyRank = function (rank) {
         this.speed = this.normalSpeed;
     }
     if (rank.expX) this.exp = Math.round(this.exp * rank.expX);
+    if (rank.skill) skills.init(this, rank.skill);
 };
 
 
@@ -363,8 +364,8 @@ Npc.prototype.update = function () {
 
     this.runEffects();
 
-    // Навык командира (щит, берсерк, рывок): рывок и замах забирают управление на себя
-    const busy = commander.control(this);
+    // Навык NPC (командира или ранга): рывок и замах забирают управление на себя
+    const busy = skills.control(this);
 
     if (!busy) {
         //Цель движения; торговец лавки стоит, пока рядом покупатель
@@ -1052,8 +1053,10 @@ Npc.prototype.info = function(){
 
         // Командир/хранитель: навык (shield, berserk, charge), замах рывка и ярость - для ауры и значков
         variant: this.variant || undefined,
+        // Навык любого NPC (у командиров совпадает с variant, у рангов свой)
+        skill: this.skill || undefined,
         alert: this.alert ? 1 : undefined,
-        enraged: this.enraged ? 1 : undefined,
+        enraged: (this.enraged || this.rageBuff) ? 1 : undefined,
     }
 };
 
