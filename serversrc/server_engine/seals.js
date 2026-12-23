@@ -133,12 +133,12 @@ function addShards(player, room_id, count) {
 }
 
 
-// Засчитать печать за сданное задание предела: охота (убей/командир) и тайна (пещера)
+// Засчитать печать за сданное задание предела: охота (убей/командир/ранг) и тайна (пещера)
 function onQuestClaim(player, quest) {
     const giver = quest.params && quest.params.giver;
     if (!giver) return;
 
-    if (quest.kind === 'kill' || quest.kind === 'commander') {
+    if (quest.kind === 'kill' || quest.kind === 'commander' || quest.kind === 'rank') {
         if (add(player, giver, HUNT)) {
             grantExp(player, 0.20);
             player.notice('Печать охоты получена');
