@@ -327,6 +327,7 @@ const roomsSettings = [
         min_level: 4,
         type: 'loaded',
 
+        // Сгенерирована tools/generate-glade.js: болотистая низина 60x40
         file: 'glade.json',
 
         coins_num: 101,

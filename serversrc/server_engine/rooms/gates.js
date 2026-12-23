@@ -23,7 +23,7 @@ const
 const LANDINGS = {
     start: [{x: PLAYER_START_X, y: PLAYER_START_Y}],
     forest: [{x: 544, y: 544}],
-    glade: [{x: 400, y: 400}],
+    glade: [{x: 544, y: 544}],
     labirint: [{x: 400, y: 400}],
     maze: [{x: 100, y: 220}],
 };

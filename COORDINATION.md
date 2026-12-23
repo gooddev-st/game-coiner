@@ -30,7 +30,6 @@
 
 | Задача | Ветка | Машина/модель | Статус | Владеет файлами/каталогами | Контракты и миграции |
 |---|---|---|---|---|---|
-| Переработка комнаты `glade` | task/glade-map | A (основной ноутбук) | в работе | `tools/generate-glade.js`, `static/maps/glade.json`, `static/maps/minimap/glade.png`, блок `glade` в `serversrc/server_engine/rooms.js`, `serversrc/server_engine/rooms/loaded.js`, `clientsrc/scenes/main/lairs.js`, `clientsrc/scenes/main/index.js`, `TODO.md` | Новых socket-событий и миграций пока нет; при появлении зоны с прогрессом — номер из диапазона A `030–039` |
 | Объединение 3 вещей в вещь следующей редкости | task/item-merge | B (второй компьютер) | в работе | `serversrc/server_engine/items.js`, `shop.js`, `clientsrc/scenes/main/ui/shop.js`, `ui/inventory.js`, `static/css/style.css`, `static/game.html`, `static/js/client.js`, `TODO.md` | Новое socket-событие лавки; миграций нет |
 
 Поля для заполнения:
