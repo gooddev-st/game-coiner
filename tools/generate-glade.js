@@ -274,77 +274,105 @@ function isWaterShape(c, r) {
 const water = Array.from({length: ROWS}, (_, r) =>
     Array.from({length: COLS}, (_, c) => !walkable[r][c] && isWaterShape(c, r)));
 
-// Убираем одиночные выступы и «шахматные» клетки: автотайл 3x3 их не рисует
-for (;;) {
-    const remove = [];
-    for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-            if (!water[r][c]) continue;
-            const at = (cc, rr) => inMap(cc, rr) ? !!water[rr][cc] : false,
-                n = at(c, r - 1), e = at(c + 1, r), s = at(c, r + 1), w = at(c - 1, r);
-            if (n + e + s + w <= 1) remove.push([r, c]);
-        }
-    }
-    if (!remove.length) break;
-    for (const [r, c] of remove) water[r][c] = false;
-}
+// Чистка воды: убираем одиночные выступы, узкие полоски в одну клетку, диагональные
+// «ниточки», шахматные клетки и мелкие лужи-осколки. Автотайл 3x3 иначе рисует синие
+// квадраты и рваные берега. Оставляем только воду, входящую хотя бы в один блок 2x2.
+const MIN_WATER_CELLS = 12;
 
-function waterComponents() {
-    const seen = new Set();
-    let count = 0;
-    for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-            if (!water[r][c] || seen.has(r * COLS + c)) continue;
-            count++;
-            const queue = [[r, c]];
-            seen.add(r * COLS + c);
-            while (queue.length) {
-                const [y, x] = queue.pop();
-                for (const [dy, dx] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                    const ny = y + dy, nx = x + dx;
-                    if (!inMap(nx, ny) || !water[ny][nx] || seen.has(ny * COLS + nx)) continue;
-                    seen.add(ny * COLS + nx);
-                    queue.push([ny, nx]);
+function cleanWater() {
+    const at = (c, r) => inMap(c, r) && !!water[r][c];
+
+    for (let guard = 0; guard < 80; guard++) {
+        let changed = false;
+
+        // 1. Убираем всё тоньше 2 клеток по обеим осям (2x2-отверстие)
+        const thin = [];
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                if (!water[r][c]) continue;
+                let hasBlock = false;
+                for (let dr = -1; dr <= 0 && !hasBlock; dr++) {
+                    for (let dc = -1; dc <= 0; dc++) {
+                        if (at(c + dc, r + dr) && at(c + dc + 1, r + dr) &&
+                            at(c + dc, r + dr + 1) && at(c + dc + 1, r + dr + 1)) {
+                            hasBlock = true;
+                            break;
+                        }
+                    }
                 }
+                if (!hasBlock) thin.push([r, c]);
             }
         }
+        if (thin.length) {
+            for (const [r, c] of thin) water[r][c] = false;
+            changed = true;
+            continue;
+        }
+
+        // 2. Шахматные клетки (вода со всех сторон, но диагонали — земля)
+        const bad = [];
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                if (!water[r][c]) continue;
+                const n = at(c, r - 1), e = at(c + 1, r), s = at(c, r + 1), w = at(c - 1, r);
+                if (!n || !e || !s || !w) continue;
+                const nw = at(c - 1, r - 1), ne = at(c + 1, r - 1), sw = at(c - 1, r + 1), se = at(c + 1, r + 1);
+                if ((!nw && !se) || (!ne && !sw)) bad.push([r, c]);
+            }
+        }
+        if (bad.length) {
+            for (const [r, c] of bad) water[r][c] = false;
+            changed = true;
+            continue;
+        }
+
+        // 3. Одиночные земляные дырки внутри водоёма заполняем водой (кроме троп)
+        const holes = [];
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                if (water[r][c] || walkable[r][c]) continue;
+                if (at(c, r - 1) && at(c + 1, r) && at(c, r + 1) && at(c - 1, r)) holes.push([r, c]);
+            }
+        }
+        if (holes.length) {
+            for (const [r, c] of holes) water[r][c] = true;
+            changed = true;
+            continue;
+        }
+
+        // 4. Компоненты: мелкие лужи-осколки не оставляем
+        const seen = new Set(),
+            small = [];
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                if (!water[r][c] || seen.has(r * COLS + c)) continue;
+                const queue = [[r, c]],
+                    cells = [];
+                seen.add(r * COLS + c);
+                while (queue.length) {
+                    const [y, x] = queue.pop();
+                    cells.push([y, x]);
+                    for (const [dy, dx] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                        const ny = y + dy, nx = x + dx;
+                        if (!inMap(nx, ny) || !water[ny][nx] || seen.has(ny * COLS + nx)) continue;
+                        seen.add(ny * COLS + nx);
+                        queue.push([ny, nx]);
+                    }
+                }
+                if (cells.length < MIN_WATER_CELLS) small.push(...cells);
+            }
+        }
+        if (small.length) {
+            for (const [r, c] of small) water[r][c] = false;
+            changed = true;
+            continue;
+        }
+
+        if (!changed) break;
     }
-    return count;
 }
 
-function checkerboardWater() {
-    const cells = [];
-    for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-            if (!water[r][c]) continue;
-            const at = (cc, rr) => inMap(cc, rr) ? !!water[rr][cc] : false,
-                n = at(c, r - 1), e = at(c + 1, r), s = at(c, r + 1), w = at(c - 1, r);
-            if (!n || !e || !s || !w) continue;
-            const nw = at(c - 1, r - 1), ne = at(c + 1, r - 1), sw = at(c - 1, r + 1), se = at(c + 1, r + 1);
-            if ((!nw && !se) || (!ne && !sw)) cells.push([r, c]);
-        }
-    }
-    return cells;
-}
-
-for (let guard = 0; guard < 20; guard++) {
-    const bad = checkerboardWater();
-    if (!bad.length) break;
-    const [r, c] = bad[0],
-        components = waterComponents();
-    let fixed = false;
-    for (const [dr, dc] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-        const nr = r + dr, nc = c + dc;
-        if (!inMap(nc, nr) || !water[nr][nc]) continue;
-        water[nr][nc] = false;
-        if (waterComponents() <= components && checkerboardWater().length < bad.length) {
-            fixed = true;
-            break;
-        }
-        water[nr][nc] = true;
-    }
-    if (!fixed) break;
-}
+cleanWater();
 
 // Автотайл наложения по 8 соседям: края, внешние и внутренние углы
 function overlayTile(mask, c, r, tiles, outside) {

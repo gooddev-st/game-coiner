@@ -15,7 +15,7 @@ import {addTab, isOpen as isSideOpen} from './ui/side';
 export default {setRoom, draw, reset};
 
 // Менять при пересоздании PNG, чтобы браузер не брал старые из кэша
-const MAP_VERSION = 12;
+const MAP_VERSION = 13;
 
 const SELECT_TIME = 6000, // мс: сколько держится выбранный телепорт
     TELEPORT_HIT = 14, // px: насколько близко к точке считается попаданием по ней
