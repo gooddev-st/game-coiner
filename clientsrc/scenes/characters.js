@@ -8,6 +8,7 @@ import account from "../account";
 import {drawPreview} from "./main/ui/preview";
 import {CLASS_NAMES} from "./main/names";
 import {roomName} from "./main/ui/roomname";
+import confirmDialog from "./main/ui/confirm";
 
 export default {start, show, hide, isActive};
 
@@ -96,12 +97,14 @@ function start(options) {
     }, false);
 
     [logoutButton, createLogout].forEach((button) => button && button.addEventListener('click', () => {
-        if (!confirm('Выйти из учётки и войти в другую?')) return;
-        hide();
-        events.logout();
-        namePrefilled = false;
-        if (nameInput) nameInput.value = '';
-        events.disconnect();
+        confirmDialog.ask('Выйти из учётки и войти в другую?', 'Выйти').then((ok) => {
+            if (!ok) return;
+            hide();
+            events.logout();
+            namePrefilled = false;
+            if (nameInput) nameInput.value = '';
+            events.disconnect();
+        });
     }, false));
 }
 
@@ -119,6 +122,7 @@ function show() {
 function hide() {
     if (!panel) return;
     active = false;
+    confirmDialog.close();
     resetForms();
     panel.style.display = 'none';
 }
@@ -396,9 +400,11 @@ function makeCard(character, archived) {
 
             const archive = button('В архив', 'character-archive');
             archive.addEventListener('click', () => {
-                if (!confirm('Отправить персонажа «' + (character.name || '') + '» в архив? Его можно будет восстановить.')) return;
-                error = '';
-                events.add('character-archive', {id: character.id});
+                confirmDialog.ask('Отправить персонажа «' + (character.name || '') + '» в архив? Его можно будет восстановить.', 'В архив').then((ok) => {
+                    if (!ok) return;
+                    error = '';
+                    events.add('character-archive', {id: character.id});
+                });
             }, false);
             actions.appendChild(archive);
         }

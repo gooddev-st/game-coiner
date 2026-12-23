@@ -4371,3 +4371,71 @@ body.hover-unit canvas{
         margin-top: 4px;
     }
 }
+
+/* Окно подтверждения: выше экрана персонажей, ниже формы входа */
+.confirm-modal{
+    position: fixed;
+    z-index: 55;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    box-sizing: border-box;
+    background: rgba(0,0,0,0.7);
+    font-family: sans-serif;
+}
+.confirm-box{
+    position: relative;
+    width: 340px;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 18px 16px 14px;
+    background: rgb(12,10,4);
+    border: 1px solid #ffb800;
+    border-radius: 10px;
+    color: #f3ead2;
+    text-align: center;
+}
+.confirm-text{
+    margin: 0 28px 14px;
+    font-size: 15px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.confirm-buttons{
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+.confirm-box button{
+    border-radius: 4px;
+    font: bold 14px sans-serif;
+    cursor: pointer;
+}
+.confirm-buttons button{
+    flex: 1;
+    min-height: 44px;
+}
+.confirm-ok{
+    background: #ffb800;
+    color: #000;
+    border: none;
+}
+.confirm-cancel,
+.confirm-close{
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid rgba(255,184,0,.5);
+}
+.confirm-close{
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+}
