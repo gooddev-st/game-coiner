@@ -4122,10 +4122,6 @@ body.hover-unit canvas{
     border-radius: 8px;
     background: rgba(255,184,0,.05);
 }
-.character-card.last{
-    border: 2px solid #ffb800;
-    background: rgba(255,184,0,.14);
-}
 .character-avatar{
     flex: none;
     width: 56px;
@@ -4133,9 +4129,12 @@ body.hover-unit canvas{
     image-rendering: pixelated;
 }
 .character-last{
-    display: block;
-    margin-top: 3px;
-    color: #ffb800;
+    display: inline-block;
+    margin-top: 4px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: rgba(255,255,255,.1);
+    color: #b8b3a4;
     font-size: 11px;
 }
 .character-card.archived{
@@ -4187,9 +4186,11 @@ body.hover-unit canvas{
     outline: 1px solid #ffb800;
     font: bold 14px sans-serif;
 }
-.characters-new{
+.characters-box .characters-new{
     width: 100%;
+    min-height: 48px;
     margin-bottom: 8px;
+    font-size: 15px;
 }
 .characters-modal{
     position: fixed;
@@ -4308,15 +4309,6 @@ body.hover-unit canvas{
     font: bold 13px/20px sans-serif;
     text-align: center;
 }
-.characters-create .class-card:not(.current) .class-pick{
-    background: transparent;
-    color: #ffb800;
-    border: 1px solid rgba(255,184,0,.5);
-}
-.characters-create .class-pick{
-    padding: 4px 8px;
-    font-size: 12px;
-}
 .characters-create-buttons{
     display: flex;
     justify-content: center;
@@ -4370,9 +4362,6 @@ body.hover-unit canvas{
         margin: 0;
         font-size: 11px;
         line-height: 1.25;
-    }
-    .characters-create .class-pick{
-        display: none;
     }
     .characters-create input#character-name,
     .characters-create .class-gender{

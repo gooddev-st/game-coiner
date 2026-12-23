@@ -77,10 +77,18 @@ function start(options) {
         render();
     }, false));
 
-    classCards.forEach((card) => card.addEventListener('click', () => {
-        chosenClass = card.dataset.class;
-        render();
-    }, false));
+    classCards.forEach((card) => {
+        const choose = () => {
+            chosenClass = card.dataset.class;
+            render();
+        };
+        card.addEventListener('click', choose, false);
+        card.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            choose();
+        }, false);
+    });
 
     createForm && createForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -266,8 +274,7 @@ function render() {
     classCards.forEach((card) => {
         const current = card.dataset.class === chosenClass;
         card.classList.toggle('current', current);
-        const pick = card.querySelector('.class-pick');
-        if (pick) pick.textContent = current ? 'Выбран' : 'Выбрать';
+        card.setAttribute('aria-pressed', current);
         const canvas = card.querySelector('canvas');
         if (canvas) drawPreview(canvas, card.dataset.class + '_' + gender, render);
     });
