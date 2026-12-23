@@ -38,7 +38,8 @@ let activeList = [],
     chosenClass = 'warrior',
     gender = 'm',
     editingId = null,
-    creating = false;
+    creating = false,
+    namePrefilled = false;
 
 
 function start(options) {
@@ -81,6 +82,8 @@ function start(options) {
         if (!confirm('Выйти из аккаунта?')) return;
         hide();
         account.signout();
+        namePrefilled = false;
+        if (nameInput) nameInput.value = '';
         events.disconnect();
     }, false);
 }
@@ -119,6 +122,7 @@ function onCharacters(eventName, type, data) {
         }
         if (!activeList.length && !archivedList.length) {
             createOpen = true;
+            prefillName();
         }
 
         render();
@@ -138,6 +142,16 @@ function onCharacters(eventName, type, data) {
         hide();
         onSelected && onSelected(data || {});
     }
+}
+
+
+// Имя первого персонажа - как логин; один раз, чтобы не возвращать стертое
+function prefillName() {
+    const saved = account.get();
+    if (namePrefilled || !nameInput || nameInput.value || !saved) return;
+
+    namePrefilled = true;
+    nameInput.value = [...saved.login.trim()].slice(0, 20).join('');
 }
 
 
