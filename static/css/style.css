@@ -4439,3 +4439,35 @@ body.hover-unit canvas{
     height: 30px;
     padding: 0;
 }
+
+/* Подсказка новичку */
+.guide{
+    position: fixed;
+    z-index: 5;
+    left: 50%;
+    top: 112px;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(300px, calc(100vw - 24px));
+    padding: 7px 12px;
+    background: rgba(12,10,4,.88);
+    border: 1px solid #ffb800;
+    border-radius: 8px;
+    color: #ffe9a8;
+    font: bold 14px/1.35 sans-serif;
+    text-align: center;
+    pointer-events: none;
+}
+.guide-note{
+    margin-top: 3px;
+    color: #c9b98a;
+    font: 11px sans-serif;
+}
+.guide-note:empty{
+    display: none;
+}
+@media (max-height: 500px){
+    .guide{
+        top: 56px;
+    }
+}

@@ -559,57 +559,61 @@ export default class Unit{
     drawSelection(context, x, y){
         const color = this.selectionColor(),
             cx = x + this.width / 2,
-            rx = this.width * 0.7 + 7,
-            ry = this.width * 0.28 + 4;
+            cy = y - 4,
+            pulse = Math.sin(performance.now() / 220),
+            rx = this.width * 0.75 + 9 + pulse * 1.5,
+            ry = rx * 0.45,
+            turn = performance.now() / 900;
+        const ring = (from, to) => {
+            context.beginPath();
+            context.ellipse(cx, cy, rx, ry, 0, from, to);
+            context.stroke();
+        };
 
         context.save();
-        context.beginPath();
-        context.ellipse(cx, y - 4, rx, ry, 0, 0, 2 * Math.PI);
-        context.lineWidth = 3;
-        context.strokeStyle = color;
-        context.globalAlpha = 0.7;
-        context.stroke();
 
+        // Заливка под ногами
+        context.beginPath();
+        context.ellipse(cx, cy, rx, ry, 0, 0, 2 * Math.PI);
+        context.globalAlpha = 0.22 + pulse * 0.06;
+        context.fillStyle = color;
+        context.fill();
+
+        // Темная кайма - кольцо видно и на светлом песке
         context.globalAlpha = 1;
+        context.lineWidth = 7;
+        context.strokeStyle = "rgba(0,0,0,0.55)";
+        ring(0, 2 * Math.PI);
+
+        context.lineWidth = 4;
+        context.strokeStyle = color;
+        context.shadowColor = color;
+        context.shadowBlur = 12;
+        ring(0, 2 * Math.PI);
+
+        // Четыре белые дуги бегут по кругу
+        context.shadowBlur = 0;
         context.lineWidth = 2;
+        context.lineCap = "round";
         context.strokeStyle = "#fff";
-        context.setLineDash([7, 6]);
-        context.lineDashOffset = -performance.now() / 40;
-        context.stroke();
+        for (let i = 0; i < 4; i++) {
+            const start = turn + i * Math.PI / 2;
+            ring(start, start + 0.55);
+        }
         context.restore();
     }
 
 
     /**
-     * Выбранный юнит: стрелка над головой, у моба еще и имя
+     * Выбранный моб: имя над головой
      */
     drawSelectionMarker(context, sx, sy){
-        // У моба с навыком над полосой значок: плашку и стрелку поднимаем
+        // У моба с навыком над полосой значок: плашку поднимаем
         const top = sy - (this.skill ? 20 : 0),
             isMob = this.level != undefined && !this.name && this.talk !== 1;
 
         const mobName = isMob ? MOB_NAMES[this.data.character_id] : null;
         if(mobName) this.drawName(context, sx, top, mobName, null, false);
-
-        // Над плашкой имени (21 px) или над облачком разговора (30 px) стрелка; без плашки - над полосой здоровья
-        const gap = this.talk === 1 ? 40 : (this.name || mobName ? 25 : 8),
-            bob = Math.sin(performance.now() / 180) * 2,
-            tip = top - gap + bob,
-            cx = sx + this.width / 2;
-
-        context.save();
-        context.beginPath();
-        context.moveTo(cx - 7, tip - 10);
-        context.lineTo(cx + 7, tip - 10);
-        context.lineTo(cx, tip);
-        context.closePath();
-        context.lineJoin = "round";
-        context.lineWidth = 3;
-        context.strokeStyle = "rgba(0,0,0,0.8)";
-        context.stroke();
-        context.fillStyle = this.selectionColor();
-        context.fill();
-        context.restore();
     }
 
 

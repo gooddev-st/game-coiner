@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.16" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.17" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -112,6 +112,7 @@
             </div>
         </div>
     </div>
+    <div id="guide" class="guide" style="display: none"><div class="guide-text"></div><div class="guide-note"></div></div>
     <div id="class-panel" class="class-panel" style="display: none">
         <h2>Выбери класс</h2>
         <div class="class-gender">
@@ -222,10 +223,11 @@
         <div class="legend">
             <p class="keys-legend">Жми "вверх", "влево", "вниз", "вправо", умения — 1–4</p>
             <p class="touch-legend">Тап — в точку, держи палец — за ним, слева — джойстик</p>
-            <p>Бей мобов — за них опыт и уровень. Монеты — твои деньги.</p>
-            <p>Кружок у моба — его уровень: красный — опасен, серый — слабее тебя.</p>
-            <p>Клик или тап по мобу — герой сразу бежит к нему. Shift+клик на ПК или долгое нажатие на телефоне выделяет моба, не двигая героя. Клик по земле снимает выделение, а клавиши и джойстик — нет.</p>
-            <p>💬 над головой — с ним можно поговорить: задания и лавка есть в каждом пределе. Профессор — в левом верхнем углу Первых шагов.</p>
+            <p>Бей мобов: тапни или кликни по мобу. За них опыт и уровень, монеты — твои деньги.</p>
+            <p>💬 над головой — можно поговорить: там задания и лавка.</p>
+            <p>Цвет уровня моба: красный — опасен, серый — слабее тебя.</p>
+            <p class="keys-legend">Shift+клик выделяет моба, не двигая героя.</p>
+            <p class="touch-legend">Долгое нажатие выделяет моба, не двигая героя.</p>
         </div>
         <button id="help_close" class="help-close" type="button">Понятно</button>
     </div>
@@ -346,6 +348,10 @@
             <div class="settings-group">
                 <div class="settings-title">Задания</div>
                 <label><input type="checkbox" id="settings-tracker"> Трекер заданий на экране <span class="small">плашка с прогрессом</span></label>
+            </div>
+            <div class="settings-group">
+                <div class="settings-title">Новичку</div>
+                <label><input type="checkbox" id="settings-guide"> Подсказки <span class="small">стрелка и строка «что делать»</span></label>
             </div>
             <div class="settings-group settings-touch-only">
                 <div class="settings-title">Управление</div>
@@ -580,7 +586,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=2.22',
+    var CLIENT = 'js/client.js?v=2.24',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

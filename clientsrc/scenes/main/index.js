@@ -29,6 +29,7 @@ import minimap from "./minimap";
 import roomLoading from "./roomloading";
 import preload from "./preload";
 import help from "./ui/help";
+import guide from "./guide";
 import netclock from "./netclock";
 
 /**
@@ -333,6 +334,7 @@ function stop() {
 
     touch.stop();
     help.stop();
+    guide.stop();
     ui.inventory.stop();
     ui.shop.stop();
     ui.circle.stop();
@@ -1166,10 +1168,12 @@ function draw(camera){
     // Надписи поверх всего
     floaters.draw(camera);
 
+    guide.draw({camera, hero: hero.unit, units: units.toArray(), teleports, lairs, roomId: room_id});
+
     minimap.draw({camera, units: units.toArray(), teleports, loots, camps, lairs});
 
     const circle = Object.values(teleports).find((teleport) => teleport.kind === 'circle');
-    ui.quests.setSleepingCircle(circle && !isCircleOpened(circle.room_id) ? circle.room_id : null);
+    ui.quests.setSleepingCircle(circle && getHeroLevel() >= 3 && !isCircleOpened(circle.room_id) ? circle.room_id : null);
 
     roomLoading.draw(camera, room);
     reportRoomReady(room);
