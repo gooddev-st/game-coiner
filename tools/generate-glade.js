@@ -89,10 +89,10 @@ const marks = [
 
 // Поляны и островки (координаты тайловые, центр клетки = c + 0.5)
 const clearings = [
-    {name: 'camp', cx: CAMP.x, cy: CAMP.y, rx: 6.5, ry: 6.0, kind: 'camp', mushrooms: 5},
-    {name: 'cave', cx: CAVE.x, cy: CAVE.y, rx: 5.2, ry: 4.2, kind: 'cave', mushrooms: 4},
-    {name: 'grove', cx: GROVE.x, cy: GROVE.y, rx: 6.0, ry: 5.0, kind: 'grove', mushrooms: 26},
-    {name: 'glowgrove', cx: GLOW.x, cy: GLOW.y, rx: 5.0, ry: 4.2, kind: 'glowgrove', mushrooms: 16},
+    {name: 'camp', cx: CAMP.x, cy: CAMP.y, rx: 6.5, ry: 6.0, kind: 'camp', mushrooms: 2},
+    {name: 'cave', cx: CAVE.x, cy: CAVE.y, rx: 5.2, ry: 4.2, kind: 'cave', mushrooms: 1},
+    {name: 'grove', cx: GROVE.x, cy: GROVE.y, rx: 6.0, ry: 5.0, kind: 'grove', mushrooms: 8},
+    {name: 'glowgrove', cx: GLOW.x, cy: GLOW.y, rx: 5.0, ry: 4.2, kind: 'glowgrove', mushrooms: 3},
     ...lairs.map((lair) => ({
         name: lair.name,
         cx: lair.x + lair.w / 2,
@@ -102,7 +102,7 @@ const clearings = [
         ry: lair === lairs[0] ? 5.4 : lair === lairs[1] ? 4.2
             : lair === lairs[2] ? 5.5 : lair === lairs[3] ? 4.8 : 4.2,
         kind: lair.name === 'pirate_boss' ? 'boss' : lair.monster,
-        mushrooms: lair.name === 'pirate_boss' ? 4 : 8,
+        mushrooms: lair.name === 'pirate_boss' ? 1 : 3,
     })),
 ];
 
@@ -475,10 +475,10 @@ const mashroomObjects = [];
         }
     }
     shuffle(cells);
-    const count = Math.min(84, cells.length);
+    const count = Math.min(48, cells.length);
     for (let k = 0; k < count; k++) {
         const [c, r] = cells[k],
-            mushroom = random() < 0.72,
+            mushroom = random() < 0.55,
             ids = mushroom ? MUSHROOM_IDS : STONE_IDS,
             gid = ANDSTONES_FIRSTGID + pick(ids);
 
