@@ -30,7 +30,7 @@
 
 | Задача | Ветка | Машина/модель | Статус | Владеет файлами/каталогами | Контракты и миграции |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| Переработка комнаты `glade` | task/glade-map | A (основной ноутбук) | в работе | `tools/generate-glade.js`, `static/maps/glade.json`, `static/maps/minimap/glade.png`, блок `glade` в `serversrc/server_engine/rooms.js`, `serversrc/server_engine/rooms/loaded.js`, `clientsrc/scenes/main/lairs.js`, `clientsrc/scenes/main/index.js`, `TODO.md` | Новых socket-событий и миграций пока нет; при появлении зоны с прогрессом — номер из диапазона A `030–039` |
 
 Поля для заполнения:
 - **Задача** — короткое название.
