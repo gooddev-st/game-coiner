@@ -31,6 +31,7 @@
 | Задача | Ветка | Машина/модель | Статус | Владеет файлами/каталогами | Контракты и миграции |
 |---|---|---|---|---|---|
 | Объединение 3 вещей в вещь следующей редкости | task/item-merge | B (второй компьютер) | в работе | `serversrc/server_engine/items.js`, `shop.js`, `clientsrc/scenes/main/ui/shop.js`, `ui/inventory.js`, `static/css/style.css`, `static/game.html`, `static/js/client.js`, `TODO.md` | Новое socket-событие лавки; миграций нет |
+| Доработка `glade`: разнообразные хижины, Грибная роща, узкие гати и топкие места | task/glade-polish | A (основной ноутбук) | в работе | `tools/generate-glade.js`, `static/maps/glade.json`, `static/maps/minimap/glade.png`, `clientsrc/scenes/main/lairs.js`, `clientsrc/scenes/main/minimap.js`, `TODO.md` | Только визуал и карта; новых событий и миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.
