@@ -1,7 +1,7 @@
 import events from "../../../events";
 import {register, opened, back} from "./modal";
 import merge from './merge';
-import inventory, {ICONS, RARITY_COLORS, RARITY_NAMES, iconKey, itemName, itemDetails} from './inventory';
+import inventory, {RARITY_COLORS, RARITY_NAMES, iconHtml, itemName, itemDetails} from './inventory';
 
 /**
  * Лавка (вариант B): товары и инвентарь в одном окне.
@@ -241,11 +241,11 @@ function renderBuy() {
 
     let potionText = '+' + s.potionHeal + '% здоровья сразу, не чаще раза в ' + Math.round(s.potionCooldown / 1000) + ' с. ' +
         'С собой: <b>' + potions + ' из ' + s.potionMax + '</b>.' +
-        (document.documentElement.classList.contains('touch') ? ' Пить — кнопка 🧪 у умений.' : ' Пить — клавиша Q или кнопка 🧪 у умений.');
+        (document.documentElement.classList.contains('touch') ? ' Пить — кнопка зелья у умений.' : ' Пить — клавиша Q или кнопка зелья у умений.');
     if (space <= 0) potionText += ' <span class="inventory-warning">Больше не унести.</span>';
 
     let html = '<div class="shop-offer">' +
-        '<span class="shop-offer-icon">🧪</span>' +
+        '<span class="shop-offer-icon"><img class="item-icon-md" src="i/items/potion-heal.png" alt=""></span>' +
         '<div class="shop-offer-text"><b>Зелье лечения</b><br>' + potionText + '</div>' +
         '<div class="shop-offer-buy">' +
             '<div class="shop-stepper">' +
@@ -276,10 +276,10 @@ function renderBuy() {
         sharpenText = 'Надень оружие — заточка прибавит +' + s.sharpenBonus + '% урона за уровень.';
     }
     else if (weapon.sharpenPrice == null) {
-        sharpenText = '<span style="color:' + RARITY_COLORS[weapon.rarity] + '">' + ICONS[iconKey(weapon)] + ' ' + itemName(weapon) + '</span> заточено до предела (+' + s.sharpenMax + '), урон +' + currentBonus + '%.';
+        sharpenText = '<span style="color:' + RARITY_COLORS[weapon.rarity] + '">' + iconHtml(weapon, 'item-icon-inline') + ' ' + itemName(weapon) + '</span> заточено до предела (+' + s.sharpenMax + '), урон +' + currentBonus + '%.';
     }
     else {
-        sharpenText = '<span style="color:' + RARITY_COLORS[weapon.rarity] + '">' + ICONS[iconKey(weapon)] + ' ' + itemName(weapon) + '</span>: ' +
+        sharpenText = '<span style="color:' + RARITY_COLORS[weapon.rarity] + '">' + iconHtml(weapon, 'item-icon-inline') + ' ' + itemName(weapon) + '</span>: ' +
             'сейчас +' + currentBonus + '% урона → после заточки +' + nextBonus + '%. При продаже заточка теряется.';
     }
 
@@ -376,7 +376,7 @@ function cellHtml(item, extra) {
     return '<div class="inventory-cell rarity-' + item.rarity + (fits(item) ? '' : ' unfit') + (item.id === activeId ? ' selected' : '') +
 
         (extra.slot ? ' inventory-slot' : '') + '" data-id="' + item.id + '" title="' + escape(extra.title) + '">' +
-        '<span class="inventory-icon">' + ICONS[iconKey(item)] + '</span>' +
+        '<span class="inventory-icon">' + iconHtml(item) + '</span>' +
         '<span class="inventory-level">' + item.level + '</span>' +
         (extra.price ? '<span class="shop-price">' + item.sellPrice + '</span>' : '') +
         '</div>';
@@ -499,7 +499,7 @@ function renderSellCard() {
         '<button type="button" data-action="toggle"' + (fits(item) ? '' : ' disabled') + '>Надеть</button>' +
             '<button type="button" class="shop-sell-button" data-action="sell-one"' + (!canShop || pending ? ' disabled' : '') + '>Продать за ' + item.sellPrice + ' 🪙</button>';
 
-    sellCard.innerHTML = '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + ICONS[iconKey(item)] + ' ' + itemName(item) + '</h3>' +
+    sellCard.innerHTML = '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + iconHtml(item, 'item-icon-inline') + ' ' + itemName(item) + '</h3>' +
         '<p class="inventory-rarity">' + RARITY_NAMES[item.rarity] + (item.sharpen ? ', при продаже заточка пропадёт' : '') + '</p>' +
         '<div class="shop-actions">' + actions + '</div>' +
         itemDetails(item, data.items, data.heroClass) +

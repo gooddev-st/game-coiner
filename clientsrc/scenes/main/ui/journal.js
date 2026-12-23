@@ -137,7 +137,7 @@ function describe(entry) {
         case 'inventory-full':
             return {icon: '🎒', color: COLORS.bad, html: 'Инвентарь полон — вещь осталась на земле'};
         case 'buy':
-            return {icon: '🧪', color: COLORS.info, html: 'Куплено зелье лечения' + (d.count > 1 ? ' ×' + d.count : '') + ' −' + d.price + ' 🪙'};
+            return {icon: '<img class="item-icon-inline" src="i/items/potion-heal.png" alt="">', color: COLORS.info, html: 'Куплено зелье лечения' + (d.count > 1 ? ' ×' + d.count : '') + ' −' + d.price + ' 🪙'};
         case 'sharpen':
             return {icon: '🗡', color: COLORS.info, html: 'Заточка: ' + item(d.item) + ' −' + d.price + ' 🪙'};
         case 'sell':
@@ -159,9 +159,9 @@ function describe(entry) {
         case 'merge':
             return {icon: '✨', color: COLORS.gold, html: 'Объединение вещей: ' + reward({item: d.item})};
         case 'zone':
-            return {icon: '🗝', color: COLORS.gold, html: 'Найден ключ: открыто Старое кладбище'};
+            return {icon: '<img class="item-icon-inline" src="i/items/key-cemetery.png" alt="">', color: COLORS.gold, html: 'Найден ключ: открыто Старое кладбище'};
         case 'seal': {
-            const icons = {hunt: '🔥', secret: '💎', shards: '🧩', guardian: '👑'},
+            const icons = {hunt: '🔥', secret: '💎', shards: '<img class="item-icon-inline" src="i/items/shard.png" alt="">', guardian: '👑'},
                 names = {hunt: 'охоты', secret: 'тайны', shards: 'осколков', guardian: 'хранителя'};
             return {icon: icons[d.seal] || '🔖', color: COLORS.gold, html: 'Печать ' + (names[d.seal] || '') + ': ' + room(d.room)};
         }

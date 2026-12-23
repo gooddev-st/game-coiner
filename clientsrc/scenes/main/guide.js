@@ -127,7 +127,7 @@ function step({hero, units, teleports, lairs, roomId}) {
     }
 
     if (hero.data.health < hero.data.maxHealth * LOW_HEALTH) {
-        return {text: hero.data.potions ? 'Мало здоровья: выпей зелье 🧪' : 'Мало здоровья: отойди от врагов и отдышись'};
+        return {text: hero.data.potions ? 'Мало здоровья: выпей зелье (Q)' : 'Мало здоровья: отойди от врагов и отдышись'};
     }
 
     const list = ui.quests.list(),

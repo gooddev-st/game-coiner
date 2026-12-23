@@ -1195,6 +1195,28 @@ html.touch,
     line-height: 1;
     text-align: center;
 }
+.inventory-icon .item-icon{
+    display: block;
+    width: 40px;
+    height: 40px;
+    margin: 0 auto;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
+.item-icon-inline{
+    width: 20px;
+    height: 20px;
+    vertical-align: -4px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
+.item-icon-md{
+    width: 28px;
+    height: 28px;
+    vertical-align: -6px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
 .inventory-level{
     position: absolute;
     right: 3px;
@@ -1325,6 +1347,10 @@ html.touch,
     }
     .inventory-icon{
         font-size: 22px;
+    }
+    .inventory-icon .item-icon{
+        width: 32px;
+        height: 32px;
     }
 }
 
@@ -2034,6 +2060,14 @@ html.touch,
     line-height: 1;
     text-align: center;
 }
+.potion-icon img{
+    display: block;
+    width: 38px;
+    height: 38px;
+    margin: 0 auto;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
 .potion-count{
     position: absolute;
     right: 3px;
@@ -2066,6 +2100,10 @@ html.touch,
     background-color: rgba(0,0,0,0.6);
     -webkit-box-sizing: border-box;
     box-sizing: border-box;
+}
+.touch .potion-icon img{
+    width: 44px;
+    height: 44px;
 }
 .touch .potion-count{
     right: 10px;
@@ -2854,6 +2892,12 @@ span.quest-claimed{
     border: 1px solid rgba(255,184,0,.3);
     border-radius: 8px;
 }
+.treasure-icon img{
+    width: 36px;
+    height: 36px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
 .treasure-body{
     min-width: 0;
     -webkit-flex: 1;
@@ -3105,6 +3149,10 @@ span.quest-claimed{
     }
     .side-panel .inventory-icon{
         font-size: 22px;
+    }
+    .side-panel .inventory-icon .item-icon{
+        width: 32px;
+        height: 32px;
     }
 }
 /* Узкая панель (телефон в книжной): во вкладках только иконки */

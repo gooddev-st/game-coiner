@@ -3,7 +3,7 @@
  */
 import events from "../../../events";
 import {register, opened} from "./modal";
-import inventory, {ICONS, RARITY_COLORS, RARITY_NAMES, iconKey, itemName, itemDetails} from './inventory';
+import inventory, {RARITY_COLORS, RARITY_NAMES, iconHtml, itemName, itemDetails} from './inventory';
 
 export default {open, update, result, stop, isNew};
 
@@ -153,7 +153,7 @@ function blocked(item) {
 
 function cell(item, extra) {
     return '<button type="button" class="inventory-cell rarity-' + item.rarity + (extra || '') + '" data-id="' + item.id + '">' +
-        '<span class="inventory-icon">' + ICONS[iconKey(item)] + '</span><span class="inventory-level">' + item.level + '</span></button>';
+        '<span class="inventory-icon">' + iconHtml(item) + '</span><span class="inventory-level">' + item.level + '</span></button>';
 }
 
 

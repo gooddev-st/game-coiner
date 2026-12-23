@@ -30,7 +30,7 @@
 
 | Задача | Ветка | Машина/модель | Статус | Владеет файлами/каталогами | Контракты и миграции |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| Иконки вещей (PNG вместо эмодзи) | `task/item-icons` | A | на проверке | `clientsrc/scenes/main/ui/inventory.js`, `shop.js`, `merge.js`; `static/i/items/`; `static/css/style.css`; `static/game.html`; `static/js/client.js`; `TODO.md` | нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

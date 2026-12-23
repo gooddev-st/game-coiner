@@ -67,7 +67,7 @@ function render() {
     ];
     if (totals.recharge) rows.push(['⏱', 'Перезарядка', '', gear('recharge', true)]);
     if (totals.exp) rows.push(['✨', 'Опыт за бой', '', gear('exp', true)]);
-    rows.push(['🧪', 'Зелья', info.potions || 0, ''], ['🪙', 'Монеты', info.coins_count, '']);
+    rows.push(['<img class="item-icon-inline" src="i/items/potion-heal.png" alt="">', 'Зелья', info.potions || 0, ''], ['🪙', 'Монеты', info.coins_count, '']);
 
     statsElement.innerHTML = rows.map((row) =>
         '<div class="hero-tab-stat"><span>' + row[0] + '</span><span>' + row[1] + '</span><b>' + row[2] +

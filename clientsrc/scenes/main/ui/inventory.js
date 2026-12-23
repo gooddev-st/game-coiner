@@ -12,7 +12,8 @@ const SLOT_NAMES = {weapon: 'Оружие', armor: 'Броня', helmet: 'Шле
 // Слоты по сторонам портрета
 const SLOT_SIDES = {left: ['helmet', 'armor'], right: ['weapon', 'amulet']};
 
-export const ICONS = {sword: '🗡️', staff: '🪄', gun: '🏹', armor: '🛡️', helmet: '⛑️', amulet: '📿'};
+// Иконки вещей: 6 типов × 3 редкости, PNG 64×64 в static/i/items (имена файлов — с редкостью common/rare/epic)
+const ICON_BASES = {sword: 'sword', staff: 'staff', gun: 'bow', armor: 'armor', helmet: 'helmet', amulet: 'amulet'};
 
 const NAMES = {sword: 'Меч', staff: 'Посох', gun: 'Лук', armor: 'Броня', helmet: 'Шлем', amulet: 'Амулет'};
 
@@ -178,7 +179,7 @@ function onInventory(eventName, type, data) {
  * @returns {{text: string, color: string}}
  */
 function pickText(item) {
-    return {text: ICONS[iconKey(item)] + ' ' + itemName(item), color: RARITY_COLORS[item.rarity]};
+    return {text: itemName(item), color: RARITY_COLORS[item.rarity]};
 }
 
 
@@ -203,6 +204,18 @@ function hide() {
 
 export function iconKey(item) {
     return item.slot === 'weapon' ? item.weapon : item.slot;
+}
+
+
+/**
+ * Иконка вещи картинкой; ключ по слоту/оружию и редкости
+ * @param item
+ * @param extraClass - дополнительный css-класс (например item-icon-inline для строки с именем)
+ */
+export function iconHtml(item, extraClass) {
+    const base = ICON_BASES[iconKey(item)] || 'armor',
+        rarity = RARITY_NAMES[item.rarity] ? item.rarity : 'common';
+    return '<img class="item-icon' + (extraClass ? ' ' + extraClass : '') + '" src="i/items/' + base + '-' + rarity + '.png" alt="">';
 }
 
 
@@ -262,7 +275,7 @@ function cellElement(item, emptyLabel) {
     if (item.id === selectedId) element.classList.add('selected');
     if (isNew(item)) element.classList.add('new');
 
-    element.innerHTML = '<span class="inventory-icon">' + ICONS[iconKey(item)] + '</span><span class="inventory-level">' + item.level + '</span>';
+    element.innerHTML = '<span class="inventory-icon">' + iconHtml(item) + '</span><span class="inventory-level">' + item.level + '</span>';
     element.title = itemName(item);
 
     element.addEventListener('click', () => select(item.id), false);
@@ -341,7 +354,7 @@ function renderCard() {
         '<button type="button" data-action="equip"' + (fits(item) ? '' : ' disabled') + '>Надеть</button>';
 
     cardElement.innerHTML =
-        '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + ICONS[iconKey(item)] + ' ' + itemName(item) + '</h3>' +
+        '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + iconHtml(item, 'item-icon-inline') + ' ' + itemName(item) + '</h3>' +
         '<p class="inventory-rarity">' + RARITY_NAMES[item.rarity] + '</p>' +
         itemDetails(item, inventory.items, inventory.heroClass) +
         '<div class="inventory-actions">' + mainAction +

@@ -31,13 +31,29 @@ function escape(text) {
 }
 
 
+// Картинки ценностей по id/категории; серверный icon (эмодзи) остается запасным вариантом для будущих предметов
+const TREASURE_IMAGES = {
+    cemetery_key: 'i/items/key-cemetery.png',
+    key: 'i/items/key-cemetery.png',
+    shard: 'i/items/shard.png',
+};
+
+function iconHtml(item) {
+    const src = item.id === 'cemetery_key' ? TREASURE_IMAGES.cemetery_key :
+        (item.category === 'shard' || String(item.id || '').indexOf('shard:') === 0 ? TREASURE_IMAGES.shard :
+            (item.category === 'key' ? TREASURE_IMAGES.key : null));
+
+    return src ? '<img src="' + src + '" alt="">' : escape(item.icon || '🔖');
+}
+
+
 function card(item) {
     const count = item.count || 0,
         max = item.max || 0,
         amount = max ? count + ' / ' + max : String(count);
 
     return '<div class="treasure-card" title="' + escape(item.description || '') + '">' +
-        '<span class="treasure-icon">' + escape(item.icon || '🔖') + '</span>' +
+        '<span class="treasure-icon">' + iconHtml(item) + '</span>' +
         '<div class="treasure-body">' +
             '<div class="treasure-head"><b>' + escape(item.name || item.id) + '</b>' +
                 '<span class="treasure-count">' + amount + '</span></div>' +
