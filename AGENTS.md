@@ -2,6 +2,8 @@
 
 Browser multiplayer 2D game. Node.js (socket.io) server owns all game logic; webpack client renders/inputs; MariaDB stores players. `readme.MD` (Russian) is the detailed source for setup, deploy, migrations, tools, and asset packs — read it before touching infra. `TODO.md` is the living plan/changelog (Russian): check it for current stage conventions and record done work there.
 
+**Before any task read `COORDINATION.md`** (Russian): two machines work on this repo — task branches, migration number ranges, deploy rules.
+
 ## Layout / architecture
 
 - `serversrc/server.js` → `serversrc/server_engine/game.js` (entry). Game rules live here: `rooms.js`, `teleport.js`, `npcs/`, `quests.js`, `player.js`, `items.js`, `loot/`, `balance.js`, etc.
