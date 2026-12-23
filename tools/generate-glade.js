@@ -28,7 +28,9 @@ const EARTH = [116],
     PEBBLE = [649, 650, 651, 652],
     PATH = PEBBLE,
     // Мелкий декор: растения, грибы, камни
-    DECOR = [810, 811, 812, 813, 828, 829, 830, 924, 970, 1003, 1004, 987],
+    DECOR = [810, 811, 812, 813, 828, 829, 830, 924, 970, 1004, 987],
+    // Топкие места: грязевые лужи и ямы (полупрозрачные поверх земли и гатей)
+    MUD = [868, 1003],
     // Большой красный гриб (тайл 64x64)
     BIG_MUSHROOM = 1019,
     // Лилия на воде
@@ -60,7 +62,8 @@ const GRASS_DARK_TILES = {
 
 const CAMP = {x: 8.5, y: 8.5},
     CAVE = {x: 27.5, y: 7.5},
-    GROVE = {x: 31.5, y: 20.5};
+    GROVE = {x: 31.5, y: 20.5},
+    GLOW = {x: 38.5, y: 28.5};
 
 // Стойбища: центр прямоугольника = home. Гоблины — юго-запад, пираты — восток,
 // командир пиратов — отдельное логово на юго-востоке.
@@ -80,6 +83,8 @@ const marks = [
     {kind: 'hut', c: 5, r: 11},
     {kind: 'hut', c: 12, r: 5},
     {kind: 'village', c: 31, r: 20},
+    // Грибная роща на островке посреди южного болота
+    {kind: 'glowgrove', c: 38, r: 28},
 ];
 
 // Поляны и островки (координаты тайловые, центр клетки = c + 0.5)
@@ -87,6 +92,7 @@ const clearings = [
     {name: 'camp', cx: CAMP.x, cy: CAMP.y, rx: 6.5, ry: 6.0, kind: 'camp', mushrooms: 5},
     {name: 'cave', cx: CAVE.x, cy: CAVE.y, rx: 5.2, ry: 4.2, kind: 'cave', mushrooms: 4},
     {name: 'grove', cx: GROVE.x, cy: GROVE.y, rx: 6.0, ry: 5.0, kind: 'grove', mushrooms: 26},
+    {name: 'glowgrove', cx: GLOW.x, cy: GLOW.y, rx: 5.0, ry: 4.2, kind: 'glowgrove', mushrooms: 16},
     ...lairs.map((lair) => ({
         name: lair.name,
         cx: lair.x + lair.w / 2,
@@ -167,6 +173,33 @@ function clearEllipse(cx, cy, rx, ry, kind, id) {
 
 function carvePath(points, width = 2) {
     points = points.map(([c, r]) => [Math.floor(c), Math.floor(r)]);
+
+    // Узкая гать: одна клетка в ширину, шаги только по сторонам (без диагональных разрывов)
+    if (width === 1) {
+        const paintOne = (c, r) => {
+            if (!inMap(c, r)) return;
+            walkable[r][c] = true;
+            pathMask[r][c] = true;
+        };
+
+        for (let i = 0; i < points.length - 1; i++) {
+            let [c, r] = points[i];
+            const [c1, r1] = points[i + 1],
+                sc = Math.sign(c1 - c), sr = Math.sign(r1 - r);
+
+            paintOne(c, r);
+            while (c !== c1 || r !== r1) {
+                const remainingC = Math.abs(c1 - c),
+                    remainingR = Math.abs(r1 - r);
+                if (remainingC >= remainingR && remainingC > 0) c += sc;
+                else if (remainingR > 0) r += sr;
+                else if (remainingC > 0) c += sc;
+                paintOne(c, r);
+            }
+        }
+        return;
+    }
+
     const paint = (c, r) => {
         for (let dr = 0; dr < width; dr++) for (let dc = 0; dc < width; dc++) {
             if (!inMap(c + dc, r + dr)) continue;
@@ -203,19 +236,23 @@ const centerOf = (lair) => [lair.x + lair.w / 2, lair.y + lair.h / 2],
     [pir2c, pir2r] = centerOf(lairs[3]),
     [bossc, bossr] = centerOf(lairs[4]);
 
-// Гати и тропы: от лагеря к пещере, стойбищам, деревне и логову командира
+// Гати и тропы: от лагеря к пещере, стойбищам, деревне, Грибной роще и логову командира.
+// Северная дорога к пещере и восточные тропы у пиратов шире; через болота и к роще ведут узкие гати.
 carvePath([[CAMP.x, CAMP.y], [15, 8], [21, 7], [CAVE.x, CAVE.y]], 2);
-carvePath([[CAMP.x, CAMP.y], [7.5, 15], [8.5, 21], [gob1c, gob1r]], 2);
-carvePath([[CAMP.x, CAMP.y], [16, 12.5], [23, 15.5], [GROVE.x, GROVE.y]], 2);
-carvePath([[CAVE.x, CAVE.y], [34, 8.5], [40, 10], [pir1c, pir1r]], 2);
+carvePath([[CAMP.x, CAMP.y], [7.5, 15], [8.5, 21], [gob1c, gob1r]], 1);
+carvePath([[CAMP.x, CAMP.y], [16, 12.5], [23, 15.5], [GROVE.x, GROVE.y]], 1);
+carvePath([[CAVE.x, CAVE.y], [34, 8.5], [40, 10], [pir1c, pir1r]], 1);
 carvePath([[GROVE.x, GROVE.y], [37, 16], [42, 14], [pir1c, pir1r]], 2);
 carvePath([[GROVE.x, GROVE.y], [39, 21], [44, 22.5], [pir2c, pir2r]], 2);
-carvePath([[pir1c, pir1r], [50, 18], [pir2c, pir2r]], 2);
-carvePath([[gob1c, gob1r], [18, 31], [gob2c, gob2r]], 2);
-carvePath([[gob1c, gob1r], [20, 25.5], [26, 22.5], [GROVE.x, GROVE.y]], 2);
-carvePath([[pir2c, pir2r], [49, 29], [bossc, bossr]], 2);
-carvePath([[gob2c, gob2r], [33, 35.5], [42, 35], [bossc, bossr]], 2);
-carvePath([[CAVE.x, CAVE.y], [28, 13], [GROVE.x, GROVE.y]], 2);
+carvePath([[pir1c, pir1r], [50, 18], [pir2c, pir2r]], 1);
+carvePath([[gob1c, gob1r], [18, 31], [gob2c, gob2r]], 1);
+carvePath([[gob1c, gob1r], [20, 25.5], [26, 22.5], [GROVE.x, GROVE.y]], 1);
+carvePath([[pir2c, pir2r], [49, 29], [bossc, bossr]], 1);
+carvePath([[gob2c, gob2r], [33, 35.5], [42, 35], [bossc, bossr]], 1);
+carvePath([[CAVE.x, CAVE.y], [28, 13], [GROVE.x, GROVE.y]], 1);
+// Тропы к Грибной роще на островке: с севера от деревни и с южной гати
+carvePath([[GROVE.x, GROVE.y], [35, 24.5], [GLOW.x, GLOW.y]], 1);
+carvePath([[GLOW.x, GLOW.y], [38.5, 35]], 1);
 
 // Вода: эллипсы с волнистым краем, кроме проходимых полян и гатей
 function isWaterShape(c, r) {
@@ -402,14 +439,26 @@ for (let i = 0; i < clearings.length; i++) {
     }
 }
 
+const nearWater = (r, c, range = 2) => {
+    for (let dr = -range; dr <= range; dr++) for (let dc = -range; dc <= range; dc++) {
+        if (inMap(c + dc, r + dr) && water[r + dr][c + dc]) return true;
+    }
+    return false;
+};
+
 for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
         const i = idx(c, r);
         if (water[r][c]) {
             if (random() < 0.10) decor[i] = pick(LILY);
         }
-        else if (walkable[r][c] && !pathMask[r][c] && !decor[i] && random() < 0.05) {
-            decor[i] = pick(DECOR);
+        else if (walkable[r][c] && pathMask[r][c]) {
+            // Разбитые и подтопленные грязевые участки на гатях
+            if (!decor[i] && random() < 0.055) decor[i] = pick(MUD);
+        }
+        else if (walkable[r][c] && !decor[i]) {
+            if (random() < 0.05) decor[i] = pick(DECOR);
+            if (!decor[i] && random() < (nearWater(r, c) ? 0.11 : 0.025)) decor[i] = pick(MUD);
         }
     }
 }
@@ -658,4 +707,4 @@ const map = {
 };
 
 fs.writeFileSync(out, JSON.stringify(map));
-console.log(`Карта ${out}: ${COLS}x${ROWS}, преград ${barierObjects.length}, деревьев ${treeLayerObjects.length}, грибов-объектов ${mashroomLayerObjects.length}, стойбищ ${populationObjects.length}, меток ${lairObjects.length}, воды ${waterData.filter(Boolean).length}, травы ${grassData.filter(Boolean).length}, грибов-тайлов ${decor.filter((gid) => gid === BIG_MUSHROOM).length}, лилий ${decor.filter((gid) => LILY.includes(gid)).length}`);
+console.log(`Карта ${out}: ${COLS}x${ROWS}, преград ${barierObjects.length}, деревьев ${treeLayerObjects.length}, грибов-объектов ${mashroomLayerObjects.length}, стойбищ ${populationObjects.length}, меток ${lairObjects.length}, воды ${waterData.filter(Boolean).length}, травы ${grassData.filter(Boolean).length}, грибов-тайлов ${decor.filter((gid) => gid === BIG_MUSHROOM).length}, лилий ${decor.filter((gid) => LILY.includes(gid)).length}, грязи ${decor.filter((gid) => MUD.includes(gid)).length}`);
