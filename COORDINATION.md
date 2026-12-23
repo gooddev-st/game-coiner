@@ -30,7 +30,7 @@
 
 | Задача | Ветка | Машина/модель | Статус | Владеет файлами/каталогами | Контракты и миграции |
 |---|---|---|---|---|---|
-| Контекстные подсказки и план печатей | `task/gate-guide-plan` | A | в работе | `clientsrc/scenes/main/gate_plan.js`, `guide.js`, `minimap.js`, `ui/quests.js`, `circles.js`; `serversrc/server_engine/npcs/npc.js` (поля `family`/`rank` в `info()`); `static/css/style.css`, `static/game.html`, `static/js/client.js`, `TODO.md` | клиентские подсказки + поля `family`/`rank` в NPC info; миграций нет |
+| — | — | — | — | — | — |
 
 Поля для заполнения:
 - **Задача** — короткое название.
