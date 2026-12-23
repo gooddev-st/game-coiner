@@ -2641,8 +2641,8 @@ span.quest-claimed{
     min-width: 0;
 }
 .side-panel .side-tabs button{
-    margin-right: 6px;
-    padding: 6px 10px;
+    margin-right: 4px;
+    padding: 6px 8px;
     background: none;
     border: 1px solid rgba(255,184,0,.5);
     color: #ffb800;
@@ -2740,6 +2740,83 @@ span.quest-claimed{
 .side-panel .quests-back{
     display: block;
     margin: 0 0 8px;
+}
+
+.treasures-group-title{
+    margin: 12px 0 8px;
+    color: #ffb800;
+    font-size: 14px;
+}
+.treasures-group-title:first-child{
+    margin-top: 4px;
+}
+.treasures-grid{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+}
+.treasure-card{
+    display: -webkit-flex;
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    background: rgba(255,184,0,.06);
+    border: 1px solid rgba(255,184,0,.25);
+    border-radius: 8px;
+}
+.treasure-icon{
+    -webkit-flex: none;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    -webkit-justify-content: center;
+    justify-content: center;
+    font-size: 26px;
+    background: rgba(0,0,0,.35);
+    border: 1px solid rgba(255,184,0,.3);
+    border-radius: 8px;
+}
+.treasure-body{
+    min-width: 0;
+    -webkit-flex: 1;
+    flex: 1;
+}
+.treasure-head{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 8px;
+}
+.treasure-head b{
+    color: #f3ead2;
+    font-size: 14px;
+}
+.treasure-count{
+    margin-left: auto;
+    -webkit-flex: none;
+    flex: none;
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: rgba(255,184,0,.18);
+    color: #ffd54a;
+    font-weight: bold;
+    font-size: 12px;
+}
+.treasure-place{
+    display: block;
+    color: #c9bd9a;
+    margin-top: 1px;
+}
+.treasure-body p{
+    margin: 6px 0 0;
+    color: #b8a978;
+    font-size: 12px;
+    line-height: 1.35;
 }
 
 /* Вкладка «Герой»: слева герой с надетым и характеристики, справа сумка и карточка вещи; узко - одной колонкой */

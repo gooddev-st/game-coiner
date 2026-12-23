@@ -17,6 +17,7 @@ const effects = require("./effects.js");
 const db = require('./db.js');
 const quests = require('./quests.js');
 const seals = require('./seals.js');
+const treasures = require('./treasures.js');
 const journal = require('./journal.js');
 const cemetery = require('./cemetery.js');
 
@@ -151,6 +152,7 @@ function Player(id, name, socket, data) {
     this.cemeteryChestDay = data.zone ? data.zone.chest_day : null;
     // Печати пределов (этап 22): три печати открывают проход вперед
     seals.load(this, data.seals);
+    treasures.load(this, data.treasures);
 
     this.score = data.score ? data.score : 0;
     this.exp = data.exp ? data.exp : 0;
@@ -262,6 +264,7 @@ Player.prototype.init = function () {
     this.sendCircles();
     cemetery.send(this);
     seals.send(this);
+    treasures.send(this);
 
     //Отправим комнату, в которой герой
     let room = rooms.get(this.room_id);

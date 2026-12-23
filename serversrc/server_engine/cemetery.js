@@ -5,6 +5,7 @@ const db = require('./db');
 const items = require('./items');
 const events = require('./events.js');
 const journal = require('./journal');
+const treasures = require('./treasures');
 const log = require('./log');
 
 require('./constants')();
@@ -57,6 +58,7 @@ function onSkeletonKill(player) {
     player.cemeteryOpen = true;
     db.openZone(player.db_id, ZONE).catch((err) => log(err));
     send(player);
+    treasures.send(player);
     events.one(player.socket, "hero", "notice", {text: '🗝 Ключ! Проход на Старое кладбище открыт'});
     journal.add(player, 'zone', {zone: ZONE});
 }

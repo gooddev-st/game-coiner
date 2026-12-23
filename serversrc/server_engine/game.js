@@ -355,7 +355,12 @@ function loadAvatarForUser(user, avatarId) {
                 log(err);
                 return null;
             }),
-        ]).then(([itemRows, questRows, circleRows, sealRows, questLimits, zone]) => {
+            db.getTreasures(avatarId).catch((err) => {
+                log("Ошибка чтения ценностей аватара " + avatarId);
+                log(err);
+                return {};
+            }),
+        ]).then(([itemRows, questRows, circleRows, sealRows, questLimits, zone, treasureRows]) => {
             user.makeAvatar(Object.assign({}, row, {
                 items: itemRows,
                 quests: questRows,
@@ -363,6 +368,7 @@ function loadAvatarForUser(user, avatarId) {
                 seals: sealRows,
                 questLimits,
                 zone,
+                treasures: treasureRows,
             }));
             return true;
         });

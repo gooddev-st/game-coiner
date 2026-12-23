@@ -424,6 +424,21 @@ module.exports.saveSeal = function (avatarId, roomId, mask, guardianAt, shards) 
 
 
 /**
+ * Ценности героя из общего реестра: {treasure_id: count}
+ */
+module.exports.getTreasures = function (avatarId) {
+    return query("SELECT treasure_id, count FROM avatar_treasure WHERE avatar_id=?", [avatarId])
+        .then((rows) => rows.reduce((all, row) => Object.assign(all, {[row.treasure_id]: row.count || 0}), {}));
+};
+
+
+module.exports.saveTreasure = function (avatarId, treasureId, count) {
+    return query("INSERT INTO avatar_treasure (avatar_id, treasure_id, count) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE count=VALUES(count)",
+        [avatarId, treasureId, count || 0]);
+};
+
+
+/**
  * Лимиты появления заданий у квестодателей героя (этап 21): {room_id: {claims, lastClaimAt}}
  */
 module.exports.getQuestLimits = function (avatarId) {

@@ -1,0 +1,79 @@
+import {addTab, isOpen} from "./side";
+
+/**
+ * Вкладка «Ключи и осколки»: ключи, осколки и другие особые предметы героя из серверного реестра ценностей.
+ * Список и названия категорий приходят готовыми событием hero / treasures
+ */
+export default {update, stop};
+
+const content = document.getElementById('treasures-content');
+
+let data = {list: [], categories: []};
+
+addTab('treasures', () => render());
+
+
+function update(value) {
+    if (!value) return;
+    data = {list: value.list || [], categories: value.categories || []};
+    if (isOpen('treasures')) render();
+}
+
+
+function stop() {
+    data = {list: [], categories: []};
+    if (content) content.innerHTML = '';
+}
+
+
+function escape(text) {
+    return String(text == null ? '' : text).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+}
+
+
+function card(item) {
+    const count = item.count || 0,
+        max = item.max || 0,
+        amount = max ? count + ' / ' + max : String(count);
+
+    return '<div class="treasure-card" title="' + escape(item.description || '') + '">' +
+        '<span class="treasure-icon">' + escape(item.icon || '🔖') + '</span>' +
+        '<div class="treasure-body">' +
+            '<div class="treasure-head"><b>' + escape(item.name || item.id) + '</b>' +
+                '<span class="treasure-count">' + amount + '</span></div>' +
+            (item.subtitle ? '<small class="treasure-place">' + escape(item.subtitle) + '</small>' : '') +
+            (item.description ? '<p>' + escape(item.description) + '</p>' : '') +
+        '</div>' +
+    '</div>';
+}
+
+
+function render() {
+    if (!content) return;
+
+    if (!data.list.length) {
+        content.innerHTML = '<p class="inventory-hint">Ключей и осколков пока нет. Ключ от Старого кладбища выпадает со скелетов Леса, осколки — с мобов пределов.</p>';
+        return;
+    }
+
+    const order = (data.categories || []).map((category) => category.id),
+        names = {};
+
+    (data.categories || []).forEach((category) => names[category.id] = category.name);
+
+    const groups = {};
+    data.list.forEach((item) => {
+        const id = item.category || 'other';
+        (groups[id] = groups[id] || []).push(item);
+    });
+
+    const ids = Object.keys(groups).sort((a, b) => {
+        const ia = order.indexOf(a),
+            ib = order.indexOf(b);
+        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+    });
+
+    content.innerHTML = ids.map((id) =>
+        '<h4 class="treasures-group-title">' + escape(names[id] || 'Прочее') + '</h4>' +
+        '<div class="treasures-grid">' + groups[id].map(card).join('') + '</div>').join('');
+}

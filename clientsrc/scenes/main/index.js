@@ -346,6 +346,7 @@ function stop() {
     ui.side.stop();
     ui.roomName.stop();
     ui.world.stop();
+    ui.treasures.stop();
     minimap.reset();
     ui.potion.stop();
 
@@ -808,6 +809,12 @@ function onHero(event, type, data) {
     // Печати пределов: проходы вперед показывают замок и прогресс
     if(type=="seals") {
         setSeals(data);
+        return;
+    }
+
+    // Ключи, осколки и другие ценности героя
+    if(type=="treasures") {
+        ui.treasures.update(data);
         return;
     }
 

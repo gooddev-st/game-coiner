@@ -4,6 +4,7 @@
  */
 const db = require('./db.js');
 const events = require('./events.js');
+const treasures = require('./treasures.js');
 
 const HUNT = 1,
     SECRET = 2,
@@ -90,6 +91,7 @@ function add(player, room_id, bit, guardianAtTime) {
 
     save(player, room_id, row);
     send(player);
+    treasures.send(player);
     // Задание через врата показывает число печатей - обновим и его
     require('./quests.js').send(player);
 
@@ -125,6 +127,7 @@ function addShards(player, room_id, count) {
     if (row.shards < SHARDS_NEED) {
         save(player, room_id, row);
         send(player);
+        treasures.send(player);
         player.notice('Осколок ключа ' + row.shards + '/' + SHARDS_NEED);
         return;
     }
