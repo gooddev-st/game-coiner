@@ -4066,12 +4066,14 @@ body.hover-unit canvas{
     color: #ffb800;
     font-size: 21px;
 }
-.characters-box h3{
+.characters-box h3,
+.characters-create h3{
     margin: 14px 0 8px;
     color: #ffb800;
     font-size: 16px;
 }
-.characters-box button{
+.characters-box button,
+.characters-create button{
     padding: 6px 12px;
     background: #ffb800;
     color: #000;
@@ -4080,7 +4082,8 @@ body.hover-unit canvas{
     font: bold 13px sans-serif;
     cursor: pointer;
 }
-.characters-box button:disabled{
+.characters-box button:disabled,
+.characters-create button:disabled{
     opacity: .45;
     cursor: default;
 }
@@ -4172,14 +4175,45 @@ body.hover-unit canvas{
     width: 100%;
     margin-bottom: 8px;
 }
-.characters-create{
-    padding: 10px;
-    margin-bottom: 8px;
-    border: 1px solid rgba(255,184,0,.35);
-    border-radius: 8px;
+.characters-modal{
+    position: fixed;
+    z-index: 1;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    box-sizing: border-box;
+    background: rgba(0,0,0,0.7);
 }
-.characters-create h3{
-    margin-top: 0;
+.characters-create{
+    display: flex;
+    flex-direction: column;
+    width: 560px;
+    max-width: 100%;
+    max-height: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 10px 12px;
+    background: rgb(12,10,4);
+    border: 1px solid #ffb800;
+    border-radius: 10px;
+    color: #f3ead2;
+}
+/* Прокручивается только середина: кнопки всегда на экране */
+.characters-create-body{
+    min-height: 0;
+    overflow-y: auto;
+    padding: 2px;
+}
+.characters-create .characters-error:empty{
+    display: none;
+}
+.characters-create > h3{
+    margin: 0 0 8px;
     text-align: center;
 }
 .characters-create input#character-name{
@@ -4218,8 +4252,9 @@ body.hover-unit canvas{
 .characters-create-buttons{
     display: flex;
     justify-content: center;
+    flex-wrap: wrap;
     gap: 8px;
-    margin-top: 10px;
+    margin-top: 8px;
 }
 .characters-create-buttons .characters-cancel{
     background: transparent;
@@ -4243,5 +4278,39 @@ body.hover-unit canvas{
     .characters-create .class-card canvas{
         width: 64px;
         height: 64px;
+    }
+}
+/* Телефон в альбомной: карточки в ряд и без лишнего по высоте */
+@media (max-height: 500px){
+    .characters-create{
+        padding: 6px 10px;
+    }
+    .characters-create > h3{
+        display: none;
+    }
+    .characters-create .class-cards{
+        flex-direction: row;
+    }
+    .characters-create .class-card{
+        padding: 4px;
+    }
+    .characters-create .class-card canvas{
+        width: 48px;
+        height: 48px;
+    }
+    .characters-create .class-card p,
+    .characters-create .class-pick{
+        display: none;
+    }
+    .characters-create .class-card.current{
+        background: rgba(255,184,0,.2);
+        border-color: #ffb800;
+    }
+    .characters-create input#character-name,
+    .characters-create .class-gender{
+        margin-bottom: 4px;
+    }
+    .characters-create .characters-class-note{
+        margin-top: 4px;
     }
 }

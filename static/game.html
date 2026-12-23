@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.11" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.12" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -489,43 +489,49 @@
         <div id="characters-empty" class="characters-empty" style="display: none">Персонажей пока нет — создайте первого!</div>
         <div id="characters-list" class="characters-list"></div>
         <button id="characters_new" type="button" class="characters-new">➕ Создать персонажа</button>
-        <form id="characters-create" class="characters-create" style="display: none">
-            <h3>Новый персонаж</h3>
-            <input id="character-name" type="text" maxlength="20" placeholder="Имя персонажа" autocomplete="off">
-            <div class="class-gender">
-                <button type="button" data-gender="m">Мужской</button>
-                <button type="button" data-gender="f">Женский</button>
-            </div>
-            <div class="class-cards">
-                <div class="class-card" data-class="warrior">
-                    <canvas width="96" height="96"></canvas>
-                    <h3>Воин</h3>
-                    <p>Бьет вблизи, крепкий, со щитом.</p>
-                    <button type="button" class="class-pick">Выбрать</button>
-                </div>
-                <div class="class-card" data-class="mage">
-                    <canvas width="96" height="96"></canvas>
-                    <h3>Маг</h3>
-                    <p>Колдует со средней дистанции, хрупкий.</p>
-                    <button type="button" class="class-pick">Выбрать</button>
-                </div>
-                <div class="class-card" data-class="shooter">
-                    <canvas width="96" height="96"></canvas>
-                    <h3>Стрелок</h3>
-                    <p>Бьет издалека, быстрый.</p>
-                    <button type="button" class="class-pick">Выбрать</button>
-                </div>
-            </div>
-            <div class="characters-class-note">Класс выбирается один раз</div>
-            <div class="characters-create-buttons">
-                <button type="submit" class="characters-create-submit">Создать</button>
-                <button type="button" id="characters-create-cancel" class="characters-cancel">Отмена</button>
-            </div>
-        </form>
         <div id="characters-archive-wrap" style="display: none">
             <h3>Архив</h3>
             <div id="characters-archive" class="characters-list"></div>
         </div>
+    </div>
+    <div id="characters-modal" class="characters-modal" style="display: none">
+        <form id="characters-create" class="characters-create">
+            <h3>Новый персонаж</h3>
+            <div class="characters-create-body">
+                <input id="character-name" type="text" maxlength="20" placeholder="Имя персонажа" autocomplete="off">
+                <div class="class-gender">
+                    <button type="button" data-gender="m">Мужской</button>
+                    <button type="button" data-gender="f">Женский</button>
+                </div>
+                <div class="class-cards">
+                    <div class="class-card" data-class="warrior">
+                        <canvas width="96" height="96"></canvas>
+                        <h3>Воин</h3>
+                        <p>Бьет вблизи, крепкий, со щитом.</p>
+                        <button type="button" class="class-pick">Выбрать</button>
+                    </div>
+                    <div class="class-card" data-class="mage">
+                        <canvas width="96" height="96"></canvas>
+                        <h3>Маг</h3>
+                        <p>Колдует со средней дистанции, хрупкий.</p>
+                        <button type="button" class="class-pick">Выбрать</button>
+                    </div>
+                    <div class="class-card" data-class="shooter">
+                        <canvas width="96" height="96"></canvas>
+                        <h3>Стрелок</h3>
+                        <p>Бьет издалека, быстрый.</p>
+                        <button type="button" class="class-pick">Выбрать</button>
+                    </div>
+                </div>
+                <div class="characters-class-note">Класс выбирается один раз</div>
+            </div>
+            <div id="characters-create-error" class="characters-error"></div>
+            <div class="characters-create-buttons">
+                <button type="submit" class="characters-create-submit">Создать</button>
+                <button type="button" id="characters-create-cancel" class="characters-cancel">Отмена</button>
+                <button type="button" id="characters-create-logout" class="characters-cancel">🚪 Другая учётка</button>
+            </div>
+        </form>
     </div>
 </div>
 <div id="login-panel" class="login-panel" style="display: none"></div>
@@ -574,7 +580,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=2.16',
+    var CLIENT = 'js/client.js?v=2.17',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

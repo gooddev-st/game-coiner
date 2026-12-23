@@ -20,7 +20,10 @@ const panel = document.getElementById('characters-panel'),
     archiveWrap = document.getElementById('characters-archive-wrap'),
     archiveElement = document.getElementById('characters-archive'),
     newButton = document.getElementById('characters_new'),
+    createModal = document.getElementById('characters-modal'),
     createForm = document.getElementById('characters-create'),
+    createError = document.getElementById('characters-create-error'),
+    createLogout = document.getElementById('characters-create-logout'),
     nameInput = document.getElementById('character-name'),
     createCancel = document.getElementById('characters-create-cancel'),
     logoutButton = document.getElementById('characters_logout'),
@@ -57,10 +60,10 @@ function start(options) {
         nameInput && nameInput.focus();
     }, false);
 
-    createCancel && createCancel.addEventListener('click', () => {
-        createOpen = false;
-        error = '';
-        render();
+    createCancel && createCancel.addEventListener('click', closeCreate, false);
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && active && createOpen && hasCharacters()) closeCreate();
     }, false);
 
     genderButtons.forEach((button) => button.addEventListener('click', () => {
@@ -78,21 +81,21 @@ function start(options) {
         submitCreate();
     }, false);
 
-    logoutButton && logoutButton.addEventListener('click', () => {
+    [logoutButton, createLogout].forEach((button) => button && button.addEventListener('click', () => {
         if (!confirm('Выйти из учётки и войти в другую?')) return;
         hide();
         events.logout();
         namePrefilled = false;
         if (nameInput) nameInput.value = '';
         events.disconnect();
-    }, false);
+    }, false));
 }
 
 
 function show() {
     if (!panel) return;
     active = true;
-    error = '';
+    resetForms();
     panel.style.display = 'flex';
     render();
     events.add('characters-list');
@@ -102,7 +105,29 @@ function show() {
 function hide() {
     if (!panel) return;
     active = false;
+    resetForms();
     panel.style.display = 'none';
+}
+
+
+// Экран открывается всегда со списком: начатое создание и переименование не сохраняются
+function resetForms() {
+    createOpen = false;
+    creating = false;
+    editingId = null;
+    error = '';
+}
+
+
+function closeCreate() {
+    createOpen = false;
+    error = '';
+    render();
+}
+
+
+function hasCharacters() {
+    return activeList.length > 0 || archivedList.length > 0;
 }
 
 
@@ -178,24 +203,20 @@ function submitCreate() {
 function render() {
     if (!panel) return;
 
-    if (errorElement) errorElement.textContent = error;
+    if (errorElement) errorElement.textContent = createOpen ? '' : error;
+    if (createError) createError.textContent = createOpen ? error : '';
 
     if (emptyElement) {
         emptyElement.style.display = activeList.length || createOpen ? 'none' : '';
     }
 
-    if (newButton) {
-        newButton.style.display = createOpen ? 'none' : '';
+    if (createModal) {
+        createModal.style.display = createOpen ? '' : 'none';
     }
 
-    if (createForm) {
-        createForm.style.display = createOpen ? '' : 'none';
-    }
-
-    // Самому первому персонажу отменять нечего
-    if (createCancel) {
-        createCancel.style.display = activeList.length || archivedList.length ? '' : 'none';
-    }
+    // Самому первому персонажу отменять нечего, зато нужен выход к другой учётке
+    if (createCancel) createCancel.style.display = hasCharacters() ? '' : 'none';
+    if (createLogout) createLogout.style.display = hasCharacters() ? 'none' : '';
 
     const submit = createForm && createForm.querySelector('.characters-create-submit');
     if (submit) submit.disabled = creating;
