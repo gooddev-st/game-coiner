@@ -93,16 +93,26 @@ export function setQuestsReady(value) {
 // Активные задания «Пройди пещеру»: комната входа -> глубина. Вход открыт только с ним (teleport.js, minimap.js)
 let caveQuests = {};
 
+// Активные задания через врата: комната -> предел назначения (подсветка врат на карте и подсказка)
+let gateQuests = {};
+
 export function setCaveQuests(list) {
     caveQuests = {};
+    gateQuests = {};
     (list || []).forEach((quest) => {
         if (quest.kind === 'dungeon' && quest.state === 'active' && quest.room) caveQuests[quest.room] = quest.depth || 1;
+        if (quest.kind === 'gate' && quest.state === 'active' && quest.room) gateQuests[quest.room] = true;
     });
 }
 
 // 0 - входа в пещеру этой комнаты нет, иначе глубина по заданию
 export function caveQuestDepth(room) {
     return caveQuests[room] || 0;
+}
+
+// Есть активное задание через врата этого предела
+export function gateQuestActive(room) {
+    return !!gateQuests[room];
 }
 
 export function getQuestsReady() {

@@ -118,34 +118,41 @@ function step({hero, units, teleports, lairs, roomId}) {
         return {text: 'Ты в Чистилище. Иди по стрелке к выходу', target: nearest(from, exits)};
     }
 
-    if (level >= NEWBIE_BELOW) return null;
-
-    if (hero.data.health < hero.data.maxHealth * LOW_HEALTH) {
-        return {text: hero.data.potions ? 'Мало здоровья: выпей зелье 🧪' : 'Мало здоровья: отойди от врагов и отдышись'};
-    }
-
     const list = ui.quests.list(),
-        done = list.find((quest) => quest.state === 'done' && quest.giver === roomId),
-        kill = list.find((quest) => quest.state === 'active' && quest.kind === 'kill' && quest.room === roomId);
+        gateQuest = list.find((quest) => quest.state === 'active' && quest.kind === 'gate' && quest.room === roomId),
+        gate = gateQuest && Object.values(teleports || {}).find((teleport) => teleport.kind === 'gate' && teleport.room_id === roomId);
 
-    if (done) return {text: 'Задание выполнено: вернись за наградой', target: nearest(from, live(roomId === 'start' ? 'prof' : 'doc'))};
+    // Подсказки новичку до 3-го уровня
+    if (level < NEWBIE_BELOW) {
+        if (hero.data.health < hero.data.maxHealth * LOW_HEALTH) {
+            return {text: hero.data.potions ? 'Мало здоровья: выпей зелье 🧪' : 'Мало здоровья: отойди от врагов и отдышись'};
+        }
 
-    // Есть вещь, а в этом слоте пусто
-    const spare = items.find((item) => !item.equipped && (!item.class || item.class === heroClass) && !items.some((it) => it.equipped && it.slot === item.slot));
-    if (spare) return {text: 'Новая вещь: открой ☰ → «Вещи» и надень'};
+        const done = list.find((quest) => quest.state === 'done' && quest.giver === roomId),
+            kill = list.find((quest) => quest.state === 'active' && quest.kind === 'kill' && quest.room === roomId);
 
-    if (kill) {
-        const mobs = live(kill.mob);
+        if (done) return {text: 'Задание выполнено: вернись за наградой', target: nearest(from, live(roomId === 'start' ? 'prof' : 'doc'))};
 
-        return {
-            text: 'Бей гоблинов: тапни или кликни по гоблину',
-            target: nearest(from, mobs.length ? mobs : lairs.filter((lair) => lair.kind === 'goblin')),
-        };
+        // Есть вещь, а в этом слоте пусто
+        const spare = items.find((item) => !item.equipped && (!item.class || item.class === heroClass) && !items.some((it) => it.equipped && it.slot === item.slot));
+        if (spare) return {text: 'Новая вещь: открой ☰ → «Вещи» и надень'};
+
+        if (kill) {
+            const mobs = live(kill.mob);
+
+            return {
+                text: 'Бей гоблинов: тапни или кликни по гоблину',
+                target: nearest(from, mobs.length ? mobs : lairs.filter((lair) => lair.kind === 'goblin')),
+            };
+        }
+
+        if (roomId === 'start' && !list.some((quest) => quest.state === 'claimed' || quest.state === 'active')) {
+            return {text: 'Поговори с Профессором: тапни по нему и возьми задание', target: nearest(from, live('prof'))};
+        }
     }
 
-    if (roomId === 'start' && !list.some((quest) => quest.state === 'claimed' || quest.state === 'active')) {
-        return {text: 'Поговори с Профессором: тапни по нему и возьми задание', target: nearest(from, live('prof'))};
-    }
+    // Задание через врата ведет к вратам предела: печати, хранитель, следующий предел
+    if (gate) return {text: gateQuest.text, target: center(gate)};
 
     return null;
 }

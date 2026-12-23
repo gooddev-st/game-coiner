@@ -90,6 +90,8 @@ function add(player, room_id, bit, guardianAtTime) {
 
     save(player, room_id, row);
     send(player);
+    // Задание через врата показывает число печатей - обновим и его
+    require('./quests.js').send(player);
 
     return true;
 }

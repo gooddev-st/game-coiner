@@ -1303,16 +1303,32 @@ Player.prototype.teleport = function (teleport) {
     this.path = [];
     this.targetOfAttack = null;
 
-    //Если перемещаемся в другую комнату - закажем смену
-    if(this.room_id !== teleport.target.room_id){
+    const from = this.room_id,
+        to = teleport.target.room_id;
 
-        this.changeRoom(teleport.target.room_id);
+    //Если перемещаемся в другую комнату - закажем смену
+    if(from !== to){
+
+        this.changeRoom(to);
 
         // Пещера/арена-экземпляр не комната мира: записи в журнал нет
-        const targetRoom = rooms.get(teleport.target.room_id);
+        const targetRoom = rooms.get(to);
         if (!(targetRoom && targetRoom.instance) && teleport.type !== 'cave-back') {
-            journal.add(this, 'room', Object.assign({room: teleport.target.room_id}, mobLevels(teleport.target.room_id)));
+            journal.add(this, 'room', Object.assign({room: to}, mobLevels(to)));
         }
+    }
+
+    // Задание через врата засчитывается при выходе в следующий предел: напрямую через врата или через арену хранителя
+    if (from !== to) {
+        let gateFrom = null;
+
+        if (teleport.type === 'gate') gateFrom = teleport.room_id;
+        else if (teleport.type === 'cave-exit') {
+            const source = rooms.get(teleport.room_id);
+            if (source && source.guardianRoom && source.origin) gateFrom = source.origin;
+        }
+
+        if (gateFrom) this.questProgress('gate', {room: gateFrom, to});
     }
 
     //sound

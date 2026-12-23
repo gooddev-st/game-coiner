@@ -1,5 +1,5 @@
 import ENVIRONMENTS from './rooms/environments';
-import {getHeroLevel, getQuestsReady, caveQuestDepth} from './unit';
+import {getHeroLevel, getQuestsReady, caveQuestDepth, gateQuestActive} from './unit';
 import {roomName} from './ui/roomname';
 import {ROOM_COLORS, CAVE_KINDS} from './teleport';
 import lairZones from './lairs';
@@ -166,9 +166,11 @@ class MapView {
                 // Вход в пещеру: золотой с заданием «Пройди пещеру», серый - закрыт
                 caveClosed = teleport.kind === 'cave' && !caveQuestDepth(teleport.room_id),
                 circleClosed = teleport.kind === 'circle' && !isCircleOpened(teleport.room_id),
+                // Врата - цель активного задания через врата: золотые
+                gateQuest = teleport.kind === 'gate' && gateQuestActive(teleport.room_id),
                 colors = teleport.kind === 'cave' ?
                     (caveClosed ? {dot: '#777777', text: '#999999'} : {dot: '#ffb800', text: '#ffb800'}) :
-                    circleClosed ? {dot: '#ffd54a', text: '#ffd54a'} :
+                    circleClosed || gateQuest ? {dot: '#ffd54a', text: '#ffd54a'} :
                     teleportColors(teleport.roomKey || target.room_id),
                 chosen = id === selectedId,
                 name = circleClosed ? 'Пробуди круг' : roomName(teleport.roomKey || target.room_id);
@@ -185,10 +187,12 @@ class MapView {
             }
             else {
                 this.dot(x, y, 3.5 * zoom, colors.dot, 'rgba(255,255,255,0.9)');
+                if (gateQuest) this.ring(x, y, 6.5 * zoom, '#ffd54a');
             }
             if (chosen) this.ring(x, y, 6.5 * zoom + (cave ? 2 * zoom : 0), colors.text);
             this.label(locked ? '🔒' + target.min_level + (chosen ? ' ' + name : '') :
-                questLocked ? '🔒' + sealCount(teleport.room_id) + '/3' + (chosen ? ' ' + name + ': нужны печати' : '') : name, x, y, (cave ? 9 : 4) * zoom, colors.text, chosen);
+                questLocked ? '🔒' + sealCount(teleport.room_id) + '/3' + (chosen ? ' ' + name + ': нужны печати' : '') :
+                (gateQuest ? '🚪 ' : '') + name, x, y, (cave ? 9 : 4) * zoom, colors.text, chosen);
         }
 
         // Лагеря: круг безопасности и костер

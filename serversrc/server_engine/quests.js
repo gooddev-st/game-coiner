@@ -11,6 +11,7 @@ const sound_event = require('./sound_event.js');
 const journal = require('./journal.js');
 const seals = require('./seals.js');
 const ranks = require('./ranks.js');
+const gates = require('./rooms/gates.js');
 
 const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
 
@@ -28,6 +29,12 @@ const ROOM_NAMES = {
 const ROOM_PREPOSITIONAL = {
     start: 'Первых шагах', forest: 'Лесу', glade: 'Грибном Пределе', paradise: 'Лазурном Пределе', pandora: 'Пандоре',
     labirint: 'Лабиринте', maze: 'Путанице', desert: 'Пустыне', tartar: 'Тартаре', hell: 'Аду', sea: 'Море', finish: 'Чистилище',
+};
+
+// Куда ведут врата вперед (винительный падеж с предлогом) для задания-цепочки
+const ROOM_TO = {
+    start: 'в Первые шаги', forest: 'в Лес', glade: 'в Грибной Предел', paradise: 'в Лазурный Предел', pandora: 'на Пандору',
+    labirint: 'в Лабиринт', maze: 'в Путаницу', desert: 'в Пустыню', tartar: 'в Тартар', hell: 'в Ад', sea: 'в Море', finish: 'в Чистилище',
 };
 
 const KILL_MIN = 8,
@@ -129,6 +136,37 @@ function buildOffer(kind, room, player) {
 }
 
 
+// Одноразовая цепочка через врата предела: сначала печати, потом хранитель, затем переход в следующий предел
+function gateOffer(player, room) {
+    const forward = gates.FORWARD[room.ID],
+        to = forward && forward[0];
+
+    if (!to) return null;
+
+    const target = rooms.get(to);
+    // Пока герою рано в следующий предел (или он уже прошел хранителя), задание не предлагаем
+    if (!target || player.level < target.min_level) return null;
+    if (seals.mask(player, room.ID) & seals.GUARDIAN) return null;
+    if ((player.quests || []).some((quest) => quest.kind === 'gate' && quest.params.room === room.ID &&
+        (quest.state === 'active' || quest.state === 'done' || quest.state === 'claimed'))) return null;
+
+    // Сдавать в следующем пределе: герой как раз туда выйдет через врата
+    return {kind: 'gate', params: {room: room.ID, to, giver: to}, need: 1};
+}
+
+
+function sealCount(player, room_id) {
+    const mask = seals.mask(player, room_id);
+
+    return (mask & seals.HUNT ? 1 : 0) + (mask & seals.SECRET ? 1 : 0) + (mask & seals.SHARDS ? 1 : 0);
+}
+
+
+function gateTitle(quest) {
+    return 'Пройди через врата ' + (ROOM_TO[quest.params.to] || quest.params.to);
+}
+
+
 // Такое задание у героя уже взято и не сдано: второго пока не предлагаем
 function isTaken(player, kind, room) {
     return player.quests.some((quest) => (quest.state === 'active' || quest.state === 'done') && quest.kind === kind &&
@@ -188,16 +226,29 @@ function offersFor(player) {
     const slots = player.offers[room.ID] = player.offers[room.ID] || {},
         reward = rewardFor(player),
         // После 3 заданий подряд новое у этого квестодателя появляется не раньше чем через 5 минут
-        blocked = Date.now() < offerNextAt(player, room.ID);
+        blocked = Date.now() < offerNextAt(player, room.ID),
+        list = [];
 
-    return OFFER_KINDS.filter((kind) => !isTaken(player, kind, room)).map((kind) => {
-        // Уже появившиеся предложения остаются; новые повторяемые не создаем, пока идет пауза; «пробуди круг» не ждет паузу
+    // Задание через врата: одноразовое для предела, не ждет паузу и не расходует лимит
+    const gate = gateOffer(player, room);
+    if (gate) slots.gate = gate;
+    else delete slots.gate;
+
+    if (slots.gate) {
+        list.push(Object.assign(info({id: null, kind: 'gate', params: slots.gate.params, need: slots.gate.need, progress: 0, state: 'offered',
+            reward: rewardOf(slots.gate, reward)}, player), {key: 'gate'}));
+    }
+
+    OFFER_KINDS.filter((kind) => !isTaken(player, kind, room)).forEach((kind) => {
+        // Уже появившиеся предложения остаются; новые повторяемые не создаем, пока идет пауза
         if (!slots[kind] && (!REPEATABLE_KINDS.has(kind) || !blocked)) slots[kind] = buildOffer(kind, room, player);
         let offer = slots[kind];
 
-        return offer && Object.assign(info({id: null, kind, params: offer.params, need: offer.need, progress: 0, state: 'offered',
-            reward: rewardOf(offer, reward)}), {key: kind});
-    }).filter(Boolean);
+        if (offer) list.push(Object.assign(info({id: null, kind, params: offer.params, need: offer.need, progress: 0, state: 'offered',
+            reward: rewardOf(offer, reward)}, player), {key: kind}));
+    });
+
+    return list;
 }
 
 
@@ -243,7 +294,7 @@ function finish(quest, reward) {
 }
 
 
-function text(quest) {
+function text(quest, player) {
     const room = ROOM_NAMES[quest.params.room] || quest.params.room;
 
     switch (quest.kind) {
@@ -263,23 +314,48 @@ function text(quest) {
             return 'Пробуди круг в ' + (ROOM_PREPOSITIONAL[quest.params.room] || room);
         case 'dungeon':
             return 'Пройди пещеру (' + room + ')';
+        case 'gate': {
+            if (!player || quest.state !== 'active' || (seals.mask(player, quest.params.room) & seals.GUARDIAN)) return gateTitle(quest);
+
+            const count = sealCount(player, quest.params.room);
+            return count < 3 ? 'Собери печати предела (' + room + '): ' + count + '/3' :
+                'Войди во врата (' + room + ') и победи хранителя';
+        }
     }
     return '';
 }
 
 
-function info(quest) {
+function info(quest, player) {
+    let need = quest.need,
+        progress = quest.progress;
+
+    // У задания через врата прогресс на лету: число печатей, затем ожидание перехода
+    if (quest.kind === 'gate' && quest.state === 'active' && player) {
+        if (!(seals.mask(player, quest.params.room) & seals.GUARDIAN)) {
+            const count = sealCount(player, quest.params.room);
+            if (count < 3) {
+                need = 3;
+                progress = count;
+            }
+            else {
+                need = 1;
+                progress = 0;
+            }
+        }
+    }
+
     return {
         id: quest.id,
         kind: quest.kind,
-        text: text(quest),
+        text: text(quest, player),
         room: quest.params.room || null,
         // Комната квестодателя, у которого сдавать; null - у любого (дойти до комнаты, старые задания)
         giver: quest.params.giver || null,
         depth: quest.params.depth || null,
         mob: quest.params.mob || null,
-        need: quest.need,
-        progress: quest.progress,
+        need: need,
+        progress: progress,
         state: quest.state,
         reward: quest.reward,
         closedAt: quest.closedAt || null,
@@ -311,7 +387,7 @@ function limitInfo(player) {
 
 
 function send(player) {
-    events.one(player.socket, "quests", "update", {list: player.quests.map(info), offers: offersFor(player), limit: limitInfo(player)});
+    events.one(player.socket, "quests", "update", {list: player.quests.map((quest) => info(quest, player)), offers: offersFor(player), limit: limitInfo(player)});
 }
 
 
@@ -347,7 +423,9 @@ function prune(player) {
  */
 function ensureDay(player) {
     const day = today(),
-        old = player.quests.filter((quest) => quest.day !== day && (quest.state === 'active' || quest.state === 'done'));
+        // Задание через врата не сгорает до конца суток, пока не выполнено: это цепочка по пределам
+        old = player.quests.filter((quest) => quest.day !== day && (quest.state === 'active' || quest.state === 'done') &&
+            !(quest.kind === 'gate' && quest.state === 'active'));
 
     if (!old.length) return;
 
@@ -398,6 +476,7 @@ function progress(player, event, data) {
         if (event === 'kill' && quest.kind === 'rank' && data.rank && quest.params.mob === data.rank && quest.params.room === data.room) add = 1;
         if (event === 'coins' && quest.kind === 'coins' && quest.params.room === data.room) add = data.amount;
         if (event === 'dungeon' && quest.kind === 'dungeon' && quest.params.room === data.room) add = 1;
+        if (event === 'gate' && quest.kind === 'gate' && quest.params.room === data.room && quest.params.to === data.to) add = 1;
         if (!add) return;
 
         quest.progress = Math.min(quest.need, quest.progress + add);
@@ -435,7 +514,7 @@ function forTarget(player, npc) {
         if (quest.kind === 'rank' && npc.rank && params.mob === npc.rank && params.room === npc.room_id) return true;
         return false;
     }).map((quest) => {
-        const data = info(quest);
+        const data = info(quest, player);
         return {id: data.id, kind: data.kind, text: data.text, progress: data.progress, need: data.need};
     });
 }
