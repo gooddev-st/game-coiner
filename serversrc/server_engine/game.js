@@ -98,7 +98,7 @@ function run(io) {
                     return;
                 }
 
-                chatLogin = account.login;
+                chatLogin = res[0].login;
                 chat.join(chatLogin, socket);
                 events.one(socket, "logged", "success", {chat: true});
             });
@@ -161,8 +161,8 @@ function run(io) {
 
                 leaveAvatar(user);
 
-                if (users.get(user.login) === user) {
-                    users.remove(user.login);
+                if (users.get(user.id) === user) {
+                    users.remove(user.id);
                 }
             }
 
@@ -184,36 +184,18 @@ function login(account, socket, callback, fail) {
         return;
     }
 
-    const existing = users.get(account.login);
-
-    // Если есть вошедший с таким логином и сокетом - отдаем этого
-    if (existing && socket === existing.socket) {
-        callback(existing, "пользователь уже авторизован");
-        return;
-    }
-
     //Посмотрим в БД такого пользователя (типа авторизация)
     db.getUser(account, (res) => {
 
         //Если есть
         if (res.length > 0) {
 
-            //Если уже вошли с таким акком и это не тот же
-            // - сохраняем его героя, дисконнектим старого и коннектим нового
-            if (existing) {
-                events.one(existing.socket, 'another-coming', 'simple', {message: "Кто-то вошел с тем же логином"});
-
-                leaveAvatar(existing);
-
-                existing.socket.disconnect(true);
-
-                if (users.get(account.login) === existing) {
-                    users.remove(account.login);
-                }
-            }
-
             const row = res[0];
-            const user = new User(account, socket, {
+
+            kickUser(row.id);
+
+            // Логин берем из БД: регистр при вводе может отличаться
+            const user = new User({login: row.login, password: account.password}, socket, {
                 id: row.id,
                 current_avatar: row.current_avatar,
             });
@@ -235,7 +217,10 @@ function login(account, socket, callback, fail) {
                 .then(() => {
                     if (!socket.connected) return;
 
-                    users.add(account.login, user);
+                    // Пока грузили персонажа, мог войти еще кто-то в ту же учётку
+                    kickUser(user.id);
+
+                    users.add(user.id, user);
 
                     if (user.avatar) {
                         db.touchCharacter(user.avatarID).catch((err) => log(err));
@@ -261,6 +246,23 @@ function login(account, socket, callback, fail) {
 }
 
 
+/**
+ * Отключить уже вошедшего в учётку: героя сохраняем, сокет закрываем
+ */
+function kickUser(userId) {
+    const existing = users.get(userId);
+    if (!existing) return;
+
+    events.one(existing.socket, 'another-coming', 'simple', {message: "Кто-то вошел с тем же логином"});
+
+    leaveAvatar(existing);
+
+    users.remove(userId);
+
+    existing.socket.disconnect(true);
+}
+
+
 function createUser(account, socket, callback, fail) {
     // Новый аккаунт создаётся без персонажа: клиент сразу откроет форму создания первого
     db.createUser(account, null)
@@ -272,7 +274,7 @@ function createUser(account, socket, callback, fail) {
                 current_avatar: null,
             });
 
-            users.add(account.login, user);
+            users.add(userId, user);
 
             log('создан новый пользователь: [' + account.login + ']');
 

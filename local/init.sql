@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS `user` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `login` VARCHAR(64) NOT NULL,
-    `password` VARCHAR(255) NOT NULL,
+    `password` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin NOT NULL,
     `current_avatar` INT UNSIGNED NULL,
     `lastvisit` DATETIME NULL,
     `chat_allowed` TINYINT(1) NOT NULL DEFAULT 0,
