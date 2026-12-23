@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Схема земли для леса</title>
+<style>
+    body { margin: 0; padding: 16px 20px; background: #1c2118; color: #e6e2d3; font: 14px Arial, sans-serif; }
+    h1 { font-size: 19px; margin: 0 0 6px; }
+    p { margin: 0 0 12px; color: #b9b5a5; max-width: 1100px; }
+    #layout { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+    #left { flex: 0 0 auto; }
+    #palette { display: grid; grid-template-columns: repeat(7, 64px); gap: 8px; margin-bottom: 10px; }
+    .pal { width: 64px; height: 64px; border: 2px solid #44503a; border-radius: 6px; cursor: pointer; position: relative; background-repeat: no-repeat; }
+    .pal.active { border-color: #ffd54a; box-shadow: 0 0 0 2px #ffd54a55; }
+    .pal span { position: absolute; left: 2px; bottom: 1px; padding: 0 3px; background: #000c; color: #ffd54a; font-size: 10px; border-radius: 3px; }
+    .pal-group { grid-column: 1 / -1; color: #9fb48d; font-size: 12px; margin-top: 4px; }
+    #atlas-wrap { width: 704px; max-width: 100%; overflow: auto; border: 2px solid #44503a; border-radius: 6px; background: #10140e; padding: 4px; box-sizing: border-box; }
+    #atlas { display: grid; grid-template-columns: repeat(32, 21px); width: max-content; }
+    .at { width: 21px; height: 21px; box-sizing: border-box; background-repeat: no-repeat; cursor: pointer; border: 1px solid transparent; }
+    .at:hover { border-color: #ffd54a88; }
+    .at.active { border: 2px solid #ffd54a; position: relative; z-index: 1; }
+    #selected { color: #ffd54a; font-weight: bold; }
+    #grid { display: grid; grid-template-columns: repeat(14, 48px); border: 2px solid #55654a; user-select: none; touch-action: none; }
+    .cell { width: 48px; height: 48px; background-repeat: no-repeat; border-right: 1px solid #00000022; border-bottom: 1px solid #00000022; box-sizing: border-box; cursor: crosshair; }
+    .cell:hover { outline: 1px solid #ffd54a88; outline-offset: -1px; }
+    #right { flex: 1; min-width: 300px; max-width: 520px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; align-items: center; }
+    button { background: #3a4630; color: #e6e2d3; border: 1px solid #55654a; border-radius: 6px; padding: 7px 12px; cursor: pointer; font: inherit; }
+    button:hover { background: #4a5a3c; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 180px; background: #10140e; color: #ffd54a; border: 1px solid #44503a; border-radius: 6px; padding: 8px; font: 12px monospace; resize: vertical; }
+    label { color: #b9b5a5; }
+    input[type=number] { width: 48px; background: #10140e; color: #e6e2d3; border: 1px solid #44503a; border-radius: 4px; padding: 3px; }
+    #note { min-height: 50px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<h1>Схема земли для леса</h1>
+<p>Выбери тайл слева, закрась им клетки в сетке (зажми и веди мышкой; правый клик — стереть в пустоту). Можно сделать несколько областей подряд или несколько сеток, нарисовав разные случаи. Пояснение словами — в поле справа. Потом нажми «Скопировать схему» и пришли текст мне.</p>
+<div id="layout">
+    <div id="left">
+        <div id="palette"></div>
+        <div class="row" style="margin-bottom:6px">Выбранный тайл: <span id="selected">649</span></div>
+        <div class="pal-group" style="margin-bottom:6px">Весь атлас terrain_atlas (32×32, клик по тайлу — выбрать):</div>
+        <div id="atlas-wrap"><div id="atlas"></div></div>
+        <div id="grid" style="margin-top:10px"></div>
+    </div>
+    <div id="right">
+        <div class="row">
+            <label>Ширина <input id="cols" type="number" min="1" max="40" value="14"></label>
+            <label>Высота <input id="rows" type="number" min="1" max="30" value="10"></label>
+            <button id="resize">Применить</button>
+            <button id="clear">Очистить</button>
+        </div>
+        <textarea id="note" placeholder="Пояснение: например, «тёмные тайлы — это колея/пятна только вдоль тропы 647+648 парами, 583 — отдельные лужи»"></textarea>
+        <div class="row">
+            <button id="copy">Скопировать схему</button>
+            <span id="status" style="color:#9fb48d"></span>
+        </div>
+        <textarea id="out" readonly placeholder="Здесь появится схема для отправки"></textarea>
+    </div>
+</div>
+<script>
+    const TILE = 64, ATLAS = 2048, SHOWN = 48, SCALE = SHOWN / TILE,
+        ATLAS_URL = '../static/i/tilesets/terrain_atlas.png';
+
+    const GROUPS = [
+        ['Тёмная земля (сейчас в лесу):', [583, 647, 648]],
+        ['Светлая земля и тропы:', [649, 650, 651, 652, 681, 682, 683, 684, 685, 713, 714, 715, 716, 717, 745, 746, 747, 748, 749]],
+        ['Трава (для контекста):', [640, 641, 642, 643, 645, 646, 673, 674, 675, 676, 738, 739]],
+    ];
+
+    const palette = document.getElementById('palette'),
+        atlas = document.getElementById('atlas'),
+        selectedLabel = document.getElementById('selected'),
+        grid = document.getElementById('grid'),
+        out = document.getElementById('out'),
+        note = document.getElementById('note'),
+        status = document.getElementById('status');
+
+    let selected = 649, cols = 14, rows = 10, cells = [], painting = false, erase = false;
+
+    function tileStyle(gid, size) {
+        const idx = gid - 1, c = idx % 32, r = Math.floor(idx / 32),
+            k = size / TILE;
+        return `background-image:url(${ATLAS_URL});background-size:${ATLAS * k}px ${ATLAS * k}px;` +
+            `background-position:${-c * TILE * k}px ${-r * TILE * k}px;`;
+    }
+
+    function select(gid) {
+        selected = gid;
+        selectedLabel.textContent = gid;
+        document.querySelectorAll('.pal, .at').forEach((el) => {
+            el.classList.toggle('active', Number(el.dataset.gid) === gid);
+        });
+    }
+
+    GROUPS.forEach(([title, ids]) => {
+        const h = document.createElement('div');
+        h.className = 'pal-group';
+        h.textContent = title;
+        palette.appendChild(h);
+        ids.forEach((gid) => {
+            const d = document.createElement('div');
+            d.className = 'pal';
+            d.dataset.gid = gid;
+            d.style.cssText = tileStyle(gid, 64);
+            d.title = 'gid ' + gid;
+            d.innerHTML = `<span>${gid}</span>`;
+            d.addEventListener('click', () => select(gid));
+            palette.appendChild(d);
+        });
+    });
+
+    // Весь атлас: все 32×32 тайлов, gid = row*32 + col + 1
+    for (let row = 0; row < 32; row++) {
+        for (let col = 0; col < 32; col++) {
+            const gid = row * 32 + col + 1,
+                d = document.createElement('div');
+            d.className = 'at';
+            d.dataset.gid = gid;
+            d.title = 'gid ' + gid;
+            d.style.cssText = tileStyle(gid, 21);
+            d.addEventListener('click', () => select(gid));
+            atlas.appendChild(d);
+        }
+    }
+    select(649);
+
+    function build(w, h) {
+        cols = w; rows = h;
+        grid.style.gridTemplateColumns = `repeat(${cols}, ${SHOWN}px)`;
+        grid.innerHTML = '';
+        cells = [];
+        for (let r = 0; r < rows; r++) {
+            cells.push(new Array(cols).fill(0));
+            for (let c = 0; c < cols; c++) {
+                const d = document.createElement('div');
+                d.className = 'cell';
+                d.dataset.r = r; d.dataset.c = c;
+                grid.appendChild(d);
+            }
+        }
+        render();
+    }
+
+    function render() {
+        grid.querySelectorAll('.cell').forEach((d) => {
+            const r = Number(d.dataset.r), c = Number(d.dataset.c), gid = cells[r][c];
+            d.style.cssText = gid ? tileStyle(gid, SHOWN) : 'background:#10140e;';
+        });
+    }
+
+    function paint(target) {
+        if (!target || !target.classList.contains('cell')) return;
+        const r = Number(target.dataset.r), c = Number(target.dataset.c);
+        cells[r][c] = erase ? 0 : selected;
+        target.style.cssText = cells[r][c] ? tileStyle(cells[r][c], SHOWN) : 'background:#10140e;';
+    }
+
+    grid.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) { erase = true; } else { erase = false; painting = true; }
+        if (e.button === 2) painting = true;
+        grid.setPointerCapture(e.pointerId);
+        paint(e.target);
+        e.preventDefault();
+    });
+    grid.addEventListener('pointermove', (e) => {
+        if (!painting) return;
+        paint(document.elementFromPoint(e.clientX, e.clientY));
+    });
+    window.addEventListener('pointerup', () => { painting = false; erase = false; });
+    grid.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    document.getElementById('resize').addEventListener('click', () => {
+        const w = Math.max(1, Math.min(40, Number(document.getElementById('cols').value) || 14)),
+            h = Math.max(1, Math.min(30, Number(document.getElementById('rows').value) || 10)),
+            old = cells;
+        build(w, h);
+        for (let r = 0; r < Math.min(h, old.length); r++)
+            for (let c = 0; c < Math.min(w, old[r]?.length || 0); c++) cells[r][c] = old[r][c];
+        render();
+    });
+    document.getElementById('clear').addEventListener('click', () => { build(cols, rows); });
+
+    function schemeText() {
+        const lines = cells.map((row) => row.map((g) => g || '.').join(' '));
+        return `схема ${cols}x${rows}\n` + lines.join('\n') + (note.value.trim() ? `\nпояснение: ${note.value.trim()}` : '');
+    }
+    document.getElementById('copy').addEventListener('click', async () => {
+        out.value = schemeText();
+        out.select();
+        try {
+            await navigator.clipboard.writeText(out.value);
+            status.textContent = 'Скопировано — вставь в чат';
+        } catch (e) {
+            status.textContent = 'Выдели текст в поле и скопируй вручную';
+        }
+    });
+    note.addEventListener('input', () => { out.value = schemeText(); });
+
+    build(14, 10);
+</script>
+</body>
+</html>

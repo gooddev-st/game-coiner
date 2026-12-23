@@ -11,18 +11,48 @@ const COLS = 60,
     ROWS = 40,
     TILE = 64,
     TREE_SIZE = 128,
-    TREE_FIRSTGID = 1025;
+    TREE_FIRSTGID = 1025,
+    // Коллизия дерева — только по стволу у основания, крона выше не мешает ходить
+    TRUNK_WIDTH = 26,
+    TRUNK_HEIGHT = 22,
+    // Исключённые спрайты леса (27-31 — слишком экзотические для этого леса): индексы tree_XX
+    EXCLUDED_TREES = new Set([27, 28, 29, 30, 31]),
+    TREE_IDS = Array.from({length: 32}, (_, i) => i).filter((i) => !EXCLUDED_TREES.has(i));
 
 // Тайлы terrain_atlas (gid = индекс + 1)
-const SOIL = [583, 647, 648, 647, 583],
-    PATH = [683, 684, 715, 716, 747, 748],
-    GRASS = [674, 675, 738, 739],
-    DECOR = [810, 811, 812, 813, 828, 829, 830, 924, 970, 1003, 987, 1019],
-    WATER_GROUP = [
-        [362, 363, 364],
-        [394, 395, 396],
-        [426, 427, 428],
-    ];
+// Земля: 714 — простая; 649-652 — плотная галька (случайно только между собой);
+// 583/647/648 — вспаханные полосы по схеме FIELDS; края и углы — только в готовых зонах 3x3
+const EARTH = [714],
+    PEBBLE = [649, 650, 651, 652],
+    FIELD_LEFT = 647,
+    FIELD_MIDDLE = 583,
+    FIELD_RIGHT = 648,
+    PATH = PEBBLE,
+    DECOR = [810, 811, 812, 813, 828, 829, 830, 924, 970, 1003, 987, 1019];
+
+// Автотайлы-наложения (прозрачные края показывают землю под ними):
+// вода от 298, светлая травяная подстилка от 22, тёмная — от 775
+const WATER_TILES = {
+    outerTL: 362, top: 363, outerTR: 364,
+    left: 394, fill: 395, right: 396,
+    outerBL: 426, bottom: 427, outerBR: 428,
+    innerTL: 332, innerTR: 331, innerBL: 300, innerBR: 299,
+    single: 298,
+};
+const GRASS_LIGHT_TILES = {
+    outerTL: 86, top: 87, outerTR: 88,
+    left: 118, fill: 119, right: 120,
+    outerBL: 150, bottom: 151, outerBR: 152,
+    innerTL: 56, innerTR: 55, innerBL: 24, innerBR: 23,
+    single: 22,
+};
+const GRASS_DARK_TILES = {
+    outerTL: 839, top: 840, outerTR: 841,
+    left: 871, fill: 872, right: 873,
+    outerBL: 903, bottom: 904, outerBR: 905,
+    innerTL: 809, innerTR: 808, innerBL: 777, innerBR: 776,
+    single: 775,
+};
 
 const CAMP = {x: 8, y: 8},
     // Мосты через реку: ряды без воды и барьеров, по ним проходит тропа
@@ -33,6 +63,46 @@ const CAMP = {x: 8, y: 8},
     // Внутренняя перегородка зоны с проходом посередине
     ZONE_WALL = {x: 45, parts: [[5, 9], [18, 22]]},
     CAVE = {x: 24.5, y: 19.5};
+
+// Клетка стены зоны «Старое кладбище» (по периметру, кроме прохода в левой стене)
+function isZoneWall(c, r) {
+    if (c < ZONE.left || c > ZONE.right || r < ZONE.top || r > ZONE.bottom) return false;
+    if (c === ZONE.left) return r < ZONE.gap[0] || r > ZONE.gap[1];
+    return c === ZONE.right || r === ZONE.top || r === ZONE.bottom;
+}
+
+// Вспаханные полосы (горизонтально): слева 647, середина 583, справа 648 — только в полянах
+const FIELDS = [
+    {c: 17, r: 24, len: 5}, // поляна гоблинов, над стойбищем
+    {c: 42, r: 36, len: 6}, // деревня, южная поляна
+    {c: 50, r: 28, len: 4}, // деревня, восточная поляна
+];
+
+// Зоны из краёв/углов атласа (не случайно), 0 — клетка не трогается:
+// outer — квадрат 3x3 с внешними углами, inner — с внутренними,
+// pair — две зоны, соединённые мостиком (взаимодействуют между собой)
+const PEBBLE_TEMPLATES = {
+    outer: [
+        [681, 682, 683],
+        [713, 714, 715],
+        [745, 746, 747],
+    ],
+    inner: [
+        [684, 746, 685],
+        [715, 650, 713],
+        [716, 682, 717],
+    ],
+    pair: [
+        [0, 0, 0, 0, 0, 0, 684, 746, 685],
+        [683, 681, 682, 683, 745, 685, 715, 650, 713],
+        [0, 713, 714, 715, 650, 713, 716, 682, 717],
+        [0, 745, 746, 747, 713, 748, 0, 0, 0],
+    ],
+};
+const PEBBLE_ZONES = [
+    {type: 'pair', c: 43, r: 32}, // деревня: две зоны с мостиком
+    {type: 'inner', c: 50, r: 6}, // зона старого кладбища
+];
 
 const out = process.argv[2] || path.join(__dirname, '../static/maps/forest.json');
 
@@ -58,7 +128,7 @@ function isBridge(r) {
 // Русло реки: извилистая полоса шириной 2-3 тайла примерно по центру карты
 function riverCols(r) {
     const center = 29 + Math.round(Math.sin((r + 1) * 0.42) * 0.9),
-        width = r % 7 === 0 ? 3 : 2,
+        width = 3,
         from = center - Math.floor((width - 1) / 2);
 
     return Array.from({length: width}, (_, i) => from + i);
@@ -158,25 +228,124 @@ for (const group of BRIDGE_GROUPS) {
     }
 }
 
-// Вода: 3x3-группа по соседям
+// Автотайл наложения по 8 соседям: края, внешние и внутренние углы
+function overlayTile(mask, c, r, tiles, outside) {
+    const at = (cc, rr) => inMap(cc, rr) ? !!mask[rr][cc] : outside,
+        n = at(c, r - 1), e = at(c + 1, r), s = at(c, r + 1), w = at(c - 1, r),
+        nw = at(c - 1, r - 1), ne = at(c + 1, r - 1), sw = at(c - 1, r + 1), se = at(c + 1, r + 1),
+        missing = [!n, !e, !s, !w].filter(Boolean).length;
+
+    if (missing === 4) return tiles.single;
+    if (missing === 3) return tiles.fill;
+    if (missing === 2) {
+        if (!n && !w) return tiles.outerTL;
+        if (!n && !e) return tiles.outerTR;
+        if (!s && !w) return tiles.outerBL;
+        if (!s && !e) return tiles.outerBR;
+        return tiles.fill;
+    }
+    if (missing === 1) {
+        if (!n) return tiles.top;
+        if (!e) return tiles.right;
+        if (!s) return tiles.bottom;
+        return tiles.left;
+    }
+    if (!ne) return tiles.innerTR;
+    if (!se) return tiles.innerBR;
+    if (!sw) return tiles.innerBL;
+    if (!nw) return tiles.innerTL;
+    return tiles.fill;
+}
+
+// Убираем одиночные выступы русла (клетки-«хвосты» в один тайл): 3x3-блок воды их не рисует,
+// получались синие квадраты. За границей карты вода считается продолжающейся.
+const waterBeforePrune = water.map((row) => row.slice());
+for (;;) {
+    const remove = [];
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            if (!water[r][c]) continue;
+            const n = r > 0 ? water[r - 1][c] : true,
+                s = r < ROWS - 1 ? water[r + 1][c] : true,
+                w = c > 0 ? water[r][c - 1] : true,
+                e = c < COLS - 1 ? water[r][c + 1] : true;
+            if (n + s + w + e <= 1) remove.push([r, c]);
+        }
+    }
+    if (!remove.length) break;
+    for (const [r, c] of remove) water[r][c] = false;
+}
+// Убираем «шахматные» клетки (вода со всех 4 сторон, но две диагонали — земля):
+// одной клеткой 3x3-блока такой угол не нарисовать, получался синий квадрат с резким краем.
+function waterComponents() {
+    const seen = new Set();
+    let count = 0;
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            if (!water[r][c] || seen.has(r * COLS + c)) continue;
+            count++;
+            const queue = [[r, c]];
+            seen.add(r * COLS + c);
+            while (queue.length) {
+                const [y, x] = queue.pop();
+                for (const [dy, dx] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const ny = y + dy, nx = x + dx;
+                    if (!inMap(nx, ny) || !water[ny][nx] || seen.has(ny * COLS + nx)) continue;
+                    seen.add(ny * COLS + nx);
+                    queue.push([ny, nx]);
+                }
+            }
+        }
+    }
+    return count;
+}
+function checkerboardWater() {
+    const cells = [];
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            if (!water[r][c]) continue;
+            const at = (cc, rr) => inMap(cc, rr) ? water[rr][cc] : true;
+            const n = at(c, r - 1), e = at(c + 1, r), s = at(c, r + 1), w = at(c - 1, r);
+            if (!n || !e || !s || !w) continue;
+            const nw = at(c - 1, r - 1), ne = at(c + 1, r - 1), sw = at(c - 1, r + 1), se = at(c + 1, r + 1);
+            if ((!nw && !se) || (!ne && !sw)) cells.push([r, c]);
+        }
+    }
+    return cells;
+}
+for (let guard = 0; guard < 20; guard++) {
+    const bad = checkerboardWater();
+    if (!bad.length) break;
+    const [r, c] = bad[0],
+        components = waterComponents();
+    let fixed = false;
+    for (const [dr, dc] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const nr = r + dr, nc = c + dc;
+        if (!inMap(nc, nr) || !water[nr][nc]) continue;
+        water[nr][nc] = false;
+        if (waterComponents() <= components && checkerboardWater().length < bad.length) {
+            fixed = true;
+            break;
+        }
+        water[nr][nc] = true;
+    }
+    if (!fixed) break;
+}
+
+const formerWater = Array.from({length: ROWS}, (_, r) =>
+    Array.from({length: COLS}, (_, c) => waterBeforePrune[r][c] && !water[r][c]));
+
+// Вода: блок от 298; за границей карты считаем воду продолжающейся, чтобы река уходила за край
 const waterData = new Array(COLS * ROWS).fill(0);
 for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
-        if (!water[r][c]) continue;
-        const n = inMap(c, r - 1) && water[r - 1][c],
-            s = inMap(c, r + 1) && water[r + 1][c],
-            w = inMap(c - 1, r) && water[r][c - 1],
-            e = inMap(c + 1, r) && water[r][c + 1],
-            row = !n ? 0 : !s ? 2 : 1,
-            col = !w ? 0 : !e ? 2 : 1;
-        waterData[idx(c, r)] = WATER_GROUP[row][col];
+        if (water[r][c]) waterData[idx(c, r)] = overlayTile(water, c, r, WATER_TILES, true);
     }
 }
 
 // Земля: тёмная лесная подстилка, светлые тропы, трава — только редкими пятнами на полянах
 const baseTiles = new Array(COLS * ROWS),
     decor = new Array(COLS * ROWS).fill(0);
-let grassCount = 0;
 
 for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -188,22 +357,22 @@ for (let r = 0; r < ROWS; r++) {
             tile = pick(PATH);
         }
         else if (!walkable[r][c]) {
-            tile = pick(SOIL);
+            tile = pick(EARTH);
         }
         else if (kind === 'camp' || kind === 'village') {
-            const roll = random();
-            if (roll < 0.05) { tile = pick(GRASS); grassCount++; }
-            else if (roll < 0.42) tile = pick(PATH);
-            else tile = pick(SOIL);
+            random();
+            tile = pick(EARTH);
         }
         else if (kind === 'goblin') {
-            tile = random() < 0.22 ? pick(PATH) : pick(SOIL);
+            random(); // сохраняем последовательность случайных чисел карты
+            tile = pick(EARTH);
         }
         else if (kind === 'cemetery' || kind === 'zone' || kind === 'cave') {
-            tile = random() < 0.10 ? pick(PATH) : pick(SOIL);
+            random();
+            tile = pick(EARTH);
         }
         else {
-            tile = pick(SOIL);
+            tile = pick(EARTH);
         }
         baseTiles[i] = tile;
 
@@ -213,38 +382,113 @@ for (let r = 0; r < ROWS; r++) {
     }
 }
 
-// Преграды: все непроходимые клетки (лес, вода, стены зоны, внешний бордюр) — прямоугольниками
+const special = new Set(),
+    zoneCells = new Set();
+
+// Вспаханные полосы поверх земли (только по схеме: 647 + 583... + 648)
+for (const field of FIELDS) {
+    if (field.len < 3 || field.c < 0 || field.r < 0 || field.c + field.len > COLS || field.r >= ROWS) {
+        throw new Error('Некорректное поле: ' + JSON.stringify(field));
+    }
+    for (let i = 0; i < field.len; i++) {
+        const c = field.c + i,
+            r = field.r;
+        if (!walkable[r][c] || pathMask[r][c] || water[r][c]) {
+            throw new Error(`Поле выходит за поляну/попадает на тропу: c=${c}, r=${r}`);
+        }
+        baseTiles[idx(c, r)] = i === 0 ? FIELD_LEFT : i === field.len - 1 ? FIELD_RIGHT : FIELD_MIDDLE;
+        decor[idx(c, r)] = 0;
+        special.add(idx(c, r));
+    }
+}
+
+// Зоны гальки: только готовыми шаблонами, поверх простой земли; зоны могут находиться рядом и соединяться
+for (const zone of PEBBLE_ZONES) {
+    const template = PEBBLE_TEMPLATES[zone.type];
+    if (!template) throw new Error('Неизвестный тип зоны: ' + zone.type);
+    for (let dr = 0; dr < template.length; dr++) {
+        for (let dc = 0; dc < template[dr].length; dc++) {
+            const gid = template[dr][dc];
+            if (!gid) continue;
+            const c = zone.c + dc,
+                r = zone.r + dr;
+            // Поля не перекрываем; наложение/стыковку зон разрешаем (кто последний — тот и кладёт тайл)
+            if (!inMap(c, r) || !walkable[r][c] || pathMask[r][c] || water[r][c] ||
+                (special.has(idx(c, r)) && !zoneCells.has(idx(c, r)))) {
+                throw new Error(`Зона ${zone.type} не помещается: c=${c}, r=${r}`);
+            }
+            baseTiles[idx(c, r)] = gid;
+            decor[idx(c, r)] = 0;
+            zoneCells.add(idx(c, r));
+        }
+    }
+}
+
+// Травяная подстилка (отдельный слой): тёмная — весь лес под деревьями, светлая — пятна на полянах
+const darkGrass = Array.from({length: ROWS}, (_, r) =>
+        Array.from({length: COLS}, (_, c) => !walkable[r][c] && !water[r][c])),
+    lightGrass = Array.from({length: ROWS}, () => new Array(COLS).fill(false));
+const GRASS_PATCHES = [
+    {cx: 7.5, cy: 5.0, rx: 2.2, ry: 1.4}, // лагерь
+    {cx: 23.5, cy: 26.0, rx: 1.8, ry: 1.5}, // поляна гоблинов
+    {cx: 40.8, cy: 33.5, rx: 1.6, ry: 1.4}, // деревня
+];
+for (const patch of GRASS_PATCHES) {
+    for (let r = Math.floor(patch.cy - patch.ry - 1); r <= Math.ceil(patch.cy + patch.ry + 1); r++) {
+        for (let c = Math.floor(patch.cx - patch.rx - 1); c <= Math.ceil(patch.cx + patch.rx + 1); c++) {
+            if (!inMap(c, r)) continue;
+            const dx = (c + 0.5 - patch.cx) / patch.rx,
+                dy = (r + 0.5 - patch.cy) / patch.ry;
+            if (dx * dx + dy * dy > 1) continue;
+            const i = idx(c, r);
+            if (!walkable[r][c] || pathMask[r][c] || water[r][c] || special.has(i) || zoneCells.has(i)) continue;
+            lightGrass[r][c] = true;
+        }
+    }
+}
+const grassData = new Array(COLS * ROWS).fill(0);
+for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+        if (lightGrass[r][c]) grassData[idx(c, r)] = overlayTile(lightGrass, c, r, GRASS_LIGHT_TILES, false);
+        else if (darkGrass[r][c]) grassData[idx(c, r)] = overlayTile(darkGrass, c, r, GRASS_DARK_TILES, true);
+    }
+}
+
+// Преграды: вода и стены зоны (клетками), лес — только стволами деревьев (добавляются после расстановки)
 const blocked = Array.from({length: ROWS}, () => new Array(COLS).fill(false));
 for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) blocked[r][c] = !walkable[r][c];
 
-function mergeBlocked() {
+const solid = Array.from({length: ROWS}, (_, r) =>
+    Array.from({length: COLS}, (_, c) => water[r][c] || isZoneWall(c, r)));
+
+function mergeMask(mask) {
     const used = Array.from({length: ROWS}, () => new Array(COLS).fill(false)),
         rects = [];
 
     for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
-            if (!blocked[r][c] || used[r][c]) continue;
+            if (!mask[r][c] || used[r][c]) continue;
 
             let w = 0;
-            while (c + w < COLS && blocked[r][c + w] && !used[r][c + w]) w++;
+            while (c + w < COLS && mask[r][c + w] && !used[r][c + w]) w++;
 
             let h = 1;
             grow:
             while (r + h < ROWS) {
                 for (let dx = 0; dx < w; dx++) {
-                    if (!blocked[r + h][c + dx] || used[r + h][c + dx]) break grow;
+                    if (!mask[r + h][c + dx] || used[r + h][c + dx]) break grow;
                 }
                 h++;
             }
 
             for (let dr = 0; dr < h; dr++) for (let dx = 0; dx < w; dx++) used[r + dr][c + dx] = true;
-            rects.push({x: c, y: r, w, h});
+            rects.push({x: c * TILE, y: r * TILE, w: w * TILE, h: h * TILE});
         }
     }
     return rects;
 }
 
-const barriers = mergeBlocked();
+const barriers = mergeMask(solid);
 
 // Стойбища: центр прямоугольника = home
 const lairs = [
@@ -288,18 +532,20 @@ function treeOverlapsProtected(x, y) {
     return protectedRects.some((rect) => left < rect.right && right > rect.left && top < rect.bottom && bottom > rect.top);
 }
 
-function treeAt(c, r) {
+function treeAt(c, r, force) {
     const cx = (c + 0.5) * TILE + (random() - 0.5) * 16,
         cy = (r + 0.5) * TILE + (random() - 0.5) * 14,
         x = Math.round(cx - TREE_SIZE / 2),
         y = Math.round(cy - 100 + TREE_SIZE);
 
-    if (treeOverlapsProtected(x, y)) return false;
+    if (!force && treeOverlapsProtected(x, y)) return false;
 
     trees.push({
-        gid: TREE_FIRSTGID + Math.floor(random() * 32),
+        gid: TREE_FIRSTGID + TREE_IDS[Math.floor(random() * TREE_IDS.length)],
         x,
         y,
+        c,
+        r,
     });
     return true;
 }
@@ -314,11 +560,35 @@ const nearWalkable = (c, r) => {
 
 for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
-        if (!blocked[r][c] || water[r][c]) continue;
+        if (!blocked[r][c] || water[r][c] || formerWater[r][c]) continue;
         const edge = nearWalkable(c, r),
             chance = edge ? 1.0 : 0.8;
         if (random() < chance) treeAt(c, r);
     }
+}
+
+// Стены зоны — видимый плотный ряд деревьев: на каждой клетке стены обязательно есть дерево
+const treeCells = new Set(trees.map((t) => idx(t.c, t.r)));
+for (let r = ZONE.top; r <= ZONE.bottom; r++) {
+    for (let c = ZONE.left; c <= ZONE.right; c++) {
+        if (isZoneWall(c, r) && !treeCells.has(idx(c, r))) treeAt(c, r, true);
+    }
+}
+
+// Коллизия леса: небольшие прямоугольники по стволам (у стен зоны уже есть преграда на всю клетку)
+for (const tree of trees) {
+    if (isZoneWall(tree.c, tree.r)) continue;
+
+    const half = TRUNK_WIDTH / 2,
+        cx = Math.max(tree.c * TILE + half + 4, Math.min((tree.c + 1) * TILE - half - 4, tree.x + TREE_SIZE / 2)),
+        base = Math.max(tree.r * TILE + TRUNK_HEIGHT + 4, Math.min((tree.r + 1) * TILE - 2, tree.y));
+
+    barriers.push({
+        x: Math.round(cx - half),
+        y: Math.round(base - TRUNK_HEIGHT),
+        w: TRUNK_WIDTH,
+        h: TRUNK_HEIGHT,
+    });
 }
 
 // Проверка: все стойбища и важные точки достижимы от лагеря по тайлам
@@ -354,8 +624,8 @@ reachCheck('пещера', CAVE.x, CAVE.y + 1);
 // Объекты Tiled
 let nextId = 1;
 const barierObjects = barriers.map((b) => ({
-    height: b.h * TILE, id: nextId++, name: '', rotation: 0, type: '', visible: true,
-    width: b.w * TILE, x: b.x * TILE, y: b.y * TILE,
+    height: b.h, id: nextId++, name: '', rotation: 0, type: '', visible: true,
+    width: b.w, x: b.x, y: b.y,
 }));
 
 const treeLayerObjects = trees.map((tree) => ({
@@ -403,6 +673,7 @@ const map = {
         tileLayer('baseTiles', baseTiles),
         tileLayer('decor', decor),
         tileLayer('water', waterData),
+        tileLayer('grass', grassData),
         objectLayer('bariers', barierObjects),
         objectLayer('cartoons', treeLayerObjects),
         objectLayer('populations', populationObjects),
@@ -426,4 +697,4 @@ const map = {
 };
 
 fs.writeFileSync(out, JSON.stringify(map));
-console.log(`Карта ${out}: ${COLS}x${ROWS}, преград ${barierObjects.length}, деревьев ${treeLayerObjects.length}, стойбищ ${populationObjects.length}, меток ${lairObjects.length}, травы ${grassCount}, воды ${waterData.filter(Boolean).length}`);
+console.log(`Карта ${out}: ${COLS}x${ROWS}, преград ${barierObjects.length} (стволов ${treeLayerObjects.length - trees.filter((t) => isZoneWall(t.c, t.r)).length}), деревьев ${treeLayerObjects.length}, стойбищ ${populationObjects.length}, меток ${lairObjects.length}, воды ${waterData.filter(Boolean).length}, травы ${grassData.filter(Boolean).length}`);

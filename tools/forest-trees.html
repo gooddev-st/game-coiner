@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Деревья леса — что убрать</title>
+<style>
+    body { margin: 0; padding: 20px; background: #1c2118; color: #e6e2d3; font: 15px Arial, sans-serif; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    p { margin: 0 0 14px; color: #b9b5a5; }
+    #bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 0 14px; background: #1c2118; }
+    button { background: #3a4630; color: #e6e2d3; border: 1px solid #55654a; border-radius: 6px; padding: 8px 14px; cursor: pointer; font: inherit; }
+    button:hover { background: #4a5a3c; }
+    #result { flex: 1; min-width: 260px; background: #10140e; border: 1px solid #44503a; border-radius: 6px; padding: 8px 10px; color: #ffd54a; font-family: monospace; white-space: pre-wrap; }
+    #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .card { background: #2a3024; border: 2px solid #44503a; border-radius: 10px; padding: 8px; cursor: pointer; user-select: none; text-align: center; transition: opacity .15s, border-color .15s; }
+    .card:hover { border-color: #7d9468; }
+    .card.removed { opacity: .35; border-color: #b34a4a; filter: grayscale(1); }
+    .card .img { height: 190px; display: flex; align-items: flex-end; justify-content: center; background: #3b5c2a; border-radius: 6px; overflow: hidden; }
+    .card img { max-width: 100%; max-height: 190px; image-rendering: pixelated; }
+    .card .num { margin-top: 6px; font-weight: bold; font-size: 16px; }
+    .card .state { font-size: 12px; color: #b9b5a5; }
+    .card.removed .state { color: #e08888; }
+</style>
+</head>
+<body>
+<h1>Деревья леса</h1>
+<p>Кликни по дереву, чтобы пометить его как <b>убрать</b> (красная рамка, серое). Внизу одинаковые спрайты пронумерованы tree_00…tree_31 — те же индексы использует генератор леса. Потом скопируй список и пришли его мне.</p>
+<div id="bar">
+    <button id="none">Вернуть все</button>
+    <button id="all">Убрать все</button>
+    <button id="copy">Скопировать список</button>
+    <div id="result">убрать: —</div>
+</div>
+<div id="grid"></div>
+<script>
+    const N = 32,
+        removed = new Set(),
+        grid = document.getElementById('grid'),
+        result = document.getElementById('result');
+
+    for (let i = 0; i < N; i++) {
+        const id = String(i).padStart(2, '0'),
+            card = document.createElement('div');
+        card.className = 'card';
+        card.dataset.i = i;
+        card.innerHTML = `<div class="img"><img src="../static/i/tilesets/tree_${id}.png" alt="tree_${id}" loading="lazy"></div>
+            <div class="num">tree_${id}</div><div class="state">оставить</div>`;
+        card.addEventListener('click', () => {
+            if (removed.has(i)) removed.delete(i); else removed.add(i);
+            render();
+        });
+        grid.appendChild(card);
+    }
+
+    function render() {
+        grid.querySelectorAll('.card').forEach((card) => {
+            const i = Number(card.dataset.i),
+                off = removed.has(i);
+            card.classList.toggle('removed', off);
+            card.querySelector('.state').textContent = off ? 'УБРАТЬ' : 'оставить';
+        });
+        const list = [...removed].sort((a, b) => a - b);
+        result.textContent = 'убрать: ' + (list.length
+            ? list.join(', ')
+            : '—') + '\n' + 'оставить: ' + (list.length === N
+            ? '—'
+            : Array.from({length: N}, (_, i) => i).filter((i) => !removed.has(i)).join(', '));
+    }
+
+    document.getElementById('none').addEventListener('click', () => { removed.clear(); render(); });
+    document.getElementById('all').addEventListener('click', () => { for (let i = 0; i < N; i++) removed.add(i); render(); });
+    document.getElementById('copy').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(result.textContent);
+            document.getElementById('copy').textContent = 'Скопировано!';
+            setTimeout(() => { document.getElementById('copy').textContent = 'Скопировать список'; }, 1200);
+        } catch (e) {
+            alert('Не удалось скопировать — выдели текст в жёлтом поле вручную.');
+        }
+    });
+
+    render();
+</script>
+</body>
+</html>

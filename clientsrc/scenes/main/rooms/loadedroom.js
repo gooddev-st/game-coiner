@@ -118,33 +118,6 @@ export default class {
 
         this.imageManager = new ImageManager('/i/tilesets/');
 
-        // Откуда убрать декоративные деревья, чтобы не закрывать лагерь, круг, врата и вход в пещеру
-        this.clearRects = [];
-        (map.teleports || []).forEach((t) => {
-            const kind = t.type || '',
-                w = t.width || 70,
-                h = t.height || 50,
-                cx = t.x + w / 2;
-            if (kind === 'cave') {
-                this.clearRects.push({left: cx - 150, top: t.y - 240, right: cx + 150, bottom: t.y + 80});
-            }
-            else if (kind === 'gate') {
-                this.clearRects.push({left: cx - 110, top: t.y - 220, right: cx + 110, bottom: t.y + 70});
-            }
-            else if (kind === 'circle') {
-                this.clearRects.push({left: t.x - 25, top: t.y - h - 55, right: t.x + w + 25, bottom: t.y + 55});
-            }
-            else {
-                this.clearRects.push({left: cx - 100, top: t.y - h - 100, right: cx + 100, bottom: t.y + 80});
-            }
-        });
-        (map.camps || []).forEach((c) => {
-            this.clearRects.push({
-                left: c.x - c.radius - 40, top: c.y - c.radius - 40,
-                right: c.x + c.radius + 40, bottom: c.y + c.radius + 40,
-            });
-        });
-
         //Набор плиток для карты
         this.tiles = new TileManager();
 
@@ -152,6 +125,7 @@ export default class {
         this.decorLayer = {};
         this.lavaLayer = {};
         this.waterLayer = {};
+        this.grassLayer = {};
         // Пещеры: маска пола для затемнения скалы и контактных теней
         this.floorMask = null;
 
@@ -182,13 +156,6 @@ export default class {
             this.loadTiles(map);
 
             this.loadObjects(map);
-
-            // Не рисуем декоративные деревья поверх входов, круга, врат и построек лагеря
-            if (this.clearRects.length) {
-                this.cartoons = this.cartoons.filter((tree) => !this.clearRects.some((r) =>
-                    tree.x < r.right && tree.x + tree.width > r.left &&
-                    tree.y - tree.height < r.bottom && tree.y > r.top));
-            }
         });
     }
 
@@ -355,6 +322,17 @@ export default class {
                 tileWidth: this.tileWidth,
                 tileHeight: this.tileHeight,
                 data: waterlayer.data,
+            };
+        }
+
+        const grasslayer = map.layers.find((it) => it.name === 'grass' && it.type === 'tilelayer' && it.data);
+        if (grasslayer) {
+            this.grassLayer = {
+                cols: grasslayer.width,
+                rows: grasslayer.height,
+                tileWidth: this.tileWidth,
+                tileHeight: this.tileHeight,
+                data: grasslayer.data,
             };
         }
 
@@ -528,6 +506,7 @@ export default class {
             context.imageSmoothingEnabled = false;
             this.drawTiles(camera, this.layer);
             this.drawDungeonFx(camera);
+            if (this.grassLayer && this.grassLayer.data) this.drawTiles(camera, this.grassLayer);
             if (this.waterLayer && this.waterLayer.data) this.drawTiles(camera, this.waterLayer);
             if (this.lavaLayer && this.lavaLayer.data) this.drawTiles(camera, this.lavaLayer);
             this.drawDecorShadows(camera);
