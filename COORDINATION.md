@@ -30,7 +30,7 @@
 
 | Задача | Ветка | Машина/модель | Статус | Владеет файлами/каталогами | Контракты и миграции |
 |---|---|---|---|---|---|
-| Вкладка «Ключи и осколки» + реестр ценностей | `task/keys-shards` | A | в работе | `serversrc/server_engine/treasures.js`, `player.js`, `db.js`, `game.js`, `seals.js`, `cemetery.js`; `clientsrc/scenes/main/ui/treasures.js`, `ui.js`, `side.js`, `index.js`; `static/game.html`, `static/css/style.css`; `deploy/migrations/030-avatar-treasure.sql`, `local/init.sql`, `TODO.md`, `static/js/client.js` | таблица `avatar_treasure(avatar_id, treasure_id, count)` — миграция `030`; новый socket-событие `hero / treasures` `{list: [{id, count, max, ...}]}` |
+| — | — | — | — | — | — |
 
 Поля для заполнения:
 - **Задача** — короткое название.
@@ -43,7 +43,7 @@
 
 ## Зарезервированные номера миграций
 
-- Машина A (основной ноутбук): `030–039` (последняя применённая в master — `029-avatar-zone.sql`)
+- Машина A (основной ноутбук): `030–039` (последняя применённая в master — `030-avatar-treasure.sql`)
 - Машина B (второй компьютер): `040–049`
 
 Номер миграции резервировать в таблице активных задач до создания файла.
