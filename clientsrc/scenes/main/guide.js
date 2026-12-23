@@ -151,22 +151,68 @@ function step({hero, units, teleports, lairs, roomId}) {
 }
 
 
+function chevron(context, offset, size) {
+    context.beginPath();
+    context.moveTo(offset + size * 0.55, 0);
+    context.lineTo(offset - size * 0.25, -size * 0.8);
+    context.lineTo(offset - size * 0.65, -size * 0.8);
+    context.lineTo(offset + size * 0.15, 0);
+    context.lineTo(offset - size * 0.65, size * 0.8);
+    context.lineTo(offset - size * 0.25, size * 0.8);
+    context.closePath();
+
+    context.lineWidth = 3;
+    context.strokeStyle = '#4a2600';
+    context.stroke();
+    context.fill();
+}
+
+
+// Двойной золотой шеврон со свечением
 function arrow(context, x, y, angle, size) {
+    const gradient = context.createLinearGradient(-size, -size, size, size);
+    gradient.addColorStop(0, '#fff6b0');
+    gradient.addColorStop(0.5, '#ffc21a');
+    gradient.addColorStop(1, '#ff7a00');
+
     context.save();
     context.translate(x, y);
     context.rotate(angle);
-    context.beginPath();
-    context.moveTo(size, 0);
-    context.lineTo(-size * 0.6, -size * 0.75);
-    context.lineTo(-size * 0.2, 0);
-    context.lineTo(-size * 0.6, size * 0.75);
-    context.closePath();
-    context.fillStyle = '#ffd23f';
-    context.strokeStyle = '#000';
-    context.lineWidth = 3;
-    context.stroke();
-    context.fill();
+    context.lineJoin = 'round';
+    context.fillStyle = gradient;
+    context.shadowColor = '#ffb300';
+    context.shadowBlur = 14;
+    chevron(context, -size * 0.45, size);
+    chevron(context, size * 0.45, size);
     context.restore();
+}
+
+
+// Метка над целью: медальон с шевронами и расходящееся кольцо
+function marker(context, x, y) {
+    const wave = (Date.now() % 1200) / 1200;
+
+    context.save();
+    context.beginPath();
+    context.arc(x, y, 18 + wave * 14, 0, 2 * Math.PI);
+    context.globalAlpha = 1 - wave;
+    context.lineWidth = 3;
+    context.strokeStyle = '#ffd23f';
+    context.stroke();
+
+    context.globalAlpha = 1;
+    context.beginPath();
+    context.arc(x, y, 18, 0, 2 * Math.PI);
+    context.fillStyle = 'rgba(30,18,0,0.85)';
+    context.shadowColor = '#ffb300';
+    context.shadowBlur = 16;
+    context.fill();
+    context.shadowBlur = 0;
+    context.lineWidth = 2.5;
+    context.stroke();
+    context.restore();
+
+    arrow(context, x, y, Math.PI / 2, 10);
 }
 
 
@@ -190,7 +236,7 @@ function draw(scene) {
 
     // Стрелка вокруг героя
     if (Math.hypot(target.x - from.x, target.y - from.y) > NEAR) {
-        arrow(context, from.x - camera.x + Math.cos(angle) * (AROUND + bounce), from.y - camera.y + Math.sin(angle) * (AROUND + bounce), angle, 14);
+        arrow(context, from.x - camera.x + Math.cos(angle) * (AROUND + bounce), from.y - camera.y + Math.sin(angle) * (AROUND + bounce), angle, 13);
     }
 
     // Над целью, а пока она за экраном - у края
@@ -198,10 +244,10 @@ function draw(scene) {
         y = target.y - camera.y;
 
     if (x >= 0 && x <= camera.width && y >= 0 && y <= camera.height) {
-        arrow(context, x, y - 70 + bounce, Math.PI / 2, 18);
+        marker(context, x, y - 112 + bounce);
     }
     else {
         const clamp = (value, max) => Math.max(EDGE, Math.min(max - EDGE, value));
-        arrow(context, clamp(x, camera.width), clamp(y, camera.height), angle, 18);
+        arrow(context, clamp(x, camera.width), clamp(y, camera.height), angle, 17);
     }
 }
