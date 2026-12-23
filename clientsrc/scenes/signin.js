@@ -107,9 +107,7 @@ function submit() {
 
     stop();
 
-    // Получив сохраним
-    account.set(accountData);
-
+    // Токен сохранит events после успешного входа
     finalCallback(newLogin === null ? accountData : Object.assign({create: true}, accountData));
 }
 

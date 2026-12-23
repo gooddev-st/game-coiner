@@ -123,9 +123,10 @@ function start(callback) {
     document.addEventListener('visibilitychange', sendVisibility, false);
 
     events.on("signout",()=>{
-        events.logout();
-        events.disconnect();
-        stop()
+        events.logout().then(() => {
+            events.disconnect();
+            stop();
+        });
     });
 
     events.on("disconnect", ()=>{

@@ -32,6 +32,24 @@ let onLogged = null;
 // Событие входа: 'login' - в игру, 'chat-login' - только в чат (страница chat.html)
 let loginEvent = 'login';
 
+// Аккаунт, отправленный на вход: до успеха не храним пароль в localStorage
+let pendingAccount = null;
+
+
+function startSignIn(error, rejected) {
+    signingIn = true;
+
+    signIn.start(function (account) {
+        signingIn = false;
+        pendingAccount = account;
+
+        // Пока вводили логин, соединение могло оборваться: тогда войдём по следующему hello
+        if (serverSocket.connected) {
+            add(loginEvent, account);
+        }
+    }, error, rejected);
+}
+
 
 /**
  * Инитим игровые события. Обработчики сокета навешиваются один раз, переподключение делает socket.io
@@ -56,17 +74,9 @@ function init(callback, event) {
         }
 
         if (signingIn) return;
-        signingIn = true;
 
         //Получаем от пользователя аккаунт (из localStorage или через форму)
-        signIn.start(function (account) {
-            signingIn = false;
-
-            // Пока вводили логин, соединение могло оборваться: тогда войдём по следующему hello
-            if (serverSocket.connected) {
-                add(loginEvent, account);
-            }
-        });
+        startSignIn();
     });
 
     //После успешного входа (если неуспешный - сервер опять пошлет hello)
@@ -74,25 +84,25 @@ function init(callback, event) {
         if (type === 'success' && !logged) {
             logged = true;
 
-            const saved = data.token && account.get();
-            if (saved) account.set({login: saved.login, token: data.token});
+            // Сохраняем только токен: пароль в localStorage не оседает
+            if (data.token) {
+                const saved = account.get(),
+                    login = data.login || (pendingAccount && pendingAccount.login) || (saved && saved.login);
+                if (login) account.set({login, token: data.token});
+            }
 
+            pendingAccount = null;
             onLogged(data || {});
         }
 
         // Неверный пароль: сохраненный вход забываем и спрашиваем заново
         if (type === 'fail' && !logged && !signingIn) {
-            const rejected = data && data.code === 'no-account' ? account.get() : null;
+            const rejected = data && data.code === 'no-account' && pendingAccount ?
+                pendingAccount : (data && data.code === 'no-account' ? account.get() : null);
+            pendingAccount = null;
             account.signout();
-            signingIn = true;
 
-            signIn.start(function (account) {
-                signingIn = false;
-
-                if (serverSocket.connected) {
-                    add(loginEvent, account);
-                }
-            }, data && data.message, rejected);
+            startSignIn(data && data.message, rejected);
         }
     });
 
@@ -202,11 +212,32 @@ function runHandlers(eventName, data) {
 }
 
 
-// Выход из учетки: сервер забывает токен этого браузера
+/**
+ * Выход из учетки: сервер забывает токен этого браузера.
+ * Ждем подтверждения (не дольше 500 мс), чтобы отключение не оборвало сообщение
+ * @returns {Promise<void>}
+ */
 function logout() {
     const saved = account.get();
-    if (saved && saved.token) add('logout', {token: saved.token});
     account.signout();
+    pendingAccount = null;
+
+    if (!saved || !saved.token || !serverSocket || !serverSocket.connected) return Promise.resolve();
+
+    return new Promise((done) => {
+        let finished = false,
+            timer = null;
+
+        const finish = () => {
+            if (finished) return;
+            finished = true;
+            if (timer) clearTimeout(timer);
+            done();
+        };
+
+        timer = setTimeout(finish, 500);
+        serverSocket.emit('logout', {token: saved.token}, finish);
+    });
 }
 
 

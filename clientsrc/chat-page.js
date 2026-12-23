@@ -20,9 +20,9 @@ window.onload = function () {
     // При выходе выключаем пуши в этом браузере, чтобы не приходили сообщения прежнего пользователя
     document.getElementById('chat-signout').addEventListener('click', function () {
         chat.disablePush().then(function () {
-            events.logout();
-            // Даем сообщению о выходе уйти до перезагрузки
-            setTimeout(() => window.location.reload(), 300);
+            events.logout().then(function () {
+                window.location.reload();
+            });
         });
     }, false);
 };

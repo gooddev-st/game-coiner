@@ -100,10 +100,9 @@ function start(options) {
         confirmDialog.ask('Выйти из учётки и войти в другую?', 'Выйти').then((ok) => {
             if (!ok) return;
             hide();
-            events.logout();
             namePrefilled = false;
             if (nameInput) nameInput.value = '';
-            events.disconnect();
+            events.logout().then(() => events.disconnect());
         });
     }, false));
 }

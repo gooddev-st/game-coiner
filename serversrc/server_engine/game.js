@@ -77,6 +77,7 @@ function run(io) {
 
                 events.one(socket, "logged", "success", {
                     message: message,
+                    login: user.login,
                     chat: user.chatAllowed,
                     hasAvatar: !!user.avatar,
                     token,
@@ -101,6 +102,8 @@ function run(io) {
                 loggingIn = false;
 
                 if (!row.chat_allowed) {
+                    // Вход по паролю уже завел сессию - отзываем, раз в чат нельзя
+                    if (row.token) auth.endSession(row.token).catch((err) => log(err));
                     events.one(socket, "logged", "fail", {message: "Чат вам недоступен"});
                     return;
                 }
@@ -109,17 +112,28 @@ function run(io) {
 
                 chatLogin = row.login;
                 chat.join(chatLogin, socket);
-                events.one(socket, "logged", "success", {chat: true, token: row.token});
+                events.one(socket, "logged", "success", {login: row.login, chat: true, token: row.token});
             }).catch((err) => {
                 loggingIn = false;
                 events.one(socket, "logged", "fail", {message: loginErrorMessage(err), code: err.friendly ? err.code : undefined});
             });
         });
 
-        // Выход из учетки: токен этого браузера больше не действует
-        socket.on('logout', (data) => {
-            if (!data || typeof data.token !== 'string') return;
-            auth.endSession(data.token).catch((err) => log(err));
+        // Выход из учетки: токен этого браузера больше не действует.
+        // Отвечаем ack, чтобы клиент точно дождался удаления до отключения
+        socket.on('logout', (data, ack) => {
+            const done = () => {
+                if (typeof ack === 'function') ack();
+            };
+
+            if (!data || typeof data.token !== 'string') {
+                done();
+                return;
+            }
+
+            auth.endSession(data.token)
+                .catch((err) => log(err))
+                .then(done);
         });
 
         //При получении запроса на аватара

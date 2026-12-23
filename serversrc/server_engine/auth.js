@@ -161,7 +161,14 @@ async function authenticate(account, ip, register) {
     try {
         row = await db.getUserByLogin(login);
 
-        if (row && !await verifyPassword(password, row.password)) throw error('Неверный пароль');
+        if (!row) {
+            // Несуществующий логин тоже тратит попытку: иначе его нечем ограничить
+            if (!register) throw error('Неверный логин или пароль');
+            if (account.create !== true) throw error('Учётки «' + login + '» нет', 'no-account');
+        }
+        else if (!await verifyPassword(password, row.password)) {
+            throw error('Неверный пароль');
+        }
     }
     catch (err) {
         if (!err.friendly) refund();
@@ -177,14 +184,18 @@ async function authenticate(account, ip, register) {
         return Object.assign({}, row, {token: await startSession(row.id)});
     }
 
-    if (!register) throw error('Неверный логин или пароль');
-
     // Новую учетку создаем только после подтверждения: опечатка в логине не должна ее заводить
-    if (account.create !== true) throw error('Учётки «' + login + '» нет', 'no-account');
+    const refundRegister = reserve([['register', ip]]);
 
-    reserve([['register', ip]]);
+    let id;
 
-    const id = await db.createUser({login, password: await hashPassword(password)}, null);
+    try {
+        id = await db.createUser({login, password: await hashPassword(password)}, null);
+    }
+    catch (err) {
+        refundRegister();
+        throw err;
+    }
 
     return {id, login, current_avatar: null, chat_allowed: 0, created: true, token: await startSession(id)};
 }
