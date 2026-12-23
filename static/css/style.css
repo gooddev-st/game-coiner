@@ -1090,6 +1090,95 @@ html.touch,
 .inventory-cell.selected{
     background: rgba(255,184,0,.25);
 }
+.shop-panel.merge-panel{
+    box-sizing: border-box;
+    overflow-y: auto;
+    text-align: center;
+}
+.merge-panel .inventory-cell{
+    width: 56px;
+    height: 56px;
+    margin: 0;
+    padding: 0;
+    color: inherit;
+}
+.merge-panel button.inventory-cell{
+    background: rgba(255,255,255,.05);
+    border: 2px solid rgba(255,255,255,.15);
+    color: #fff;
+    font-size: 24px;
+}
+.merge-panel button.rarity-common{
+    border-color: #c9c9c9;
+}
+.merge-panel button.rarity-rare{
+    border-color: #4da3ff;
+}
+.merge-panel button.rarity-epic{
+    border-color: #c77dff;
+}
+.merge-panel button.merge-picked{
+    background: rgba(255,184,0,.4);
+}
+.merge-info ul{
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.merge-slots{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0 8px;
+}
+.merge-arrow{
+    color: #ffb800;
+    font-size: 22px;
+}
+.merge-unknown{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #ffb800;
+    font: bold 24px sans-serif;
+}
+.merge-made{
+    box-shadow: 0 0 14px 3px #ffd23f;
+}
+.merge-info{
+    margin: 0 0 10px;
+    font-size: 13px;
+    line-height: 1.4;
+}
+.merge-buttons{
+    display: flex;
+    gap: 8px;
+}
+.merge-panel .merge-buttons button{
+    flex: 2;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 6px;
+    white-space: nowrap;
+}
+.merge-panel .merge-buttons .discard{
+    flex: 1;
+}
+.merge-bag{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+.inventory-cell.merge-picked{
+    box-shadow: inset 0 0 0 3px #fff, 0 0 10px #ffd23f;
+    background: rgba(255,184,0,.4);
+}
+.inventory-cell.merge-off{
+    opacity: .3;
+}
 .inventory-cell.unfit .inventory-icon{
     -webkit-filter: grayscale(1);
     filter: grayscale(1);
@@ -4470,4 +4559,56 @@ body.hover-unit canvas{
     .guide{
         top: 56px;
     }
+}
+
+/* Новая возможность: метка и пульсация, пока игрок ее не открыл */
+.feature-new{
+    position: relative;
+    animation: feature-pulse 1.4s ease-in-out infinite;
+}
+.feature-new::after{
+    content: 'НОВОЕ';
+    position: absolute;
+    top: -7px;
+    right: -4px;
+    padding: 2px 6px;
+    background: #e5352b;
+    border: 1px solid #fff;
+    border-radius: 8px;
+    color: #fff;
+    font: bold 10px/1.2 sans-serif;
+    pointer-events: none;
+}
+.shop-offer.feature-new{
+    margin-top: 6px;
+    padding: 8px 6px;
+    border-radius: 6px;
+}
+@keyframes feature-pulse{
+    0%, 100%{ box-shadow: 0 0 0 1px #ffd23f, 0 0 4px #ffd23f; }
+    50%{ box-shadow: 0 0 0 2px #fff, 0 0 16px 3px #ffd23f; }
+}
+.merge-intro{
+    margin: 10px 0 0;
+    padding: 8px 10px;
+    border: 1px solid #ffd23f;
+    border-radius: 6px;
+    background: rgba(255,184,0,.12);
+    font-size: 13px;
+    line-height: 1.4;
+}
+.merge-intro p{
+    margin: 0 0 8px;
+}
+.merge-panel .merge-intro button{
+    width: 100%;
+    min-height: 40px;
+}
+@media (min-width: 701px) and (min-height: 501px){
+    .shop-panel.merge-panel{
+        width: 420px;
+    }
+}
+.shop-offer-buy button[data-action="merge-open"]{
+    min-height: 44px;
 }

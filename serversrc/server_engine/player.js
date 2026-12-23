@@ -853,6 +853,8 @@ Player.prototype.sendInventory = function () {
             potionCooldown: shop.POTION.cooldown,
             sharpenBonus: shop.SHARPEN_BONUS,
             sharpenMax: shop.SHARPEN_MAX,
+            mergePrice: shop.MERGE.price,
+            mergeCount: shop.MERGE.count,
         },
     });
 };
@@ -988,7 +990,8 @@ Player.prototype.shopResult = function (ok, data) {
 
 
 /**
- * Покупка в лавке: {what: 'potion', count?} или {what: 'sharpen', id} - заточка своего оружия
+ * Покупка в лавке: {what: 'potion', count?}, {what: 'sharpen', id} - заточка своего оружия,
+ * {what: 'merge', ids} - объединение вещей
  */
 Player.prototype.shopBuy = function (data) {
     const what = data && data.what;
@@ -1048,7 +1051,53 @@ Player.prototype.shopBuy = function (data) {
         return;
     }
 
+    if (what === 'merge') {
+        this.shopMerge(data.ids);
+        return;
+    }
+
     this.shopResult(false, {action: 'buy', what, reason: 'count'});
+};
+
+
+/**
+ * Объединить вещи из сумки. Старые удаляются только после записи новой
+ */
+Player.prototype.shopMerge = function (ids) {
+    const fail = (reason) => this.shopResult(false, {action: 'merge', reason}),
+        list = Array.isArray(ids) ? [...new Set(ids)].map((id) => this.findItem(id)) : [];
+
+    if (list.length !== shop.MERGE.count || list.some((item) => !item || item.equipped ||
+        item.rarity !== list[0].rarity || item.rarity > shop.MERGE.maxRarity)) {
+        return fail('items');
+    }
+    if (!this.pay(shop.MERGE.price)) return fail('coins');
+
+    const result = items.merge(list, this.className);
+
+    this.items = this.items.filter((item) => !list.includes(item));
+    result.cell = this.freeCell();
+    this.items.push(result);
+    db.updateAvatar(this.info());
+
+    db.createItem(this.db_id, result)
+        .then((id) => {
+            result.id = id;
+            list.forEach((item) => db.deleteItem(item.id));
+            journal.add(this, 'merge', {item: items.info(result), price: shop.MERGE.price});
+            this.sendInventory();
+            this.shopResult(true, {action: 'merge', price: shop.MERGE.price, id});
+        })
+        .catch((err) => {
+            log("Ошибка объединения вещей героя " + this.name);
+            log(err);
+            this.items = this.items.filter((item) => item !== result).concat(list);
+            this.coins_count += shop.MERGE.price;
+            this.changed = true;
+            db.updateAvatar(this.info());
+            this.sendInventory();
+            fail('error');
+        });
 };
 
 

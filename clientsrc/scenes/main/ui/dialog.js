@@ -4,6 +4,7 @@ import {roomName} from "./roomname";
 import charactersLpc from "../../../characters_lpc";
 import {register, opened, setBack} from "./modal";
 import shop from './shop';
+import merge from "./merge";
 import quests from './quests';
 
 /**
@@ -13,7 +14,15 @@ import quests from './quests';
 export default {start, stop, update, talkTo, cancelTalkTo, isWalking};
 
 const OPTIONS = {
-    shop: {icon: '🏪', label: 'Лавка', hint: 'Зелья и заточка', open: () => shop.open()},
+    shop: {
+        icon: '🏪',
+        label: 'Лавка',
+        get hint() {
+            return merge.isNew() ? 'Новое: объединение вещей' : 'Зелья, заточка и объединение';
+        },
+        isNew: () => merge.isNew(),
+        open: () => shop.open(),
+    },
 };
 
 const PHRASES = {
@@ -178,7 +187,11 @@ function render() {
     toolsElement.textContent = '';
     talk.options.forEach((id) => {
         const option = OPTIONS[id];
-        if (option && option.icon) toolsElement.appendChild(makeTool(option));
+        if (!option || !option.icon) return;
+
+        const tool = makeTool(option);
+        option.isNew && option.isNew() && tool.classList.add('feature-new');
+        toolsElement.appendChild(tool);
     });
     if (talk.back) toolsElement.appendChild(makeTool(returnTool(talk.back)));
 

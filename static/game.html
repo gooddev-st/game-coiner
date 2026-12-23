@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.17" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -201,6 +201,11 @@
         </div>
     </div>
     <div id="shop-toast" class="shop-toast"></div>
+    <div id="merge-panel" class="inventory-panel shop-panel merge-panel" style="display: none">
+        <button id="merge_close_x" type="button" class="dialog-close" title="Закрыть (Esc)">✕</button>
+        <h2>Объединение вещей</h2>
+        <div id="merge-content"></div>
+    </div>
     <div id="circle-panel" class="inventory-panel shop-panel circle-panel" style="display: none">
         <button id="circle_close_x" type="button" class="dialog-close" title="Закрыть (Esc)">✕</button>
         <h2>Каменный круг</h2>
@@ -586,7 +591,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=2.29',
+    var CLIENT = 'js/client.js?v=2.30',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

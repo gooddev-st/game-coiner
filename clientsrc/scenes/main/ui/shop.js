@@ -1,5 +1,6 @@
 import events from "../../../events";
 import {register, opened, back} from "./modal";
+import merge from './merge';
 import inventory, {ICONS, RARITY_COLORS, RARITY_NAMES, iconKey, itemName, itemDetails} from './inventory';
 
 /**
@@ -96,6 +97,7 @@ function stop() {
     data = {items: [], shop: null, heroClass: null};
     resetSelection();
     hide();
+    merge.stop();
 }
 
 
@@ -108,6 +110,7 @@ function update(info, unit) {
     if (!panel) return;
     heroUnit = unit;
     drawPortrait();
+    merge.update(info);
 
     const before = coins + '|' + potions + '|' + canShop;
 
@@ -293,6 +296,14 @@ function renderBuy() {
             '</button>' +
         '</div></div>';
 
+    // Карточка объединения - первой в списке
+    html = '<div class="shop-offer' + (merge.isNew() ? ' feature-new' : '') + '">' +
+        '<span class="shop-offer-icon">✨</span>' +
+        '<div class="shop-offer-text"><b>Объединение вещей</b><br>' + s.mergeCount + ' вещи одной редкости → одна вещь следующей.</div>' +
+        '<div class="shop-offer-buy">' +
+            '<button type="button" data-action="merge-open">Выбрать вещи</button>' +
+        '</div></div>' + html;
+
     buyElement.innerHTML = html;
 
     buyElement.querySelectorAll('button[data-action]').forEach((button) => {
@@ -300,6 +311,10 @@ function renderBuy() {
             if (pending) return;
 
             const action = button.dataset.action;
+            if (action === 'merge-open') {
+                openMerge();
+                return;
+            }
             if (action === 'potion-minus') {
                 potionCount = Math.max(1, potionCount - 1);
                 render();
@@ -359,6 +374,7 @@ function bindCells(element) {
 
 function cellHtml(item, extra) {
     return '<div class="inventory-cell rarity-' + item.rarity + (fits(item) ? '' : ' unfit') + (item.id === activeId ? ' selected' : '') +
+
         (extra.slot ? ' inventory-slot' : '') + '" data-id="' + item.id + '" title="' + escape(extra.title) + '">' +
         '<span class="inventory-icon">' + ICONS[iconKey(item)] + '</span>' +
         '<span class="inventory-level">' + item.level + '</span>' +
@@ -394,6 +410,12 @@ function renderFilters() {
         sortMode = sortSelect.value;
         render();
     }, false);
+}
+
+
+function openMerge() {
+    hide();
+    merge.open(show);
 }
 
 
@@ -534,6 +556,11 @@ function markPending() {
 
 function onShopResult(eventName, type, result) {
     if (!result) return;
+
+    if (result.action === 'merge') {
+        merge.result(result);
+        return;
+    }
 
     pending = false;
     clearTimeout(pendingTimer);

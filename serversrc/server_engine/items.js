@@ -86,8 +86,22 @@ function generate(level, heroClass, minRarity) {
     let rarity = 0;
     if (roll < EPIC_CHANCE + bonusUp) rarity = 2;
     else if (roll < EPIC_CHANCE + RARE_CHANCE + 2 * bonusUp) rarity = 1;
-    rarity = Math.max(rarity, minRarity || 0);
+    return build(slot, level, Math.max(rarity, minRarity || 0), heroClass);
+}
 
+
+/**
+ * Объединение вещей: одна вещь следующей редкости с наибольшим уровнем из исходных.
+ * Слот - случайный из исходных: чем больше вещей слота, тем он вероятнее
+ * @param list - вещи одной редкости (не эпические)
+ * @param heroClass
+ */
+function merge(list, heroClass) {
+    return build(pick(list).slot, Math.max(...list.map((item) => item.level)), list[0].rarity + 1, heroClass);
+}
+
+
+function build(slot, level, rarity, heroClass) {
     // Бонусы - разные, не повторяются
     const bonuses = {},
         names = Object.keys(BONUSES).sort(() => Math.random() - 0.5).slice(0, RARITIES[rarity].bonuses);
@@ -182,4 +196,4 @@ function info(item) {
 }
 
 
-module.exports = {SLOTS, INVENTORY_SIZE, SHARPEN_BONUS, rollDrop, generate, stats, fits, totals, info};
+module.exports = {SLOTS, INVENTORY_SIZE, SHARPEN_BONUS, rollDrop, generate, merge, stats, fits, totals, info};

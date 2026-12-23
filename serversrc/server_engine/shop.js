@@ -50,6 +50,10 @@ const SELL_PER_LEVEL = 3,
     SELL_RARITY = [1, 3, 8];
 
 
+// Объединение вещей одной редкости в одну следующей (эпические объединять не во что)
+const MERGE = {count: 3, price: 1, maxRarity: 1};
+
+
 /**
  * С кем говорить: запись TALKERS или undefined
  */
@@ -78,4 +82,4 @@ function sellPrice(item) {
 }
 
 
-module.exports = {TALKERS, TALK_DISTANCE, TALK_KEEP_DISTANCE, talker, POTION, SHARPEN_BONUS, SHARPEN_MAX, sharpenPrice, sellPrice, returnPrice};
+module.exports = {TALKERS, TALK_DISTANCE, TALK_KEEP_DISTANCE, talker, POTION, MERGE, SHARPEN_BONUS, SHARPEN_MAX, sharpenPrice, sellPrice, returnPrice};

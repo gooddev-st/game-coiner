@@ -156,6 +156,8 @@ function describe(entry) {
             return {icon: '🧭', color: COLORS.info, html: room(d.room) + (d.min != null ? ' — мобы ' + (d.min === d.max ? d.min : d.min + '–' + d.max) + ' ур.' : '')};
         case 'circle':
             return {icon: '⭕', color: COLORS.info, html: 'Открыт каменный круг: ' + room(d.room)};
+        case 'merge':
+            return {icon: '✨', color: COLORS.gold, html: 'Объединение вещей: ' + reward({item: d.item})};
         case 'zone':
             return {icon: '🗝', color: COLORS.gold, html: 'Найден ключ: открыто Старое кладбище'};
         case 'seal': {
