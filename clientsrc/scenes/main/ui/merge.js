@@ -41,9 +41,9 @@ inventory.subscribe((type, value) => {
 
 register('merge', () => hide());
 
-document.getElementById('merge_close_x').addEventListener('click', hide, false);
+document.getElementById('merge_close_x').addEventListener('click', close, false);
 document.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' && isOpen()) hide();
+    if (e.code === 'Escape' && isOpen()) close();
 }, false);
 
 
@@ -63,6 +63,16 @@ function open(back) {
 
 function hide() {
     panel.style.display = 'none';
+    onBack = null;
+}
+
+
+// Закрыли окно объединения крестиком или Esc - возвращаемся в лавку
+function close() {
+    const back = onBack;
+
+    hide();
+    back && back();
 }
 
 
@@ -208,10 +218,7 @@ function render() {
             '<p class="inventory-hint">Сумка пуста — вещи падают с мобов.</p>');
 
     content.querySelectorAll('button[data-id]').forEach((button) => button.addEventListener('click', () => pick(+button.dataset.id), false));
-    content.querySelector('[data-action="back"]').addEventListener('click', () => {
-        hide();
-        onBack && onBack();
-    }, false);
+    content.querySelector('[data-action="back"]').addEventListener('click', close, false);
     content.querySelector('[data-action="go"]').addEventListener('click', go, false);
 
     const understood = content.querySelector('[data-action="seen"]');
