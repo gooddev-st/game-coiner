@@ -425,8 +425,8 @@ for (const zone of PEBBLE_ZONES) {
 }
 
 // Травяная подстилка (отдельный слой): тёмная — весь лес под деревьями, светлая — пятна на полянах
-const darkGrass = Array.from({length: ROWS}, (_, r) =>
-        Array.from({length: COLS}, (_, c) => !walkable[r][c] && !water[r][c])),
+// Тёмную подстилку строим по фактически поставленным деревьям (после расстановки)
+const darkGrass = Array.from({length: ROWS}, () => new Array(COLS).fill(false)),
     lightGrass = Array.from({length: ROWS}, () => new Array(COLS).fill(false));
 const GRASS_PATCHES = [
     {cx: 7.5, cy: 5.0, rx: 2.2, ry: 1.4}, // лагерь
@@ -475,15 +475,7 @@ function cleanOverlayMask(mask, outside) {
 }
 
 cleanOverlayMask(lightGrass, false);
-cleanOverlayMask(darkGrass, true);
 
-const grassData = new Array(COLS * ROWS).fill(0);
-for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-        if (lightGrass[r][c]) grassData[idx(c, r)] = overlayTile(lightGrass, c, r, GRASS_LIGHT_TILES, false);
-        else if (darkGrass[r][c]) grassData[idx(c, r)] = overlayTile(darkGrass, c, r, GRASS_DARK_TILES, true);
-    }
-}
 
 // Преграды: вода и стены зоны (клетками), лес — только стволами деревьев (добавляются после расстановки)
 const blocked = Array.from({length: ROWS}, () => new Array(COLS).fill(false));
@@ -594,9 +586,7 @@ const nearWalkable = (c, r) => {
 for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
         if (!blocked[r][c] || water[r][c] || formerWater[r][c]) continue;
-        const edge = nearWalkable(c, r),
-            chance = edge ? 1.0 : 0.8;
-        if (random() < chance) treeAt(c, r);
+        treeAt(c, r);
     }
 }
 
@@ -605,6 +595,19 @@ const treeCells = new Set(trees.map((t) => idx(t.c, t.r)));
 for (let r = ZONE.top; r <= ZONE.bottom; r++) {
     for (let c = ZONE.left; c <= ZONE.right; c++) {
         if (isZoneWall(c, r) && !treeCells.has(idx(c, r))) treeAt(c, r, true);
+    }
+}
+
+// Тёмный мох только под фактически поставленными деревьями: в углах защитных зон без крон
+// не остаётся ровных тёмно-зелёных квадратов на земле.
+for (const tree of trees) darkGrass[tree.r][tree.c] = true;
+cleanOverlayMask(darkGrass, true);
+
+const grassData = new Array(COLS * ROWS).fill(0);
+for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+        if (lightGrass[r][c]) grassData[idx(c, r)] = overlayTile(lightGrass, c, r, GRASS_LIGHT_TILES, false);
+        else if (darkGrass[r][c]) grassData[idx(c, r)] = overlayTile(darkGrass, c, r, GRASS_DARK_TILES, true);
     }
 }
 
