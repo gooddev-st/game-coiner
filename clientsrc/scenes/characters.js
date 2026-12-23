@@ -81,7 +81,7 @@ function start(options) {
     logoutButton && logoutButton.addEventListener('click', () => {
         if (!confirm('Выйти из учётки и войти в другую?')) return;
         hide();
-        account.signout();
+        events.logout();
         namePrefilled = false;
         if (nameInput) nameInput.value = '';
         events.disconnect();

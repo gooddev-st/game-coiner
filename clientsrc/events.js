@@ -14,7 +14,7 @@ import account from "./account";
 import linkQuality from "./linkquality";
 
 
-export default {init, add, on, off, disconnect, isKicked, ping, isConnected, onReconnectAttempt}
+export default {init, add, on, off, logout, disconnect, isKicked, ping, isConnected, onReconnectAttempt}
 
 // Подключение к серверу
 let serverSocket = null;
@@ -73,6 +73,10 @@ function init(callback, event) {
     on('logged', (eventName, type, data) => {
         if (type === 'success' && !logged) {
             logged = true;
+
+            const saved = data.token && account.get();
+            if (saved) account.set({login: saved.login, token: data.token});
+
             onLogged(data || {});
         }
 
@@ -195,6 +199,14 @@ function runHandlers(eventName, data) {
             h(eventName, data);
         }
     }
+}
+
+
+// Выход из учетки: сервер забывает токен этого браузера
+function logout() {
+    const saved = account.get();
+    if (saved && saved.token) add('logout', {token: saved.token});
+    account.signout();
 }
 
 

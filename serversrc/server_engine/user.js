@@ -21,7 +21,6 @@ function User(account, socket, data) {
 
     this.id = data && data.id ? data.id : null;
     this.login = account.login;
-    this.password = account.password;
     this.socket = socket;
 
     this.avatarID = data ? data.current_avatar : null;

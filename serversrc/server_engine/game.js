@@ -19,6 +19,7 @@ const world = require('./world.js');
 const rooms = require('./rooms.js');
 const classes = require('./classes.js');
 const users = require("./users"); //Пользователи
+const auth = require("./auth.js");
 const players = require("./players.js");//,// игроки
 const effects = require("./effects.js");
 
@@ -44,6 +45,11 @@ function run(io) {
 
     start();
 
+    auth.hashPlainPasswords().catch((err) => {
+        log('[auth] не удалось захэшировать пароли');
+        log(err);
+    });
+
     //При новом подключении
     io.on('connection', (socket) => {
 
@@ -64,7 +70,7 @@ function run(io) {
             if (user || chatLogin || loggingIn) return;
             loggingIn = true;
 
-            login(account, socket, (addedUser, message) => {
+            login(account, socket, (addedUser, message, token) => {
                 user = addedUser;
 
                 db.updateUser(user.login);
@@ -73,6 +79,7 @@ function run(io) {
                     message: message,
                     chat: user.chatAllowed,
                     hasAvatar: !!user.avatar,
+                    token,
                 });
 
                 if (user.chatAllowed) chat.join(user.login, socket);
@@ -87,21 +94,32 @@ function run(io) {
         // Вход только в чат (страница chat.html): проверяем пароль и доступ, персонажа в мир не добавляем
         socket.on('chat-login', (account) => {
             if (user || chatLogin || loggingIn) return;
-            if (!account || typeof account.login !== 'string' || typeof account.password !== 'string') return;
+            if (!validAccount(account)) return;
             loggingIn = true;
 
-            db.getUser(account, (res) => {
+            auth.authenticate(account, auth.clientIp(socket), false).then((row) => {
                 loggingIn = false;
 
-                if (!res.length || !res[0].chat_allowed) {
-                    events.one(socket, "logged", "fail", {message: res.length ? "Чат вам недоступен" : "Неверный логин или пароль"});
+                if (!row.chat_allowed) {
+                    events.one(socket, "logged", "fail", {message: "Чат вам недоступен"});
                     return;
                 }
 
-                chatLogin = res[0].login;
+                if (!socket.connected) return;
+
+                chatLogin = row.login;
                 chat.join(chatLogin, socket);
-                events.one(socket, "logged", "success", {chat: true});
+                events.one(socket, "logged", "success", {chat: true, token: row.token});
+            }).catch((err) => {
+                loggingIn = false;
+                events.one(socket, "logged", "fail", {message: loginErrorMessage(err), code: err.friendly ? err.code : undefined});
             });
+        });
+
+        // Выход из учетки: токен этого браузера больше не действует
+        socket.on('logout', (data) => {
+            if (!data || typeof data.token !== 'string') return;
+            auth.endSession(data.token).catch((err) => log(err));
         });
 
         //При получении запроса на аватара
@@ -171,82 +189,85 @@ function run(io) {
 }
 
 
+function validAccount(account) {
+    if (!account || typeof account.login !== 'string' || !account.login) return false;
+
+    const {password, token} = account;
+
+    if (typeof token === 'string' && token) return token.length <= 64 && [...account.login].length <= 20;
+
+    return typeof password === 'string' && !!password;
+}
+
+
+function loginErrorMessage(err) {
+    if (err.friendly) return err.message;
+
+    log('Ошибка входа');
+    log(err);
+    return "Ошибка сервера, попробуйте позже";
+}
+
+
 //логин
 function login(account, socket, callback, fail) {
 
-    if (!account || typeof account.login !== 'string' || typeof account.password !== 'string' || !account.login || !account.password) {
+    if (!validAccount(account)) {
         fail("Нужны логин и пароль");
         return;
     }
 
-    if ([...account.login].length > 20 || account.password.length > 64) {
+    if ([...account.login].length > 20 || (account.password && account.password.length > 64)) {
         fail("Логин до 20 символов, пароль до 64");
         return;
     }
 
-    //Посмотрим в БД такого пользователя (типа авторизация)
-    db.getUser(account, (res) => {
+    auth.authenticate(account, auth.clientIp(socket), true).then((row) => {
+        kickUser(row.id);
 
-        //Если есть
-        if (res.length > 0) {
+        // Логин берем из БД: регистр при вводе может отличаться
+        const user = new User({login: row.login}, socket, {
+            id: row.id,
+            current_avatar: row.current_avatar,
+        });
+        user.chatAllowed = !!row.chat_allowed;
 
-            const row = res[0];
+        // У новой учетки персонажа нет: клиент откроет форму создания
+        if (row.created) {
+            users.add(user.id, user);
+            log('создан новый пользователь: [' + row.login + ']');
+            callback(user, "создан новый пользователь", row.token);
+            return;
+        }
 
-            kickUser(row.id);
-
-            // Логин берем из БД: регистр при вводе может отличаться
-            const user = new User({login: row.login, password: account.password}, socket, {
-                id: row.id,
-                current_avatar: row.current_avatar,
-            });
-            user.chatAllowed = !!row.chat_allowed;
-
-            // Последний персонаж активен - входим в него сразу; архивный/отсутствует - покажем выбор
-            db.getAvatarRow(row.current_avatar)
-                .then((avatarRow) => {
-                    if (!avatarRow || avatarRow.archived_at || Number(avatarRow.user_id) !== Number(user.id)) {
-                        return false;
-                    }
-                    return loadAvatarForUser(user, avatarRow.id);
-                })
-                .catch((err) => {
-                    log("Ошибка загрузки персонажа " + row.current_avatar);
-                    log(err);
+        // Последний персонаж активен - входим в него сразу; архивный/отсутствует - покажем выбор
+        return db.getAvatarRow(row.current_avatar)
+            .then((avatarRow) => {
+                if (!avatarRow || avatarRow.archived_at || Number(avatarRow.user_id) !== Number(user.id)) {
                     return false;
-                })
-                .then(() => {
-                    if (!socket.connected) return;
-
-                    // Пока грузили персонажа, мог войти еще кто-то в ту же учётку
-                    kickUser(user.id);
-
-                    users.add(user.id, user);
-
-                    if (user.avatar) {
-                        db.touchCharacter(user.avatarID).catch((err) => log(err));
-                    }
-
-                    callback(user, "успешный вход");
-                });
-        }
-
-        //Если нет - создадим и вернем
-        else{
-            // Логин занят, а пароль не подошел - отказ, а не новый пользователь
-            db.userExists(account.login).then((exists) => {
-                if (exists) {
-                    fail("Неверный пароль");
                 }
-                else if (account.create !== true) {
-                    // Новую учетку создаем только после подтверждения: опечатка в логине не должна ее заводить
-                    fail('Учётки «' + account.login + '» нет', 'no-account');
+                return loadAvatarForUser(user, avatarRow.id);
+            })
+            .catch((err) => {
+                log("Ошибка загрузки персонажа " + row.current_avatar);
+                log(err);
+                return false;
+            })
+            .then(() => {
+                if (!socket.connected) return;
+
+                // Пока грузили персонажа, мог войти еще кто-то в ту же учётку
+                kickUser(user.id);
+
+                users.add(user.id, user);
+
+                if (user.avatar) {
+                    db.touchCharacter(user.avatarID).catch((err) => log(err));
                 }
-                else {
-                    createUser(account, socket, callback, fail);
-                }
-            }).catch(() => fail("Ошибка сервера, попробуйте позже"));
-        }
-    });
+
+                callback(user, "успешный вход", row.token);
+            });
+    }).catch((err) => fail(loginErrorMessage(err), err.friendly ? err.code : undefined));
 }
 
 
@@ -264,29 +285,6 @@ function kickUser(userId) {
     users.remove(userId);
 
     existing.socket.disconnect(true);
-}
-
-
-function createUser(account, socket, callback, fail) {
-    // Новый аккаунт создаётся без персонажа: клиент сразу откроет форму создания первого
-    db.createUser(account, null)
-        .then((userId) => {
-            if (!socket.connected) return;
-
-            const user = new User(account, socket, {
-                id: userId,
-                current_avatar: null,
-            });
-
-            users.add(userId, user);
-
-            log('создан новый пользователь: [' + account.login + ']');
-
-            callback(user, "создан новый пользователь");
-        })
-        .catch(() => {
-            if (fail) fail("Ошибка сервера, попробуйте позже");
-        });
 }
 
 

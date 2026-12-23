@@ -30,7 +30,6 @@ import roomLoading from "./roomloading";
 import preload from "./preload";
 import help from "./ui/help";
 import netclock from "./netclock";
-import account from "../../account";
 
 /**
  * Основная сцена - собственно игра
@@ -124,7 +123,7 @@ function start(callback) {
     document.addEventListener('visibilitychange', sendVisibility, false);
 
     events.on("signout",()=>{
-        account.signout();
+        events.logout();
         events.disconnect();
         stop()
     });

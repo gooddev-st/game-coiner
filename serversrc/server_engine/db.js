@@ -110,31 +110,41 @@ module.exports.updateAvatar = function (data) {
 };
 
 
-/**
- * Возвращает пользователя по login/password
- * @param account
- * @param callback
- */
-module.exports.getUser = function(account, callback) {
-    if(!account || !account.login || !account.password){
-        log("Нет логина/пароля");
-        callback([]);
-        return;
-    }
+module.exports.getUserByLogin = function (login) {
+    return query("SELECT * FROM user WHERE login=?", [login]).then((res) => res[0] || null);
+};
 
-    query("SELECT\
-          *\
-        FROM user\
-        WHERE login=?\
-        AND password=?", [account.login, account.password])
-        .then((res)=>{
-            callback(res);
-        })
-        .catch((err)=> {
-            log("Ошибка чтения игрока " + account.login);
-            log(err);
-            callback([]);
-        });
+
+module.exports.listPasswords = function () {
+    return query("SELECT id, password FROM user");
+};
+
+
+// Замена только если пароль с тех пор не поменяли
+module.exports.replacePassword = function (id, oldPassword, newPassword) {
+    return query("UPDATE user SET password=? WHERE id=? AND password=?", [newPassword, id, oldPassword]);
+};
+
+
+module.exports.addSession = function (tokenHash, userId, time) {
+    return query("INSERT INTO user_session SET ?", {token_hash: tokenHash, user_id: userId, used_at: time});
+};
+
+
+/** @returns {Promise<boolean>} false - токена нет или он просрочен */
+module.exports.touchSession = function (tokenHash, userId, time, minTime) {
+    return query("UPDATE user_session SET used_at=? WHERE token_hash=? AND user_id=? AND used_at>=?", [time, tokenHash, userId, minTime])
+        .then((res) => res.affectedRows > 0);
+};
+
+
+module.exports.deleteSession = function (tokenHash) {
+    return query("DELETE FROM user_session WHERE token_hash=?", [tokenHash]);
+};
+
+
+module.exports.deleteOldSessions = function (minTime) {
+    return query("DELETE FROM user_session WHERE used_at<?", [minTime]);
 };
 
 
@@ -470,16 +480,6 @@ module.exports.getStatistic = function(callback) {
             log("Ошибка чтения статистики ");
             log(err);
         });
-};
-
-
-/**
- * Есть ли пользователь с таким логином
- * @param login
- * @returns {Promise<boolean>}
- */
-module.exports.userExists = function (login) {
-    return query("SELECT id FROM user WHERE login=?", [login]).then((res) => res.length > 0);
 };
 
 

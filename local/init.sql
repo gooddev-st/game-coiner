@@ -127,3 +127,11 @@ CREATE TABLE IF NOT EXISTS `journal` (
     PRIMARY KEY (`id`),
     KEY `journal_avatar` (`avatar_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `user_session` (
+    `token_hash` CHAR(64) NOT NULL,
+    `user_id` INT UNSIGNED NOT NULL,
+    `used_at` BIGINT NOT NULL,
+    PRIMARY KEY (`token_hash`),
+    KEY `user_session_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -3,7 +3,6 @@
  */
 import events from './events'
 import ui from './engine/ui/ui'
-import account from './account'
 import chat from './scenes/main/ui/chat'
 
 window.onload = function () {
@@ -21,8 +20,9 @@ window.onload = function () {
     // При выходе выключаем пуши в этом браузере, чтобы не приходили сообщения прежнего пользователя
     document.getElementById('chat-signout').addEventListener('click', function () {
         chat.disablePush().then(function () {
-            account.signout();
-            window.location.reload();
+            events.logout();
+            // Даем сообщению о выходе уйти до перезагрузки
+            setTimeout(() => window.location.reload(), 300);
         });
     }, false);
 };
