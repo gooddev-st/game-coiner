@@ -128,6 +128,14 @@ async function serve(flags) {
                 document.getElementById('password-input').value = ${JSON.stringify(PASSWORD)};
                 document.getElementById('login-button').click();
             })()`);
+            // Новой учетке нужно подтверждение: повторяем пароль
+            await sleep(2000);
+            await evaluate(`(() => {
+                const repeat = document.getElementById('password-repeat-input');
+                if (!repeat || !repeat.getClientRects().length) return;
+                repeat.value = ${JSON.stringify(PASSWORD)};
+                document.getElementById('login-button').click();
+            })()`);
             return 'ok';
         },
         async eval(args) { return JSON.stringify(await evaluate(args.join(' '))); },

@@ -76,10 +76,10 @@ function run(io) {
                 });
 
                 if (user.chatAllowed) chat.join(user.login, socket);
-            }, (message) => {
+            }, (message, code) => {
                 loggingIn = false;
 
-                events.one(socket, "logged", "fail", {message: message});
+                events.one(socket, "logged", "fail", {message, code});
             });
 
         });
@@ -237,6 +237,10 @@ function login(account, socket, callback, fail) {
                 if (exists) {
                     fail("Неверный пароль");
                 }
+                else if (account.create !== true) {
+                    // Новую учетку создаем только после подтверждения: опечатка в логине не должна ее заводить
+                    fail('Учётки «' + account.login + '» нет', 'no-account');
+                }
                 else {
                     createUser(account, socket, callback, fail);
                 }
@@ -367,10 +371,14 @@ function sendCharacters(user) {
 
     db.listCharacters(user.id)
         .then((list) => {
-            events.one(user.socket, "characters", "list", {
-                active: list.active,
-                archived: list.archived,
-            });
+            const data = {active: list.active, archived: list.archived};
+            if (list.active.length || list.archived.length) return data;
+
+            // Первый персонаж: предлагаем имя по логину, свободное
+            return suggestName(user.login).then((name) => Object.assign(data, {suggestedName: name}));
+        })
+        .then((data) => {
+            events.one(user.socket, "characters", "list", data);
         })
         .catch((err) => {
             log("Ошибка чтения персонажей " + user.login);
@@ -380,8 +388,26 @@ function sendCharacters(user) {
 }
 
 
-function sendCharactersError(socket, message) {
-    events.one(socket, "characters", "error", {message});
+function sendCharactersError(socket, message, suggestedName) {
+    events.one(socket, "characters", "error", {message, suggestedName});
+}
+
+
+/**
+ * Свободное имя персонажа на основе base: само или с номером; '' - подобрать не вышло
+ */
+async function suggestName(base) {
+    const name = validateCharacterName(base);
+    if (!name) return '';
+
+    for (let i = 1; i <= 20; i++) {
+        const suffix = i === 1 ? '' : String(i),
+            candidate = [...name].slice(0, 20 - suffix.length).join('') + suffix;
+
+        if (!await db.characterNameExists(candidate)) return candidate;
+    }
+
+    return '';
 }
 
 
@@ -461,8 +487,13 @@ function createCharacter(user, data, socket) {
     user.loading = true;
 
     db.characterNameExists(name)
-        .then((exists) => {
-            if (exists) throw friendlyError('Это имя уже занято');
+        .then(async (exists) => {
+            if (exists) {
+                const err = friendlyError('Это имя уже занято');
+                err.suggestedName = await suggestName(name);
+                if (err.suggestedName) err.message += ', свободно: ' + err.suggestedName;
+                throw err;
+            }
 
             const avatarData = {
                 user_id: user.id,
@@ -502,7 +533,7 @@ function createCharacter(user, data, socket) {
                     log("Ошибка создания персонажа " + user.login);
                     log(err);
                 }
-                sendCharactersError(socket, characterErrorMessage(err, 'Не удалось создать персонажа'));
+                sendCharactersError(socket, characterErrorMessage(err, 'Не удалось создать персонажа'), err && err.suggestedName);
             }
         );
 }

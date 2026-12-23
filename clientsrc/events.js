@@ -78,6 +78,7 @@ function init(callback, event) {
 
         // Неверный пароль: сохраненный вход забываем и спрашиваем заново
         if (type === 'fail' && !logged && !signingIn) {
+            const rejected = data && data.code === 'no-account' ? account.get() : null;
             account.signout();
             signingIn = true;
 
@@ -87,7 +88,7 @@ function init(callback, event) {
                 if (serverSocket.connected) {
                     add(loginEvent, account);
                 }
-            }, data && data.message);
+            }, data && data.message, rejected);
         }
     });
 

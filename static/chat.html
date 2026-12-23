@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0c0c0c">
-    <link rel="stylesheet" href="css/style.css?v=0.25">
+    <link rel="stylesheet" href="css/style.css?v=0.26">
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1">
     <link rel="stylesheet" href="css/chat.css?v=0.28">
     <title>Чат — Игра в монеты</title>
@@ -42,14 +42,15 @@
 <div id="login-panel" class="login-panel" style="display: none"></div>
 <div id="login-form" class="login-form" style="display: none">
     <div>
-        <input id="login-input" type="text" placeholder="login" maxlength="20"><br>
-        <input id="password-input" type="password" placeholder="password" maxlength="64">
+        <input id="login-input" type="text" placeholder="Логин" maxlength="20" autocapitalize="off" autocomplete="username"><br>
+        <input id="password-input" type="password" placeholder="Пароль" maxlength="64"><br>
+        <label class="login-show"><input id="password-show" type="checkbox"> показать пароль</label>
         <button id="login-button">Войти</button>
         <div id="login-error" class="login-error"></div>
     </div>
 </div>
 
 <script src="config.js"></script>
-<script src="js/chat.js?v=0.32"></script>
+<script src="js/chat.js?v=0.33"></script>
 </body>
 </html>

@@ -79,7 +79,7 @@ function start(options) {
     }, false);
 
     logoutButton && logoutButton.addEventListener('click', () => {
-        if (!confirm('Выйти из аккаунта?')) return;
+        if (!confirm('Выйти из учётки и войти в другую?')) return;
         hide();
         account.signout();
         namePrefilled = false;
@@ -122,7 +122,7 @@ function onCharacters(eventName, type, data) {
         }
         if (!activeList.length && !archivedList.length) {
             createOpen = true;
-            prefillName();
+            prefillName(data && data.suggestedName);
         }
 
         render();
@@ -132,6 +132,7 @@ function onCharacters(eventName, type, data) {
     if (type === 'error') {
         error = data && data.message ? data.message : 'Не удалось выполнить действие';
         creating = false;
+        if (data && data.suggestedName && nameInput) nameInput.value = data.suggestedName;
         render();
         return;
     }
@@ -145,13 +146,13 @@ function onCharacters(eventName, type, data) {
 }
 
 
-// Имя первого персонажа - как логин; один раз, чтобы не возвращать стертое
-function prefillName() {
+// Имя первого персонажа - по логину; один раз, чтобы не возвращать стертое
+function prefillName(suggested) {
     const saved = account.get();
     if (namePrefilled || !nameInput || nameInput.value || !saved) return;
 
     namePrefilled = true;
-    nameInput.value = [...saved.login.trim()].slice(0, 20).join('');
+    nameInput.value = suggested || [...saved.login.trim()].slice(0, 20).join('');
 }
 
 
@@ -189,6 +190,11 @@ function render() {
 
     if (createForm) {
         createForm.style.display = createOpen ? '' : 'none';
+    }
+
+    // Самому первому персонажу отменять нечего
+    if (createCancel) {
+        createCancel.style.display = activeList.length || archivedList.length ? '' : 'none';
     }
 
     const submit = createForm && createForm.querySelector('.characters-create-submit');

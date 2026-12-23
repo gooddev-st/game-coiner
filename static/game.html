@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.10" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.11" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -483,7 +483,7 @@
     <div class="characters-box">
         <header class="characters-head">
             <h2>Персонажи</h2>
-            <button id="characters_logout" type="button" class="characters-logout" title="Выйти из аккаунта">🚪 Выйти</button>
+            <button id="characters_logout" type="button" class="characters-logout" title="Выйти и войти под другим логином">🚪 Другая учётка</button>
         </header>
         <div id="characters-error" class="characters-error"></div>
         <div id="characters-empty" class="characters-empty" style="display: none">Персонажей пока нет — создайте первого!</div>
@@ -516,6 +516,7 @@
                     <button type="button" class="class-pick">Выбрать</button>
                 </div>
             </div>
+            <div class="characters-class-note">Класс выбирается один раз</div>
             <div class="characters-create-buttons">
                 <button type="submit" class="characters-create-submit">Создать</button>
                 <button type="button" id="characters-create-cancel" class="characters-cancel">Отмена</button>
@@ -530,10 +531,13 @@
 <div id="login-panel" class="login-panel" style="display: none"></div>
 <div id="login-form" class="login-form" style="display: none">
     <div>
-        <input id="login-input" type="text" placeholder="login" maxlength="20"><br>
-        <input id="password-input" type="password" placeholder="password" maxlength="64">
+        <input id="login-input" type="text" placeholder="Логин" maxlength="20" autocapitalize="off" autocomplete="username"><br>
+        <input id="password-input" type="password" placeholder="Пароль" maxlength="64"><br>
+        <input id="password-repeat-input" type="password" placeholder="Повторите пароль" maxlength="64" style="display: none">
+        <label class="login-show"><input id="password-show" type="checkbox"> показать пароль</label>
         <button id="login-button">Войти</button>
         <div id="login-error" class="login-error"></div>
+        <div class="login-hint">Нет учётки? Придумайте логин и пароль</div>
     </div>
 </div>
 
@@ -570,7 +574,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=2.14',
+    var CLIENT = 'js/client.js?v=2.15',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

@@ -171,12 +171,11 @@ h1{
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 200px;
-    max-width: 200px;
-    height: 120px;
+    width: 220px;
+    max-width: 220px;
     min-height: 60px;
-    margin-left: -100px;
-    margin-top: -30px;
+    margin-left: -110px;
+    margin-top: -80px;
     background: rgba(0,0,0,0.8);
     box-sizing: border-box;
     padding: 6px;
@@ -193,7 +192,6 @@ h1{
     -moz-border-radius: 6px;
     border-radius: 6px;
     width: 100%;
-    height: 100%;
     box-sizing: border-box;
 }
 .login-form input{
@@ -226,6 +224,28 @@ h1{
 }
 .login-form button:hover{
     background: #b38509;
+}
+.login-form .login-show{
+    display: block;
+    margin-bottom: 3px;
+    color: #c9b98a;
+    font: 12px sans-serif;
+    cursor: pointer;
+}
+.login-form .login-show input{
+    width: auto;
+    margin: 0 4px 0 0;
+    vertical-align: middle;
+}
+.login-form .login-hint{
+    color: #c9b98a;
+    font: 12px sans-serif;
+}
+.characters-class-note{
+    margin-top: 8px;
+    color: #c9b98a;
+    font-size: 12px;
+    text-align: center;
 }
 .login-form .notice{
 
