@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.12" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.14" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -484,6 +484,7 @@
         <header class="characters-head">
             <h2>Персонажи</h2>
             <button id="characters_logout" type="button" class="characters-logout" title="Выйти и войти под другим логином">🚪 Другая учётка</button>
+            <button id="characters_close" type="button" class="characters-close" title="Закрыть (Esc)">✕</button>
         </header>
         <div id="characters-error" class="characters-error"></div>
         <div id="characters-empty" class="characters-empty" style="display: none">Персонажей пока нет — создайте первого!</div>
@@ -493,9 +494,11 @@
             <h3>Архив</h3>
             <div id="characters-archive" class="characters-list"></div>
         </div>
+        <button id="characters_cancel" type="button" class="characters-back">Отмена</button>
     </div>
     <div id="characters-modal" class="characters-modal" style="display: none">
         <form id="characters-create" class="characters-create">
+            <button type="button" id="characters-create-close" class="characters-close" title="Закрыть (Esc)">✕</button>
             <h3>Новый персонаж</h3>
             <div class="characters-create-body">
                 <input id="character-name" type="text" maxlength="20" placeholder="Имя персонажа" autocomplete="off">
@@ -507,19 +510,19 @@
                     <div class="class-card" data-class="warrior">
                         <canvas width="96" height="96"></canvas>
                         <h3>Воин</h3>
-                        <p>Бьет вблизи, крепкий, со щитом.</p>
+                        <p>Бьет вблизи, крепкий, со щитом. Умения: щит, толчок, холера.</p>
                         <button type="button" class="class-pick">Выбрать</button>
                     </div>
                     <div class="class-card" data-class="mage">
                         <canvas width="96" height="96"></canvas>
                         <h3>Маг</h3>
-                        <p>Колдует со средней дистанции, хрупкий.</p>
+                        <p>Колдует со средней дистанции, хрупкий. Умения: заморозка, холера, толчок.</p>
                         <button type="button" class="class-pick">Выбрать</button>
                     </div>
                     <div class="class-card" data-class="shooter">
                         <canvas width="96" height="96"></canvas>
                         <h3>Стрелок</h3>
-                        <p>Бьет издалека, быстрый.</p>
+                        <p>Бьет издалека, быстрый. Умения: заморозка, толчок.</p>
                         <button type="button" class="class-pick">Выбрать</button>
                     </div>
                 </div>
@@ -580,7 +583,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    var CLIENT = 'js/client.js?v=2.17',
+    var CLIENT = 'js/client.js?v=2.19',
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
 

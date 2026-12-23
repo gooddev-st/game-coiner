@@ -27,6 +27,9 @@ const panel = document.getElementById('characters-panel'),
     nameInput = document.getElementById('character-name'),
     createCancel = document.getElementById('characters-create-cancel'),
     logoutButton = document.getElementById('characters_logout'),
+    closeButton = document.getElementById('characters_close'),
+    cancelButton = document.getElementById('characters_cancel'),
+    createClose = document.getElementById('characters-create-close'),
     genderButtons = createForm ? createForm.querySelectorAll('.class-gender button') : [],
     classCards = createForm ? createForm.querySelectorAll('.class-card') : [];
 
@@ -38,7 +41,7 @@ let activeList = [],
     archivedList = [],
     error = '',
     createOpen = false,
-    chosenClass = 'warrior',
+    chosenClass = null,
     gender = 'm',
     editingId = null,
     creating = false,
@@ -60,10 +63,13 @@ function start(options) {
         nameInput && nameInput.focus();
     }, false);
 
-    createCancel && createCancel.addEventListener('click', closeCreate, false);
+    [createCancel, createClose].forEach((item) => item && item.addEventListener('click', closeCreate, false));
+    [closeButton, cancelButton].forEach((item) => item && item.addEventListener('click', back, false));
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && active && createOpen && hasCharacters()) closeCreate();
+        // Escape в поле переименования отменяет только переименование
+        if (e.key !== 'Escape' || !active || e.target.className === 'character-rename-input') return;
+        createOpen ? closeCreate() : back();
     }, false);
 
     genderButtons.forEach((button) => button.addEventListener('click', () => {
@@ -112,6 +118,7 @@ function hide() {
 
 // Экран открывается всегда со списком: начатое создание и переименование не сохраняются
 function resetForms() {
+    chosenClass = null;
     createOpen = false;
     creating = false;
     editingId = null;
@@ -120,9 +127,26 @@ function resetForms() {
 
 
 function closeCreate() {
+    chosenClass = null;
     createOpen = false;
     error = '';
     render();
+}
+
+
+// Последний игравший из активных: в него возвращает закрытие экрана
+function lastCharacter() {
+    return activeList.reduce((last, item) =>
+        !last || String(item.last_played_at || '') > String(last.last_played_at || '') ? item : last, null);
+}
+
+
+function back() {
+    const character = lastCharacter();
+    if (!character) return;
+
+    error = '';
+    events.add('character-select', {id: character.id});
 }
 
 
@@ -192,6 +216,12 @@ function submitCreate() {
         return;
     }
 
+    if (!chosenClass) {
+        error = 'Выберите класс';
+        render();
+        return;
+    }
+
     creating = true;
     error = '';
     render();
@@ -218,8 +248,16 @@ function render() {
     if (createCancel) createCancel.style.display = hasCharacters() ? '' : 'none';
     if (createLogout) createLogout.style.display = hasCharacters() ? 'none' : '';
 
+    // Закрывать экран есть куда, только если есть персонаж
+    [closeButton, cancelButton].forEach((item) => {
+        if (item) item.style.display = activeList.length ? '' : 'none';
+    });
+
     const submit = createForm && createForm.querySelector('.characters-create-submit');
-    if (submit) submit.disabled = creating;
+    if (submit) {
+        submit.disabled = creating || !chosenClass;
+        submit.textContent = chosenClass ? 'Создать' : 'Выберите класс';
+    }
 
     genderButtons.forEach((button) => {
         button.classList.toggle('active', button.dataset.gender === gender);
@@ -262,8 +300,16 @@ function renderArchive() {
 
 
 function makeCard(character, archived) {
-    const card = document.createElement('div');
-    card.className = 'character-card' + (archived ? ' archived' : '');
+    const card = document.createElement('div'),
+        // Сюда вернет закрытие экрана
+        last = !archived && character === lastCharacter();
+    card.className = 'character-card' + (archived ? ' archived' : '') + (last ? ' last' : '');
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'character-avatar';
+    canvas.width = canvas.height = 64;
+    card.appendChild(canvas);
+    drawPreview(canvas, character.character_id, render);
 
     const info = document.createElement('div');
     info.className = 'character-info';
@@ -314,6 +360,13 @@ function makeCard(character, archived) {
         meta.className = 'character-meta';
         meta.textContent = describe(character);
         info.appendChild(meta);
+
+        if (last) {
+            const mark = document.createElement('span');
+            mark.className = 'character-last';
+            mark.textContent = 'Играли последним';
+            info.appendChild(mark);
+        }
     }
 
     if (!editing) {

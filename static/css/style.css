@@ -4122,6 +4122,22 @@ body.hover-unit canvas{
     border-radius: 8px;
     background: rgba(255,184,0,.05);
 }
+.character-card.last{
+    border: 2px solid #ffb800;
+    background: rgba(255,184,0,.14);
+}
+.character-avatar{
+    flex: none;
+    width: 56px;
+    height: 56px;
+    image-rendering: pixelated;
+}
+.character-last{
+    display: block;
+    margin-top: 3px;
+    color: #ffb800;
+    font-size: 11px;
+}
 .character-card.archived{
     opacity: .8;
 }
@@ -4203,6 +4219,34 @@ body.hover-unit canvas{
     border-radius: 10px;
     color: #f3ead2;
 }
+.characters-create{
+    position: relative;
+}
+.characters-create .characters-close,
+.characters-box .characters-close{
+    flex: none;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid rgba(255,184,0,.5);
+}
+.characters-create .characters-close{
+    position: absolute;
+    top: 6px;
+    right: 6px;
+}
+.characters-head h2{
+    margin-right: auto;
+}
+.characters-box .characters-back{
+    display: block;
+    margin: 10px auto 0;
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid rgba(255,184,0,.5);
+}
 /* Прокручивается только середина: кнопки всегда на экране */
 .characters-create-body{
     min-height: 0;
@@ -4243,7 +4287,31 @@ body.hover-unit canvas{
     color: #000;
 }
 .characters-create .class-card{
+    position: relative;
     cursor: pointer;
+    border: 2px solid rgba(255,184,0,.25);
+}
+.characters-create .class-card.current{
+    border-color: #ffb800;
+    background: rgba(255,184,0,.22);
+    box-shadow: 0 0 8px rgba(255,184,0,.6);
+}
+.characters-create .class-card.current::after{
+    content: '✓';
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 20px;
+    border-radius: 50%;
+    background: #ffb800;
+    color: #000;
+    font: bold 13px/20px sans-serif;
+    text-align: center;
+}
+.characters-create .class-card:not(.current) .class-pick{
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid rgba(255,184,0,.5);
 }
 .characters-create .class-pick{
     padding: 4px 8px;
@@ -4266,10 +4334,10 @@ body.hover-unit canvas{
 }
 @media (max-width: 520px){
     .character-card{
-        flex-direction: column;
-        align-items: stretch;
+        flex-wrap: wrap;
     }
     .character-actions{
+        width: 100%;
         justify-content: flex-start;
     }
     .characters-create .class-cards{
@@ -4298,13 +4366,13 @@ body.hover-unit canvas{
         width: 48px;
         height: 48px;
     }
-    .characters-create .class-card p,
+    .characters-create .class-card p{
+        margin: 0;
+        font-size: 11px;
+        line-height: 1.25;
+    }
     .characters-create .class-pick{
         display: none;
-    }
-    .characters-create .class-card.current{
-        background: rgba(255,184,0,.2);
-        border-color: #ffb800;
     }
     .characters-create input#character-name,
     .characters-create .class-gender{
