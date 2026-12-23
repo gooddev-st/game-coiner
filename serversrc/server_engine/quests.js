@@ -32,6 +32,8 @@ const ROOM_PREPOSITIONAL = {
 
 const KILL_MIN = 8,
     KILL_MAX = 12,
+    NEWBIE_BELOW = 3,
+    FIRST_KILLS = 3,
     RANK_KILL_MIN = 3,
     RANK_KILL_MAX = 5,
     COINS_PER_TIER = 40,
@@ -150,6 +152,29 @@ function rewardOf(quest, reward) {
 }
 
 
+// Новичок: еще не сдал ни одного задания
+function isNewbie(player) {
+    return player.level < NEWBIE_BELOW && !player.quests.some((quest) => quest.state === 'claimed');
+}
+
+
+// Первое задание одно и короткое
+function firstOffer(player, room) {
+    if (isTaken(player, 'kill', room)) return [];
+
+    const slots = player.offers[room.ID] = player.offers[room.ID] || {};
+
+    if (!slots.kill || !slots.kill.first) {
+        slots.kill = {kind: 'kill', params: {room: room.ID, mob: 'gob', giver: room.ID}, need: FIRST_KILLS, first: true};
+    }
+
+    const offer = slots.kill;
+
+    return [Object.assign(info({id: null, kind: 'kill', params: offer.params, need: offer.need, progress: 0, state: 'offered',
+        reward: rewardOf(offer, rewardFor(player))}), {key: 'kill'})];
+}
+
+
 /**
  * Что предлагает квестодатель рядом: список {key, kind, text, ...}. Предложение живет, пока его не взяли
  */
@@ -158,6 +183,8 @@ function offersFor(player) {
     if (!room || !player.talk || !player.talk.options.includes('quests')) return [];
 
     player.offers = player.offers || {};
+    if (isNewbie(player) && room.ID === 'start') return firstOffer(player, room);
+
     const slots = player.offers[room.ID] = player.offers[room.ID] || {},
         reward = rewardFor(player),
         // После 3 заданий подряд новое у этого квестодателя появляется не раньше чем через 5 минут

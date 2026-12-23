@@ -1,11 +1,8 @@
 /**
- * Панель "Игра в монеты" с правилами: сама показывается только при первом входе,
- * потом - по кнопке "Как играть" в полосе героя или в меню
+ * Панель "Игра в монеты" с правилами: открывается по кнопке "Как играть" в полосе героя или в меню
  */
 
 export default {start, stop};
-
-const SEEN_KEY = 'coiner_help_seen';
 
 const panel = document.querySelector('.game-title'),
     heroMenu = document.getElementById('hero-menu');
@@ -31,8 +28,6 @@ function start() {
     document.addEventListener('keydown', onAction, false);
     document.addEventListener('mousedown', onAction, false);
     document.addEventListener('touchstart', onAction, {passive: true});
-
-    if (!seen()) show();
 }
 
 
@@ -75,23 +70,9 @@ function show() {
 function hide() {
     if (!panel || isHidden()) return;
     panel.classList.add('hidden');
-    try {
-        localStorage.setItem(SEEN_KEY, '1');
-    }
-    catch (e) {}
 }
 
 
 function isHidden() {
     return !panel || panel.classList.contains('hidden');
-}
-
-
-function seen() {
-    try {
-        return localStorage.getItem(SEEN_KEY) === '1';
-    }
-    catch (e) {
-        return false;
-    }
 }

@@ -6,6 +6,7 @@
 
 import {register, opened} from "./modal";
 import {isTouchDevice, isJoystickOn, setJoystickEnabled} from "../touch";
+import guide from "../guide";
 
 export default {start, show, hide, isActive, effects, reducedMotion, isLowered, brighter};
 
@@ -77,6 +78,9 @@ function start() {
 
     const tracker = document.getElementById('settings-tracker');
     tracker && tracker.addEventListener('change', () => setTracker(tracker.checked), false);
+
+    const hints = document.getElementById('settings-guide');
+    hints && hints.addEventListener('change', () => guide.setEnabled(hints.checked), false);
 
     const joystick = document.getElementById('settings-joystick');
     joystick && joystick.addEventListener('change', () => setJoystickEnabled(joystick.checked), false);
@@ -200,6 +204,9 @@ setTracker(trackerOn());
 function render() {
     const tracker = document.getElementById('settings-tracker');
     if (tracker) tracker.checked = trackerOn();
+
+    const hints = document.getElementById('settings-guide');
+    if (hints) hints.checked = guide.enabled();
 
     const joystick = document.getElementById('settings-joystick');
     if (joystick) joystick.checked = isJoystickOn();
