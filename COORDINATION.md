@@ -30,7 +30,7 @@
 
 | Задача | Ветка | Машина/модель | Статус | Владеет файлами/каталогами | Контракты и миграции |
 |---|---|---|---|---|---|
-| Задание-цепочка через врата | `task/gate-quest` | A | в работе | `serversrc/server_engine/quests.js`, `player.js`, `seals.js`; `clientsrc/scenes/main/minimap.js`, `unit.js`, `ui/quests.js`, `ui/world.js`, `guide.js`; `TODO.md`, `static/js/client.js`, `static/game.html` | новый вид задания `gate` (params `{room, to, giver}`), событие прогресса `questProgress('gate', {room, to})`; миграций нет |
+| — | — | — | — | — | — |
 
 Поля для заполнения:
 - **Задача** — короткое название.
