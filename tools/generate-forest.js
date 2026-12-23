@@ -446,6 +446,37 @@ for (const patch of GRASS_PATCHES) {
         }
     }
 }
+// Маски травы чистим как воду: каждая клетка должна входить в блок 2x2. Иначе клетки-«хвосты»
+// и полоски в одну клетку получают сплошной тайл-заливку и выглядят ровными зелёными квадратами.
+function cleanOverlayMask(mask, outside) {
+    const at = (c, r) => inMap(c, r) ? !!mask[r][c] : outside;
+
+    for (let guard = 0; guard < 60; guard++) {
+        const remove = [];
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                if (!mask[r][c]) continue;
+                let hasBlock = false;
+                for (let dr = -1; dr <= 0 && !hasBlock; dr++) {
+                    for (let dc = -1; dc <= 0; dc++) {
+                        if (at(c + dc, r + dr) && at(c + dc + 1, r + dr) &&
+                            at(c + dc, r + dr + 1) && at(c + dc + 1, r + dr + 1)) {
+                            hasBlock = true;
+                            break;
+                        }
+                    }
+                }
+                if (!hasBlock) remove.push([r, c]);
+            }
+        }
+        if (!remove.length) break;
+        for (const [r, c] of remove) mask[r][c] = false;
+    }
+}
+
+cleanOverlayMask(lightGrass, false);
+cleanOverlayMask(darkGrass, true);
+
 const grassData = new Array(COLS * ROWS).fill(0);
 for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
