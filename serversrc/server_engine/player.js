@@ -18,6 +18,7 @@ const db = require('./db.js');
 const quests = require('./quests.js');
 const seals = require('./seals.js');
 const journal = require('./journal.js');
+const cemetery = require('./cemetery.js');
 
 const classes = require('./classes.js');
 const items = require('./items.js');
@@ -145,6 +146,9 @@ function Player(id, name, socket, data) {
     this.nearCircle = false;
     // Круги, на которые герой вставал (в том числе стартовый: первый раз ему там объясняют, что это). Вернуться на старт круг позволяет и без этого
     this.circles = new Set(data.circles || []);
+    // Ключ от Старого кладбища и день, когда открывали сундук
+    this.cemeteryOpen = !!data.zone;
+    this.cemeteryChestDay = data.zone ? data.zone.chest_day : null;
     // Печати пределов (этап 22): три печати открывают проход вперед
     seals.load(this, data.seals);
 
@@ -256,6 +260,7 @@ Player.prototype.init = function () {
     quests.ensureDay(this);
     quests.send(this);
     this.sendCircles();
+    cemetery.send(this);
     seals.send(this);
 
     //Отправим комнату, в которой герой
@@ -1510,6 +1515,9 @@ Player.prototype.update = function () {
 
     this.updateCircle();
 
+    cemetery.correct(this);
+    cemetery.update(this);
+
     quests.update(this, STEP);
 
     //Применим на себя эффекты
@@ -1682,6 +1690,9 @@ Player.prototype.correctPosition = function(){
             if (collisions.touchBar(this, wall)) collisions.correctBarTouch(this, wall);
         });
     }
+
+    const locked = cemetery.correct(this);
+    if (locked && collisions.touchBar(this, locked)) collisions.correctBarTouch(this, locked);
 
     // Если уперлись в границу карты
     collisions.correctByRoomBorder(this, room);

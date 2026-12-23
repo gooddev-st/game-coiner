@@ -440,6 +440,22 @@ module.exports.saveQuestLimit = function (avatarId, roomId, limit) {
 };
 
 
+module.exports.getZone = function (avatarId, zone) {
+    return query("SELECT chest_day FROM avatar_zone WHERE avatar_id=? AND zone=?", [avatarId, zone])
+        .then((rows) => rows[0] || null);
+};
+
+
+module.exports.openZone = function (avatarId, zone) {
+    return query("INSERT IGNORE INTO avatar_zone SET ?", {avatar_id: avatarId, zone});
+};
+
+
+module.exports.saveZoneChest = function (avatarId, zone, day) {
+    return query("UPDATE avatar_zone SET chest_day=? WHERE avatar_id=? AND zone=?", [day, avatarId, zone]);
+};
+
+
 module.exports.addCircle = function (avatarId, roomId) {
     return query("INSERT IGNORE INTO avatar_circle SET ?", {avatar_id: avatarId, room_id: roomId});
 };

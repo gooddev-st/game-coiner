@@ -350,13 +350,19 @@ function loadAvatarForUser(user, avatarId) {
                 log(err);
                 return {};
             }),
-        ]).then(([itemRows, questRows, circleRows, sealRows, questLimits]) => {
+            db.getZone(avatarId, 'cemetery').catch((err) => {
+                log("Ошибка чтения зон аватара " + avatarId);
+                log(err);
+                return null;
+            }),
+        ]).then(([itemRows, questRows, circleRows, sealRows, questLimits, zone]) => {
             user.makeAvatar(Object.assign({}, row, {
                 items: itemRows,
                 quests: questRows,
                 circles: circleRows,
                 seals: sealRows,
                 questLimits,
+                zone,
             }));
             return true;
         });

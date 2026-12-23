@@ -78,7 +78,8 @@ function pickSpawn(family, tuned) {
 }
 
 
-NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id) {
+// options: {level, commander} - свой уровень и навык командира у стойбища из карты
+NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id, options) {
 
 
     let ID = getName();
@@ -147,7 +148,8 @@ NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id) {
     npc.rank = spawn.rank ? spawn.kind : null;
 
     // Одна точка на все рождения: уровень от комнаты считается один раз и после телепорта не меняется
-    if (spawn.level) npc.applyLevel(spawn.level, tuned);
+    const level = (options && options.level) || spawn.level;
+    if (level) npc.applyLevel(level, tuned);
     else npc.applyRoomLevel(this.mobLevel);
 
     // Ранг: свой лист и множители поверх уровня комнаты
@@ -159,6 +161,8 @@ NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id) {
         !Object.values(this.npcs).some((other) => other !== npc && !other.rank && other.family === family && other.variant && !other.die)) {
         commander.make(npc, tuned.variant.skill);
     }
+
+    if (options && options.commander && !npc.variant) commander.make(npc, options.commander);
 
     return npc;
 };

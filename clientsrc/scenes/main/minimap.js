@@ -220,6 +220,8 @@ class MapView {
             this.label(zoom > 1 && name ? icon + ' ' + name : icon, lair.x, lair.y, 0, '#ff9a8a');
         }
 
+        state.gate && this.label('🔒', state.gate.x, state.gate.y, 0, '#ffe9a8');
+
         let hero = null;
         for (const unit of state.units) {
             if (unit.room_id !== room.ID) continue;

@@ -20,6 +20,7 @@ import {setOpened as setCirclesOpened, setSeals, sealsComplete, rematchReady, is
 import atmosphere from "./atmosphere";
 import campZones from "./camps";
 import lairZones from "./lairs";
+import cemetery from "./cemetery";
 import { themeDefs, savedTheme, THEME_KEY, CUSTOM_THEME, CUSTOM_KEY } from "../../sounds";
 import SoundEngine from "../../engine/sound";
 import entities from "./entities";
@@ -799,6 +800,11 @@ function onHero(event, type, data) {
         return;
     }
 
+    if(type=="cemetery") {
+        cemetery.set(data);
+        return;
+    }
+
     // Печати пределов: проходы вперед показывают замок и прогресс
     if(type=="seals") {
         setSeals(data);
@@ -1143,6 +1149,7 @@ function draw(camera){
 
     // Камни по границе лагерей и декорации стойбищ
     renderArray.push(...campZones.stones(), ...lairZones.items());
+    if (room_id === cemetery.ROOM) renderArray.push(...cemetery.items());
 
     renderArray.sort((a, b)=>{
         return a.y - b.y;
@@ -1170,7 +1177,8 @@ function draw(camera){
 
     guide.draw({camera, hero: hero.unit, units: units.toArray(), teleports, lairs, roomId: room_id});
 
-    minimap.draw({camera, units: units.toArray(), teleports, loots, camps, lairs});
+    minimap.draw({camera, units: units.toArray(), teleports, loots, camps, lairs,
+        gate: room_id === cemetery.ROOM ? cemetery.gate() : null});
 
     const circle = Object.values(teleports).find((teleport) => teleport.kind === 'circle');
     ui.quests.setSleepingCircle(circle && getHeroLevel() >= 3 && !isCircleOpened(circle.room_id) ? circle.room_id : null);

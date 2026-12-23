@@ -156,6 +156,8 @@ LoadedRoom.prototype.parseMap = function (map) {
                 lair: properties.lair || null,
                 leash: Number(properties.leash) || 600,
                 stayHome: !!properties.stayHome,
+                level: Number(properties.level) || null,
+                commander: properties.commander || null,
             });
         }
         // log(this.populations);
@@ -382,7 +384,7 @@ LoadedRoom.prototype.generateNpcs = function (){
 
             character_id = this.populations[k].monster || 'skeleton';
 
-            const npc = this.npcs.add(this.ID, k, pos.x, pos.y, character_id);
+            const npc = this.npcs.add(this.ID, k, pos.x, pos.y, character_id, this.populations[k]);
             npc.pushOutOfCircle(this);
         }
 
@@ -458,7 +460,7 @@ LoadedRoom.prototype.genNpcs = function () {
 
                 let character_id = population.monster;
 
-                let npc = this.npcs.add(this.ID, k, pos.x, pos.y, character_id);
+                let npc = this.npcs.add(this.ID, k, pos.x, pos.y, character_id, population);
                 npc.pushOutOfCircle(this);
                 population.num++;
 

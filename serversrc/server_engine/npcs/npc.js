@@ -14,7 +14,8 @@ require("../constants")();
 
 const sound_event = require('../sound_event.js');//звуковые события
 
-const findpath = require('../lib/findpath'),
+const cemetery = require('../cemetery'),
+    findpath = require('../lib/findpath'),
     collisions = require('../lib/collisions'),
     {round1} = require('../lib/delta');
 
@@ -1151,9 +1152,13 @@ Npc.prototype.onDie = function() {
     // Вещь - с уровнем моба, оружие - класса того, кто нанес больше урона. Мирные (level == null) не роняют
     const dropBonus = this.variant ? COMMANDER_DROP_BONUS : (this.rank ? RANK_DROP_BONUS : 0);
 
-    if (killer && this.level != null && items.rollDrop(this.level, dropBonus)) {
+    // Внутри Старого кладбища добыча лучше
+    const rich = this.room_id === cemetery.ROOM && cemetery.inside(this.x, this.y);
+
+    if (killer && this.level != null && items.rollDrop(this.level, dropBonus + (rich ? cemetery.DROP_BONUS : 0))) {
         // Командир роняет вещь не ниже редкой; ранг только получает прибавку к шансу
-        const item = items.generate(this.level, killer.className, this.variant ? 1 : undefined);
+        const rare = this.variant || (rich && Math.random() < cemetery.RARE_CHANCE),
+            item = items.generate(this.level, killer.className, rare ? 1 : undefined);
         room.addItem(this.x + 20, this.y + 6, item);
         balance.addItemDrop(item.rarity);
     }
@@ -1214,6 +1219,7 @@ Npc.prototype.giveExp = function() {
         player.addExp(Math.max(1, Math.round(this.exp * damage / total)));
         player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant, rank: this.rank || null});
         player.journalVictory(this);
+        if (this.family === 'skeleton' && this.room_id === cemetery.ROOM) cemetery.onSkeletonKill(player);
     });
 
     seals.onMobKill(this.room_id, !!this.variant,

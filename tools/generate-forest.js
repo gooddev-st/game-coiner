@@ -495,8 +495,10 @@ const lairs = [
     {name: 'goblin1', x: 11, y: 25, w: 8, h: 8, monster: 'gob', maxNum: 2, lair: 'goblin'},
     {name: 'goblin2', x: 18, y: 29, w: 7, h: 7, monster: 'gob', maxNum: 2, lair: 'goblin'},
     {name: 'skeleton_out', x: 17, y: 2, w: 8, h: 6, monster: 'skeleton', maxNum: 2, lair: 'graveyard'},
-    {name: 'skeleton_zone1', x: 39, y: 8, w: 8, h: 8, monster: 'skeleton', maxNum: 3, lair: 'graveyard'},
-    {name: 'skeleton_zone2', x: 47, y: 14, w: 8, h: 8, monster: 'skeleton', maxNum: 3, lair: 'graveyard'},
+    {name: 'skeleton_zone1', x: 39, y: 8, w: 8, h: 8, monster: 'skeleton', maxNum: 3, lair: 'graveyard', level: 6},
+    {name: 'skeleton_zone2', x: 47, y: 14, w: 8, h: 8, monster: 'skeleton', maxNum: 3, lair: 'graveyard', level: 6},
+    // Вожак стережет сундук
+    {name: 'skeleton_boss', x: 50, y: 6, w: 5, h: 5, monster: 'skeleton', maxNum: 1, lair: 'graveyard', level: 7, commander: 'berserk', spawnTime: 120},
 ];
 
 // Декоративные метки: деревни/хижины и плотные кладбища (кресты/надгробия)
@@ -639,9 +641,11 @@ const populationObjects = lairs.map((lair) => ({
         lair: lair.lair,
         maxNum: lair.maxNum,
         monster: lair.monster,
-        spawnTime: 30,
+        spawnTime: lair.spawnTime || 30,
+        ...(lair.level && {level: lair.level}),
+        ...(lair.commander && {commander: lair.commander}),
     },
-    propertytypes: {lair: 'string', maxNum: 'int', monster: 'string', spawnTime: 'float'},
+    propertytypes: {lair: 'string', maxNum: 'int', monster: 'string', spawnTime: 'float', level: 'int', commander: 'string'},
     rotation: 0, type: 'population', visible: true,
     width: lair.w * TILE, x: lair.x * TILE, y: lair.y * TILE,
 }));
