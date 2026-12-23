@@ -30,7 +30,7 @@
 
 | Задача | Ветка | Машина/модель | Статус | Владеет файлами/каталогами | Контракты и миграции |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| Вкладка «Ключи и осколки» + реестр ценностей | `task/keys-shards` | A | в работе | `serversrc/server_engine/treasures.js`, `player.js`, `db.js`, `game.js`, `seals.js`, `cemetery.js`; `clientsrc/scenes/main/ui/treasures.js`, `ui.js`, `side.js`, `index.js`; `static/game.html`, `static/css/style.css`; `deploy/migrations/030-avatar-treasure.sql`, `local/init.sql`, `TODO.md`, `static/js/client.js` | таблица `avatar_treasure(avatar_id, treasure_id, count)` — миграция `030`; новый socket-событие `hero / treasures` `{list: [{id, count, max, ...}]}` |
 
 Поля для заполнения:
 - **Задача** — короткое название.
