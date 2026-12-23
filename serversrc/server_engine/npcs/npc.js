@@ -1108,6 +1108,9 @@ Npc.prototype.info = function(){
 
         content: this.content,
         level: this.level,
+        // Семья моба и ранг: по ним клиент наводит подсказки и цели заданий
+        family: this.family || undefined,
+        rank: this.rank || undefined,
         // Пузырь над головой: с ним можно поговорить
         talk: shop.talker(this.room_id, this.character_id) ? 1 : undefined,
 

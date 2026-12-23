@@ -31,6 +31,8 @@ export function sealMask(roomId) {
     return guardianWon(roomId) ? 15 : seals[roomId] || 0;
 }
 
+export const SHARDS_NEED = 5;
+
 export function shardCount(roomId) {
     return shards[roomId] || 0;
 }

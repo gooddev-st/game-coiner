@@ -166,8 +166,8 @@ class MapView {
                 // Вход в пещеру: золотой с заданием «Пройди пещеру», серый - закрыт
                 caveClosed = teleport.kind === 'cave' && !caveQuestDepth(teleport.room_id),
                 circleClosed = teleport.kind === 'circle' && !isCircleOpened(teleport.room_id),
-                // Врата - цель активного задания через врата: золотые
-                gateQuest = teleport.kind === 'gate' && gateQuestActive(teleport.room_id),
+                // Врата - цель активного задания через врата, но только когда печати собраны и уровень подходит
+                gateQuest = teleport.kind === 'gate' && gateQuestActive(teleport.room_id) && !locked && sealsComplete(teleport.room_id),
                 colors = teleport.kind === 'cave' ?
                     (caveClosed ? {dot: '#777777', text: '#999999'} : {dot: '#ffb800', text: '#ffb800'}) :
                     circleClosed || gateQuest ? {dot: '#ffd54a', text: '#ffd54a'} :

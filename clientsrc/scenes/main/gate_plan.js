@@ -1,0 +1,80 @@
+import {sealMask, shardCount, SHARDS_NEED} from "./circles";
+
+/**
+ * «План печатей» для задания через врата: три пункта (охота, тайна, осколки), что осталось сделать.
+ * Общий для карточки задания, трекера и стрелки-подсказки. Клик по пункту выбирает цель стрелки.
+ */
+export default {build, pick, choose, chosenKey, targetPhrase, giverName};
+
+// Куда ведут врата вперед: винительный падеж с предлогом для заголовка
+const ROOM_TO = {
+    start: 'в Первые шаги', forest: 'в Лес', glade: 'в Грибной Предел', paradise: 'в Лазурный Предел', pandora: 'на Пандору',
+    labirint: 'в Лабиринт', maze: 'в Путаницу', desert: 'в Пустыню', tartar: 'в Тартар', hell: 'в Ад', sea: 'в Море', finish: 'в Чистилище',
+};
+
+const chosen = {};
+
+export function targetPhrase(room) {
+    return ROOM_TO[room] || room || '';
+}
+
+export function giverName(room) {
+    return room === 'start' ? 'Профессору' : 'Доктору';
+}
+
+function activeQuest(list, room, kinds) {
+    return (list || []).find((quest) => quest.room === room && (quest.state === 'active' || quest.state === 'done') &&
+        kinds.includes(quest.kind)) || null;
+}
+
+function build(room, list) {
+    const mask = sealMask(room),
+        hunt = !!(mask & 1),
+        secret = !!(mask & 2),
+        shardsDone = !!(mask & 8),
+        shards = shardCount(room),
+        huntQuest = activeQuest(list, room, ['kill', 'commander', 'rank']),
+        dungeonQuest = activeQuest(list, room, ['dungeon']);
+
+    return [
+        {
+            key: 'hunt', icon: '🔥', name: 'Охота', done: hunt,
+            text: hunt ? 'готово' : huntQuest ?
+                (huntQuest.state === 'done' ? 'сдать: ' + huntQuest.text : 'выполни: ' + huntQuest.text) :
+                'возьми задание у ' + giverName(room),
+            action: huntQuest ? 'combat' : 'giver',
+            quest: huntQuest,
+        },
+        {
+            key: 'secret', icon: '💎', name: 'Тайна', done: secret,
+            text: secret ? 'готово' : dungeonQuest ?
+                (dungeonQuest.state === 'done' ? 'сдать: ' + dungeonQuest.text : 'пройди пещеру') :
+                'возьми «Пройди пещеру» у ' + giverName(room),
+            action: dungeonQuest ? 'cave' : 'giver',
+            quest: dungeonQuest,
+        },
+        {
+            key: 'shards', icon: '🧩', name: 'Осколки', done: shardsDone,
+            text: shardsDone ? 'готово' : 'собери осколки: ' + shards + '/' + SHARDS_NEED,
+            action: 'mobs',
+            count: shards,
+            max: SHARDS_NEED,
+        },
+    ];
+}
+
+export function choose(room, key) {
+    chosen[room] = chosen[room] === key ? null : key;
+}
+
+export function chosenKey(room) {
+    return chosen[room] || null;
+}
+
+// Какой пункт плана сейчас ведет стрелка: выбранный, если он не готов, иначе первый неготовый
+export function pick(room, list) {
+    const plan = build(room, list),
+        selected = chosen[room];
+
+    return plan.find((item) => item.key === selected && !item.done) || plan.find((item) => !item.done) || null;
+}

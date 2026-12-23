@@ -5,6 +5,7 @@ import {setQuestsReady, setCaveQuests} from "../unit";
 import {drawPreview} from "./preview";
 import {getCurrentRoom} from "./world";
 import {roomName} from "./roomname";
+import gatePlan from "../gate_plan";
 
 /**
  * Задания (этап 7б): берутся у квестодателя, вкладка панели героя; из разговора с квестодателем (dialog.js)
@@ -89,6 +90,14 @@ content && content.addEventListener('click', (e) => {
     if (tabButton) {
         tab = tabButton.dataset.tab;
         render();
+        return;
+    }
+
+    const planButton = e.target.closest('button[data-gate-plan]');
+    if (planButton && !planButton.disabled) {
+        gatePlan.choose(planButton.dataset.gateRoom, planButton.dataset.gatePlan);
+        render();
+        renderTracker();
         return;
     }
 
@@ -409,7 +418,39 @@ function row(quest, action) {
 }
 
 
+function gatePlanRows(quest) {
+    const selected = gatePlan.chosenKey(quest.room);
+
+    return gatePlan.build(quest.room, list).map((item) =>
+        '<button type="button" class="quest-seal-row' + (item.done ? ' done' : '') +
+            (selected === item.key && !item.done ? ' selected' : '') + '"' +
+            (item.done ? ' disabled' : '') + ' data-gate-room="' + escape(quest.room) + '" data-gate-plan="' + item.key + '">' +
+            '<span class="quest-seal-icon">' + (item.done ? '✅' : item.icon) + '</span>' +
+            '<span class="quest-seal-name">' + escape(item.name) + '</span>' +
+            '<span class="quest-seal-text">' + escape(item.text) + '</span>' +
+        '</button>').join('');
+}
+
+
+function gateCard(quest) {
+    const plan = gatePlan.build(quest.room, list),
+        ready = plan.every((item) => item.done);
+
+    return '<div class="quest-card quest-active quest-gate">' +
+        '<span class="quest-icon">🚪</span>' +
+        '<div class="quest-body">' +
+            '<b>Пройди через врата ' + escape(gatePlan.targetPhrase(quest.giver)) + '</b>' +
+            '<div class="quest-gate-plan">' + gatePlanRows(quest) + '</div>' +
+            (ready ? '<div class="quest-giver">Войди во врата и победи хранителя</div>' : '') +
+            '<div class="quest-info"><span>' + escape(rewardText(quest.reward || {})) + '</span></div>' +
+        '</div>' +
+    '</div>';
+}
+
+
 function card(quest, action) {
+    if (quest.kind === 'gate' && quest.state === 'active') return gateCard(quest);
+
     const percent = Math.round(100 * quest.progress / quest.need);
 
     return '<div class="quest-card quest-' + quest.state + '">' +
@@ -502,6 +543,21 @@ const TRACKER_LINES_TOUCH = 1,
 let trackerIdleTimer = null;
 
 
+function gateTracker(quest, bumped) {
+    const rows = gatePlan.build(quest.room, list).map((item) =>
+        '<div class="quest-seal-track' + (item.done ? ' done' : '') + '">' +
+            '<span class="quest-seal-icon">' + (item.done ? '✅' : item.icon) + '</span>' +
+            '<span class="quest-seal-name">' + escape(item.name) + '</span>' +
+            '<span class="quest-seal-text">' + escape(item.done ? 'готово' : item.text) + '</span>' +
+        '</div>').join('');
+
+    return '<div class="quest-line quest-line-gate' + (bumped.has(quest.id) ? ' quest-line-bump' : '') + '">' +
+        '<div class="quest-line-head"><span class="quest-line-text">🚪 Пройди через врата ' + escape(gatePlan.targetPhrase(quest.giver)) + '</span></div>' +
+        '<div class="quest-gate-tracker">' + rows + '</div>' +
+    '</div>';
+}
+
+
 function renderTracker(changes) {
     if (!tracker) return;
 
@@ -527,6 +583,8 @@ function renderTracker(changes) {
         hidden = active.length - shown.length;
 
     tracker.innerHTML = circleLine + shown.map((quest) => {
+        if (quest.kind === 'gate' && quest.state === 'active') return gateTracker(quest, bumped);
+
         const done = quest.state === 'done',
             percent = Math.min(100, Math.round(100 * quest.progress / quest.need));
 

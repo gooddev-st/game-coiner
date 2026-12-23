@@ -5,6 +5,8 @@
 import ui from "./ui/ui";
 import inventory from "./ui/inventory";
 import {anyOpen} from "./ui/modal";
+import {sealsComplete} from "./circles";
+import gatePlan from "./gate_plan";
 
 export default {draw, stop, enabled, setEnabled, noteSecondHero};
 
@@ -107,7 +109,13 @@ function step({hero, units, teleports, lairs, roomId}) {
         from = center(hero),
         live = (character) => units
             .filter((unit) => unit.room_id === roomId && unit.data.character_id === character && unit.data.health > 0)
-            .map(center);
+            .map(center),
+        mobUnits = units.filter((unit) => unit.room_id === roomId && !unit.isHero && unit.data.talk !== 1 &&
+            unit.data.health > 0 && unit.data.family),
+        mobPoints = (filter) => mobUnits.filter(filter || (() => true)).map(center),
+        giver = () => nearest(from, live(roomId === 'start' ? 'prof' : 'doc')),
+        lairPoints = () => (lairs || []).map((lair) => ({x: lair.x, y: lair.y})),
+        caveTp = Object.values(teleports || {}).find((teleport) => teleport.kind === 'cave' && teleport.room_id === roomId);
 
     if (roomId === 'finish') {
         if (level >= PAID_RETURN_FROM) {
@@ -118,43 +126,105 @@ function step({hero, units, teleports, lairs, roomId}) {
         return {text: 'Ты в Чистилище. Иди по стрелке к выходу', target: nearest(from, exits)};
     }
 
-    const list = ui.quests.list(),
-        gateQuest = list.find((quest) => quest.state === 'active' && quest.kind === 'gate' && quest.room === roomId),
-        gate = gateQuest && Object.values(teleports || {}).find((teleport) => teleport.kind === 'gate' && teleport.room_id === roomId);
-
-    // Подсказки новичку до 3-го уровня
-    if (level < NEWBIE_BELOW) {
-        if (hero.data.health < hero.data.maxHealth * LOW_HEALTH) {
-            return {text: hero.data.potions ? 'Мало здоровья: выпей зелье 🧪' : 'Мало здоровья: отойди от врагов и отдышись'};
-        }
-
-        const done = list.find((quest) => quest.state === 'done' && quest.giver === roomId),
-            kill = list.find((quest) => quest.state === 'active' && quest.kind === 'kill' && quest.room === roomId);
-
-        if (done) return {text: 'Задание выполнено: вернись за наградой', target: nearest(from, live(roomId === 'start' ? 'prof' : 'doc'))};
-
-        // Есть вещь, а в этом слоте пусто
-        const spare = items.find((item) => !item.equipped && (!item.class || item.class === heroClass) && !items.some((it) => it.equipped && it.slot === item.slot));
-        if (spare) return {text: 'Новая вещь: открой ☰ → «Вещи» и надень'};
-
-        if (kill) {
-            const mobs = live(kill.mob);
-
-            return {
-                text: 'Бей гоблинов: тапни или кликни по гоблину',
-                target: nearest(from, mobs.length ? mobs : lairs.filter((lair) => lair.kind === 'goblin')),
-            };
-        }
-
-        if (roomId === 'start' && !list.some((quest) => quest.state === 'claimed' || quest.state === 'active')) {
-            return {text: 'Поговори с Профессором: тапни по нему и возьми задание', target: nearest(from, live('prof'))};
-        }
+    if (hero.data.health < hero.data.maxHealth * LOW_HEALTH) {
+        return {text: hero.data.potions ? 'Мало здоровья: выпей зелье 🧪' : 'Мало здоровья: отойди от врагов и отдышись'};
     }
 
-    // Задание через врата ведет к вратам предела: печати, хранитель, следующий предел
-    if (gate) return {text: gateQuest.text, target: center(gate)};
+    const list = ui.quests.list(),
+        done = list.find((quest) => quest.state === 'done' && quest.giver === roomId);
+
+    if (done) return {text: 'Задание выполнено: вернись за наградой', target: giver()};
+
+    // Подсказки новичку до 3-го уровня: надеть новую вещь
+    if (level < NEWBIE_BELOW) {
+        const spare = items.find((item) => !item.equipped && (!item.class || item.class === heroClass) && !items.some((it) => it.equipped && it.slot === item.slot));
+        if (spare) return {text: 'Новая вещь: открой ☰ → «Вещи» и надень'};
+    }
+
+    const gateQuest = list.find((quest) => quest.state === 'active' && quest.kind === 'gate' && quest.room === roomId),
+        gate = gateQuest && Object.values(teleports || {}).find((teleport) => teleport.kind === 'gate' && teleport.room_id === roomId),
+        plan = gateQuest ? gatePlan.build(roomId, list) : [],
+        selectedKey = gateQuest ? gatePlan.chosenKey(roomId) : null,
+        selectedItem = selectedKey ? plan.find((item) => item.key === selectedKey && !item.done) : null;
+
+    // Выбранный в плане печатей пункт ведет стрелку раньше обычных приоритетов
+    if (gateQuest && gate && selectedItem) return planStep(selectedItem, {from, roomId, giver, mobPoints, lairPoints, caveTp});
+
+    // Активная пещера важнее боя: задание просит пройти пещеру этого предела
+    const dungeon = list.find((quest) => quest.state === 'active' && quest.kind === 'dungeon' && quest.room === roomId);
+    if (dungeon) return {text: dungeon.text + ' — войди в пещеру', target: caveTp ? center(caveTp) : null};
+
+    // Активный бой: ведем к подходящим мобам этой комнаты
+    const combat = list.find((quest) => quest.state === 'active' && (
+        (quest.room === roomId && ['kill', 'commander', 'rank'].includes(quest.kind)) || quest.kind === 'killAny'));
+
+    if (combat) {
+        const targets = mobPoints(combatFilter(combat)),
+            newbieGob = level < NEWBIE_BELOW && combat.kind === 'kill' && combat.mob === 'gob';
+
+        return {
+            text: newbieGob ? 'Бей гоблинов: тапни или кликни по гоблину' : combat.text,
+            target: nearest(from, targets.length ? targets : lairPoints()),
+        };
+    }
+
+    // Монеты: показываем задание без стрелки, монеты разбросаны по комнате
+    const coins = list.find((quest) => quest.state === 'active' && quest.kind === 'coins' && quest.room === roomId);
+    if (coins) return {text: coins.text};
+
+    // Задание через врата: стрелка к вратам только когда все три печати собраны и уровень подходит
+    if (gateQuest && gate) {
+        if (sealsComplete(roomId) && level >= ((gate.target && gate.target.min_level) || 1)) {
+            return {text: gateQuest.text, target: center(gate)};
+        }
+
+        const planItem = gatePlan.pick(roomId, list);
+        if (planItem) return planStep(planItem, {from, roomId, giver, mobPoints, lairPoints, caveTp});
+    }
+
+    // Первый шаг новичка: нет ни одного задания - к Профессору
+    if (roomId === 'start' && !list.some((quest) => quest.state === 'claimed' || quest.state === 'active' || quest.state === 'done')) {
+        return {text: 'Поговори с Профессором: тапни по нему и возьми задание', target: live('prof').length ? giver() : null};
+    }
 
     return null;
+}
+
+
+// Цель стрелки для пункта «плана печатей»
+function planStep(item, {from, roomId, giver, mobPoints, lairPoints, caveTp}) {
+    if (item.key === 'hunt') {
+        if (item.action === 'combat' && item.quest) {
+            const targets = mobPoints(combatFilter(item.quest));
+            return {text: 'Печать охоты: ' + item.text, target: nearest(from, targets.length ? targets : lairPoints())};
+        }
+        return {text: 'Печать охоты: ' + item.text, target: giver()};
+    }
+
+    if (item.key === 'secret') {
+        if (item.action === 'cave' && caveTp) {
+            return {text: 'Печать тайны: ' + item.text, target: center(caveTp)};
+        }
+        return {text: 'Печать тайны: ' + item.text, target: item.action === 'cave' ? null : giver()};
+    }
+
+    if (item.key === 'shards') {
+        const targets = mobPoints();
+        return {
+            text: 'Собери осколки: ' + item.count + '/' + item.max,
+            target: nearest(from, targets.length ? targets : lairPoints()),
+        };
+    }
+
+    return null;
+}
+
+
+function combatFilter(quest) {
+    if (quest.kind === 'kill') return (unit) => unit.data.family === quest.mob;
+    if (quest.kind === 'commander') return (unit) => !!unit.data.variant && (!quest.mob || unit.data.family === quest.mob);
+    if (quest.kind === 'rank') return (unit) => unit.data.rank === quest.mob;
+    return () => true;
 }
 
 
