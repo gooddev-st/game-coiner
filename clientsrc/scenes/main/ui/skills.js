@@ -1,8 +1,10 @@
 import events from "../../../events";
+import {register, opened} from "./modal";
 
 
 /**
- * Умения / эффекты
+ * Умения / эффекты. Кнопки имеют постоянные места; раскладку умений по кнопкам
+ * можно менять в отдельном окне (кнопка ⚙ рядом с умениями).
  */
 export default {start, stop, update}
 
@@ -23,7 +25,16 @@ const skillsElements = {
     skill9: document.getElementById("skill9"),
     skill10: document.getElementById("skill10"),
 };
-const allSkills = document.querySelectorAll(".skill");
+const allSkills = [...document.querySelectorAll(".skill")];
+
+const setupButton = document.getElementById('skills-setup'),
+    layoutPanel = document.getElementById('skills-layout-panel'),
+    layoutRows = document.getElementById('skills-layout-rows');
+const layoutCloseX = document.getElementById('skills_layout_close_x'),
+    layoutClose = document.getElementById('skills_layout_close');
+
+// Названия умений для окна раскладки
+const SKILL_NAMES = {push: 'Толчок', freeze: 'Заморозка', holera: 'Холера', shield: 'Щит'};
 
 // На телефоне вне боя кнопки бледнеют (.calm)
 const ENEMY_NEAR = 250,
@@ -32,8 +43,15 @@ const ENEMY_NEAR = 250,
 
 let brightUntil = 0,
     lastHealth = null,
-    // Какое умение нажали: keyup шлем именно его, даже если кнопки успели переставиться
-    pressedSkill = null;
+    // Какое умение нажали (серверный ключ skillN): keyup шлем именно его
+    pressedSkill = null,
+    // Данные умений с сервера: {skill1: {id, icon, value, increment}, ...}
+    serverSkills = {},
+    serverKeys = [],
+    // Раскладка: индекс кнопки -> серверный ключ умения
+    layout = [];
+
+register('skillsLayout', () => hideLayout());
 
 
 /**
@@ -55,18 +73,6 @@ function update({hero, units, roomId}) {
 }
 
 
-// Место кнопки на телефоне: 0 - выбранное умение, дальше остальные по порядку
-function placeSkills() {
-    let slot = 1;
-
-    allSkills.forEach((skill) => {
-        if (skill.style.display === 'none') return;
-        skill.dataset.slot = skill.classList.contains('active') ? 0 : slot++;
-    });
-}
-
-
-
 function start() {
     //Покажем
     skillsPanel.style.display = 'block';
@@ -76,71 +82,200 @@ function start() {
     skillsPanel.addEventListener('touchend', onMouseUp, false);
     skillsPanel.addEventListener('touchstart', onMouseDown, false);
 
-    //Если смена умения - сменим
-    events.on('skill-change', (eventName,ID)=>selectSkill(ID));
+    setupButton && setupButton.addEventListener('click', onSetupClick, false);
+    layoutCloseX && layoutCloseX.addEventListener('click', hideLayout, false);
+    layoutClose && layoutClose.addEventListener('click', hideLayout, false);
 
+    if (layoutPanel) {
+        for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) {
+            layoutPanel.addEventListener(type, (e) => e.stopPropagation(), false);
+        }
+    }
+
+    document.addEventListener('keydown', onKeydown, false);
 
     //Обновление иконок и готовности умений
     events.on('skills', (eventName, type, data)=>{
-        if(type==='update'){
-            // У класса может быть меньше умений, чем кнопок: лишние прячем
-            for (const skill_id in skillsElements) {
-                skillsElements[skill_id] && (skillsElements[skill_id].style.display = data[skill_id] ? '' : 'none');
-            }
-            const active = skillsPanel.querySelector('.skill.active');
-            if (!active || !data[active.id]) selectSkill('skill1');
+        if(type!=='update' || !data) return;
 
-            placeSkills();
-
-            for(const skill_id in data) {
-                if (skillsElements[skill_id]) {
-
-                    let skill = skillsElements[skill_id];
-
-                    //Иконка соответствующая умению
-                    let iconElement = skill.querySelector('.skill-icon');
-                    //"Веко" умения
-                    let vekoElement = skill.querySelector('.veko');
-                    iconElement.className="";
-                    iconElement.classList.add('skill-icon');
-                    iconElement.classList.add(data[skill_id].icon);
-
-
-                    const classList = vekoElement.classList;
-
-                    while (classList.length > 0) {
-                        classList.remove(classList.item(0));
-                    }
-
-                    classList.add("veko");
-                    classList.add("value" + Math.floor(data[skill_id].value / 10) * 10);
-                }
-            }
-        }
+        serverSkills = data;
+        serverKeys = Object.keys(data).filter((id) => skillsElements[id]).sort((a, b) => skillNumber(a) - skillNumber(b));
+        readLayout();
+        applyLayout();
+        if (isLayoutOpen()) renderLayout();
     });
 }
 
 function stop() {
-    events.off('skill-change');
     events.off('skills');
 
     skillsPanel.removeEventListener('mousedown', onMouseDown, false);
     skillsPanel.removeEventListener('mouseup', onMouseUp, false);
     skillsPanel.removeEventListener('touchstart', onMouseDown, false);
     skillsPanel.removeEventListener('touchend', onMouseUp, false);
+    setupButton && setupButton.removeEventListener('click', onSetupClick, false);
+    document.removeEventListener('keydown', onKeydown, false);
+    hideLayout();
     skillsPanel.style.display = 'none';
+    serverSkills = {};
+    serverKeys = [];
+    layout = [];
     lastHealth = null;
     brightUntil = 0;
+    pressedSkill = null;
 }
 
 
-function selectSkill(ID) {
-    if(skillsElements[ID]){
-        allSkills.forEach(skill => skill.classList.remove("active"));
-        skillsElements[ID].classList.add("active");
-        placeSkills();
+function skillNumber(key) {
+    return Number(String(key).replace('skill', '')) || 0;
+}
+
+function skillId(key) {
+    return serverSkills[key] && serverSkills[key].id;
+}
+
+function layoutKey() {
+    return 'coiner_skills_layout_' + serverKeys.map(skillId).sort().join('_');
+}
+
+// Постоянная раскладка по умолчанию - порядок умений класса
+function defaultLayout() {
+    return serverKeys.slice();
+}
+
+// Прочитать сохраненную раскладку (по id умений), если она подходит к текущему набору
+function readLayout() {
+    let saved = null;
+
+    try {
+        saved = JSON.parse(localStorage.getItem(layoutKey()));
+    }
+    catch (e) {
     }
 
+    const ids = serverKeys.map(skillId);
+
+    if (Array.isArray(saved) && saved.length === ids.length && saved.every((id) => ids.includes(id)) &&
+        new Set(saved).size === ids.length) {
+        layout = saved.map((id) => serverKeys.find((key) => skillId(key) === id));
+    }
+    else {
+        layout = defaultLayout();
+    }
+}
+
+function saveLayout() {
+    try {
+        localStorage.setItem(layoutKey(), JSON.stringify(layout.map(skillId)));
+    }
+    catch (e) {
+    }
+}
+
+
+// Разложить умения по постоянным кнопкам: кнопка i показывает назначенное ей умение
+function applyLayout() {
+    allSkills.forEach((skill) => skill.classList.remove('active'));
+
+    for (let i = 0; i < allSkills.length; i++) {
+        const skill = allSkills[i],
+            key = layout[i],
+            data = key && serverSkills[key];
+
+        skill.dataset.slot = String(i);
+
+        if (!data) {
+            skill.style.display = 'none';
+            skill.dataset.serverSkill = '';
+            continue;
+        }
+
+        skill.style.display = '';
+        skill.dataset.serverSkill = key;
+
+        const iconElement = skill.querySelector('.skill-icon'),
+            vekoElement = skill.querySelector('.veko');
+
+        iconElement.className = 'skill-icon ' + data.icon;
+
+        const classList = vekoElement.classList;
+        while (classList.length > 0) classList.remove(classList.item(0));
+        classList.add('veko');
+        classList.add('value' + Math.floor(data.value / 10) * 10);
+    }
+}
+
+
+function onSetupClick(e) {
+    e.stopPropagation();
+    e.preventDefault();
+    isLayoutOpen() ? hideLayout() : openLayout();
+}
+
+function onKeydown(e) {
+    if (e.key === 'Escape' && isLayoutOpen()) hideLayout();
+}
+
+function isLayoutOpen() {
+    return !!layoutPanel && layoutPanel.style.display !== 'none';
+}
+
+function openLayout() {
+    if (!layoutPanel || !layoutRows || !serverKeys.length) return;
+    opened('skillsLayout');
+    renderLayout();
+    layoutPanel.style.display = 'block';
+}
+
+function hideLayout() {
+    if (layoutPanel) layoutPanel.style.display = 'none';
+}
+
+function renderLayout() {
+    if (!layoutRows) return;
+
+    layoutRows.innerHTML = '';
+
+    layout.forEach((assignedKey, i) => {
+        const row = document.createElement('div');
+        row.className = 'skills-layout-row';
+
+        const label = document.createElement('span');
+        label.className = 'skills-layout-slot';
+        label.textContent = 'Кнопка ' + (i + 1);
+
+        const preview = document.createElement('div');
+        preview.className = 'skill skills-layout-preview';
+        preview.innerHTML = '<div class="skill-icon"></div><div class="veko value0"></div>';
+        const icon = preview.querySelector('.skill-icon');
+        const data = serverSkills[assignedKey];
+        icon.className = 'skill-icon ' + (data ? data.icon : '');
+
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', 'Умение для кнопки ' + (i + 1));
+        serverKeys.forEach((key) => {
+            const option = document.createElement('option');
+            option.value = key;
+            option.textContent = SKILL_NAMES[skillId(key)] || skillId(key);
+            option.selected = key === assignedKey;
+            select.appendChild(option);
+        });
+        select.addEventListener('change', () => {
+            const chosen = select.value,
+                other = layout.indexOf(chosen);
+
+            if (other >= 0 && other !== i) layout[other] = layout[i];
+            layout[i] = chosen;
+            saveLayout();
+            applyLayout();
+            renderLayout();
+        }, false);
+
+        row.appendChild(label);
+        row.appendChild(preview);
+        row.appendChild(select);
+        layoutRows.appendChild(row);
+    });
 }
 
 
@@ -149,6 +284,8 @@ function onMouseDown(e){
     skillsPanel.classList.remove('calm');
 
     let target = e.target || e.srcElement;
+
+    if (target.closest && target.closest('#skills-setup')) return;
 
     if(
         target.classList.contains("skill-icon") ||
@@ -159,10 +296,9 @@ function onMouseDown(e){
     if(
         target.classList.contains("skill")
     ){
-        // Всегда сообщаем серверу выбранное умение: после переподключения или смены класса
-        // active на клиенте мог разойтись с currentSkill на сервере
-        pressedSkill = target.id;
-        events.add('skill-change', target.id);
+        // Всегда сообщаем серверу выбранное умение: после переподключения currentSkill мог разойтись
+        pressedSkill = target.dataset.serverSkill || target.id;
+        events.add('skill-change', pressedSkill);
         events.add("keydown", "fire");
     }
 
@@ -174,6 +310,8 @@ function onMouseDown(e){
 //По mouseup
 function onMouseUp(e){
 
+    if (e.target && e.target.closest && e.target.closest('#skills-setup')) return;
+
     if (pressedSkill) {
         events.add("keyup", pressedSkill);
         pressedSkill = null;
@@ -183,4 +321,3 @@ function onMouseUp(e){
     e.preventDefault();
     return false;
 }
-

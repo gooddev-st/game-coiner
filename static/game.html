@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.26" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.27" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -110,6 +110,7 @@
                 <span id="potion-count" class="potion-count"></span>
                 <div id="potion-veko" class="potion-veko"></div>
             </div>
+            <button id="skills-setup" type="button" class="skills-setup" title="Настроить умения">⚙</button>
         </div>
     </div>
     <div id="guide" class="guide" style="display: none"><div class="guide-text"></div><div class="guide-note"></div></div>
@@ -221,6 +222,15 @@
         <div id="gate-body" class="gate-body"></div>
         <div class="panel-buttons">
             <button id="gate_close" type="button" class="inventory-close">Понятно</button>
+        </div>
+    </div>
+    <div id="skills-layout-panel" class="inventory-panel skills-layout-panel" style="display: none">
+        <button id="skills_layout_close_x" type="button" class="dialog-close" title="Закрыть (Esc)">✕</button>
+        <h2>Раскладка умений</h2>
+        <p class="inventory-hint">Выбери, какое умение будет на каждой кнопке. Раскладка сохраняется в браузере.</p>
+        <div id="skills-layout-rows"></div>
+        <div class="panel-buttons">
+            <button id="skills_layout_close" type="button" class="inventory-close">Готово</button>
         </div>
     </div>
     <div id="chest-panel" class="inventory-panel chest-panel" style="display: none">
@@ -619,7 +629,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.53';
+    window.CLIENT_VERSION = '2.54';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
