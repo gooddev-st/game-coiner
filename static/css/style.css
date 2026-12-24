@@ -4765,25 +4765,11 @@ body.hover-unit canvas{
     }
 }
 
-/* Новая возможность: метка и пульсация, пока игрок ее не открыл */
-.feature-new{
-    position: relative;
+/* Пульсация: куда нажать по подсказке */
+.feature-hint{
     animation: feature-pulse 1.4s ease-in-out infinite;
 }
-.feature-new::after{
-    content: 'НОВОЕ';
-    position: absolute;
-    top: -7px;
-    right: -4px;
-    padding: 2px 6px;
-    background: #e5352b;
-    border: 1px solid #fff;
-    border-radius: 8px;
-    color: #fff;
-    font: bold 10px/1.2 sans-serif;
-    pointer-events: none;
-}
-.shop-offer.feature-new{
+.shop-offer.feature-hint{
     margin-top: 6px;
     padding: 8px 6px;
     border-radius: 6px;

@@ -12,6 +12,7 @@ const journal = require('./journal.js');
 const seals = require('./seals.js');
 const ranks = require('./ranks.js');
 const gates = require('./rooms/gates.js');
+const shop = require('./shop.js');
 
 const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
 
@@ -167,6 +168,24 @@ function gateTitle(quest) {
 }
 
 
+// Обучающее задание: пока герой не объединял, а в сумке набралось на объединение
+function mergeOffer(player) {
+    if (player.merged || player.quests.some((quest) => quest.kind === 'merge')) return null;
+
+    const counts = {};
+    const ready = player.items.some((item) => !item.equipped && item.rarity <= shop.MERGE.maxRarity &&
+        (counts[item.rarity] = (counts[item.rarity] || 0) + 1) >= shop.MERGE.count);
+
+    return ready ? {kind: 'merge', params: {}, need: 1} : null;
+}
+
+
+function mergeCard(player, offer, reward) {
+    return Object.assign(info({id: null, kind: 'merge', params: offer.params, need: offer.need, progress: 0, state: 'offered',
+        reward: rewardOf(offer, reward)}, player), {key: 'merge'});
+}
+
+
 // Такое задание у героя уже взято и не сдано: второго пока не предлагаем
 function isTaken(player, kind, room) {
     return player.quests.some((quest) => (quest.state === 'active' || quest.state === 'done') && quest.kind === kind &&
@@ -184,6 +203,7 @@ function rewardFor(player) {
 
 // Награда задания: за пещеру растет с глубиной, вещь - за «убей»
 function rewardOf(quest, reward) {
+    if (quest.kind === 'merge') return {exp: 0, coins: reward.coins};
     if (quest.kind === 'dungeon') return {exp: reward.exp * (1 + quest.params.depth), coins: reward.coins * (1 + quest.params.depth)};
     if (quest.kind === 'commander' || quest.kind === 'rank') return {exp: reward.exp * 2, coins: reward.coins * 2, item: true};
     return Object.assign({}, reward, quest.kind === 'kill' ? {item: true} : {});
@@ -221,13 +241,22 @@ function offersFor(player) {
     if (!room || !player.talk || !player.talk.options.includes('quests')) return [];
 
     player.offers = player.offers || {};
-    if (isNewbie(player) && room.ID === 'start') return firstOffer(player, room);
 
-    const slots = player.offers[room.ID] = player.offers[room.ID] || {},
-        reward = rewardFor(player),
+    const merge = mergeOffer(player),
+        slots = player.offers[room.ID] = player.offers[room.ID] || {};
+    if (merge) slots.merge = merge;
+    else delete slots.merge;
+
+    if (isNewbie(player) && room.ID === 'start') {
+        return (merge ? [mergeCard(player, merge, rewardFor(player))] : []).concat(firstOffer(player, room));
+    }
+
+    const reward = rewardFor(player),
         // После 3 заданий подряд новое у этого квестодателя появляется не раньше чем через 5 минут
         blocked = Date.now() < offerNextAt(player, room.ID),
         list = [];
+
+    if (merge) list.push(mergeCard(player, merge, reward));
 
     // Задание через врата: одноразовое для предела, не ждет паузу и не расходует лимит
     const gate = gateOffer(player, room);
@@ -310,6 +339,8 @@ function text(quest, player) {
             return 'Победи ' + quest.need + ' мобов';
         case 'coins':
             return 'Собери ' + quest.need + ' монет (' + room + ')';
+        case 'merge':
+            return 'Объедини 3 вещи в лавке';
         case 'reach':
             return 'Пробуди круг в ' + (ROOM_PREPOSITIONAL[quest.params.room] || room);
         case 'dungeon':
@@ -425,7 +456,7 @@ function ensureDay(player) {
     const day = today(),
         // Задание через врата не сгорает до конца суток, пока не выполнено: это цепочка по пределам
         old = player.quests.filter((quest) => quest.day !== day && (quest.state === 'active' || quest.state === 'done') &&
-            !(quest.kind === 'gate' && quest.state === 'active'));
+            !((quest.kind === 'gate' || quest.kind === 'merge') && quest.state === 'active'));
 
     if (!old.length) return;
 
@@ -458,7 +489,7 @@ function ensureDay(player) {
 /**
  * Событие героя: убил моба, подобрал монеты, вошел в комнату
  * @param player
- * @param event - 'kill' {mob, room}, 'coins' {room, amount}, 'dungeon' {room}
+ * @param event - 'kill' {mob, room}, 'coins' {room, amount}, 'dungeon' {room}, 'merge' {}
  * @param data
  */
 function progress(player, event, data) {
@@ -476,6 +507,7 @@ function progress(player, event, data) {
         if (event === 'kill' && quest.kind === 'rank' && data.rank && quest.params.mob === data.rank && quest.params.room === data.room) add = 1;
         if (event === 'coins' && quest.kind === 'coins' && quest.params.room === data.room) add = data.amount;
         if (event === 'dungeon' && quest.kind === 'dungeon' && quest.params.room === data.room) add = 1;
+        if (event === 'merge' && quest.kind === 'merge') add = 1;
         if (event === 'gate' && quest.kind === 'gate' && quest.params.room === data.room && quest.params.to === data.to) add = 1;
         if (!add) return;
 

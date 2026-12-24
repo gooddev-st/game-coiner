@@ -297,7 +297,7 @@ function renderBuy() {
         '</div></div>';
 
     // Карточка объединения - первой в списке
-    html = '<div class="shop-offer' + (merge.isNew() ? ' feature-new' : '') + '">' +
+    html = '<div class="shop-offer' + (merge.ready() ? ' feature-hint' : '') + '">' +
         '<span class="shop-offer-icon">✨</span>' +
         '<div class="shop-offer-text"><b>Объединение вещей</b><br>' + s.mergeCount + ' вещи одной редкости → одна вещь следующей.</div>' +
         '<div class="shop-offer-buy">' +

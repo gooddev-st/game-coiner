@@ -4,6 +4,7 @@
  */
 import ui from "./ui/ui";
 import inventory from "./ui/inventory";
+import merge from "./ui/merge";
 import {anyOpen} from "./ui/modal";
 import {sealsComplete, guardianWon} from "./circles";
 import gatePlan from "./gate_plan";
@@ -143,7 +144,7 @@ function step({hero, units, teleports, lairs, roomId}) {
         };
     }
 
-    const done = list.find((quest) => quest.state === 'done' && quest.giver === roomId);
+    const done = list.find((quest) => quest.state === 'done' && (quest.giver === roomId || quest.kind === 'merge'));
 
     if (done) return {text: 'Задание выполнено: вернись за наградой', target: giver()};
 
@@ -151,6 +152,14 @@ function step({hero, units, teleports, lairs, roomId}) {
     if (level < NEWBIE_BELOW) {
         const spare = items.find((item) => !item.equipped && (!item.class || item.class === heroClass) && !items.some((it) => it.equipped && it.slot === item.slot));
         if (spare) return {text: 'Новая вещь: открой ☰ → «Вещи» и надень'};
+    }
+
+    // Первое объединение вещей: ведем к торговцу этой комнаты
+    if (merge.ready()) {
+        const trader = giver(),
+            who = roomId === 'start' ? 'Профессором' : 'Доктором';
+
+        if (trader) return {text: 'Три вещи можно объединить в лучшую: поговори с ' + who, target: trader};
     }
 
     const plan = gateQuest ? gatePlan.build(roomId, list) : [],

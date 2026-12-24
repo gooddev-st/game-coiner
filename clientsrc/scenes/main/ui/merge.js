@@ -5,9 +5,9 @@ import events from "../../../events";
 import {register, opened} from "./modal";
 import inventory, {RARITY_COLORS, RARITY_NAMES, iconHtml, itemName, itemDetails} from './inventory';
 
-export default {open, update, result, stop, isNew, getState, setState};
+export default {open, update, result, stop, isNew, ready, getState, setState};
 
-// Метка «новое» держится, пока игрок не подтвердит, что увидел, или не объединит вещи
+// Пояснение в окне держится, пока игрок не подтвердит, что увидел, или не объединит вещи
 const SEEN_KEY = 'coiner_merge_ack';
 
 let seen = false;
@@ -89,6 +89,16 @@ function setState(state) {
 
 function isNew() {
     return !seen;
+}
+
+
+// Есть что объединить, а герой этого еще не делал: для подсказки
+function ready() {
+    if (data.merged !== false || !data.shop || coins < data.shop.mergePrice) return false;
+
+    const counts = {};
+
+    return bag().some((item) => NEXT_RARITY[item.rarity] && (counts[item.rarity] = (counts[item.rarity] || 0) + 1) >= data.shop.mergeCount);
 }
 
 
@@ -205,7 +215,7 @@ function render() {
     const items = bag().sort((a, b) => a.cell - b.cell);
 
     const intro = isNew() ?
-        '<div class="merge-intro"><p><b>Новое в лавке!</b> Три ненужные вещи одной редкости превращаются в одну лучше.</p>' +
+        '<div class="merge-intro"><p>Три ненужные вещи одной редкости превращаются в одну лучше.</p>' +
         '<button type="button" data-action="seen">Понятно, попробую</button></div>' : '';
 
     content.innerHTML = intro +

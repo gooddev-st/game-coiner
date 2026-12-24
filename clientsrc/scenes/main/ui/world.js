@@ -21,7 +21,7 @@ export function getCurrentRoom() {
 
 const content = document.getElementById('world-content');
 
-const QUEST_ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', gate: '🚪'};
+const QUEST_ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', gate: '🚪', merge: '✨'};
 
 let rooms = [],
     current = null;

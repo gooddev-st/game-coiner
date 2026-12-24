@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS `avatar` (
     `maxHealth` FLOAT NULL,
     `health` FLOAT NULL,
     `potions` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `merged` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `archived_at` DATETIME NULL,
     `last_played_at` DATETIME NULL,
     PRIMARY KEY (`id`),

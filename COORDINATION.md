@@ -40,6 +40,7 @@
 | Индикатор обрыва связи поверх открытых окон | `task/offline-indicator` | A | в master | `static/css/style.css`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
 | Стрелка-подсказка к открытым вратам важнее других заданий | `task/gate-hint` | A | в master | `clientsrc/scenes/main/guide.js`; `static/js/client.js`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
 | Локальная копия для восстановления | `task/restore` | B | в master | `tools/backup.js`, `tools/tracker.js`, `deploy/RESTORE.md`, `AGENTS.md`, `readme.MD` | миграций нет |
+| Обучающий квест и подсказка объединения вещей | `task/merge-quest` | B | в master | `quests.js`, `player.js`; `ui/merge.js`, `dialog.js`, `shop.js`, `quests.js`, `world.js`, `guide.js`; `style.css`; `local/init.sql` | квест `merge`; поле `merged` в `inventory`; миграции `046`, `047` |
 
 Поля для заполнения:
 - **Задача** — короткое название.
@@ -53,7 +54,7 @@
 ## Зарезервированные номера миграций
 
 - Машина A (основной ноутбук): `030–039` (последняя применённая в master — `030-avatar-treasure.sql`)
-- Машина B (второй компьютер): `040–049` (последняя применённая в master — `045-tracker-task-machine.sql`)
+- Машина B (второй компьютер): `040–049` (последняя применённая в master — `047-avatar-merged-backfill.sql`)
 
 Номер миграции резервировать в таблице активных задач до создания файла.
 Диапазоны можно расширить, если закончатся, — дописать сюда.
@@ -102,4 +103,4 @@
 
 ## Идущий деплой
 
-- нет
+- B: квест объединения, клиент 2.45, миграции 046, 047 (2026-12-24)

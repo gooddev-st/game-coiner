@@ -164,6 +164,9 @@ function Player(id, name, socket, data) {
     // Вещи: надетые и в инвентаре (загружены из БД вместе с аватаром)
     this.items = loadItems(data.items || []);
 
+    // Уже объединял вещи: обучающее задание и подсказка не нужны
+    this.merged = !!data.merged;
+
     // Задания на сутки: сегодняшние из БД, остальные заменит ensureDay при входе
     quests.load(this, data.quests, data.questLimits);
 
@@ -879,6 +882,7 @@ Player.prototype.sendInventory = function () {
         })),
         totals: items.totals(this.items, this.className),
         heroClass: this.className,
+        merged: this.merged,
         shop: {
             potionPrice: shop.POTION.price,
             potionMax: shop.POTION.max,
@@ -890,6 +894,8 @@ Player.prototype.sendInventory = function () {
             mergeCount: shop.MERGE.count,
         },
     });
+    // Обучающее задание зависит от сумки
+    if (!this.merged && this.talk && this.talk.options.includes('quests')) quests.send(this);
 };
 
 
@@ -1120,6 +1126,10 @@ Player.prototype.shopMerge = function (ids) {
             result.id = id;
             list.forEach((item) => db.deleteItem(item.id));
             journal.add(this, 'merge', {item: items.info(result), price: shop.MERGE.price});
+            this.merged = true;
+            db.updateAvatar(this.info());
+            quests.progress(this, 'merge', {});
+            quests.send(this);
             this.sendInventory();
             this.shopResult(true, {action: 'merge', price: shop.MERGE.price, id});
         })
@@ -2130,6 +2140,8 @@ Player.prototype.info = function(){
         health: this.health,
 
         potions: this.potions,
+
+        merged: this.merged ? 1 : 0,
     }
 };
 

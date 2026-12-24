@@ -18,9 +18,9 @@ const OPTIONS = {
         icon: '🏪',
         label: 'Лавка',
         get hint() {
-            return merge.isNew() ? 'Новое: объединение вещей' : 'Зелья, заточка и объединение';
+            return merge.ready() ? 'Можно объединить 3 вещи' : 'Зелья, заточка и объединение';
         },
-        isNew: () => merge.isNew(),
+        highlight: () => merge.ready(),
         open: () => shop.open(),
     },
 };
@@ -224,7 +224,7 @@ function render() {
         if (!option || !option.icon) return;
 
         const tool = makeTool(option);
-        option.isNew && option.isNew() && tool.classList.add('feature-new');
+        option.highlight && option.highlight() && tool.classList.add('feature-hint');
         toolsElement.appendChild(tool);
     });
     if (talk.back) toolsElement.appendChild(makeTool(returnTool(talk.back)));
