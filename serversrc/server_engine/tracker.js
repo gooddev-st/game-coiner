@@ -23,6 +23,8 @@ const ENABLED = process.env.TRACKER !== 'off',
     GROUP_MAX = 40,
     // Срочно, обычно, потом
     PRIORITIES = [1, 2, 3],
+    // Пусто - любая
+    MACHINES = ['', 'A', 'B'],
     HOUR = 60 * 60 * 1000,
     // Лимиты чужих задач: [штук, окно]
     LIMITS = {user: [10, HOUR], ip: [10, HOUR], all: [100, 24 * HOUR]};
@@ -211,7 +213,7 @@ function addShot(data) {
 function list() {
     return Promise.all([
         db.query("SELECT t.id, t.kind, t.status, t.text, t.context, t.is_owner, u.login, t.priority, " +
-            "t.group_name, t.duplicate_of, DATE_FORMAT(t.created_at, '%d.%m %H:%i') AS created, " +
+            "t.group_name, t.duplicate_of, t.machine, DATE_FORMAT(t.created_at, '%d.%m %H:%i') AS created, " +
             "(SELECT GROUP_CONCAT(s.id ORDER BY s.id) FROM tracker_shot s WHERE s.task_id=t.id) AS shots " +
             "FROM tracker_task t LEFT JOIN user u ON u.id=t.user_id " +
             "ORDER BY t.status IN ('done','declined'), FIELD(t.status, 'check', 'new', 'work', 'done', 'declined'), " +
@@ -236,6 +238,7 @@ function list() {
                 created: row.created,
                 priority: row.priority,
                 group: row.group_name,
+                machine: row.machine,
                 duplicateOf: row.duplicate_of,
                 shots: row.shots ? String(row.shots).split(',').map(Number) : [],
             };
@@ -324,6 +327,10 @@ async function edit(data) {
     if (data.priority !== undefined) {
         if (!PRIORITIES.includes(data.priority)) throw fail('Неизвестный приоритет');
         fields.priority = data.priority;
+    }
+    if (data.machine !== undefined) {
+        if (!MACHINES.includes(data.machine)) throw fail('Неизвестная машина');
+        fields.machine = data.machine;
     }
     if (data.group !== undefined) fields.group_name = trimmed(data.group, GROUP_MAX);
     if (data.duplicateOf !== undefined) {

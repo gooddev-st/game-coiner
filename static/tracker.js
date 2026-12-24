@@ -9,8 +9,9 @@
         SORTS = {priority: 'По приоритету', status: 'По статусу', id: 'По номеру (дате)',
             comments: 'По комментариям', group: 'По пакету'},
         STATUS_ORDER = {check: 0, work: 1, new: 2, done: 3, declined: 4},
-        NO_FILTER = {status: 'open', priority: '', kind: '', group: '', comments: false, search: ''},
+        NO_FILTER = {status: 'open', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
         VIEW_KEY = 'coiner_tracker_view',
+        MACHINES = {A: 'Машина A', B: 'Машина B'},
         PRIORITIES = {1: 'Срочно', 2: 'Обычный', 3: 'Потом'},
         SHOT_MAX = 500 * 1024,
         SHOT_SIDE = 1600,
@@ -251,6 +252,7 @@
             (!filter.priority || task.priority === Number(filter.priority)) &&
             (!filter.kind || task.kind === filter.kind) &&
             (!filter.group || task.group === filter.group) &&
+            (!filter.machine || (task.machine || 'none') === filter.machine) &&
             (!filter.comments || task.comments.length > 0) &&
             ('№' + task.id + ' ' + task.text + ' ' + task.group).toLowerCase().includes(filter.search.trim().toLowerCase());
     }
@@ -306,6 +308,8 @@
             select([['', 'Любой приоритет']].concat(Object.entries(PRIORITIES)), filter.priority, (value) => change({priority: value})),
             select([['', 'Все типы']].concat(Object.entries(KINDS)), filter.kind, (value) => change({kind: value})),
             select([['', 'Все пакеты']].concat(names.map((name) => [name, name])), filter.group, (value) => change({group: value})),
+            select([['', 'Все машины']].concat(Object.entries(MACHINES), [['none', 'Не назначена']]), filter.machine,
+                (value) => change({machine: value})),
             control('💬 С комментариями', () => change({comments: !filter.comments}), filter.comments ? 'active' : ''),
             active && control('✕ Сбросить', () => {
                 nodes.search.value = '';
@@ -339,7 +343,7 @@
                     queue = rows.map((row) => row.id);
                     openTask(task.id);
                 }, 'title'),
-                marks = [task.group, task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
+                marks = [task.machine && MACHINES[task.machine], task.group, task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
                     task.comments.length && '💬 ' + task.comments.length, task.foreign && 'чужая: ' + task.author].filter(Boolean);
             add(title, element('span', '', (task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text),
                 marks.length && element('small', '', ' · ' + marks.join(' · ')));
@@ -435,7 +439,8 @@
                 field('Статус', select(Object.entries(STATUSES), task.status, (value) => action({action: 'status', id: task.id, status: value}))),
                 field('Приоритет', select(Object.entries(PRIORITIES), task.priority, (value) => edit({priority: Number(value)}))),
                 field('Тип', select(Object.entries(KINDS), task.kind, (value) => edit({kind: value}))),
-                field('Пакет', group), known),
+                field('Пакет', group), known,
+                field('Машина', select([['', 'Любая']].concat(Object.entries(MACHINES)), task.machine, (value) => edit({machine: value})))),
             field('Описание', text), save,
             renderShots(task),
             field('Дубль задачи', duplicate),

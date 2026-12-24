@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS `tracker_task` (
     `priority` TINYINT UNSIGNED NOT NULL DEFAULT 2,
     `group_name` VARCHAR(40) NOT NULL DEFAULT '',
     `duplicate_of` INT UNSIGNED NULL,
+    `machine` VARCHAR(1) NOT NULL DEFAULT '',
     PRIMARY KEY (`id`),
     KEY `status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
