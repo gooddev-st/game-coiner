@@ -44,6 +44,7 @@
 | Сундук героя в лагере | `task/chest` | A | в master | `serversrc/server_engine/chest.js`, `player.js`, `game.js`, `quests.js`, `db.js`, `rooms/room.js`; `clientsrc/scenes/main/campchest.js`, `ui/chest.js`, `index.js`, `ui/ui.js`, `ui/modal.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `deploy/migrations/031-avatar-chest.sql`; `local/init.sql`; `COORDINATION.md`; `TODO.md` | миграция `031`; события `chest` (`open`/`update`), `chest-open`, `chest-deposit`, `chest-withdraw`; поле `item.storage`, таблица `avatar_chest` |
 | Живые комнаты: тьма Тартара, лава Ада, источники Рая, сундуки Лабиринта | `task/live-rooms` | A | в master | `serversrc/server_engine/live_rooms.js`, `player.js`, `treasures.js`, `rooms/{random,loaded,room,dungeon}.js`; `clientsrc/scenes/main/roomfeatures.js`, `index.js`; `static/game.html`, `static/js/client.js`; `COORDINATION.md`; `TODO.md` | поле `room.features`, событие `labirint-chest`, ценность `labirint_key` |
 | Тап по умению на телефоне применял чужое умение | `task/push-skill` | A | в master | `clientsrc/scenes/main/ui/skills.js`; `static/js/client.js`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
+| Постоянная раскладка умений и окно настройки | `task/skills-layout` | A | в master | `clientsrc/scenes/main/ui/skills.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `COORDINATION.md`; `TODO.md` | нет |
 | Локальная копия для восстановления | `task/restore` | B | в master | `tools/backup.js`, `tools/tracker.js`, `deploy/RESTORE.md`, `AGENTS.md`, `readme.MD` | миграций нет |
 | Обучающий квест и подсказка объединения вещей | `task/merge-quest` | B | в master | `quests.js`, `player.js`; `ui/merge.js`, `dialog.js`, `shop.js`, `quests.js`, `world.js`, `guide.js`; `style.css`; `local/init.sql` | квест `merge`; поле `merged` в `inventory`; миграции `046`, `047` |
 | Кнопки умений на телефоне: столбик, дуга, прозрачность вне боя | `task/skill-layout` | B | в master | `ui/skills.js`, `scenes/main/index.js`, `style.css` | миграций нет |
@@ -111,4 +112,4 @@
 
 ## Идущий деплой
 
-- нет
+- A: раскладка умений (2026-12-24)
