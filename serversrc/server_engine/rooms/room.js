@@ -343,6 +343,10 @@ Room.prototype.info = function(){
         chest: this.chestSpot(),
         // Особые зоны/объекты пределов (этап 20)
         features: this.features || {},
+        // Для предсказания движения на клиенте; dead_zone - [слева, сверху, справа, снизу]
+        // По четыре числа на препятствие: left, top, right, bottom
+        bariers: [].concat(...(this.bariers || []).map((it) => [it.left, it.top, it.right, it.bottom])),
+        dead_zone: [this.dead_zone_left, this.dead_zone_top, this.dead_zone_right, this.dead_zone_bottom],
     };
 };
 

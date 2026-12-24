@@ -377,6 +377,10 @@
                 <div class="settings-title">Новичку</div>
                 <label><input type="checkbox" id="settings-guide"> Подсказки <span class="small">стрелка и строка «что делать»</span></label>
             </div>
+            <div class="settings-group">
+                <div class="settings-title">Связь</div>
+                <label><input type="checkbox" id="settings-prediction"> Предсказание движения <span class="small">герой идет сразу, не дожидаясь сервера</span></label>
+            </div>
             <div class="settings-group settings-touch-only">
                 <div class="settings-title">Управление</div>
                 <label><input type="checkbox" id="settings-joystick"> Джойстик <span class="small">слева внизу; без него - тап и удержание пальца</span></label>
@@ -615,7 +619,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.52';
+    window.CLIENT_VERSION = '2.53';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

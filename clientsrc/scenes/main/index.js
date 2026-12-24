@@ -35,6 +35,7 @@ import preload from "./preload";
 import help from "./ui/help";
 import guide from "./guide";
 import netclock from "./netclock";
+import predict from './predict.js'
 
 /**
  * Основная сцена - собственно игра
@@ -1047,8 +1048,21 @@ function move(){
     const renderTime = netclock.renderTime(),
         heroRenderTime = netclock.heroRenderTime();
 
+    const own = hero.unit,
+        pose = own && {state: own.state, faza: own.faza, sprite: own.currentSpriteNum};
+
     for (const unit of units.toArray()) {
         unit.interpolate(unit === hero.unit ? heroRenderTime : renderTime);
+    }
+
+    if (own) {
+        predict.frame(own);
+        // Снимок сервера с другой позой не должен начинать анимацию заново
+        if (own.state === pose.state) {
+            own.faza = pose.faza;
+            own.currentSpriteNum = pose.sprite;
+        }
+        own.syncEffects();
     }
 
     camera && camera.update(room);
@@ -1275,6 +1289,8 @@ function roomInit(settings, players, heroUnit){
 
     room_id = settings.ID;
     roomReadySent = false;
+    predict.start();
+    predict.setRoom(settings);
     // Пещеры: своя атмосфера по теме (crypt/lair/dark)
     atmosphere.setRoom(settings.dungeon && settings.dungeon.theme ? 'dungeon-' + settings.dungeon.theme : room_id);
 

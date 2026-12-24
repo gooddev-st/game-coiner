@@ -7,6 +7,7 @@
 import {register, opened} from "./modal";
 import {isTouchDevice, isJoystickOn, setJoystickEnabled} from "../touch";
 import guide from "../guide";
+import predict from "../predict";
 
 export default {start, show, hide, isActive, effects, reducedMotion, isLowered, brighter};
 
@@ -84,6 +85,9 @@ function start() {
 
     const joystick = document.getElementById('settings-joystick');
     joystick && joystick.addEventListener('change', () => setJoystickEnabled(joystick.checked), false);
+
+    const prediction = document.getElementById('settings-prediction');
+    prediction && prediction.addEventListener('change', () => predict.setEnabled(prediction.checked), false);
 
     // Клики в окне не должны уходить в игру (ходьба, выбор цели)
     for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) {
@@ -210,6 +214,9 @@ function render() {
 
     const joystick = document.getElementById('settings-joystick');
     if (joystick) joystick.checked = isJoystickOn();
+
+    const prediction = document.getElementById('settings-prediction');
+    if (prediction) prediction.checked = predict.enabled();
 
     const level = chosen();
     for (const input of panel.querySelectorAll('input[name="effects"]')) {

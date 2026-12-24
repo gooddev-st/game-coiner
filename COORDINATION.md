@@ -48,6 +48,7 @@
 | Обучающий квест и подсказка объединения вещей | `task/merge-quest` | B | в master | `quests.js`, `player.js`; `ui/merge.js`, `dialog.js`, `shop.js`, `quests.js`, `world.js`, `guide.js`; `style.css`; `local/init.sql` | квест `merge`; поле `merged` в `inventory`; миграции `046`, `047` |
 | Кнопки умений на телефоне: столбик, дуга, прозрачность вне боя | `task/skill-layout` | B | в master | `ui/skills.js`, `scenes/main/index.js`, `style.css` | миграций нет |
 | Замер сети и WebSocket | `task/net-stats` | B | в master | `server_engine/net.js`, `game.js`; `clientsrc/events.js`; `readme.MD` | миграций нет; строка `[net]` и `net-*.jsonl` |
+| Предсказание движения героя | `task/prediction` | B | в master | `scenes/main/predict.js`, `index.js`, `ui/settings.js`; `rooms/room.js` (bariers в info комнаты); `static/game.html` | миграций нет; клиент импортирует серверные `lib/findpath.js`, `lib/collisions.js` - после их правки пересобирать клиент |
 
 Поля для заполнения:
 - **Задача** — короткое название.
@@ -110,4 +111,4 @@
 
 ## Идущий деплой
 
-- нет
+- B: предсказание движения, клиент 2.53 (2026-12-24)
