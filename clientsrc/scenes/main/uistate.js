@@ -10,18 +10,22 @@ import shop from "./ui/shop";
 import merge from "./ui/merge";
 import dialog from "./ui/dialog";
 import tracker from "./ui/tracker";
+import circle from "./ui/circle";
 
-export default {resume, suspend, clear};
+export default {resume, suspend, clear, allowCircle};
 
 const KEY = 'coiner_ui',
     MAX_AGE = 30 * 60 * 1000,
     EVERY = 1000,
     // Пока не дошли до NPC, его окно из прошлого раза не забываем
-    NPC_WAIT = 12000;
+    NPC_WAIT = 12000,
+    // Герой вернулся стоя на круге: столько ждем, что сервер снова откроет окно круга
+    CIRCLE_WAIT = 3000;
 
 let timer = null,
     hero = null,
-    waiting = null;
+    waiting = null,
+    noCircleUntil = 0;
 
 window.addEventListener('pagehide', () => timer && save(), false);
 
@@ -32,6 +36,7 @@ function collect() {
         settings: settings.isActive(),
         top10: top10.getState(),
         tracker: tracker.getState(),
+        circle: circle.isOpen(),
     };
 
     const npc = dialog.openNpc();
@@ -76,8 +81,18 @@ function resume(name) {
 
     const state = load();
     if (state) restore(state);
+    // Окна круга не было - возвращение на круг не должно его открыть поверх остальных
+    noCircleUntil = state && !state.circle ? Date.now() + CIRCLE_WAIT : 0;
 
     timer = setInterval(save, EVERY);
+}
+
+
+// Открывать ли окно круга, присланное сервером; глушим только первое после возвращения
+function allowCircle() {
+    const quiet = Date.now() < noCircleUntil;
+    noCircleUntil = 0;
+    return !quiet;
 }
 
 

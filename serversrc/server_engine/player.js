@@ -290,6 +290,9 @@ Player.prototype.init = function () {
     //Отправим комнату, в которой герой
     let room = rooms.get(this.room_id);
 
+    // Разговор, начатый до обрыва, мог продолжаться дальше дистанции начала
+    this.resumeTalk = true;
+
     // Вернулся в свою пещеру или арену
     if (room && room.instance) room.held = false;
 
@@ -908,7 +911,7 @@ Player.prototype.findTalker = function (option) {
     if (!nearest) return null;
 
     const npc = room.npcs.npcs[nearest.id],
-        limit = npc.ID === current ? shop.TALK_KEEP_DISTANCE : shop.TALK_DISTANCE;
+        limit = npc.ID === current || this.resumeTalk ? shop.TALK_KEEP_DISTANCE : shop.TALK_DISTANCE;
     return nearest.distance <= limit ? npc : null;
 };
 
@@ -919,6 +922,8 @@ Player.prototype.findTalker = function (option) {
 Player.prototype.updateTalk = function () {
     const npc = this.findTalker(),
         id = npc ? npc.ID : null;
+
+    this.resumeTalk = false;
 
     if (id === (this.talk && this.talk.npc)) return;
 

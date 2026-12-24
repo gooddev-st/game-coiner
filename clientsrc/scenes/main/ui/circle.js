@@ -10,7 +10,7 @@ import {isOpened, setOpened} from "../circles";
  * Каменный круг (этап 13): окно со всеми комнатами мира. Открывает сервер, когда герой встал на круг;
  * закрывается, когда он сошел. Уровень и расстояние проверяет сервер
  */
-export default {start, stop, update, open: show, refresh};
+export default {start, stop, update, open: show, refresh, isOpen};
 
 const panel = document.getElementById('circle-panel'),
     content = document.getElementById('circle-content'),
