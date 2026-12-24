@@ -32,6 +32,7 @@
 Вторая копия: если в `/etc/default/coiner-backup` задан `COPY_TO=coiner-backup@<адрес>`, дамп уходит по SSH (ключ `/root/.ssh/coiner-backup`). На принимающем сервере пользователь `coiner-backup` может только принять дамп: в его `authorized_keys` - `restrict,command="/usr/local/sbin/coiner-backup-receive"`.
 
 - Сделать копию сейчас: `systemctl start coiner-backup`; ошибки - `journalctl -u coiner-backup`.
+- Копия на свою машину (дамп, настройки и ключи с обоих серверов): `node tools/backup.js`, складывается в `~/coiner-backups`. Что делать при потере сервера - `deploy/RESTORE.md`.
 - Восстановить: `systemctl stop game-coiner && zcat <файл>.sql.gz | mariadb games && systemctl start game-coiner`.
 
 ## Карты пещер (этап 11)

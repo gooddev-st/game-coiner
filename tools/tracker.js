@@ -16,6 +16,7 @@ const {execFileSync} = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const backup = require('./backup.js');
 
 const HOST = 'root@a.good-dev.tech',
     STATUSES = ['new', 'work', 'check', 'done', 'declined'],
@@ -125,6 +126,9 @@ function next() {
     section('Дальше:', free.filter((task) => task.status === 'new'));
     section('Ждут проверки владельцем:', own.filter((task) => task.status === 'check'));
     if (found.length > own.length) console.log('\nЧужих задач: ' + (found.length - own.length) + ' (без согласия владельца не брать)');
+
+    const reminder = !local && backup.reminder();
+    if (reminder) console.log('\n' + reminder);
 }
 
 // Одним запросом, чтобы две машины не взяли одну задачу
