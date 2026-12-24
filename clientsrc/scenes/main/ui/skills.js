@@ -175,14 +175,13 @@ function saveLayout() {
 
 // Разложить умения по постоянным кнопкам: кнопка i показывает назначенное ей умение
 function applyLayout() {
-    allSkills.forEach((skill) => skill.classList.remove('active'));
-
     for (let i = 0; i < allSkills.length; i++) {
         const skill = allSkills[i],
             key = layout[i],
             data = key && serverSkills[key];
 
         skill.dataset.slot = String(i);
+        skill.classList.toggle('active', i === 0 && !!data);
 
         if (!data) {
             skill.style.display = 'none';
