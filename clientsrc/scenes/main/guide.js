@@ -5,7 +5,7 @@
 import ui from "./ui/ui";
 import inventory from "./ui/inventory";
 import {anyOpen} from "./ui/modal";
-import {sealsComplete} from "./circles";
+import {sealsComplete, guardianWon} from "./circles";
 import gatePlan from "./gate_plan";
 
 export default {draw, stop, enabled, setEnabled, noteSecondHero};
@@ -131,7 +131,19 @@ function step({hero, units, teleports, lairs, roomId}) {
     }
 
     const list = ui.quests.list(),
-        done = list.find((quest) => quest.state === 'done' && quest.giver === roomId);
+        gateQuest = list.find((quest) => quest.state === 'active' && quest.kind === 'gate' && quest.room === roomId),
+        gate = Object.values(teleports || {}).find((teleport) => teleport.kind === 'gate' && teleport.room_id === roomId),
+        // Врата уже открыты (три печати и уровень): это главная цель, даже если есть другие задания
+        gateReady = gate && sealsComplete(roomId) && level >= ((gate.target && gate.target.min_level) || 1);
+
+    if (gateReady) {
+        return {
+            text: gateQuest ? gateQuest.text : (guardianWon(roomId) ? 'Пройди через врата ' + gatePlan.targetPhrase(roomId) : 'Войди во врата и победи хранителя'),
+            target: center(gate),
+        };
+    }
+
+    const done = list.find((quest) => quest.state === 'done' && quest.giver === roomId);
 
     if (done) return {text: 'Задание выполнено: вернись за наградой', target: giver()};
 
@@ -141,9 +153,7 @@ function step({hero, units, teleports, lairs, roomId}) {
         if (spare) return {text: 'Новая вещь: открой ☰ → «Вещи» и надень'};
     }
 
-    const gateQuest = list.find((quest) => quest.state === 'active' && quest.kind === 'gate' && quest.room === roomId),
-        gate = gateQuest && Object.values(teleports || {}).find((teleport) => teleport.kind === 'gate' && teleport.room_id === roomId),
-        plan = gateQuest ? gatePlan.build(roomId, list) : [],
+    const plan = gateQuest ? gatePlan.build(roomId, list) : [],
         selectedKey = gateQuest ? gatePlan.chosenKey(roomId) : null,
         selectedItem = selectedKey ? plan.find((item) => item.key === selectedKey && !item.done) : null;
 
@@ -172,12 +182,8 @@ function step({hero, units, teleports, lairs, roomId}) {
     const coins = list.find((quest) => quest.state === 'active' && quest.kind === 'coins' && quest.room === roomId);
     if (coins) return {text: coins.text};
 
-    // Задание через врата: стрелка к вратам только когда все три печати собраны и уровень подходит
+    // Задание через врата (врата ещё не открыты): ведем по недостающей печати
     if (gateQuest && gate) {
-        if (sealsComplete(roomId) && level >= ((gate.target && gate.target.min_level) || 1)) {
-            return {text: gateQuest.text, target: center(gate)};
-        }
-
         const planItem = gatePlan.pick(roomId, list);
         if (planItem) return planStep(planItem, {from, roomId, giver, mobPoints, lairPoints, caveTp});
     }
