@@ -5122,3 +5122,31 @@ html:not(.touch) .tracker-button{
     bottom: 8px;
     left: calc(50% - 18px);
 }
+
+/* Золотая лихорадка: плашка с таймером */
+.rush-banner{
+    display: none;
+    position: fixed;
+    z-index: 6;
+    left: 8px;
+    top: 76px;
+    padding: 4px 9px;
+    border: 1px solid #ffb800;
+    border-radius: 12px;
+    background: rgba(0,0,0,0.65);
+    color: #ffd54a;
+    font: 12px sans-serif;
+    pointer-events: none;
+}
+.rush-banner.show{
+    display: block;
+    animation: rush-in .6s ease-out 3;
+}
+@keyframes rush-in{
+    50%{ transform: scale(1.12); }
+}
+.world-rush{
+    display: block;
+    color: #ffd54a;
+    font-size: 12px;
+}

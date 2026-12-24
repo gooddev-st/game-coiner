@@ -36,6 +36,7 @@ import help from "./ui/help";
 import guide from "./guide";
 import netclock from "./netclock";
 import predict from './predict.js'
+import rushUi from './ui/rush.js'
 
 /**
  * Основная сцена - собственно игра
@@ -452,6 +453,7 @@ function onRoom(event, type, data) {
             ) throw "Ошибка получения с сервера";
 
             roomInit(room, data.players, data.hero);
+            rushUi.set(data.rush || null);
             ui.roomName.show(room.ID, data.mobs);
             rooms[room.ID] && minimap.setRoom(room, rooms[room.ID], data.mobs);
             ui.world.setRooms(data.world, room.ID);
@@ -815,6 +817,11 @@ function handleTeleportClick(teleport) {
 function onHero(event, type, data) {
 
     if (data && data.t) netclock.sample(data.t);
+
+    if(type=="rush") {
+        rushUi.set(data.rush);
+        return;
+    }
 
     if(type=="notice") {
         hero && hero.unit && floaters.addText(hero.unit, data.text, '#ffd54a');

@@ -23,6 +23,8 @@ let rankKills = {};
 let shop = {spent: 0, sold: 0};
 // Сданные задания по видам
 let questsClaimed = {};
+// Золотые лихорадки: сколько началось и сколько монет добавили
+let rush = {count: 0, coins: 0};
 let timer = null;
 // Итоги суток (по UTC), пишутся при смене даты и при остановке
 let day = newDay(null);
@@ -90,6 +92,16 @@ function addQuest(kind) {
 }
 
 
+function addRush() {
+    rush.count++;
+}
+
+
+function addRushCoins(coins) {
+    rush.coins += coins;
+}
+
+
 function addDeath(player) {
     counter(player.className).deaths++;
     const key = roomKey(player.room_id);
@@ -148,7 +160,7 @@ function report() {
 
     // Холостые минуты (никто ничего не сделал) в лог не пишем
     const active = Object.keys(counters).length || Object.keys(roomKills).length || Object.keys(itemDrops).length ||
-        Object.keys(rankKills).length || shop.spent || shop.sold || Object.keys(questsClaimed).length;
+        Object.keys(rankKills).length || shop.spent || shop.sold || Object.keys(questsClaimed).length || rush.count || rush.coins;
 
     if (active) {
         const classes = new Set([...Object.keys(online), ...Object.keys(counters)]);
@@ -182,6 +194,8 @@ function report() {
         const claimed = Object.keys(questsClaimed).sort().map((kind) => kind + ' ' + questsClaimed[kind]);
         if (claimed.length) parts.push('quests claimed: ' + claimed.join(', '));
 
+        if (rush.count || rush.coins) parts.push('rush: started ' + rush.count + ', bonus coins ' + rush.coins);
+
         log('[balance] ' + parts.join(' | '));
 
         const now = new Date(),
@@ -196,7 +210,7 @@ function report() {
 
         append('minutes-' + date + '.jsonl', {
             t: now.toISOString(), online: onlineTotal, classes: classStats,
-            rooms: roomKills, deathRooms, levels: levelStats, drops: itemDrops, ranks: rankKills, shop, quests: questsClaimed,
+            rooms: roomKills, deathRooms, levels: levelStats, drops: itemDrops, ranks: rankKills, shop, quests: questsClaimed, rush,
         });
 
         if (day.date !== date) {
@@ -228,6 +242,7 @@ function report() {
     rankKills = {};
     shop = {spent: 0, sold: 0};
     questsClaimed = {};
+    rush = {count: 0, coins: 0};
 }
 
 
@@ -244,4 +259,4 @@ function stop() {
 }
 
 
-module.exports = {addExp, addKill, addDeath, addItemDrop, addRankKill, addShopSpent, addShopSold, addQuest, start, stop};
+module.exports = {addExp, addKill, addDeath, addItemDrop, addRankKill, addShopSpent, addShopSold, addQuest, addRush, addRushCoins, start, stop};

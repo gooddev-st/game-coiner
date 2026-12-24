@@ -20,6 +20,7 @@ const seals = require('./seals.js');
 const treasures = require('./treasures.js');
 const chest = require('./chest.js');
 const liveRooms = require('./live_rooms.js');
+const rush = require('./rush.js');
 const journal = require('./journal.js');
 const cemetery = require('./cemetery.js');
 
@@ -325,6 +326,7 @@ Player.prototype.init = function () {
         players: players.listInRoom(room.ID, this.ID),
         mobs: mobLevels(room.ID),
         world: worldInfo(),
+        rush: rush.state(),
     });
 
 
@@ -604,8 +606,9 @@ Player.prototype.eating = function (loot) {
         x = loot.x + loot.width/2,
         y = loot.y - loot.height/2;
 
-    this.coins_count += loot.content;
-    this.score += loot.content;
+    const amount = rush.coins(loot, this.room_id);
+    this.coins_count += amount;
+    this.score += amount;
 
     this.hit(-20);
 
@@ -628,7 +631,7 @@ Player.prototype.eating = function (loot) {
 
     sound_event.add(eat_sound, this.room_id, x, y);
 
-    this.questProgress('coins', {room: this.room_id, amount: loot.content});
+    this.questProgress('coins', {room: this.room_id, amount: amount});
 
     db.updateAvatar(this.info());
     this.changed = true;
@@ -1252,6 +1255,7 @@ Player.prototype.changeRoom = function (room_id) {
         players: players.listInRoom(room.ID, this.ID),
         mobs: mobLevels(room.ID),
         world: worldInfo(),
+        rush: rush.state(),
     });
 
     this.room_id = room_id;

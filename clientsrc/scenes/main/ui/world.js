@@ -1,4 +1,5 @@
 import {addTab, isOpen as isSideOpen, setBadges} from "./side";
+import rush from './rush';
 import {roomName} from "./roomname";
 import quests from "./quests";
 import {getHeroLevel} from "../unit";
@@ -135,6 +136,7 @@ function card(room, locked, roomQuests) {
     return '<div class="world-card' + (here ? ' here' : '') + (locked ? ' locked' : '') + (roomQuests.length ? ' quest' : '') + '">' +
         '<b>' + escape(roomName(room.ID)) + '</b>' +
         (here ? '<span class="world-here">📍 Вы здесь</span>' : '') +
+        (rush.room() === room.ID ? '<span class="world-rush">⚡ Лихорадка: монеты ×2</span>' : '') +
         '<small>' + levels + '</small>' +
         (room.ID !== 'finish' ? '<small>Печати: ' + sealIcons(room.ID) + '</small>' : '') +
         (questLines ? '<ul>' + questLines + '</ul>' : '') +

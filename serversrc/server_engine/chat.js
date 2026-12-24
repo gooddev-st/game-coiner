@@ -1,7 +1,7 @@
 /**
  * Чат на весь сервер. Доступен пользователям с флагом user.chat_allowed
  */
-module.exports = {join, leave};
+module.exports = {join, leave, system};
 
 const db = require('./db.js');
 const events = require('./events.js');
@@ -67,6 +67,12 @@ function watchingLogins() {
     }
 
     return result;
+}
+
+
+// Объявление игры в чат
+async function system(text) {
+    broadcast('message', {item: format(await db.chatAdd('Игра', text))});
 }
 
 

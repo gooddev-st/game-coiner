@@ -13,6 +13,7 @@ const events = require('./events.js');
 const sound_event = require('./sound_event.js');//звуковые события
 const balance = require('./balance.js');
 const net = require('./net.js');
+const rush = require('./rush.js');
 const dungeon = require('./dungeon.js');
 const guardian = require('./guardian.js');
 
@@ -47,6 +48,8 @@ function run(io) {
     world.init();
 
     tracker.start();
+
+    rush.start();
 
     process.once('SIGTERM', saveAndExit);
     process.once('SIGINT', saveAndExit);
