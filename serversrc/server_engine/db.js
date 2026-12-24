@@ -273,7 +273,7 @@ module.exports.createItem = function (avatarId, item) {
  * Где лежит вещь: надета или в ячейке
  */
 module.exports.updateItemPlace = function (item) {
-    return query("UPDATE item SET equipped=?, cell=? WHERE id=?", [item.equipped ? 1 : 0, item.cell, item.id])
+    return query("UPDATE item SET equipped=?, cell=?, storage=? WHERE id=?", [item.equipped ? 1 : 0, item.cell, Number(item.storage) || 0, item.id])
         .catch((err) => {
             log("Ошибка записи вещи " + item.id);
             log(err);
@@ -309,6 +309,7 @@ function itemRow(item) {
         sharpen: item.sharpen || 0,
         equipped: item.equipped ? 1 : 0,
         cell: item.cell,
+        storage: Number(item.storage) || 0,
     };
 }
 
@@ -438,6 +439,25 @@ module.exports.getTreasures = function (avatarId) {
 module.exports.saveTreasure = function (avatarId, treasureId, count) {
     return query("INSERT INTO avatar_treasure (avatar_id, treasure_id, count) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE count=VALUES(count)",
         [avatarId, treasureId, count || 0]);
+};
+
+
+/**
+ * Сундук героя: размер и прогресс расширения за сданные задания
+ */
+module.exports.getChest = function (avatarId) {
+    return query("SELECT cells, claimed FROM avatar_chest WHERE avatar_id=?", [avatarId])
+        .then((rows) => rows[0] || null);
+};
+
+
+module.exports.saveChest = function (avatarId, cells, claimed) {
+    return query("INSERT INTO avatar_chest (avatar_id, cells, claimed) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE cells=VALUES(cells), claimed=VALUES(claimed)",
+        [avatarId, cells || 0, claimed || 0])
+        .catch((err) => {
+            log("Ошибка записи сундука героя " + avatarId);
+            log(err);
+        });
 };
 
 

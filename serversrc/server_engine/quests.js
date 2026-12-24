@@ -643,6 +643,8 @@ function claim(player, id) {
     giveReward(player, quest);
     // Печати пределов: охота и тайна (этап 22)
     seals.onQuestClaim(player, quest);
+    // Сундук героя: расширение за сданные задания
+    require('./chest.js').onQuestClaim(player);
     journal.add(player, 'quest-claim', Object.assign({text: text(quest)}, quest.reward));
     sound_event.add('eat_coin_gold', player.room_id, player.x, player.y);
     prune(player);

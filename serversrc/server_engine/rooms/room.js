@@ -339,5 +339,16 @@ Room.prototype.info = function(){
         npcs: this.npcs.listInfo(),
         environment_id: this.environment_id,
         camps: this.camps,
+        // Сундук героя в лагере (рисует клиент; открывается только в лагере)
+        chest: this.chestSpot(),
     };
+};
+
+
+// Где стоит сундук в лагере: сбоку от костра, внутри круга безопасности
+Room.prototype.chestSpot = function(){
+    if (!this.camps || !this.camps.length) return null;
+
+    const camp = this.camps[0];
+    return {x: camp.x + 124, y: camp.y - 86};
 };

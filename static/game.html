@@ -64,7 +64,7 @@
         }
         #login-panel, #login-form { z-index: 60; }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.25" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.26" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -221,6 +221,25 @@
         <div id="gate-body" class="gate-body"></div>
         <div class="panel-buttons">
             <button id="gate_close" type="button" class="inventory-close">Понятно</button>
+        </div>
+    </div>
+    <div id="chest-panel" class="inventory-panel chest-panel" style="display: none">
+        <button id="chest_close_x" type="button" class="dialog-close" title="Закрыть (Esc)">✕</button>
+        <h2>Сундук</h2>
+        <p id="chest-info" class="inventory-hint"></p>
+        <div class="chest-columns">
+            <section class="chest-column">
+                <h3>В сундуке <span id="chest-count"></span></h3>
+                <div id="chest-grid" class="inventory-grid"></div>
+            </section>
+            <section class="chest-column">
+                <h3>Сумка</h3>
+                <div id="chest-bag-grid" class="inventory-grid"></div>
+            </section>
+        </div>
+        <p class="inventory-hint">Нажми на вещь, чтобы переложить ее в сундук или обратно в сумку. Сундук доступен только в лагере.</p>
+        <div class="panel-buttons">
+            <button id="chest_close" type="button" class="inventory-close">Закрыть</button>
         </div>
     </div>
     <div class="game-title hidden">
@@ -596,7 +615,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.48';
+    window.CLIENT_VERSION = '2.49';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

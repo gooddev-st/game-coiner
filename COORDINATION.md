@@ -41,6 +41,7 @@
 | Стрелка-подсказка к открытым вратам важнее других заданий | `task/gate-hint` | A | в master | `clientsrc/scenes/main/guide.js`; `static/js/client.js`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
 | Подсказка-задание в арене хранителя | `task/arena-hint` | A | в master | `clientsrc/scenes/main/guide.js`, `gate_plan.js`; `static/js/client.js`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
 | Выходы из пещеры/арены сзади и с табличками | `task/exit-behind` | A | в master | `serversrc/server_engine/rooms/dungeon.js`; `clientsrc/scenes/main/teleport.js`, `roomname.js`; `static/js/client.js`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
+| Сундук героя в лагере | `task/chest` | A | в master | `serversrc/server_engine/chest.js`, `player.js`, `game.js`, `quests.js`, `db.js`, `rooms/room.js`; `clientsrc/scenes/main/campchest.js`, `ui/chest.js`, `index.js`, `ui/ui.js`, `ui/modal.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `deploy/migrations/031-avatar-chest.sql`; `local/init.sql`; `COORDINATION.md`; `TODO.md` | миграция `031`; события `chest` (`open`/`update`), `chest-open`, `chest-deposit`, `chest-withdraw`; поле `item.storage`, таблица `avatar_chest` |
 | Локальная копия для восстановления | `task/restore` | B | в master | `tools/backup.js`, `tools/tracker.js`, `deploy/RESTORE.md`, `AGENTS.md`, `readme.MD` | миграций нет |
 | Обучающий квест и подсказка объединения вещей | `task/merge-quest` | B | в master | `quests.js`, `player.js`; `ui/merge.js`, `dialog.js`, `shop.js`, `quests.js`, `world.js`, `guide.js`; `style.css`; `local/init.sql` | квест `merge`; поле `merged` в `inventory`; миграции `046`, `047` |
 | Кнопки умений на телефоне: столбик, дуга, прозрачность вне боя | `task/skill-layout` | B | в master | `ui/skills.js`, `scenes/main/index.js`, `style.css` | миграций нет |
@@ -56,7 +57,7 @@
 
 ## Зарезервированные номера миграций
 
-- Машина A (основной ноутбук): `030–039` (последняя применённая в master — `030-avatar-treasure.sql`)
+- Машина A (основной ноутбук): `030–039` (последняя применённая в master — `031-avatar-chest.sql`)
 - Машина B (второй компьютер): `040–049` (последняя применённая в master — `047-avatar-merged-backfill.sql`)
 
 Номер миграции резервировать в таблице активных задач до создания файла.

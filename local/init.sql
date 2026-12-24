@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS `item` (
     `sharpen` INT NOT NULL DEFAULT 0,
     `equipped` TINYINT NOT NULL DEFAULT 0,
     `cell` TINYINT NULL,
+    `storage` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `created_at` DATETIME NOT NULL,
     PRIMARY KEY (`id`),
     KEY `item_avatar` (`avatar_id`)
@@ -124,6 +125,13 @@ CREATE TABLE IF NOT EXISTS `avatar_seal` (
     `shards` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `guardian_at` BIGINT NOT NULL DEFAULT 0,
     PRIMARY KEY (`avatar_id`, `room_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `avatar_chest` (
+    `avatar_id` INT UNSIGNED NOT NULL,
+    `cells` TINYINT UNSIGNED NOT NULL DEFAULT 20,
+    `claimed` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`avatar_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `avatar_treasure` (

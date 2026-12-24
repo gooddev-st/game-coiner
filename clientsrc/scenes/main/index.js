@@ -8,6 +8,7 @@ import Unit, {setHeroLevel, setSelectedUnit, getHeroLevel} from "./unit";
 import pickUnit from "./pick_unit";
 import Teleport, {setHeroPoint} from "./teleport";
 import teleportClick from "./teleport_click";
+import campChest from "./campchest";
 import followTarget from "./follow_target";
 import LightRoom from "./rooms/lightroom";
 import LoadedRoom from "./rooms/loadedroom";
@@ -157,6 +158,12 @@ function start(callback) {
 
         const isTouchClick = document.documentElement.classList.contains('touch');
 
+        // Сундук в лагере
+        if (campChest.hit(pos.x, pos.y)) {
+            events.add('chest-open', {});
+            return;
+        }
+
         // Каменный круг: приоритет над квестодателем, даже если тот стоит рядом/на нем
         const circle = teleportClick.circleAt(pos.x, pos.y, isTouchClick);
         if (circle && handleTeleportClick(circle)) return;
@@ -228,6 +235,7 @@ function start(callback) {
         const label = ui.inventory.pickText(item);
         hero && hero.unit && floaters.addText(hero.unit, label.text, label.color);
     });
+    ui.chest.start();
     teleportClick.setProvider(() => teleports);
     ui.shop.start();
     ui.circle.start();
@@ -341,6 +349,7 @@ function stop() {
     help.stop();
     guide.stop();
     ui.inventory.stop();
+    ui.chest.stop();
     ui.shop.stop();
     ui.circle.stop();
     ui.gateinfo.stop();
@@ -898,7 +907,13 @@ function onHero(event, type, data) {
             controller.setClickPad(camera);
             touch.start();
             touch.setClickPad(camera);
-            touch.setTapHandler(talkClick.tapAt);
+            touch.setTapHandler((x, y) => {
+                if (campChest.hit(x, y)) {
+                    events.add('chest-open', {});
+                    return;
+                }
+                talkClick.tapAt(x, y);
+            });
             help.start();
             uistate.resume(hero.unit.name);
 
@@ -1141,6 +1156,9 @@ function draw(camera){
         renderArray.push({y: item.y, item: item});
     }
 
+    // Сундук героя в лагере
+    if (campChest.active()) renderArray.push({y: campChest.y(), item: campChest});
+
     //Юниты
     for (let unit of units.toArray()) {
         if(unit.room_id==room_id) {
@@ -1231,6 +1249,7 @@ function roomInit(settings, players, heroUnit){
     loots = {};
     teleports = {};
     room = null;
+    campChest.set(null);
     entities.reset();
     units.reset(true);
     projectiles.reset();
@@ -1258,6 +1277,7 @@ function roomInit(settings, players, heroUnit){
 
     camps = settings.camps || [];
     campZones.set(camps);
+    campChest.set(settings.chest || null);
     lairs = settings.lairs || [];
     lairZones.set(lairs);
     fireLights = [];

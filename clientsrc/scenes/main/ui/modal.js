@@ -33,7 +33,8 @@ export function anyOpen() {
     return !!document.querySelector(
         '.dialog-panel[style*="display: block"], .class-panel[style*="display: block"], ' +
         '.inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], ' +
-        '#settings-panel[style*="display: block"], #tracker-panel[style*="display: block"]'
+        '#settings-panel[style*="display: block"], #tracker-panel[style*="display: block"], ' +
+        '#chest-panel[style*="display: block"]'
     );
 }
 

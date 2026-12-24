@@ -19,6 +19,7 @@ import chat from './chat'
 import classPanel from './classpanel'
 // Инвентарь
 import inventory from './inventory'
+import chest from './chest'
 import shop from './shop'
 import circle from './circle'
 import gateinfo from './gateinfo'
@@ -34,4 +35,4 @@ import treasures from './treasures'
 import settings from './settings'
 
 
-export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, shop, circle, gateinfo, dialog, quests, journal, side, heroTab, roomName, potion, world, treasures, settings}
+export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, chest, shop, circle, gateinfo, dialog, quests, journal, side, heroTab, roomName, potion, world, treasures, settings}

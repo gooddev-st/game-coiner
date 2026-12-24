@@ -18,6 +18,7 @@ const db = require('./db.js');
 const quests = require('./quests.js');
 const seals = require('./seals.js');
 const treasures = require('./treasures.js');
+const chest = require('./chest.js');
 const journal = require('./journal.js');
 const cemetery = require('./cemetery.js');
 
@@ -161,8 +162,10 @@ function Player(id, name, socket, data) {
 
     this.coins_count = data.coins_count ? data.coins_count : 0;
 
-    // Вещи: надетые и в инвентаре (загружены из БД вместе с аватаром)
-    this.items = loadItems(data.items || []);
+    // Вещи: надетые и в инвентаре; отдельно - вещи из сундука (storage=1)
+    const itemRows = data.items || [];
+    chest.load(this, data.chest, itemRows);
+    this.items = loadItems(itemRows.filter((row) => Number(row.storage) !== 1));
 
     // Уже объединял вещи: обучающее задание и подсказка не нужны
     this.merged = !!data.merged;
@@ -459,6 +462,9 @@ Player.prototype.init = function () {
     this.on('item-equip', (id) => this.equipItem(id));
     this.on('item-unequip', (id) => this.unequipItem(id));
     this.on('item-discard', (id) => this.discardItem(id));
+    this.on('chest-open', () => chest.open(this));
+    this.on('chest-deposit', (id) => chest.deposit(this, id));
+    this.on('chest-withdraw', (id) => chest.withdraw(this, id));
 
     this.on('shop-buy', (data) => this.shopBuy(data));
     this.on('shop-sell', (id) => this.shopSell(id));
