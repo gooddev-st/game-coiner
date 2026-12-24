@@ -4,7 +4,7 @@ import {sealMask, shardCount, SHARDS_NEED} from "./circles";
  * «План печатей» для задания через врата: три пункта (охота, тайна, осколки), что осталось сделать.
  * Общий для карточки задания, трекера и стрелки-подсказки. Клик по пункту выбирает цель стрелки.
  */
-export default {build, pick, choose, chosenKey, targetPhrase, giverName};
+export default {build, pick, choose, chosenKey, targetPhrase, forwardRoom, giverName};
 
 // Куда ведут врата вперед: винительный падеж с предлогом для заголовка
 const ROOM_TO = {
@@ -12,10 +12,20 @@ const ROOM_TO = {
     labirint: 'в Лабиринт', maze: 'в Путаницу', desert: 'в Пустыню', tartar: 'в Тартар', hell: 'в Ад', sea: 'в Море', finish: 'в Чистилище',
 };
 
+// Следующий предел по цепочке врат (для подсказки в арене хранителя)
+const FORWARD_ROOM = {
+    start: 'forest', forest: 'glade', glade: 'paradise', paradise: 'pandora', pandora: 'labirint',
+    labirint: 'maze', maze: 'desert', desert: 'tartar', tartar: 'hell', hell: 'sea',
+};
+
 const chosen = {};
 
 export function targetPhrase(room) {
     return ROOM_TO[room] || room || '';
+}
+
+export function forwardRoom(room) {
+    return FORWARD_ROOM[room] || null;
 }
 
 export function giverName(room) {

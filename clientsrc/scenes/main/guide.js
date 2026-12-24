@@ -131,6 +131,28 @@ function step({hero, units, teleports, lairs, roomId}) {
         return {text: hero.data.potions ? 'Мало здоровья: выпей зелье (Q)' : 'Мало здоровья: отойди от врагов и отдышись'};
     }
 
+    // Арена хранителя: объясняем, что проход охраняется, и ведем к хранителю
+    if (String(roomId).startsWith('arena:')) {
+        const origin = String(roomId).split(':')[1],
+            next = gatePlan.forwardRoom(origin),
+            exit = Object.values(teleports || {}).find((teleport) => teleport.kind === 'cave-exit'),
+            guardian = mobUnits.filter((unit) => unit.data.name).map(center);
+
+        if (guardian.length) {
+            return {
+                text: 'Ой! Проход охраняется! Победи хранителя' + (next ? ' и пройди ' + gatePlan.targetPhrase(next) : ''),
+                target: nearest(from, guardian),
+            };
+        }
+        if (exit) {
+            return {
+                text: next ? 'Хранитель повержен! Пройди ' + gatePlan.targetPhrase(next) : 'Хранитель повержен! Возвращайся назад',
+                target: center(exit),
+            };
+        }
+        return null;
+    }
+
     const list = ui.quests.list(),
         gateQuest = list.find((quest) => quest.state === 'active' && quest.kind === 'gate' && quest.room === roomId),
         gate = Object.values(teleports || {}).find((teleport) => teleport.kind === 'gate' && teleport.room_id === roomId),
