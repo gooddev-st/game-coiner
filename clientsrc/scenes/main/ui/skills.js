@@ -31,7 +31,9 @@ const ENEMY_NEAR = 250,
     LOW_HEALTH = 0.35;
 
 let brightUntil = 0,
-    lastHealth = null;
+    lastHealth = null,
+    // Какое умение нажали: keyup шлем именно его, даже если кнопки успели переставиться
+    pressedSkill = null;
 
 
 /**
@@ -157,10 +159,10 @@ function onMouseDown(e){
     if(
         target.classList.contains("skill")
     ){
-        if(!target.classList.contains("active")){
-            events.add('skill-change', target.id);
-
-        }
+        // Всегда сообщаем серверу выбранное умение: после переподключения или смены класса
+        // active на клиенте мог разойтись с currentSkill на сервере
+        pressedSkill = target.id;
+        events.add('skill-change', target.id);
         events.add("keydown", "fire");
     }
 
@@ -172,18 +174,9 @@ function onMouseDown(e){
 //По mouseup
 function onMouseUp(e){
 
-    let target = e.target || e.srcElement;
-
-    if(
-        target.classList.contains("skill-icon") ||
-        target.classList.contains("veko")){
-        target = target.parentElement;
-    }
-
-    if(
-        target.classList.contains("skill")
-    ){
-        events.add("keyup", "fire");
+    if (pressedSkill) {
+        events.add("keyup", pressedSkill);
+        pressedSkill = null;
     }
 
     e.stopPropagation();
