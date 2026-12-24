@@ -8,7 +8,7 @@ Browser multiplayer 2D game. Node.js (socket.io) server owns all game logic; web
 
 The task queue is the in-game tracker (`/tracker.html`); `TODO.md` holds the design notes a task may refer to. When asked what to do next:
 
-- `node tools/tracker.js next` lists open tasks for this machine and unassigned ones, urgent first. The machine letter comes from `CLAUDE.local.md` ("машина A" / "машина B") or `COINER_MACHINE`; if neither is set, ask.
+- `node tools/tracker.js next` lists open tasks for this machine and unassigned ones, urgent first. The machine letter comes from `COINER_MACHINE`, the local `.coiner-machine` file ("машина A" / "машина B"), or legacy `CLAUDE.local.md`; if none is set, ask.
 - If `next` ends with a note about the local restore copy, offer the owner to save it (`node tools/backup.js`, see `deploy/RESTORE.md`) and run it only after a yes.
 - Before starting a task run `take <id>` - it fails when the other machine already has it. Then follow `COORDINATION.md`.
 - When done and deployed: `status <id> check "что сделано"`. Put questions to the owner with `comment <id> "..."`.

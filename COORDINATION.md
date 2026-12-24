@@ -36,6 +36,7 @@
 | Страница трекера `tracker.html` | `task/tracker-page` | B | в master | `static/tracker.html`, `tracker.js`, `css/tracker.css`; `serversrc/server_engine/tracker.js`, `game.js`; `tools/tracker.js`; `local/init.sql`; `deploy/migrations/042-044`; `TODO.md` | событие `tracker-login`; миграции `042`, `043`, `044` (приоритет, пакет, дубль; лента комментариев) |
 | Резервные копии базы | `task/db-backup` | B | в master | `deploy/backup/`, `readme.MD` | миграций нет; на серверах таймер `coiner-backup` |
 | Очередь задач в трекере: машина, `next`/`take`/`add` | `task/machine` | B | в master | `tools/tracker.js`; `serversrc/server_engine/tracker.js`; `static/tracker.*`; `AGENTS.md`; `local/init.sql` | миграция `045` (поле `machine`) |
+| Машина в трекере без привязки к агенту: `.coiner-machine` | `task/machine-config` | A | в master | `tools/tracker.js`; `AGENTS.md`; `.gitignore`; `COORDINATION.md`; `TODO.md` | нет |
 | Локальная копия для восстановления | `task/restore` | B | в master | `tools/backup.js`, `tools/tracker.js`, `deploy/RESTORE.md`, `AGENTS.md`, `readme.MD` | миграций нет |
 
 Поля для заполнения:

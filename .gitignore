@@ -5,3 +5,6 @@ serversrc/.vapid.json
 .gigacode
 # Замеры баланса локального сервера (на проде - /var/lib/game-coiner)
 serversrc/.balance
+# Локальная машина (A/B) для очереди задач трекера
+.coiner-machine
+CLAUDE.local.md
