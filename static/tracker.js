@@ -1,0 +1,610 @@
+/**
+ * Страница трекера ошибок и доработок (tracker.html). Тексты задач пишут игроки - только textContent
+ */
+(function () {
+    'use strict';
+
+    const KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
+        STATUSES = {new: 'Новая', work: 'В работе', check: 'На проверку', done: 'Готово', declined: 'Отклонена'},
+        SORTS = {priority: 'По приоритету', status: 'По статусу', id: 'По номеру (дате)',
+            comments: 'По комментариям', group: 'По пакету'},
+        STATUS_ORDER = {check: 0, work: 1, new: 2, done: 3, declined: 4},
+        NO_FILTER = {status: 'open', priority: '', kind: '', group: '', comments: false, search: ''},
+        VIEW_KEY = 'coiner_tracker_view',
+        PRIORITIES = {1: 'Срочно', 2: 'Обычный', 3: 'Потом'},
+        SHOT_MAX = 500 * 1024,
+        SHOT_SIDE = 1600,
+        SHOTS = 3,
+        TEXT_MAX = 2000,
+        KEY = 'coiner_tracker';
+
+    const app = document.getElementById('app'),
+        images = new Map(),
+        // Несохраненный ввод по задачам: переживает обновление списка
+        drafts = new Map(),
+        saved = stored(VIEW_KEY) || {},
+        // Сортировка и фильтры запоминаются в браузере
+        view = {sort: SORTS[saved.sort] ? saved.sort : 'priority', desc: !!saved.desc, filter: Object.assign({}, NO_FILTER, saved.filter)};
+
+    let socket = null,
+        session = stored(KEY),
+        tasks = [],
+        selected = Number(location.hash.slice(1)) || null,
+        ready = false,
+        nodes = null,
+        // Порядок листания в окне задачи: фиксируется при открытии
+        queue = [],
+        shown = null;
+
+    function stored(key) {
+        try {
+            return JSON.parse(localStorage.getItem(key));
+        }
+        catch (e) {
+            return null;
+        }
+    }
+
+    function write(value) {
+        session = value;
+        try {
+            value ? localStorage.setItem(KEY, JSON.stringify(value)) : localStorage.removeItem(KEY);
+        }
+        catch (e) {
+        }
+    }
+
+    function saveView() {
+        try {
+            localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+        }
+        catch (e) {
+        }
+    }
+
+    function element(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    function add(parent, ...children) {
+        children.forEach((child) => child && parent.appendChild(child));
+        return parent;
+    }
+
+    function control(text, onClick, className) {
+        const node = element('button', className, text);
+        node.type = 'button';
+        node.addEventListener('click', onClick);
+        return node;
+    }
+
+    function select(options, value, onChange) {
+        const node = element('select');
+        options.forEach(([key, title]) => {
+            const option = element('option', '', title);
+            option.value = key;
+            add(node, option);
+        });
+        node.value = value;
+        node.addEventListener('change', () => onChange(node.value));
+        return node;
+    }
+
+    function toast(message) {
+        document.querySelector('.toast')?.remove();
+        const node = element('div', 'toast', message);
+        add(document.body, node);
+        setTimeout(() => node.remove(), 3000);
+    }
+
+    function request(event, data) {
+        return new Promise((done) => {
+            socket.timeout(15000).emit(event, data, (error, result) => done(error ? {ok: false, error: 'Нет связи'} : result));
+        });
+    }
+
+    // Действие над задачами: при успехе перечитываем список
+    async function action(data) {
+        const result = await request('tracker', data);
+        if (!result.ok) toast(result.error);
+        else await load();
+        return result.ok;
+    }
+
+    function showLogin(message) {
+        ready = false;
+        nodes = null;
+        app.textContent = '';
+
+        const form = element('form', 'login'),
+            login = element('input'),
+            password = element('input'),
+            send = element('button', 'primary', 'Войти'),
+            status = element('div', 'note', message || '');
+        login.placeholder = 'Логин игры';
+        login.autocomplete = 'username';
+        password.placeholder = 'Пароль';
+        password.type = 'password';
+        password.autocomplete = 'current-password';
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            send.disabled = true;
+            enter({login: login.value.trim(), password: password.value});
+        });
+        add(app, add(form, element('h2', '', 'Трекер'), login, password, send, status));
+    }
+
+    async function enter(account) {
+        const result = await request('tracker-login', account);
+
+        if (!result.ok) {
+            // Связь или лимит - токен еще годится
+            if (result.code === 'bad-token' || result.error === 'Нет доступа') write(null);
+            return showLogin(result.error);
+        }
+
+        write({login: result.login, token: result.token || account.token});
+        ready = true;
+        showLayout();
+        await load();
+    }
+
+    function logout() {
+        socket.emit('logout', {token: session.token}, () => location.reload());
+        write(null);
+    }
+
+    // Поля ввода сверху не перерисовываются, чтобы не терять набранное
+    function showLayout() {
+        app.textContent = '';
+        shown = null;
+
+        const quick = element('form', 'quick'),
+            text = element('input'),
+            kind = select(Object.entries(KINDS), 'bug', () => {}),
+            menu = control('☰', () => {
+                nodes.page.classList.toggle('menu-open');
+                render();
+            }, 'menu'),
+            count = element('small'),
+            search = element('input'),
+            add_ = element('button', 'primary', 'Добавить');
+
+        nodes = {page: element('div', 'page'), menu, count, search, chips: element('div', 'row'), filters: element('div', 'row'),
+            order: element('div', 'row'), list: element('div', 'list'), shade: element('div', 'shade')};
+        nodes.shade.hidden = true;
+
+        text.placeholder = 'Новая задача';
+        text.maxLength = TEXT_MAX;
+        search.type = 'search';
+        search.placeholder = 'Поиск по тексту и номеру';
+        search.value = view.filter.search;
+        search.addEventListener('input', () => change({search: search.value}));
+        quick.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const value = text.value.trim();
+            if (!value) return;
+
+            add_.disabled = true;
+            const result = await request('tracker', {action: 'create', kind: kind.value, text: value});
+            add_.disabled = false;
+            if (!result.ok) return toast(result.error);
+
+            text.value = '';
+            toast('Добавлена №' + result.id);
+            await load();
+        });
+
+        // Мимо окна - закрыть; выделение текста, законченное снаружи, не считается
+        let pressed = false;
+        nodes.shade.addEventListener('mousedown', (e) => pressed = e.target === nodes.shade);
+        nodes.shade.addEventListener('click', (e) => pressed && e.target === nodes.shade && openTask(null));
+
+        add(quick, text, kind, add_);
+        add(app, add(nodes.page,
+            add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
+            quick,
+            add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.filters), nodes.order),
+            nodes.list), nodes.shade);
+    }
+
+    async function load() {
+        const result = await request('tracker', {action: 'list'});
+        if (!ready) return;
+        if (!result.ok) return toast(result.error);
+
+        tasks = result.tasks;
+        render();
+    }
+
+    const closed = (task) => task.status === 'done' || task.status === 'declined';
+
+    const SORT_KEYS = {
+        priority: (task) => task.priority,
+        status: (task) => STATUS_ORDER[task.status],
+        id: (task) => task.id,
+        comments: (task) => -task.comments.length,
+        group: (task) => task.group || '\uffff',
+    };
+
+    // При равенстве новые первыми
+    function sorted() {
+        const key = SORT_KEYS[view.sort],
+            direction = view.desc ? -1 : 1;
+
+        return [...tasks].sort((a, b) => {
+            const x = key(a), y = key(b);
+            return (x > y ? 1 : x < y ? -1 : 0) * direction || b.id - a.id;
+        });
+    }
+
+    const hasStatus = (task, status) => status === 'all' || (status === 'open' ? !closed(task) : task.status === status);
+
+    function passes(task) {
+        const filter = view.filter;
+
+        return hasStatus(task, filter.status) &&
+            (!filter.priority || task.priority === Number(filter.priority)) &&
+            (!filter.kind || task.kind === filter.kind) &&
+            (!filter.group || task.group === filter.group) &&
+            (!filter.comments || task.comments.length > 0) &&
+            ('№' + task.id + ' ' + task.text + ' ' + task.group).toLowerCase().includes(filter.search.trim().toLowerCase());
+    }
+
+    const groups = () => [...new Set(tasks.map((task) => task.group).filter(Boolean))].sort();
+
+    const changed = () => Object.keys(NO_FILTER).filter((key) => view.filter[key] !== NO_FILTER[key]).length;
+
+    function change(filter) {
+        Object.assign(view.filter, filter);
+        saveView();
+        render();
+    }
+
+    function sortBy(sort, desc) {
+        view.sort = sort;
+        view.desc = !!desc;
+        saveView();
+        render();
+    }
+
+    const typing = () => nodes.shade.contains(document.activeElement) && /TEXTAREA|INPUT/.test(document.activeElement.tagName);
+
+    function render() {
+        if (!nodes) return;
+        const rows = sorted().filter(passes);
+        renderTools(rows.length);
+        renderList(rows);
+        // Пока в окне печатают, его не перерисовываем
+        if (!typing()) renderModal();
+    }
+
+    function renderTools(count) {
+        const filter = view.filter,
+            active = changed();
+
+        nodes.menu.textContent = active ? '☰ ' + active : '☰';
+        nodes.menu.classList.toggle('active', active > 0 || nodes.page.classList.contains('menu-open'));
+        nodes.count.textContent = count + ' из ' + tasks.length;
+
+        nodes.chips.textContent = '';
+        [['open', 'Открытые'], ['new', 'Новая'], ['work', 'В работе'], ['check', 'На проверку'], ['done', 'Готовые'],
+            ['declined', 'Отклонена'], ['all', 'Все']].forEach(([key, title]) => {
+            add(nodes.chips, control(title + ' ' + tasks.filter((task) => hasStatus(task, key)).length,
+                () => change({status: key}), filter.status === key ? 'active' : ''));
+        });
+
+        // Сохраненного пакета может уже не быть - держим его в списке, чтобы фильтр было видно
+        const names = [...new Set(groups().concat(filter.group || []))];
+
+        nodes.filters.textContent = '';
+        add(nodes.filters,
+            select([['', 'Любой приоритет']].concat(Object.entries(PRIORITIES)), filter.priority, (value) => change({priority: value})),
+            select([['', 'Все типы']].concat(Object.entries(KINDS)), filter.kind, (value) => change({kind: value})),
+            select([['', 'Все пакеты']].concat(names.map((name) => [name, name])), filter.group, (value) => change({group: value})),
+            control('💬 С комментариями', () => change({comments: !filter.comments}), filter.comments ? 'active' : ''),
+            active && control('✕ Сбросить', () => {
+                nodes.search.value = '';
+                change(NO_FILTER);
+            }));
+
+        nodes.order.textContent = '';
+        add(nodes.order,
+            element('small', '', 'Сортировка'),
+            select(Object.entries(SORTS), view.sort, (value) => sortBy(value)),
+            control(view.desc ? '↓ Обратный' : '↑ Прямой', () => sortBy(view.sort, !view.desc)),
+            element('small', '', 'Показано ' + count + ' из ' + tasks.length),
+            control('Обновить', load),
+            control('Выйти', logout));
+    }
+
+    function renderList(rows) {
+        const list = nodes.list,
+            scroll = [list.scrollTop, nodes.page.scrollTop];
+
+        list.textContent = '';
+
+        const head = element('div', 'line head');
+        [['id', '№'], [null, 'Задача'], ['status', 'Статус'], ['priority', 'Приоритет']].forEach(([key, title]) => {
+            const on = key === view.sort;
+            add(head, control(title + (on ? (view.desc ? ' ↓' : ' ↑') : ''),
+                () => key && sortBy(key, on && !view.desc), on ? 'active' : ''));
+        });
+        add(list, head);
+
+        rows.forEach((task) => {
+            const title = control('', () => {
+                    queue = rows.map((row) => row.id);
+                    openTask(task.id);
+                }, 'title'),
+                marks = [task.group, task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
+                    task.comments.length && '💬 ' + task.comments.length, task.foreign && 'чужая: ' + task.author].filter(Boolean);
+            add(title, element('span', '', (task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text),
+                marks.length && element('small', '', ' · ' + marks.join(' · ')));
+
+            add(list, add(element('div', 'line' + (task.priority === 1 ? ' urgent' : '')),
+                element('small', '', task.id), title,
+                select(Object.entries(STATUSES), task.status, (value) => action({action: 'status', id: task.id, status: value})),
+                select(Object.entries(PRIORITIES), task.priority, (value) => action({action: 'edit', id: task.id, priority: Number(value)}))));
+        });
+
+        if (!rows.length) add(list, element('div', 'empty', 'Под фильтры ничего не подходит'));
+
+        list.scrollTop = scroll[0];
+        nodes.page.scrollTop = scroll[1];
+    }
+
+    function openTask(id) {
+        document.activeElement?.blur();
+        selected = id;
+        history.replaceState(null, '', id ? '#' + id : location.pathname);
+        renderModal();
+    }
+
+    // Очередь листания: то, что было в таблице при открытии; по ссылке - то, что в ней сейчас
+    function neighbour(step) {
+        if (!queue.includes(selected)) queue = sorted().filter(passes).map((task) => task.id);
+        const index = queue.indexOf(selected);
+
+        return index === -1 ? null : queue[index + step] || null;
+    }
+
+    function renderModal() {
+        const task = tasks.find((item) => item.id === selected),
+            shade = nodes.shade,
+            scroll = task && shown === task.id ? shade.querySelector('.body').scrollTop : 0;
+
+        shade.textContent = '';
+        shade.hidden = !task;
+        shown = task ? task.id : null;
+        if (!task) return;
+
+        if (!drafts.has(task.id)) drafts.set(task.id, {});
+        const draft = drafts.get(task.id),
+            edit = (fields) => action(Object.assign({action: 'edit', id: task.id}, fields)),
+            previous = neighbour(-1),
+            next = neighbour(1),
+            field = (name, node) => add(element('label'), element('span', '', name), node);
+
+        const arrow = (text, id) => {
+            const button = control(text, () => openTask(id));
+            button.disabled = !id;
+            return button;
+        };
+        const header = add(element('header'), element('b', '', '№' + task.id),
+            element('small', '', queue.includes(task.id) ? (queue.indexOf(task.id) + 1) + ' из ' + queue.length : ''),
+            element('span', 'gap'), arrow('‹', previous), arrow('›', next), control('✕', () => openTask(null)));
+
+        const group = element('input');
+        group.placeholder = 'Без пакета';
+        group.maxLength = 40;
+        group.value = task.group;
+        group.setAttribute('list', 'groups');
+        group.addEventListener('change', () => edit({group: group.value}));
+        const known = element('datalist');
+        known.id = 'groups';
+        groups().forEach((name) => add(known, element('option', '', name)));
+
+        const text = element('textarea');
+        text.rows = 5;
+        text.maxLength = TEXT_MAX;
+        text.value = draft.text !== undefined ? draft.text : task.text;
+        const save = control('Сохранить описание', async () => {
+            const value = text.value;
+            delete draft.text;
+            if (!await edit({text: value})) draft.text = value;
+        }, 'primary');
+        save.hidden = draft.text === undefined;
+        text.addEventListener('input', () => {
+            draft.text = text.value;
+            save.hidden = false;
+        });
+
+        const duplicate = element('input');
+        duplicate.placeholder = '№';
+        duplicate.inputMode = 'numeric';
+        duplicate.value = task.duplicateOf || '';
+        duplicate.addEventListener('change', () => edit({duplicateOf: Number(duplicate.value.replace(/\D/g, '')) || null}));
+
+        const context = task.context;
+        const body = add(element('div', 'body'),
+            add(element('div', 'fields'),
+                field('Статус', select(Object.entries(STATUSES), task.status, (value) => action({action: 'status', id: task.id, status: value}))),
+                field('Приоритет', select(Object.entries(PRIORITIES), task.priority, (value) => edit({priority: Number(value)}))),
+                field('Тип', select(Object.entries(KINDS), task.kind, (value) => edit({kind: value}))),
+                field('Пакет', group), known),
+            field('Описание', text), save,
+            renderShots(task),
+            field('Дубль задачи', duplicate),
+            ...task.comments.map((item) => add(element('div', 'comment'),
+                element('small', '', item.author + ' · ' + item.created), element('div', '', item.text))),
+            element('small', '', [
+                task.created + ' · ' + (task.foreign ? 'чужая: ' : '') + task.author,
+                context.hero && context.hero + ' (' + (context.class || 'без класса') + ', ур. ' + context.level + ')',
+                context.room && context.room + ' ' + context.x + ':' + context.y,
+                context.version && 'клиент ' + context.version,
+                context.device, context.screen, context.browser,
+            ].filter(Boolean).join(' · ')));
+
+        const comment = element('textarea');
+        comment.rows = 1;
+        comment.maxLength = TEXT_MAX;
+        comment.placeholder = 'Комментарий';
+        comment.value = draft.comment || '';
+        comment.addEventListener('input', () => draft.comment = comment.value);
+        const footer = add(element('footer'), comment, control('Отправить', async () => {
+            const value = comment.value;
+            draft.comment = '';
+            comment.value = '';
+            comment.blur();
+            if (!await action({action: 'comment', id: task.id, text: value})) {
+                draft.comment = value;
+                renderModal();
+            }
+        }, 'primary'));
+
+        add(shade, add(element('div', 'modal'), header, body, footer));
+        body.scrollTop = scroll;
+    }
+
+    function renderShots(task) {
+        const box = element('section', 'shots');
+
+        task.shots.forEach((id) => {
+            const image = element('img');
+            loadImage(id).then((url) => {
+                if (!url) return;
+                image.src = url;
+                image.addEventListener('click', () => preview(url));
+            });
+            add(box, add(element('div', 'shot'), image, add(element('div', 'row'),
+                picker('Заменить', false, (files) => upload(task, files, id)),
+                control('Удалить', () => confirm('Удалить картинку?') && action({action: 'shot-remove', id})))));
+        });
+
+        if (task.shots.length < SHOTS) {
+            add(box, add(element('div', 'shot'), picker('📎 Добавить картинку', true, (files) => upload(task, files)),
+                element('small', '', 'или Ctrl+V / Cmd+V')));
+        }
+
+        return box;
+    }
+
+    function picker(title, multiple, onFiles) {
+        const label = element('label', 'file', title),
+            input = element('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.multiple = multiple;
+        input.addEventListener('change', () => onFiles([...input.files]));
+        return add(label, input);
+    }
+
+    // Картинку любого размера и формата - в JPEG не больше лимита сервера
+    async function toJpeg(file) {
+        const source = await createImageBitmap(file);
+
+        for (let side = SHOT_SIDE; side >= 400; side = Math.round(side * 0.75)) {
+            const scale = Math.min(1, side / Math.max(source.width, source.height)),
+                canvas = element('canvas');
+            canvas.width = Math.max(1, Math.round(source.width * scale));
+            canvas.height = Math.max(1, Math.round(source.height * scale));
+
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#000';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+            for (const quality of [0.85, 0.7, 0.55]) {
+                const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality));
+                if (blob && blob.size <= SHOT_MAX) return blob;
+            }
+        }
+
+        throw new Error('Картинка не сжимается');
+    }
+
+    /**
+     * @param replaced - картинка, вместо которой грузим: убираем ее после подготовки новой
+     */
+    async function upload(task, files, replaced) {
+        const free = SHOTS - task.shots.length + (replaced ? 1 : 0);
+        let blobs;
+
+        try {
+            blobs = await Promise.all(files.filter((file) => file.type.startsWith('image/')).slice(0, free).map(toJpeg));
+        }
+        catch (e) {
+            return toast('Не удалось прочитать картинку');
+        }
+        if (!blobs.length) return;
+
+        if (replaced && !await action({action: 'shot-remove', id: replaced})) return;
+        for (const blob of blobs) await action({action: 'shot', id: task.id, data: await blob.arrayBuffer()});
+    }
+
+    async function loadImage(id) {
+        if (!images.has(id)) {
+            const result = await request('tracker', {action: 'shot-get', id});
+            if (!result.ok) return '';
+            images.set(id, URL.createObjectURL(new Blob([result.data], {type: 'image/jpeg'})));
+        }
+        return images.get(id);
+    }
+
+    function preview(url) {
+        const layer = element('div', 'preview'),
+            image = element('img');
+        image.src = url;
+        layer.addEventListener('click', () => layer.remove());
+        add(document.body, add(layer, image));
+    }
+
+    function connect() {
+        socket = window.io(window.GAME_SERVER_URL);
+
+        // Переподключение - новый сокет на сервере, входим заново
+        socket.on('connect', () => {
+            if (session) enter(session);
+            else showLogin();
+        });
+        socket.on('disconnect', () => toast('Связь потеряна, переподключаемся'));
+    }
+
+    document.addEventListener('paste', (e) => {
+        const task = ready && tasks.find((item) => item.id === selected);
+        if (!task || !e.clipboardData) return;
+
+        const files = [...e.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter(Boolean);
+        if (!files.length) return;
+
+        e.preventDefault();
+        upload(task, files);
+    });
+    document.addEventListener('keydown', (e) => {
+        const layer = document.querySelector('.preview');
+        if (layer) {
+            if (e.key === 'Escape') layer.remove();
+            return;
+        }
+        if (!ready || !selected) return;
+        if (e.key === 'Escape') return openTask(null);
+        if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+
+        const id = e.key === 'ArrowLeft' ? neighbour(-1) : e.key === 'ArrowRight' ? neighbour(1) : null;
+        if (id) openTask(id);
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && ready && socket.connected) load();
+    });
+
+    const script = element('script');
+    script.src = window.GAME_SERVER_URL + '/socket.io/socket.io.js';
+    script.onload = connect;
+    script.onerror = () => app.textContent = 'Игровой сервер недоступен, обновите страницу позже';
+    add(document.head, script);
+}());

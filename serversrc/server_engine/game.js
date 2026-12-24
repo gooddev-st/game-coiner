@@ -62,6 +62,7 @@ function run(io) {
 
         let user = null,
             chatLogin = null,
+            trackerUser = null,
             loggingIn = false;
 
         //Отправим приветствие (уведомление об ожидании логина)
@@ -153,7 +154,22 @@ function run(io) {
             players.add(user.avatar.ID, user.avatar);
         });
 
-        socket.on('tracker', (data, ack) => tracker.handle(user, socket, data, ack));
+        socket.on('tracker', (data, ack) => tracker.handle(user || trackerUser, socket, data, ack));
+
+        // Вход со страницы tracker.html: без персонажа в мире и без отключения игры
+        socket.on('tracker-login', (account, ack) => {
+            if (user || chatLogin || loggingIn || typeof ack !== 'function') return;
+            loggingIn = true;
+
+            tracker.login(socket, account).then(({id, login, token}) => {
+                loggingIn = false;
+                trackerUser = {id, login};
+                ack({ok: true, login, token});
+            }).catch((err) => {
+                loggingIn = false;
+                ack({ok: false, error: loginErrorMessage(err), code: err.friendly ? err.code : undefined});
+            });
+        });
 
         // Экран выбора персонажей (этап 23)
         socket.on('characters-open', () => {

@@ -33,6 +33,7 @@
 | Иконки вещей (PNG вместо эмодзи) | `task/item-icons` | A | в master | `clientsrc/scenes/main/ui/inventory.js`, `shop.js`, `merge.js`; `static/i/items/`; `static/css/style.css`; `static/game.html`; `static/js/client.js`; `TODO.md` | нет |
 | Трекер задач в игре, логин в «Персонажах» | `task/tracker` | B | в master | `serversrc/server_engine/tracker.js`, `game.js`, `db.js`; `clientsrc/scenes/main/ui/tracker.js`, `modal.js`, `events.js`, `game.js`, `scenes/characters.js`; `tools/tracker.js`; `static/css/style.css`, `game.html`, `chat.html`, `js/`; `local/init.sql`; `TODO.md`, `readme.MD` | событие `tracker`; миграции `040`, `041`; `TRACKER_OWNER_IDS`, `TRACKER` |
 | №8: окна и место после обрыва связи | `task/reconnect` | B | в master | `clientsrc/scenes/main/uistate.js`, `index.js`, `ui/{side,top10,shop,merge,dialog,tracker}.js`, `clientsrc/game.js`; `serversrc/server_engine/{game,player,dungeon,guardian,db}.js`; `static/game.html`, `static/js/client.js`; `TODO.md` | id комнат `dungeon:<предел>:<номер>`, `arena:<предел>:<номер>`; миграций нет |
+| Страница трекера `tracker.html` | `task/tracker-page` | B | в master | `static/tracker.html`, `tracker.js`, `css/tracker.css`; `serversrc/server_engine/tracker.js`, `game.js`; `tools/tracker.js`; `local/init.sql`; `deploy/migrations/042-044`; `TODO.md` | событие `tracker-login`; миграции `042`, `043`, `044` (приоритет, пакет, дубль; лента комментариев) |
 
 Поля для заполнения:
 - **Задача** — короткое название.
@@ -46,7 +47,7 @@
 ## Зарезервированные номера миграций
 
 - Машина A (основной ноутбук): `030–039` (последняя применённая в master — `030-avatar-treasure.sql`)
-- Машина B (второй компьютер): `040–049` (последняя применённая в master — `041-tracker-shot.sql`)
+- Машина B (второй компьютер): `040–049` (последняя применённая в master — `044-tracker-comment-backfill.sql`)
 
 Номер миграции резервировать в таблице активных задач до создания файла.
 Диапазоны можно расширить, если закончатся, — дописать сюда.
@@ -95,4 +96,4 @@
 
 ## Идущий деплой
 
-- нет
+- B: страница трекера, миграции 042-044 (2026-12-24)

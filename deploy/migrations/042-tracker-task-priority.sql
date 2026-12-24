@@ -1,0 +1,4 @@
+ALTER TABLE `tracker_task`
+    ADD COLUMN `priority` TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    ADD COLUMN `group_name` VARCHAR(40) NOT NULL DEFAULT '',
+    ADD COLUMN `duplicate_of` INT UNSIGNED NULL;

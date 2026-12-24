@@ -7,7 +7,7 @@ const db = require('./db.js');
 const auth = require('./auth.js');
 const log = require('./log.js');
 
-module.exports = {handle, start};
+module.exports = {handle, login, start};
 
 const ENABLED = process.env.TRACKER !== 'off',
     OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean)),
@@ -20,6 +20,9 @@ const ENABLED = process.env.TRACKER !== 'off',
     STORAGE_MAX = 100 * 1024 * 1024,
     SHOT_KEEP_DAYS = 30,
     LIST_MAX = 200,
+    GROUP_MAX = 40,
+    // Срочно, обычно, потом
+    PRIORITIES = [1, 2, 3],
     HOUR = 60 * 60 * 1000,
     // Лимиты чужих задач: [штук, окно]
     LIMITS = {user: [10, HOUR], ip: [10, HOUR], all: [100, 24 * HOUR]};
@@ -50,6 +53,29 @@ function fail(message) {
 }
 
 
+/**
+ * Вход со страницы трекера: только владелец, персонаж в мир не добавляется
+ */
+async function login(socket, account) {
+    if (!ENABLED) throw fail('Трекер отключён');
+
+    const {login, password, token} = account && typeof account === 'object' ? account : {},
+        secret = typeof token === 'string' && token ? token : password;
+
+    if (typeof login !== 'string' || !login || [...login].length > 20 ||
+        typeof secret !== 'string' || !secret || secret.length > 64) throw fail('Нужны логин и пароль');
+
+    const row = await auth.authenticate({login, password, token}, auth.clientIp(socket), false);
+
+    if (!OWNERS.has(Number(row.id))) {
+        if (row.token) await auth.endSession(row.token);
+        throw fail('Нет доступа');
+    }
+
+    return {id: row.id, login: row.login, token: row.token};
+}
+
+
 function handle(user, socket, data, ack) {
     if (typeof ack !== 'function') return;
 
@@ -63,10 +89,13 @@ function handle(user, socket, data, ack) {
             if (data.action === 'create') return create(user, socket, isOwner, data);
 
             if (!isOwner) throw fail('Нет доступа');
-            if (data.action === 'shot') return addShot(user, data);
+            if (data.action === 'shot') return addShot(data);
             if (data.action === 'list') return list();
             if (data.action === 'shot-get') return getShot(data);
-            if (data.action === 'status') return setStatus(data);
+            if (data.action === 'status') return setStatus(user, data);
+            if (data.action === 'comment') return addComment(user, data);
+            if (data.action === 'edit') return edit(data);
+            if (data.action === 'shot-remove') return removeShot(data);
 
             throw fail('Неизвестное действие');
         })
@@ -153,7 +182,7 @@ function jpegSize(buffer) {
 }
 
 
-function addShot(user, data) {
+function addShot(data) {
     const id = Number(data.id) || 0,
         buffer = data.data;
 
@@ -164,11 +193,12 @@ function addShot(user, data) {
         throw fail('Нужна картинка JPEG не больше ' + SHOT_SIDE_MAX + ' точек по стороне');
     }
 
-    return db.query("SELECT (SELECT COUNT(*) FROM tracker_task WHERE id=? AND user_id=?) AS own, " +
+    // Картинки добавляет только владелец - к любой задаче
+    return db.query("SELECT (SELECT COUNT(*) FROM tracker_task WHERE id=?) AS found, " +
         "(SELECT COUNT(*) FROM tracker_shot WHERE task_id=?) AS shots, " +
-        "(SELECT COALESCE(SUM(size), 0) FROM tracker_shot) AS total", [id, user.id, id])
+        "(SELECT COALESCE(SUM(size), 0) FROM tracker_shot) AS total", [id, id])
         .then(([row]) => {
-            if (!Number(row.own)) throw fail('Задача не найдена');
+            if (!Number(row.found)) throw fail('Задача не найдена');
             if (Number(row.shots) >= SHOTS_PER_TASK) throw fail('Не больше ' + SHOTS_PER_TASK + ' картинок');
             if (Number(row.total) + buffer.length > STORAGE_MAX) throw fail('Место для картинок кончилось');
 
@@ -179,25 +209,38 @@ function addShot(user, data) {
 
 
 function list() {
-    return db.query("SELECT t.id, t.kind, t.status, t.text, t.context, t.comment, t.is_owner, u.login, " +
-        "DATE_FORMAT(t.created_at, '%d.%m %H:%i') AS created, " +
-        "(SELECT GROUP_CONCAT(s.id ORDER BY s.id) FROM tracker_shot s WHERE s.task_id=t.id) AS shots " +
-        "FROM tracker_task t LEFT JOIN user u ON u.id=t.user_id " +
-        "ORDER BY FIELD(t.status, 'check', 'new', 'work', 'done', 'declined'), t.id DESC LIMIT ?", [LIST_MAX])
-        .then((rows) => ({
-            tasks: rows.map((row) => ({
+    return Promise.all([
+        db.query("SELECT t.id, t.kind, t.status, t.text, t.context, t.is_owner, u.login, t.priority, " +
+            "t.group_name, t.duplicate_of, DATE_FORMAT(t.created_at, '%d.%m %H:%i') AS created, " +
+            "(SELECT GROUP_CONCAT(s.id ORDER BY s.id) FROM tracker_shot s WHERE s.task_id=t.id) AS shots " +
+            "FROM tracker_task t LEFT JOIN user u ON u.id=t.user_id " +
+            "ORDER BY t.status IN ('done','declined'), FIELD(t.status, 'check', 'new', 'work', 'done', 'declined'), " +
+            "t.id DESC LIMIT ?", [LIST_MAX]),
+        db.query("SELECT task_id, author, text, DATE_FORMAT(created_at, '%d.%m %H:%i') AS created " +
+            "FROM tracker_comment ORDER BY id"),
+    ]).then(([rows, comments]) => ({
+        tasks: rows.map((row) => {
+            const thread = comments.filter((item) => item.task_id === row.id)
+                .map(({author, text, created}) => ({author, text, created}));
+
+            return {
                 id: row.id,
                 kind: row.kind,
                 status: row.status,
                 text: row.text,
                 context: parse(row.context),
-                comment: row.comment || '',
+                comments: thread,
+                comment: thread.length ? thread[thread.length - 1].text : '',
                 author: row.login || '?',
                 foreign: !row.is_owner,
                 created: row.created,
+                priority: row.priority,
+                group: row.group_name,
+                duplicateOf: row.duplicate_of,
                 shots: row.shots ? String(row.shots).split(',').map(Number) : [],
-            })),
-        }));
+            };
+        }),
+    }));
 }
 
 
@@ -220,15 +263,86 @@ function getShot(data) {
 }
 
 
-function setStatus(data) {
-    if (!STATUSES.includes(data.status)) throw fail('Неизвестный статус');
+const trimmed = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
-    const comment = typeof data.comment === 'string' ? data.comment.trim().slice(0, TEXT_MAX) : null;
 
-    return db.query("UPDATE tracker_task SET status=?, comment=COALESCE(?, comment), updated_at=NOW() WHERE id=?",
-        [data.status, comment || null, Number(data.id) || 0])
+// Обновить задачу; affectedRows - найденные строки, даже если значения те же
+function update(id, fields) {
+    const names = Object.keys(fields);
+
+    return db.query("UPDATE tracker_task SET " + names.map((name) => name + '=?, ').join('') + "updated_at=NOW() WHERE id=?",
+        names.map((name) => fields[name]).concat(Number(id) || 0))
         .then((result) => {
             if (!result.affectedRows) throw fail('Задача не найдена');
-            return {};
         });
+}
+
+
+function insertComment(user, id, text) {
+    return db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",
+        [Number(id) || 0, user.login, text]);
+}
+
+
+async function setStatus(user, data) {
+    if (!STATUSES.includes(data.status)) throw fail('Неизвестный статус');
+
+    const comment = trimmed(data.comment, TEXT_MAX);
+
+    await update(data.id, {status: data.status});
+    if (comment) await insertComment(user, data.id, comment);
+
+    return {};
+}
+
+
+async function addComment(user, data) {
+    const comment = trimmed(data.text, TEXT_MAX);
+    if (!comment) throw fail('Напишите комментарий');
+
+    await update(data.id, {});
+    await insertComment(user, data.id, comment);
+
+    return {};
+}
+
+
+// Описание, тип, приоритет, пакет и отметка дубля - что прислали
+async function edit(data) {
+    const id = Number(data.id) || 0,
+        fields = {};
+
+    if (data.text !== undefined) {
+        fields.text = typeof data.text === 'string' ? data.text.trim() : '';
+        if (!fields.text) throw fail('Описание не может быть пустым');
+        if (fields.text.length > TEXT_MAX) throw fail('Не длиннее ' + TEXT_MAX + ' символов');
+    }
+    if (data.kind !== undefined) {
+        if (!KINDS.includes(data.kind)) throw fail('Неизвестный тип');
+        fields.kind = data.kind;
+    }
+    if (data.priority !== undefined) {
+        if (!PRIORITIES.includes(data.priority)) throw fail('Неизвестный приоритет');
+        fields.priority = data.priority;
+    }
+    if (data.group !== undefined) fields.group_name = trimmed(data.group, GROUP_MAX);
+    if (data.duplicateOf !== undefined) {
+        const other = Number(data.duplicateOf) || null;
+
+        if (other) {
+            const [row] = await db.query("SELECT duplicate_of FROM tracker_task WHERE id=?", [other]);
+            if (other === id || !row || row.duplicate_of) throw fail('Нужен номер другой задачи, не дубля');
+            fields.status = 'declined';
+        }
+        fields.duplicate_of = other;
+    }
+
+    await update(id, fields);
+
+    return {};
+}
+
+
+function removeShot(data) {
+    return db.query("DELETE FROM tracker_shot WHERE id=?", [Number(data.id) || 0]).then(() => ({}));
 }

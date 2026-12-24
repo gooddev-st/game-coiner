@@ -143,8 +143,21 @@ CREATE TABLE IF NOT EXISTS `tracker_task` (
     `comment` TEXT NULL,
     `created_at` DATETIME NOT NULL,
     `updated_at` DATETIME NOT NULL,
+    `priority` TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    `group_name` VARCHAR(40) NOT NULL DEFAULT '',
+    `duplicate_of` INT UNSIGNED NULL,
     PRIMARY KEY (`id`),
     KEY `status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `tracker_comment` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `task_id` INT UNSIGNED NOT NULL,
+    `author` VARCHAR(20) NOT NULL,
+    `text` TEXT NOT NULL,
+    `created_at` DATETIME NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `task_id` (`task_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `tracker_shot` (
