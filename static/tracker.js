@@ -317,9 +317,7 @@
             element('small', '', 'Сортировка'),
             select(Object.entries(SORTS), view.sort, (value) => sortBy(value)),
             control(view.desc ? '↓ Обратный' : '↑ Прямой', () => sortBy(view.sort, !view.desc)),
-            element('small', '', 'Показано ' + count + ' из ' + tasks.length),
-            control('Обновить', load),
-            control('Выйти', logout));
+            element('small', '', 'Показано ' + count + ' из ' + tasks.length));
     }
 
     function renderList(rows) {
@@ -348,11 +346,12 @@
 
             add(list, add(element('div', 'line' + (task.priority === 1 ? ' urgent' : '')),
                 element('small', '', task.id), title,
-                select(Object.entries(STATUSES), task.status, (value) => action({action: 'status', id: task.id, status: value})),
+                element('span', 'status', STATUSES[task.status]),
                 select(Object.entries(PRIORITIES), task.priority, (value) => action({action: 'edit', id: task.id, priority: Number(value)}))));
         });
 
         if (!rows.length) add(list, element('div', 'empty', 'Под фильтры ничего не подходит'));
+        add(list, control('Выйти из трекера', logout, 'logout'));
 
         list.scrollTop = scroll[0];
         nodes.page.scrollTop = scroll[1];
