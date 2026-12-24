@@ -25,6 +25,15 @@
 
 Разбирать задачи удобнее на странице `/tracker.html` (вход по логину владельца): приоритет и порядок, пакеты, дубли, комментарии, картинки.
 
+## Резервные копии базы
+
+Раз в сутки (около 02:30 UTC) таймер `coiner-backup.timer` складывает дамп в `/var/backups/coiner` и хранит 30 дней. Файлы лежат в `deploy/backup/`: скрипт - в `/usr/local/sbin/coiner-backup`, юниты - в `/etc/systemd/system/`.
+
+Вторая копия: если в `/etc/default/coiner-backup` задан `COPY_TO=coiner-backup@<адрес>`, дамп уходит по SSH (ключ `/root/.ssh/coiner-backup`). На принимающем сервере пользователь `coiner-backup` может только принять дамп: в его `authorized_keys` - `restrict,command="/usr/local/sbin/coiner-backup-receive"`.
+
+- Сделать копию сейчас: `systemctl start coiner-backup`; ошибки - `journalctl -u coiner-backup`.
+- Восстановить: `systemctl stop game-coiner && zcat <файл>.sql.gz | mariadb games && systemctl start game-coiner`.
+
 ## Карты пещер (этап 11)
 
 Пещеры берутся из пула готовых карт в `static/maps/dungeons/` (`d<глубина>-<номер>.json`, глубины 1–3). Генератор и валидатор запускаются в Node (локально node нет — можно через Docker):

@@ -1,0 +1,8 @@
+[Unit]
+Description=Game Coiner database backup
+After=mariadb.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/coiner-backup

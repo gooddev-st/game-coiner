@@ -34,6 +34,7 @@
 | Трекер задач в игре, логин в «Персонажах» | `task/tracker` | B | в master | `serversrc/server_engine/tracker.js`, `game.js`, `db.js`; `clientsrc/scenes/main/ui/tracker.js`, `modal.js`, `events.js`, `game.js`, `scenes/characters.js`; `tools/tracker.js`; `static/css/style.css`, `game.html`, `chat.html`, `js/`; `local/init.sql`; `TODO.md`, `readme.MD` | событие `tracker`; миграции `040`, `041`; `TRACKER_OWNER_IDS`, `TRACKER` |
 | №8: окна и место после обрыва связи | `task/reconnect` | B | в master | `clientsrc/scenes/main/uistate.js`, `index.js`, `ui/{side,top10,shop,merge,dialog,tracker}.js`, `clientsrc/game.js`; `serversrc/server_engine/{game,player,dungeon,guardian,db}.js`; `static/game.html`, `static/js/client.js`; `TODO.md` | id комнат `dungeon:<предел>:<номер>`, `arena:<предел>:<номер>`; миграций нет |
 | Страница трекера `tracker.html` | `task/tracker-page` | B | в master | `static/tracker.html`, `tracker.js`, `css/tracker.css`; `serversrc/server_engine/tracker.js`, `game.js`; `tools/tracker.js`; `local/init.sql`; `deploy/migrations/042-044`; `TODO.md` | событие `tracker-login`; миграции `042`, `043`, `044` (приоритет, пакет, дубль; лента комментариев) |
+| Резервные копии базы | `task/db-backup` | B | в master | `deploy/backup/`, `readme.MD` | миграций нет; на серверах таймер `coiner-backup` |
 
 Поля для заполнения:
 - **Задача** — короткое название.
