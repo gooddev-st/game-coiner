@@ -16,6 +16,7 @@ import ui from "./ui/ui";
 import controller from "./controller";
 import touch from "./touch";
 import talkClick from "./talk_click";
+import uistate from "./uistate";
 import {setOpened as setCirclesOpened, setSeals, sealsComplete, rematchReady, isOpened as isCircleOpened} from "./circles";
 import atmosphere from "./atmosphere";
 import campZones from "./camps";
@@ -125,6 +126,7 @@ function start(callback) {
     document.addEventListener('visibilitychange', sendVisibility, false);
 
     events.on("signout",()=>{
+        uistate.clear();
         events.logout().then(() => {
             events.disconnect();
             stop();
@@ -329,6 +331,8 @@ function stop() {
     // При выходе stop вызывается дважды: из signout и из disconnect
     if (!started) return;
     started = false;
+    // До того, как окна закроются
+    uistate.suspend();
     preload.stop();
 
     cancelAnimationFrame(frameRequest);
@@ -895,6 +899,7 @@ function onHero(event, type, data) {
             touch.setClickPad(camera);
             touch.setTapHandler(talkClick.tapAt);
             help.start();
+            uistate.resume(hero.unit.name);
 
             //Если ткущая комната отсутствует или не та - шлем на сервер запрос
             if(!room_id || room_id != info.room_id) {

@@ -8,7 +8,7 @@ import inventory, {RARITY_COLORS, RARITY_NAMES, iconHtml, itemName, itemDetails}
  * Слева - покупка зелий и заточка, справа - герой с надетым и сумка: двойной клик надевает и снимает, продажа только кнопкой.
  * Все цены и проверки - на сервере, клиент только показывает присланное и шлет запросы
  */
-export default {start, stop, update, open: show};
+export default {start, stop, update, open: show, getState, setState, openMerge};
 
 const panel = document.getElementById('shop-panel'),
     buyElement = document.getElementById('shop-buy'),
@@ -413,9 +413,32 @@ function renderFilters() {
 }
 
 
-function openMerge() {
+/**
+ * @param state - отмеченное в прошлый раз
+ */
+function openMerge(state) {
     hide();
     merge.open(show);
+    state && merge.setState(state);
+}
+
+
+function getState() {
+    return isOpen() ? {mobileTab, sortMode, activeId, potionCount, confirmId: confirm ? confirm.ids[0] : null} : null;
+}
+
+
+function setState(state) {
+    mobileTab = state.mobileTab;
+    sortMode = state.sortMode;
+    potionCount = state.potionCount;
+    activeId = findItem(state.activeId) ? state.activeId : null;
+
+    const item = findItem(state.confirmId);
+    confirm = item && !item.equipped ? {ids: [item.id], total: item.sellPrice, item} : null;
+
+    clampPotionCount();
+    render();
 }
 
 

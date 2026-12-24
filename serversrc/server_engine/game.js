@@ -28,6 +28,7 @@ const chat = require('./chat.js');
 
 const log = require("./log.js");
 const tracker = require('./tracker.js');
+const quests = require('./quests.js');
 const {round1, delta} = require('./lib/delta');
 
 
@@ -45,6 +46,9 @@ function run(io) {
     world.init();
 
     tracker.start();
+
+    process.once('SIGTERM', saveAndExit);
+    process.once('SIGINT', saveAndExit);
 
     start();
 
@@ -208,6 +212,22 @@ function run(io) {
 }
 
 
+// Перезапуск (деплой): героев сохраняем, чтобы вернулись туда, где были
+function saveAndExit() {
+    const saves = [];
+
+    players.each((id, player) => {
+        quests.flush(player);
+        saves.push(db.updateAvatar(player.info()));
+    });
+
+    const exit = () => process.exit(0);
+    setTimeout(exit, 3000);
+    // Задания пишутся без ожидания - даем им долю секунды
+    Promise.all(saves).then(() => setTimeout(exit, 300));
+}
+
+
 function validAccount(account) {
     if (!account || typeof account.login !== 'string' || !account.login) return false;
 
@@ -319,6 +339,10 @@ function leaveAvatar(user) {
     user.avatarID = null;
 
     players.remove(player.ID);
+
+    // Пещера и арена ждут героя, пропавшего из-за связи
+    const room = rooms.get(player.room_id);
+    if (room && room.instance) room.held = true;
 
     player.destroy();
 }

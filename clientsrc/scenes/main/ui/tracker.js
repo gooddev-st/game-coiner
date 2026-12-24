@@ -6,7 +6,7 @@ import {domToCanvas} from 'modern-screenshot';
 import events from "../../../events";
 import {isTouchDevice} from "../touch";
 
-export default {start};
+export default {start, getState, setState};
 
 const KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
     STATUSES = {new: 'Новая', work: 'В работе', check: 'Проверить', done: 'Готово', declined: 'Отклонена'},
@@ -133,6 +133,33 @@ async function open() {
     tab = 'new';
     panel.style.display = 'block';
     render();
+}
+
+
+// Картинки в памяти страницы: после перезагрузки останется только текст
+function getState() {
+    return panel && (isOpen() || draft) ? {open: isOpen(), tab, kind, draft, filter, openedTask} : null;
+}
+
+
+function setState(state) {
+    if (!panel) return;
+
+    ({kind, draft, filter, openedTask} = state);
+    if (!state.open) return;
+
+    tab = state.tab;
+    panel.style.display = 'block';
+    render();
+
+    // Права могли еще не прийти: спросим, потом покажем нужное
+    events.request('tracker', {action: 'info'}).then((info) => {
+        if (!isOpen() || !info.ok) return;
+        owner = !!info.owner;
+        if (!owner) tab = 'new';
+        render();
+        if (tab === 'list') load();
+    });
 }
 
 

@@ -103,7 +103,7 @@ module.exports.createAvatar = function(data, callback) {
 
 module.exports.updateAvatar = function (data) {
 
-    query("UPDATE avatar SET ? WHERE id=?", [data, data.id])
+    return query("UPDATE avatar SET ? WHERE id=?", [data, data.id])
         .then(()=>{})
         .catch( (err)=>{
 

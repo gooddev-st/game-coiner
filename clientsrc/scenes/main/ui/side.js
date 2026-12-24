@@ -6,7 +6,7 @@ import {isTouchDevice} from "../touch";
  * ПК - ряд иконок вкладок у края; телефон - язычок, панель почти на весь экран.
  * Содержимое вкладок рисуют их модули (herotab.js, inventory.js, quests.js, journal.js, minimap.js, world.js) через onShow
  */
-export default {start, stop, update};
+export default {start, stop, update, open, isOpen, currentTab};
 
 const panel = document.getElementById('side-panel'),
     backdrop = document.getElementById('side-backdrop'),

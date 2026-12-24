@@ -5,7 +5,7 @@ import events from "../../../events";
 import {register, opened} from "./modal";
 import inventory, {RARITY_COLORS, RARITY_NAMES, iconHtml, itemName, itemDetails} from './inventory';
 
-export default {open, update, result, stop, isNew};
+export default {open, update, result, stop, isNew, getState, setState};
 
 // Метка «новое» держится, пока игрок не подтвердит, что увидел, или не объединит вещи
 const SEEN_KEY = 'coiner_merge_ack';
@@ -73,6 +73,17 @@ function close() {
 
     hide();
     back && back();
+}
+
+
+function getState() {
+    return isOpen() ? {picked} : null;
+}
+
+
+function setState(state) {
+    picked = state.picked.filter((id) => findItem(id));
+    render();
 }
 
 

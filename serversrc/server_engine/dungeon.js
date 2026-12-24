@@ -151,7 +151,7 @@ function enter(player, mouth) {
         DungeonRoom = require('./rooms/dungeon.js'),
         room = new DungeonRoom({
             // Время в имени: после перезапуска сервера клиент не должен взять из кэша карту прошлой пещеры с тем же номером
-            ID: 'dungeon:' + Date.now().toString(36) + (++counter),
+            ID: 'dungeon:' + origin.ID + ':' + Date.now().toString(36) + (++counter),
             template,
             depth,
             origin: origin.ID,
@@ -252,7 +252,7 @@ function tick() {
             return;
         }
 
-        if (!inside && now - room.emptySince > (room.resumable ? RESUME_LIFE : EMPTY_GRACE)) {
+        if (!inside && now - room.emptySince > (room.resumable || room.held ? RESUME_LIFE : EMPTY_GRACE)) {
             instances.delete(id);
             if (byOwner.get(room.ownerId) === room) byOwner.delete(room.ownerId);
             rooms.remove(id);
@@ -270,4 +270,4 @@ function canEnter(player, room_id) {
 }
 
 
-module.exports = {enter, exit, leave, tick, depthOf, canEnter, arenaTemplate};
+module.exports = {enter, exit, leave, tick, depthOf, canEnter, arenaTemplate, RESUME_LIFE};

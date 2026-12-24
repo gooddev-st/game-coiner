@@ -248,6 +248,27 @@ Player.prototype.detach = function () {
 
 
 
+// room_id вида 'dungeon:<предел>:<номер>' или 'arena:<предел>:<номер>'; false - это не они
+Player.prototype.returnToEntrance = function () {
+    const [kind, origin] = String(this.room_id).split(':'),
+        room = (kind === 'dungeon' || kind === 'arena') && rooms.get(origin);
+
+    if (!room) return false;
+
+    const entrance = room.teleports.find((teleport) => teleport.type === (kind === 'dungeon' ? 'cave' : 'gate')),
+        // Ниже входа, чтобы не зайти в него сразу; из Моря арену вызывают с круга
+        spot = entrance ? {x: entrance.x + 13, y: entrance.y + 62} : room.circleLanding;
+
+    if (!spot) return false;
+
+    this.room_id = origin;
+    this.x = spot.x;
+    this.y = spot.y;
+
+    return true;
+};
+
+
 Player.prototype.init = function () {
 
     if(this.alredyInit) return;
@@ -268,6 +289,12 @@ Player.prototype.init = function () {
 
     //Отправим комнату, в которой герой
     let room = rooms.get(this.room_id);
+
+    // Вернулся в свою пещеру или арену
+    if (room && room.instance) room.held = false;
+
+    // Пещеры и арены не переживают перезапуск сервера: ставим у входа в них
+    if (room === false && this.returnToEntrance()) room = rooms.get(this.room_id);
 
     //Если нет такой комнаты - переместим в стартовую
     if(room===false){

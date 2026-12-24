@@ -7,6 +7,7 @@ import netStatus from "./netstatus.js";
 import sceneMain from "./scenes/main/index.js";
 import characters from "./scenes/characters.js";
 import tracker from "./scenes/main/ui/tracker.js";
+import uistate from "./scenes/main/uistate.js";
 
 
 /**
@@ -43,6 +44,7 @@ function run() {
     events.on('characters', (eventName, type) => {
         if (type === 'list' && mode === 'main') {
             mode = 'characters';
+            uistate.clear();
             sceneMain.stop();
         }
     });

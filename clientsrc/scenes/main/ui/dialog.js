@@ -11,7 +11,7 @@ import quests from './quests';
  * Разговор с NPC: клик или тап по NPC (издалека герой сначала подходит) или клавиша E, пока рядом тот, с кем можно говорить (talk от сервера),
  * окно с портретом и вариантами - задания, лавка, возвращение после смерти. Что дает NPC, решает сервер (shop.js TALKERS)
  */
-export default {start, stop, update, talkTo, cancelTalkTo, isWalking};
+export default {start, stop, update, talkTo, cancelTalkTo, isWalking, show, openNpc, nearNpc, whenNear};
 
 const OPTIONS = {
     shop: {
@@ -48,7 +48,8 @@ const PENDING_MS = 12000;
 
 let started = false,
     talk = null,
-    pending = null;
+    pending = null,
+    awaited = null;
 
 const images = {};
 
@@ -72,6 +73,7 @@ function stop() {
     if (!started) return;
     started = false;
     document.removeEventListener('keydown', onKeydown, false);
+    awaited = null;
     setTalk(null);
 }
 
@@ -115,6 +117,7 @@ function setTalk(value) {
     if ((value && value.npc) === (talk && talk.npc)) return;
 
     talk = value || null;
+    checkAwaited();
 
     const arrived = !!(talk && pending && pending.id === talk.npc && pending.until > Date.now());
     if (arrived) pending = null;
@@ -122,6 +125,37 @@ function setTalk(value) {
     if (!talk) hide();
     else if (arrived) show();
     else render();
+}
+
+
+// С кем открыт разговор
+function openNpc() {
+    return isOpen() && talk ? talk.character_id : null;
+}
+
+
+// Кто рядом: лавка и объединение открыты у него
+function nearNpc() {
+    return talk ? talk.character_id : null;
+}
+
+
+/**
+ * Вызвать callback, когда рядом окажется NPC этого вида (номера NPC после перезапуска сервера другие)
+ */
+function whenNear(character, wait, callback) {
+    awaited = {character, until: Date.now() + wait, callback};
+    checkAwaited();
+}
+
+
+function checkAwaited() {
+    if (!awaited || !talk || talk.character_id !== awaited.character) return;
+
+    const {until, callback} = awaited;
+    awaited = null;
+    // Позже разговора или сразу после него: сперва дорисуем свое
+    if (Date.now() < until) setTimeout(callback, 0);
 }
 
 

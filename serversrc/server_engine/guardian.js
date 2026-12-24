@@ -165,7 +165,7 @@ function open(player, room, mouth, forward) {
 
     const GuardianRoom = require('./rooms/guardian.js'),
         arena = new GuardianRoom({
-            ID: 'arena:' + Date.now().toString(36) + (++counter),
+            ID: 'arena:' + room.ID + ':' + Date.now().toString(36) + (++counter),
             template,
             origin: room.ID,
             mouth,
@@ -270,7 +270,7 @@ function tick() {
             return;
         }
 
-        if (!inside && now - room.emptySince > EMPTY_GRACE) {
+        if (!inside && now - room.emptySince > (room.held ? dungeon.RESUME_LIFE : EMPTY_GRACE)) {
             instances.delete(id);
             if (byOwner.get(room.ownerId) === room) byOwner.delete(room.ownerId);
             rooms.remove(id);

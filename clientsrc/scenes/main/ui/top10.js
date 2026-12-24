@@ -9,7 +9,7 @@ let statistic = null;
 /**
  * Окно ТОП-10: клавиша T, кнопка в панели героя (ПК) или пункт меню (телефон)
  */
-export default {start, stop, isActive, show, hide}
+export default {start, stop, isActive, show, hide, getState, setState}
 
 
 // html-елементы в которые покажем информацию
@@ -60,6 +60,15 @@ function show() {
 function hide() {
     active = false;
     top10Element.style.display = 'none';
+}
+
+function getState() {
+    return active ? {tab} : null;
+}
+
+function setState(state) {
+    show();
+    selectTab(state.tab);
 }
 
 function toggle() {
