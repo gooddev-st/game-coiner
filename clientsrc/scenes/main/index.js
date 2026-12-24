@@ -1189,6 +1189,7 @@ function draw(camera){
     floaters.draw(camera);
 
     guide.draw({camera, hero: hero.unit, units: units.toArray(), teleports, lairs, roomId: room_id});
+    ui.skills.update({hero: hero.unit, units: units.toArray(), roomId: room_id});
 
     minimap.draw({camera, units: units.toArray(), teleports, loots, camps, lairs,
         gate: room_id === cemetery.ROOM ? cemetery.gate() : null});

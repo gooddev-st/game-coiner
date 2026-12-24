@@ -572,11 +572,11 @@ html.touch,
     background: rgba(255,184,0,0.6);
 }
 
-/* Умения: круглые кнопки справа внизу под большой палец */
+/* Умения: круглые кнопки под большой палец. Выбранное умение - data-slot="0", расстановка по ориентации ниже */
 .touch .skills-panel{
     top: auto;
     left: auto;
-    right: calc(12px + env(safe-area-inset-right));
+    right: calc(8px + env(safe-area-inset-right));
     bottom: calc(12px + env(safe-area-inset-bottom));
     width: auto;
     min-width: 0;
@@ -587,21 +587,26 @@ html.touch,
     overflow: visible;
     background: none;
     border-radius: 0;
+    /* пустое место между кнопками не ловит касания */
+    pointer-events: none;
 }
 .touch .skills-panel>div{
-    display: grid;
-    grid-template-columns: 64px 64px;
-    grid-gap: 10px;
-    gap: 10px;
+    position: relative;
+    width: 0;
+    height: 0;
     padding: 0;
     border: none;
     overflow: visible;
 }
 .touch .skills-panel .skill,
-.touch .skills-panel .skill.active{
+.touch .skills-panel .skill.active,
+.touch .skills-panel .potion-button{
+    position: absolute;
+    right: 0;
+    bottom: 0;
     float: none;
-    width: 64px;
-    height: 64px;
+    width: 52px;
+    height: 52px;
     margin: 0;
     overflow: hidden;
     border-radius: 50%;
@@ -609,16 +614,64 @@ html.touch,
     background-color: rgba(0,0,0,0.6);
     -webkit-box-sizing: border-box;
     box-sizing: border-box;
+    pointer-events: auto;
+    transition: opacity .3s;
 }
 .touch .skills-panel .skill.active{
     border-color: rgba(255,0,8,0.85);
 }
+.touch .skills-panel .potion-button{
+    border-color: rgba(255,90,90,0.7);
+}
+.touch .skills-panel.calm .skill,
+.touch .skills-panel.calm:not(.low-health) .potion-button{
+    opacity: .4;
+}
 .touch .skills-panel .skill-icon{
-    margin: 2px;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin: -28px 0 0 -28px;
+    transform: scale(.82);
 }
 .touch .skills-panel .veko{
     left: 0;
     width: 100%;
+}
+.touch .potion-icon img{
+    width: 34px;
+    height: 34px;
+}
+
+/* Книжная: столбик у правого края, снизу выбранное умение, над ним зелье */
+@media (orientation: portrait){
+    .touch .skills-panel .potion-button{ bottom: 60px; }
+    .touch .skills-panel .skill[data-slot="1"]{ bottom: 120px; }
+    .touch .skills-panel .skill[data-slot="2"]{ bottom: 180px; }
+    .touch .skills-panel .skill[data-slot="3"]{ bottom: 240px; }
+}
+
+/* Альбомная: крупное выбранное умение в углу, остальные дугой вокруг */
+@media (orientation: landscape){
+    .touch .skills-panel{
+        right: calc(14px + env(safe-area-inset-right));
+        bottom: calc(14px + env(safe-area-inset-bottom));
+    }
+    .touch .skills-panel .skill,
+    .touch .skills-panel .potion-button{
+        width: 48px;
+        height: 48px;
+    }
+    .touch .skills-panel .skill-icon{ transform: scale(.72); }
+    .touch .skills-panel .skill.active{
+        width: 76px;
+        height: 76px;
+    }
+    .touch .skills-panel .skill.active .skill-icon{ transform: scale(1.21); }
+    .touch .skills-panel .skill[data-slot="1"]{ right: 88px; }
+    .touch .skills-panel .skill[data-slot="2"]{ right: 68px; bottom: 68px; }
+    .touch .skills-panel .potion-button{ bottom: 88px; }
+    .touch .skills-panel .skill[data-slot="3"]{ right: 126px; bottom: 56px; }
 }
 
 /* Герой: компактная полоса сверху, справа кнопки инструментов */
@@ -2091,24 +2144,9 @@ html.touch,
     height: 0;
     background: rgba(0,0,0,0.7);
 }
-.touch .skills-panel .potion-button{
-    float: none;
-    width: 64px;
-    height: 64px;
-    margin: 0;
-    border-radius: 50%;
-    border: 2px solid rgba(255,90,90,0.7);
-    background-color: rgba(0,0,0,0.6);
-    -webkit-box-sizing: border-box;
-    box-sizing: border-box;
-}
-.touch .potion-icon img{
-    width: 44px;
-    height: 44px;
-}
 .touch .potion-count{
-    right: 10px;
-    bottom: 4px;
+    right: 8px;
+    bottom: 2px;
 }
 @media (max-width: 600px){
     .shop-panel{
