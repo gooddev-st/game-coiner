@@ -16,6 +16,7 @@
     "@babel/preset-env": "^8.0.7",
     "babel-loader": "^10.1.1",
     "emojibase-data": "^16.0.3",
+    "modern-screenshot": "^4.7.0",
     "socket.io-client": "^4.8.4",
     "webpack": "^5.112.2",
     "webpack-cli": "^7.3.1"

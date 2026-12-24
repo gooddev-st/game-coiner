@@ -14,7 +14,7 @@ import account from "./account";
 import linkQuality from "./linkquality";
 
 
-export default {init, add, on, off, logout, disconnect, isKicked, ping, isConnected, onReconnectAttempt}
+export default {init, add, request, on, off, logout, disconnect, isKicked, ping, isConnected, onReconnectAttempt}
 
 // Подключение к серверу
 let serverSocket = null;
@@ -160,6 +160,18 @@ function add(eventName, data) {
     if (!LOCAL_EVENTS.has(eventName) && serverSocket.connected) {
         serverSocket.emit(eventName, data);
     }
+}
+
+
+// Запрос к серверу с ответом; без связи или ответа - {ok: false, error}
+function request(eventName, data) {
+    const offline = {ok: false, error: 'Нет связи с сервером'};
+
+    if (!serverSocket || !serverSocket.connected) return Promise.resolve(offline);
+
+    return new Promise((done) => {
+        serverSocket.timeout(15000).emit(eventName, data, (error, result) => done(error || !result ? offline : result));
+    });
 }
 
 

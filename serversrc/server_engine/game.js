@@ -27,6 +27,7 @@ const db = require('./db.js');
 const chat = require('./chat.js');
 
 const log = require("./log.js");
+const tracker = require('./tracker.js');
 const {round1, delta} = require('./lib/delta');
 
 
@@ -42,6 +43,8 @@ function run(io) {
     events.init(io);
 
     world.init();
+
+    tracker.start();
 
     start();
 
@@ -145,6 +148,8 @@ function run(io) {
 
             players.add(user.avatar.ID, user.avatar);
         });
+
+        socket.on('tracker', (data, ack) => tracker.handle(user, socket, data, ack));
 
         // Экран выбора персонажей (этап 23)
         socket.on('characters-open', () => {

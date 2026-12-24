@@ -114,6 +114,9 @@ function show() {
     active = true;
     resetForms();
     panel.style.display = 'flex';
+    const title = panel.querySelector('.characters-head h2'),
+        saved = account.get();
+    if (title) title.textContent = saved ? 'Персонажи · ' + saved.login : 'Персонажи';
     render();
     events.add('characters-list');
 }

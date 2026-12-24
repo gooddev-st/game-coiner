@@ -6,6 +6,7 @@ import netStatus from "./netstatus.js";
 
 import sceneMain from "./scenes/main/index.js";
 import characters from "./scenes/characters.js";
+import tracker from "./scenes/main/ui/tracker.js";
 
 
 /**
@@ -33,6 +34,8 @@ function run() {
 
     // Подключаемся к серверу
     events.init(onLogged);
+
+    tracker.start();
 
     characters.start({onSelected: onCharacterSelected});
 

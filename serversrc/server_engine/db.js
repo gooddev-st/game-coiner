@@ -34,6 +34,9 @@ function query(sql, props) {
 }
 
 
+module.exports.query = query;
+
+
 /**
  * Создаем пользователя
  * @param account

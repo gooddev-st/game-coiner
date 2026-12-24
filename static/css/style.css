@@ -4811,3 +4811,176 @@ body.hover-unit canvas{
 .shop-offer-buy button[data-action="merge-open"]{
     min-height: 44px;
 }
+
+
+/* Трекер ошибок: кнопка и окно поверх всех окон игры */
+.tracker-button{
+    position: fixed;
+    z-index: 60;
+    left: 8px;
+    top: 50%;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    font-size: 18px;
+    background: rgba(18,15,8,0.86);
+    border: 1px solid rgba(255,184,0,0.55);
+    border-radius: 8px;
+    cursor: pointer;
+}
+.tracker-button.busy{
+    opacity: .4;
+}
+.tracker-panel{
+    position: fixed;
+    z-index: 61;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 440px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 12px;
+    background: rgba(12,10,4,0.96);
+    border: 1px solid #ffb800;
+    border-radius: 8px;
+    color: #f0e2b8;
+    font: 14px sans-serif;
+    text-align: left;
+}
+.tracker-panel *{
+    box-sizing: border-box;
+}
+.tracker-head, .tracker-row{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.tracker-head .tracker-close{
+    margin-left: auto;
+}
+.tracker-panel button, .tracker-file{
+    padding: 6px 10px;
+    background: transparent;
+    color: #ffb800;
+    border: 1px solid rgba(255,184,0,.5);
+    border-radius: 5px;
+    font: 14px sans-serif;
+    cursor: pointer;
+}
+.tracker-panel button.active, .tracker-panel button.tracker-send{
+    background: #ffb800;
+    color: #1a1505;
+}
+.tracker-text{
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 8px;
+    resize: vertical;
+    background: #1d180a;
+    color: #f0e2b8;
+    border: 1px solid rgba(255,184,0,.35);
+    border-radius: 5px;
+    /* меньше 16px - iOS увеличивает страницу при вводе */
+    font: 16px sans-serif;
+    user-select: text;
+    -webkit-user-select: text;
+}
+.tracker-file{
+    display: inline-block;
+    margin-bottom: 8px;
+}
+.tracker-file input{
+    display: none;
+}
+.tracker-shots{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.tracker-shot{
+    position: relative;
+    margin-bottom: 8px;
+}
+.tracker-shot img{
+    display: block;
+    width: 120px;
+    height: 80px;
+    object-fit: contain;
+    background: #000;
+    cursor: zoom-in;
+}
+.tracker-panel .tracker-shot button{
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    padding: 0 6px;
+    background: rgba(0,0,0,.75);
+}
+.tracker-preview{
+    position: fixed;
+    z-index: 62;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,.92);
+    cursor: zoom-out;
+}
+.tracker-preview img{
+    max-width: 100%;
+    max-height: 100%;
+}
+.tracker-note{
+    margin-bottom: 8px;
+    color: #a89770;
+    font-size: 12px;
+}
+.tracker-status.error{
+    color: #ff8a70;
+}
+.tracker-task{
+    border-top: 1px solid rgba(255,184,0,.25);
+    padding: 6px 0;
+}
+.tracker-panel button.tracker-title{
+    display: block;
+    width: 100%;
+    padding: 0 0 4px;
+    border: 0;
+    text-align: left;
+    color: #f0e2b8;
+}
+.tracker-title small{
+    display: block;
+    color: #a89770;
+}
+.tracker-title span{
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.tracker-title span.full{
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.tracker-comment{
+    margin-bottom: 8px;
+    padding-left: 8px;
+    border-left: 2px solid #ffb800;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+/* на ПК слева умения - кнопка внизу по центру */
+html:not(.touch) .tracker-button{
+    top: auto;
+    bottom: 8px;
+    left: calc(50% - 18px);
+}

@@ -12,6 +12,17 @@
 | `deploy/` | конфиги и хук деплоя для запуска на VPS без Docker |
 | `tools/` | генераторы и утилиты: лабиринт (`generate-maze.js`), пещеры (`generate-dungeon.js`, `validate-dungeon.js`, `decorate-dungeon.js`, страница просмотра `dungeon-preview/`), арены хранителей (`generate-arenas.js`), подложки миникарты, спрайты |
 
+## Трекер задач
+
+Кнопка 🐞 в игре. Владелец видит список задач и прикладывает картинки; остальные только пишут. Настройки в `/etc/game-coiner.env`:
+
+- `TRACKER_OWNER_IDS` - id учёток владельцев через запятую (`SELECT id FROM user WHERE login='...'`). Id на каждом сервере свой;
+- `TRACKER=off` - отключить.
+
+Локально: `TRACKER_OWNER_IDS=1 docker compose -f docker-compose.local.yml up -d game-server`.
+
+Задачи с прода: `node tools/tracker.js list`, `show <id>`, `status <id> check "что сделано"` (`--local` - из локальной базы).
+
 ## Карты пещер (этап 11)
 
 Пещеры берутся из пула готовых карт в `static/maps/dungeons/` (`d<глубина>-<номер>.json`, глубины 1–3). Генератор и валидатор запускаются в Node (локально node нет — можно через Docker):
