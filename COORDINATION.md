@@ -45,6 +45,7 @@
 | Локальная копия для восстановления | `task/restore` | B | в master | `tools/backup.js`, `tools/tracker.js`, `deploy/RESTORE.md`, `AGENTS.md`, `readme.MD` | миграций нет |
 | Обучающий квест и подсказка объединения вещей | `task/merge-quest` | B | в master | `quests.js`, `player.js`; `ui/merge.js`, `dialog.js`, `shop.js`, `quests.js`, `world.js`, `guide.js`; `style.css`; `local/init.sql` | квест `merge`; поле `merged` в `inventory`; миграции `046`, `047` |
 | Кнопки умений на телефоне: столбик, дуга, прозрачность вне боя | `task/skill-layout` | B | в master | `ui/skills.js`, `scenes/main/index.js`, `style.css` | миграций нет |
+| Замер сети и WebSocket | `task/net-stats` | B | в master | `server_engine/net.js`, `game.js`; `clientsrc/events.js`; `readme.MD` | миграций нет; строка `[net]` и `net-*.jsonl` |
 
 Поля для заполнения:
 - **Задача** — короткое название.
@@ -107,4 +108,4 @@
 
 ## Идущий деплой
 
-- нет
+- B: замер сети и WebSocket, клиент 2.50 (2026-12-24)

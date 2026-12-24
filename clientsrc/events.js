@@ -60,7 +60,9 @@ function init(callback, event) {
 
     if (serverSocket) return;
 
-    serverSocket = io(window.GAME_SERVER_URL || "http://server.games.q-dev.ru");
+    // Сразу WebSocket, а где он не проходит - опрос
+    serverSocket = io(window.GAME_SERVER_URL || "http://server.games.q-dev.ru",
+        {transports: ['websocket', 'polling'], tryAllTransports: true});
 
     log('Подключаемся к серверу');
 

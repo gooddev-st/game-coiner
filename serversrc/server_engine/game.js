@@ -12,6 +12,7 @@ const User = require('./user');
 const events = require('./events.js');
 const sound_event = require('./sound_event.js');//звуковые события
 const balance = require('./balance.js');
+const net = require('./net.js');
 const dungeon = require('./dungeon.js');
 const guardian = require('./guardian.js');
 
@@ -59,6 +60,8 @@ function run(io) {
 
     //При новом подключении
     io.on('connection', (socket) => {
+
+        net.watch(socket);
 
         let user = null,
             chatLogin = null,

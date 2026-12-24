@@ -260,6 +260,8 @@ ssh root@a.good-dev.tech "cat /var/lib/game-coiner/daily.jsonl"
 
 После правок юнита: `cp /opt/game-coiner/deploy/game-coiner.service /etc/systemd/system/ && systemctl daemon-reload && systemctl restart game-coiner`.
 
+Замер сети: раз в минуту, пока есть игроки, строка `[net]` в журнале и в `net-ГГГГ-ММ-ДД.jsonl` там же: КБ/с на игрока до сжатия (среднее и максимум), сообщений в секунду, сколько на WebSocket и на опросе, причины отключений.
+
 ## Чат
 
 Общий чат на весь сервер: панель в игре и отдельная страница `chat.html`. Пишут и читают только пользователи с флагом `user.chat_allowed`:
