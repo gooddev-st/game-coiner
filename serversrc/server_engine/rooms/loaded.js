@@ -55,6 +55,18 @@ function LoadedRoom(settings) {
     this.lairMarks = [];
     // Явная точка пещеры из слоя markers (иначе ищется автоматически)
     this.mapCave = null;
+
+    // Сундуки в тупиках Лабиринта (координаты выверены по стенам карты)
+    if (this.ID === 'labirint') {
+        this.features = {
+            chests: [
+                {id: 'lab-1', x: 752, y: 1520},
+                {id: 'lab-2', x: 1232, y: 2128},
+                {id: 'lab-3', x: 528, y: 3024},
+                {id: 'lab-4', x: 496, y: 3888},
+            ],
+        };
+    }
 }
 
 LoadedRoom.prototype = Object.create(Room.prototype);

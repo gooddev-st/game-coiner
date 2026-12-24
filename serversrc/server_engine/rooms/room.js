@@ -341,6 +341,8 @@ Room.prototype.info = function(){
         camps: this.camps,
         // Сундук героя в лагере (рисует клиент; открывается только в лагере)
         chest: this.chestSpot(),
+        // Особые зоны/объекты пределов (этап 20)
+        features: this.features || {},
     };
 };
 

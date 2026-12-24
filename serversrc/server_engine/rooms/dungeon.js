@@ -12,6 +12,7 @@ const items = require('../items.js');
 const findpath = require('../lib/findpath');
 const sound_event = require('../sound_event.js');
 const players = require('../players.js');
+const treasures = require('../treasures.js');
 
 require('../constants')();
 
@@ -268,7 +269,15 @@ DungeonRoom.prototype.finish = function () {
     this.exitTeleport = this.teleports[this.teleports.length - 1];
 
     const owner = this.owner();
-    if (owner) owner.notice('Пещера пройдена. Выход открыт');
+    if (owner) {
+        owner.notice('Пещера пройдена. Выход открыт');
+
+        // Ключи от сундуков в тупиках Лабиринта лежат в пещере этого предела
+        if (this.origin === 'labirint') {
+            const count = 2 + Math.floor(Math.random() * 2);
+            if (treasures.add(owner, 'labirint_key', count)) owner.notice('В сундуке пещеры: ключи Лабиринта +' + count);
+        }
+    }
     events.room(this.ID, 'room', 'cave-cleared', {});
 };
 

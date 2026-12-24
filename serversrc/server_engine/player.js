@@ -19,6 +19,7 @@ const quests = require('./quests.js');
 const seals = require('./seals.js');
 const treasures = require('./treasures.js');
 const chest = require('./chest.js');
+const liveRooms = require('./live_rooms.js');
 const journal = require('./journal.js');
 const cemetery = require('./cemetery.js');
 
@@ -161,6 +162,10 @@ function Player(id, name, socket, data) {
     this.updateLevelProgress();
 
     this.coins_count = data.coins_count ? data.coins_count : 0;
+
+    // Особые механики пределов: тьма Тартара и бонус источника Рая
+    this.darkTime = 0;
+    this.springBuffUntil = 0;
 
     // Вещи: надетые и в инвентаре; отдельно - вещи из сундука (storage=1)
     const itemRows = data.items || [];
@@ -465,6 +470,7 @@ Player.prototype.init = function () {
     this.on('chest-open', () => chest.open(this));
     this.on('chest-deposit', (id) => chest.deposit(this, id));
     this.on('chest-withdraw', (id) => chest.withdraw(this, id));
+    this.on('labirint-chest', (id) => liveRooms.openChest(this, id));
 
     this.on('shop-buy', (data) => this.shopBuy(data));
     this.on('shop-sell', (id) => this.shopSell(id));
@@ -714,7 +720,8 @@ Player.prototype.recalcStats = function () {
         gear = items.totals(this.items || [], this.className);
 
     this.maxHealth = Math.round(heroClass.health * (1 + LEVEL_HEALTH_BONUS * bonusLevels) * (1 + gear.health / 100));
-    this.damageMultiplier = (1 + LEVEL_DAMAGE_BONUS * bonusLevels) * (1 + gear.damage / 100);
+    this.damageMultiplier = (1 + LEVEL_DAMAGE_BONUS * bonusLevels) * (1 + gear.damage / 100) *
+        (this.springBuffUntil > Date.now() ? liveRooms.SPRING_DAMAGE : 1);
     this.armor = BASE_ARMOR + gear.armor;
     this.skillRecharge = 1 + gear.recharge / 100;
     this.expMultiplier = 1 + gear.exp / 100;
@@ -1628,6 +1635,8 @@ Player.prototype.update = function () {
     this.updateTalk();
 
     this.updateCamp();
+
+    liveRooms.update(this, STEP);
 
     this.updateCircle();
 

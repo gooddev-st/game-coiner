@@ -9,6 +9,7 @@ import pickUnit from "./pick_unit";
 import Teleport, {setHeroPoint} from "./teleport";
 import teleportClick from "./teleport_click";
 import campChest from "./campchest";
+import roomFeatures from "./roomfeatures";
 import followTarget from "./follow_target";
 import LightRoom from "./rooms/lightroom";
 import LoadedRoom from "./rooms/loadedroom";
@@ -158,9 +159,14 @@ function start(callback) {
 
         const isTouchClick = document.documentElement.classList.contains('touch');
 
-        // Сундук в лагере
+        // Сундук в лагере и сундуки Лабиринта
         if (campChest.hit(pos.x, pos.y)) {
             events.add('chest-open', {});
+            return;
+        }
+        const featureChest = roomFeatures.hitChest(pos.x, pos.y);
+        if (featureChest) {
+            events.add('labirint-chest', featureChest.id);
             return;
         }
 
@@ -912,6 +918,11 @@ function onHero(event, type, data) {
                     events.add('chest-open', {});
                     return;
                 }
+                const featureChest = roomFeatures.hitChest(x, y);
+                if (featureChest) {
+                    events.add('labirint-chest', featureChest.id);
+                    return;
+                }
                 talkClick.tapAt(x, y);
             });
             help.start();
@@ -1138,6 +1149,7 @@ function draw(camera){
     // Круги лагерей и вытоптанная земля стойбищ - на земле, под юнитами
     campZones.drawGround(camera);
     lairZones.drawGround(camera);
+    roomFeatures.drawGround(camera);
 
     // Свечение лечения - на земле, под юнитами
     projectiles.drawGround(camera);
@@ -1158,6 +1170,11 @@ function draw(camera){
 
     // Сундук героя в лагере
     if (campChest.active()) renderArray.push({y: campChest.y(), item: campChest});
+
+    // Сундуки в тупиках Лабиринта
+    for (const chest of roomFeatures.chests()) {
+        renderArray.push({y: chest.y, item: {draw: (cam) => roomFeatures.drawChest(cam, chest)}});
+    }
 
     //Юниты
     for (let unit of units.toArray()) {
@@ -1200,7 +1217,7 @@ function draw(camera){
     atmosphere.draw(camera, {
         hero: hero.unit,
         teleports,
-        lights: room && room.lights ? fireLights.concat(room.lights) : fireLights,
+        lights: (room && room.lights ? fireLights.concat(room.lights) : fireLights).concat(roomFeatures.lights()),
     });
 
     // Надписи поверх всего
@@ -1250,6 +1267,7 @@ function roomInit(settings, players, heroUnit){
     teleports = {};
     room = null;
     campChest.set(null);
+    roomFeatures.reset();
     entities.reset();
     units.reset(true);
     projectiles.reset();
@@ -1278,6 +1296,7 @@ function roomInit(settings, players, heroUnit){
     camps = settings.camps || [];
     campZones.set(camps);
     campChest.set(settings.chest || null);
+    roomFeatures.set(settings.features || null);
     lairs = settings.lairs || [];
     lairZones.set(lairs);
     fireLights = [];

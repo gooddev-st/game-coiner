@@ -46,10 +46,46 @@ function RandomRoom(settings) {
     this.randomCartoons(this.cartoons_num);
     this.campfires();
 
+    // Особые механики пределов (этап 20)
+    this.features = roomFeatures(this);
+
     this.generateNpcs();
 }
 
 RandomRoom.prototype = Object.create(Room.prototype);
+
+
+// Зоны особых механик случайных комнат (координаты в пикселях карты)
+function roomFeatures(room) {
+    if (room.ID === 'tartar') {
+        return {
+            dark: [
+                {x: 600, y: 100, w: 140, h: room.height - 200},
+                {x: 2200, y: 100, w: 140, h: room.height - 200},
+                {x: 300, y: 700, w: 1100, h: 140},
+            ],
+        };
+    }
+    if (room.ID === 'hell') {
+        return {
+            lava: [
+                {x: 150, y: 200, rx: 110, ry: 70},
+                {x: 650, y: 180, rx: 95, ry: 60},
+                {x: 120, y: 700, rx: 70, ry: 45},
+            ],
+        };
+    }
+    if (room.ID === 'paradise') {
+        return {
+            springs: [
+                {x: 780, y: 850, r: 65},
+                {x: 220, y: 2200, r: 65},
+                {x: 780, y: 2500, r: 60},
+            ],
+        };
+    }
+    return {};
+}
 
 
 RandomRoom.prototype.initialize = function () {
