@@ -40,7 +40,7 @@
 | Индикатор обрыва связи поверх открытых окон | `task/offline-indicator` | A | в master | `static/css/style.css`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
 | Стрелка-подсказка к открытым вратам важнее других заданий | `task/gate-hint` | A | в master | `clientsrc/scenes/main/guide.js`; `static/js/client.js`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
 | Подсказка-задание в арене хранителя | `task/arena-hint` | A | в master | `clientsrc/scenes/main/guide.js`, `gate_plan.js`; `static/js/client.js`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
-| Выходы из пещеры/арены сзади и с табличками | `task/exit-behind` | A | в работе | `serversrc/server_engine/rooms/dungeon.js`; `clientsrc/scenes/main/teleport.js`, `roomname.js`; `static/js/client.js`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
+| Выходы из пещеры/арены сзади и с табличками | `task/exit-behind` | A | в master | `serversrc/server_engine/rooms/dungeon.js`; `clientsrc/scenes/main/teleport.js`, `roomname.js`; `static/js/client.js`; `static/game.html`; `COORDINATION.md`; `TODO.md` | нет |
 | Локальная копия для восстановления | `task/restore` | B | в master | `tools/backup.js`, `tools/tracker.js`, `deploy/RESTORE.md`, `AGENTS.md`, `readme.MD` | миграций нет |
 | Обучающий квест и подсказка объединения вещей | `task/merge-quest` | B | в master | `quests.js`, `player.js`; `ui/merge.js`, `dialog.js`, `shop.js`, `quests.js`, `world.js`, `guide.js`; `style.css`; `local/init.sql` | квест `merge`; поле `merged` в `inventory`; миграции `046`, `047` |
 

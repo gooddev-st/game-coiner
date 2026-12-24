@@ -2,6 +2,7 @@ import characters from "../../characters";
 import {getHeroLevel, caveQuestDepth} from "./unit";
 import {isOpened, sealCount, sealIcons, sealsComplete, sealMask} from "./circles";
 import gateArt from "./gate_art.js";
+import {roomName} from "./ui/roomname";
 
 // Пятно в центре телепорта - цвет комнаты, куда он ведет; тем же цветом свечение вокруг (atmosphere.js)
 export const ROOM_COLORS = {
@@ -184,10 +185,51 @@ export default class {
 
         this.drawSpot(camera, x, y);
 
+        // У выходов из пещеры/арены - табличка, куда они ведут
+        if (this.kind === 'cave-back' || this.kind === 'cave-exit') this.drawExitSign(camera, x, y);
+
         if(camera.isShowCollision) {
             // Рисуем пятно коллизий
             this.drawBox(camera, x, y);
         }
+    }
+
+    // Табличка на столбе над выходом: «Наружу: …» или «Выход: …»
+    drawExitSign(camera, x, y){
+        const ctx = camera.context,
+            cx = x - (this.character.width - this.width) / 2 + this.width / 2 + 10,
+            text = (this.kind === 'cave-back' ? 'Наружу: ' : 'Выход: ') + roomName(this.target.room_id),
+            boardH = 20,
+            top = y - 98;
+
+        ctx.save();
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const boardW = Math.max(54, ctx.measureText(text).width + 18),
+            left = cx - boardW / 2;
+
+        // Столб
+        ctx.fillStyle = '#4a3016';
+        ctx.strokeStyle = '#241509';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(cx - 3, top + boardH, 6, 34);
+        ctx.strokeRect(cx - 3, top + boardH, 6, 34);
+
+        // Доска
+        ctx.fillStyle = '#6b4520';
+        ctx.strokeStyle = '#241509';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.rect(left, top, boardW, boardH);
+        ctx.fill();
+        ctx.stroke();
+
+        // Текст на доске
+        ctx.fillStyle = '#ffe9b5';
+        ctx.fillText(text, cx, top + boardH / 2 + 1);
+        ctx.restore();
     }
 
     // Кристальные врата: 5 вариантов с процедурной анимацией/запором, цвет цели, три печати над аркой

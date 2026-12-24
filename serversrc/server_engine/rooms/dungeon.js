@@ -102,7 +102,7 @@ DungeonRoom.prototype.initialize = function () {
 
     findpath.invalidate(this);
 
-    // Телепорт наружу - в центре метки входа; герой появляется чуть ниже, чтобы не выйти сразу же обратно
+    // Телепорт наружу - в центре метки входа
     const entry = this.entrySpot();
     this.addTeleport(entry.x - TELEPORT_WIDTH / 2, entry.y + TELEPORT_HEIGHT / 2, null, this.backTarget(), 'cave-back');
 };
@@ -114,11 +114,11 @@ DungeonRoom.prototype.entrySpot = function () {
 };
 
 
-// Куда ставим героя при входе: ниже телепорта наружу (x, y - левый край и низ героя)
+// Куда ставим героя при входе: выше телепорта наружу, то есть выход за спиной (x, y - левый край и низ героя)
 DungeonRoom.prototype.spawnPoint = function (width, height) {
     const entry = this.entrySpot();
 
-    return {x: entry.x - width / 2, y: entry.y + 2 * TILE + height / 2};
+    return {x: entry.x - width / 2, y: entry.y - 2 * TILE + height / 2};
 };
 
 
