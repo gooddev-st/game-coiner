@@ -166,6 +166,9 @@ function describe(entry) {
                 names = {hunt: 'охоты', secret: 'тайны', shards: 'осколков', guardian: 'хранителя'};
             return {icon: icons[d.seal] || '🔖', color: COLORS.gold, html: 'Печать ' + (names[d.seal] || '') + ': ' + room(d.room)};
         }
+        case 'trophy':
+            return {icon: '<img class="item-icon-inline" src="i/items/trophy-' + escape(d.mob) + '.png" alt="">', color: COLORS.gold, html: 'Трофей: ' + escape(d.name) + ' (' + room(d.room) + ')' +
+                    (d.full ? '. Набор собран: +' + d.bonus + '% к урону в этом пределе' : '')};
         case 'guardian-enter':
             return {icon: '⚔️', color: COLORS.info, html: 'Испытание предела: ' + room(d.room)};
         case 'guardian-win':

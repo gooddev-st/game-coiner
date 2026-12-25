@@ -3119,6 +3119,65 @@ span.quest-claimed{
     line-height: 1.35;
 }
 
+.trophy-card{
+    padding: 12px;
+    background: rgba(255,184,0,.06);
+    border: 1px solid rgba(255,184,0,.25);
+    border-radius: 8px;
+}
+.trophy-card.full{
+    border-color: #ffb800;
+    background: rgba(255,184,0,.14);
+}
+.trophy-card p{
+    margin: 8px 0 0;
+    color: #b8a978;
+    font-size: 12px;
+}
+.trophy-card.full p{
+    color: #8fd46a;
+}
+.trophy-list{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 8px 6px;
+    margin-top: 10px;
+}
+.trophy{
+    position: relative;
+    text-align: center;
+}
+.trophy img{
+    display: block;
+    width: 40px;
+    height: 40px;
+    margin: 0 auto 3px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
+.trophy small{
+    display: block;
+    color: #f3ead2;
+    font-size: 11px;
+    line-height: 1.2;
+}
+.trophy i{
+    position: absolute;
+    top: -4px;
+    left: calc(50% + 12px);
+    color: #ffd54a;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: bold;
+}
+.trophy.missing img{
+    filter: grayscale(1) brightness(.6);
+    opacity: .5;
+}
+.trophy.missing small{
+    color: #9a8d68;
+}
+
 /* Вкладка «Герой»: слева герой с надетым и характеристики, справа сумка и карточка вещи; узко - одной колонкой */
 .hero-tab{
     display: -webkit-flex;

@@ -65,6 +65,7 @@ function render() {
         ['🛡', 'Броня', info.armor != null ? info.armor : '—', gear('armor')],
         ['👟', 'Скорость', info.speed, gear('speed')],
     ];
+    if (info.trophyBonus) rows.push(['🏆', 'Трофеи, урон здесь', '+' + info.trophyBonus + '%', '']);
     if (totals.recharge) rows.push(['⏱', 'Перезарядка', '', gear('recharge', true)]);
     if (totals.exp) rows.push(['✨', 'Опыт за бой', '', gear('exp', true)]);
     rows.push(['<img class="item-icon-inline" src="i/items/potion-heal.png" alt="">', 'Зелья', info.potions || 0, ''], ['🪙', 'Монеты', info.coins_count, '']);

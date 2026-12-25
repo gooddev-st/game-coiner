@@ -6,6 +6,7 @@ module.exports = Npc;
 
 
 const seals = require('../seals.js');
+const trophies = require('../trophies.js');
 const events = require("../events.js");
 const control = require("../lib/control.js");
 const rooms = require("../rooms.js");
@@ -381,6 +382,9 @@ Npc.prototype.hit = function (hitPoints, attacker, source) {
     // Урон спутника засчитывается его хозяину-герою
     const owner = attacker && attacker.type === 'player' ? attacker :
         attacker && attacker.owner && attacker.owner.type === 'player' ? attacker.owner : null;
+
+    // Прибавка за набор трофеев - только к собственным ударам героя
+    if (hitPoints > 0 && owner && owner === attacker) hitPoints *= trophies.damageX(owner, this.room_id);
 
     // Лишний урон по почти убитому не считаем
     if (hitPoints > 0 && owner) {
@@ -1281,6 +1285,7 @@ Npc.prototype.giveExp = function() {
         player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant, rank: this.rank || null, elite: !!this.elite});
         if (this.elite || this.boss) player.questProgress('elite-kill', {elite: !!this.elite, boss: !!this.boss, room: this.room_id});
         player.journalVictory(this);
+        if (this.elite || this.boss) trophies.give(player, this, damage / total);
         if (this.family === 'skeleton' && this.room_id === cemetery.ROOM) cemetery.onSkeletonKill(player);
     });
 

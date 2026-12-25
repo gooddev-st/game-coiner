@@ -1,4 +1,5 @@
 import {addTab, isOpen} from "./side";
+import {ROOM_NAMES} from "./roomname";
 
 /**
  * Вкладка «Ключи»: ключи, осколки и другие особые предметы героя из серверного реестра ценностей.
@@ -8,20 +9,20 @@ export default {update, stop};
 
 const content = document.getElementById('treasures-content');
 
-let data = {list: [], categories: []};
+let data = {list: [], categories: [], trophies: []};
 
 addTab('treasures', () => render());
 
 
 function update(value) {
     if (!value) return;
-    data = {list: value.list || [], categories: value.categories || []};
+    data = {list: value.list || [], categories: value.categories || [], trophies: value.trophies || []};
     if (isOpen('treasures')) render();
 }
 
 
 function stop() {
-    data = {list: [], categories: []};
+    data = {list: [], categories: [], trophies: []};
     if (content) content.innerHTML = '';
 }
 
@@ -64,10 +65,36 @@ function card(item) {
 }
 
 
+// Набор предела: собранные трофеи цветные, остальные - тенью
+function trophyCard(set) {
+    const have = set.list.filter((it) => it.count).length;
+
+    return '<div class="trophy-card' + (set.full ? ' full' : '') + '">' +
+        '<div class="treasure-head"><b>' + escape(ROOM_NAMES[set.room] || set.room) + '</b>' +
+            '<span class="treasure-count">' + Math.min(have, set.need) + ' / ' + set.need + '</span></div>' +
+        '<div class="trophy-list">' + set.list.map((it) =>
+            '<span class="trophy' + (it.count ? '' : ' missing') + '" title="' + escape(it.name) + '">' +
+                '<img src="i/items/trophy-' + escape(it.mob) + '.png" alt="">' +
+                (it.count > 1 ? '<i>×' + it.count + '</i>' : '') +
+                '<small>' + escape(it.name) + '</small></span>').join('') + '</div>' +
+        '<p>' + (set.full ? '✔ +' + set.bonus + '% к урону в этом пределе' : 'Собери ' + (set.list.length > set.need ? 'любые ' + set.need : 'все') + ': +' + set.bonus + '% к урону в этом пределе') + '</p>' +
+    '</div>';
+}
+
+
+function trophiesHtml() {
+    if (!data.trophies.length) return '';
+
+    return '<h4 class="treasures-group-title">Трофеи</h4>' +
+        '<p class="inventory-hint">Падают с элитных мобов ★ и боссов ☠, с босса — недостающий. Элита бродит по пределам, кроме первого: где она сейчас, видно во вкладке «Мир».</p>' +
+        '<div class="treasures-grid">' + data.trophies.map(trophyCard).join('') + '</div>';
+}
+
+
 function render() {
     if (!content) return;
 
-    if (!data.list.length) {
+    if (!data.list.length && !data.trophies.length) {
         content.innerHTML = '<p class="inventory-hint">Ключей и осколков пока нет. Ключ от Старого кладбища выпадает со скелетов Леса, осколки — с мобов пределов.</p>';
         return;
     }
@@ -91,5 +118,5 @@ function render() {
 
     content.innerHTML = ids.map((id) =>
         '<h4 class="treasures-group-title">' + escape(names[id] || 'Прочее') + '</h4>' +
-        '<div class="treasures-grid">' + groups[id].map(card).join('') + '</div>').join('');
+        '<div class="treasures-grid">' + groups[id].map(card).join('') + '</div>').join('') + trophiesHtml();
 }

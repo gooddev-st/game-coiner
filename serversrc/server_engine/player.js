@@ -18,6 +18,7 @@ const db = require('./db.js');
 const quests = require('./quests.js');
 const seals = require('./seals.js');
 const treasures = require('./treasures.js');
+const trophies = require('./trophies.js');
 const newyear = require('./newyear.js');
 const chest = require('./chest.js');
 const liveRooms = require('./live_rooms.js');
@@ -708,6 +709,8 @@ Player.prototype.addExp = function (value) {
     }
 
     this.updateLevelProgress();
+    // Наборы трофеев открываются по уровню
+    treasures.send(this);
 
     db.updateAvatar(this.info());
     this.changed = true;
@@ -2309,6 +2312,8 @@ Player.prototype.allInfo = function(){
         // Для вкладки «Герой»: прибавка урона в %, броня
         damageBonus: Math.round((this.damageMultiplier - 1) * 100),
         armor: Math.round(this.armor),
+        // Прибавка за набор трофеев в этом пределе, %
+        trophyBonus: Math.round((trophies.damageX(this, this.room_id) - 1) * 100),
 
         speed: this.speed,
 

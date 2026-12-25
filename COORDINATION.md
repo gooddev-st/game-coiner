@@ -74,6 +74,7 @@
 | №40: охота на элиту, вкладка «Мир» | `task/elite-hunt` | B | в master | `serversrc/server_engine/{elite,balance,player}.js`; `clientsrc/scenes/main/{index,unit}.js`, `ui/{elite,world}.js`; `static/game.html`, `js/client.js`; `TODO.md` | поле `elites` в `room change` и `hero elite`; `gone` в `npc-remove`; миграций нет |
 | №44, №45: план баланса классов, замер боёв | `task/class-measure` | B | в master | `serversrc/server_engine/{balance,player,weapons}.js`, `effects/{push,holera}.js`, `npcs/npc.js`; `tools/balance-sim.js`; `TODO.md` | третий аргумент `Npc.hit` - источник урона; миграций нет |
 | №53: просвечивание декораций | `task/see-through` | B | в master | `clientsrc/scenes/main/{seethrough,index,entity,entities,entity_tiled,newyear,lairs,teleport}.js`; `static/game.html`, `js/client.js`; `TODO.md` | только клиент, версия 2.74 |
+| №42: трофеи с элиты и боссов | `task/trophies` | B | в master | `serversrc/server_engine/trophies.js`, `treasures.js`, `player.js`, `npcs/npc.js`; `clientsrc/scenes/main/ui/{treasures,herotab,journal}.js`; `static/i/items/trophy-*.png`, `static/css/style.css`, `static/game.html`, `static/js/client.js`; `tools/sprites/make-trophies.mjs`; `TODO.md` | ключи `trophy:<предел>:<вид>` в `avatar_treasure`; поле `trophies` в событии `treasures`, `trophyBonus` у героя, запись журнала `trophy`; миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

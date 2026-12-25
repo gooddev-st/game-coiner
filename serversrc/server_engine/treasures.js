@@ -91,7 +91,7 @@ function info(player) {
         }));
     });
 
-    return {list, categories: CATEGORIES};
+    return {list, categories: CATEGORIES, trophies: require('./trophies.js').info(player)};
 }
 
 
