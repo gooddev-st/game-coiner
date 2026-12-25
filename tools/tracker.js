@@ -126,9 +126,9 @@ function next() {
     if (stale) console.log('БЕЗ СВЯЗИ: список от ' + stale + ', задачи не брать');
     console.log('Машина ' + mine);
     section('В работе:', free.filter((task) => task.status === 'work'));
+    section('Чужие, предложить владельцу (без его согласия не брать):', found.filter((task) => !task.owner && ['new', 'work'].includes(task.status)));
     section('Дальше:', free.filter((task) => task.status === 'new'));
     section('Ждут проверки владельцем:', own.filter((task) => task.status === 'check'));
-    if (found.length > own.length) console.log('\nЧужих задач: ' + (found.length - own.length) + ' (без согласия владельца не брать)');
 
     const reminder = !local && backup.reminder();
     if (reminder) console.log('\n' + reminder);

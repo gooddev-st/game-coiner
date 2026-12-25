@@ -9,6 +9,8 @@ Browser multiplayer 2D game. Node.js (socket.io) server owns all game logic; web
 The task queue is the in-game tracker (`/tracker.html`); `TODO.md` holds the design notes a task may refer to. When asked what to do next:
 
 - `node tools/tracker.js next` lists open tasks for this machine and unassigned ones, urgent first. The machine letter comes from `COINER_MACHINE`, the local `.coiner-machine` file ("машина A" / "машина B"), or legacy `CLAUDE.local.md`; if none is set, ask.
+- Every time you answer "what next", name new tasks and tasks from other accounts (section «Чужие») by number with a one-line summary and a suggestion, even if you recommend something else. Offer them before «потом» tasks. Start one only after the owner agrees to that task.
+- Say plainly when the task you recommend is marked «потом».
 - If `next` ends with a note about the local restore copy, offer the owner to save it (`node tools/backup.js`, see `deploy/RESTORE.md`) and run it only after a yes.
 - Before starting a task run `take <id>` - it fails when the other machine already has it. Then follow `COORDINATION.md`.
 - When done and deployed: `status <id> check "что сделано"`. Put questions to the owner with `comment <id> "..."`.
