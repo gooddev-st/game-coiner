@@ -15,6 +15,7 @@ const balance = require('./balance.js');
 const net = require('./net.js');
 const rush = require('./rush.js');
 const elite = require('./elite.js');
+const boss = require('./boss.js');
 const dungeon = require('./dungeon.js');
 const guardian = require('./guardian.js');
 
@@ -54,6 +55,7 @@ function run(io) {
     rush.start();
 
     elite.start();
+    boss.start();
 
     process.once('SIGTERM', saveAndExit);
     process.once('SIGINT', saveAndExit);

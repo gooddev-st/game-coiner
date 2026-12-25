@@ -1,6 +1,7 @@
 import {addTab, isOpen as isSideOpen, setBadges} from "./side";
 import rush from './rush';
 import elite from './elite';
+import boss from './boss';
 import {roomName} from "./roomname";
 import quests from "./quests";
 import {getHeroLevel} from "../unit";
@@ -39,7 +40,7 @@ addTab('world', () => {
 });
 quests.subscribe(refresh);
 // Минуты до ухода элиты
-setInterval(() => elite.any() && refresh(), 15000);
+setInterval(() => (elite.any() || boss.any()) && refresh(), 15000);
 
 
 function refresh() {
@@ -143,6 +144,7 @@ function card(room, locked, roomQuests) {
     const mobs = room.mobs || {},
         here = room.ID === current,
         hunt = elite.inRoom(room.ID),
+        bossHere = boss.inRoom(room.ID),
         levels = mobs.min != null ? 'мобы ' + (mobs.min === mobs.max ? mobs.min : mobs.min + '–' + mobs.max) + ' ур.' : 'мирная';
 
     const questLines = roomQuests.map((quest) =>
@@ -154,6 +156,7 @@ function card(room, locked, roomQuests) {
         (here ? '<span class="world-here">📍 Вы здесь</span>' : '') +
         (rush.room() === room.ID ? '<span class="world-rush">⚡ Лихорадка: монеты ×2</span>' : '') +
         (hunt ? '<span class="world-rush">' + escape(hunt.name) + (hunt.left ? ' · ещё ' + hunt.left + ' мин' : ' · скоро скроется') + '</span>' : '') +
+        (bossHere ? '<span class="world-boss">' + escape(bossHere.name) + (bossHere.left ? ' · ещё ' + bossHere.left + ' мин' : ' · скоро скроется') + '</span>' : '') +
         '<small>' + levels + '</small>' +
         (room.ID !== 'finish' ? '<small>Печати: ' + sealIcons(room.ID) + '</small>' : '') +
         (questLines ? '<ul>' + questLines + '</ul>' : '') +

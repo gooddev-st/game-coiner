@@ -388,7 +388,10 @@ Npc.prototype.hit = function (hitPoints, attacker, source) {
     }
 
     this.damage += hitPoints;
-    if (hitPoints > 0) this.lastDamagedAt = Date.now();
+    if (hitPoints > 0) {
+        this.lastDamagedAt = Date.now();
+        if (this.boss && !this.bossFightAt) this.bossFightAt = Date.now();
+    }
 
     if (hitPoints > 0 && owner) {
         this.damageByPlayer.set(owner, (this.damageByPlayer.get(owner) || 0) + hitPoints);
@@ -1173,7 +1176,8 @@ Npc.prototype.info = function(){
         // Навык любого NPC (у командиров совпадает с variant, у рангов свой)
         skill: this.skill || undefined,
         elite: this.elite ? 1 : undefined,
-        // Элиту и хранителей заморозка только замедляет
+        boss: this.boss ? 1 : undefined,
+        // Элиту, боссов и хранителей заморозка только замедляет
         slowed: this.slowed ? 1 : undefined,
         // После толчка или заморозки они на элиту и хранителей какое-то время не действуют
         immune: control.isImmune(this) ? 1 : undefined,
@@ -1275,6 +1279,7 @@ Npc.prototype.giveExp = function() {
         if (players.get(player.ID) !== player) return;
         player.addExp(Math.max(1, Math.round(this.exp * damage / total)));
         player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant, rank: this.rank || null, elite: !!this.elite});
+        if (this.elite || this.boss) player.questProgress('elite-kill', {elite: !!this.elite, boss: !!this.boss, room: this.room_id});
         player.journalVictory(this);
         if (this.family === 'skeleton' && this.room_id === cemetery.ROOM) cemetery.onSkeletonKill(player);
     });

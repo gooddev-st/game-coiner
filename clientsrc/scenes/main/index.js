@@ -38,12 +38,13 @@ import roomLoading from "./roomloading";
 import preload from "./preload";
 import help from "./ui/help";
 import guide from "./guide";
-import {eliteName} from "./names";
+import {eliteName, bossName} from "./names";
 import {roomName} from "./ui/roomname";
 import netclock from "./netclock";
 import predict from './predict.js'
 import rushUi from './ui/rush.js'
 import eliteUi from './ui/elite.js'
+import bossUi from './ui/boss.js'
 
 /**
  * Основная сцена - собственно игра
@@ -473,6 +474,7 @@ function onRoom(event, type, data) {
             roomInit(room, data.players, data.hero);
             rushUi.set(data.rush || null);
             eliteUi.set(data.elites);
+            bossUi.set(data.boss || null);
             ui.roomName.show(room.ID, data.mobs);
             rooms[room.ID] && minimap.setRoom(room, rooms[room.ID], data.mobs);
             ui.world.setRooms(data.world, room.ID);
@@ -844,6 +846,22 @@ function onHero(event, type, data) {
 
     if(type=="notice") {
         hero && hero.unit && floaters.addText(hero.unit, data.text, '#ffd54a', data.life);
+        return;
+    }
+
+    if(type=="boss") {
+        const BOSS_NOTICE = 4;
+        bossUi.set(data.boss || null);
+        ui.world.refresh();
+        if (!data.what || !hero || !hero.unit) return;
+
+        const here = data.room === hero.unit.room_id,
+            name = data.character_id ? bossName(data.character_id, data.skill) : 'Босс';
+
+        if (data.what === 'left') here && floaters.addText(hero.unit, name + ' скрылся', '#c8c8c8', BOSS_NOTICE);
+        else if (data.what === 'killed') here && floaters.addText(hero.unit, name + ' повержен!', '#ffd23f', BOSS_NOTICE);
+        else if (here) floaters.addText(hero.unit, name + ' где-то рядом!', '#ff8a2a', BOSS_NOTICE);
+        else if (ui.world.isUnlocked(data.room)) floaters.addText(hero.unit, name + ' — ' + roomName(data.room), '#ff8a2a', BOSS_NOTICE);
         return;
     }
 

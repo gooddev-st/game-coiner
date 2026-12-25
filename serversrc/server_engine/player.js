@@ -23,6 +23,7 @@ const chest = require('./chest.js');
 const liveRooms = require('./live_rooms.js');
 const rush = require('./rush.js');
 const elite = require('./elite.js');
+const boss = require('./boss.js');
 const journal = require('./journal.js');
 const cemetery = require('./cemetery.js');
 
@@ -342,6 +343,7 @@ Player.prototype.init = function () {
         world: worldInfo(),
         rush: rush.state(),
         elites: elite.state(),
+        boss: boss.state(),
     });
 
     companions.spawn(this);
@@ -1304,6 +1306,7 @@ Player.prototype.changeRoom = function (room_id) {
         world: worldInfo(),
         rush: rush.state(),
         elites: elite.state(),
+        boss: boss.state(),
     });
 
     this.room_id = room_id;

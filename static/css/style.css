@@ -5558,3 +5558,10 @@ html:not(.touch) .tracker-button{
         flex: 1 0 100%;
     }
 }
+
+/* Босс по расписанию (этап 9б) */
+.world-boss{
+    display: block;
+    color: #ffb347;
+    font-size: 12px;
+}

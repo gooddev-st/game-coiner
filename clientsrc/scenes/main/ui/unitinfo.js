@@ -1,6 +1,6 @@
 import hero from "../hero";
 import {levelColor, getHeroLevel} from "../unit";
-import {MOB_NAMES, COMMANDERS, CLASS_NAMES, NPC_NAMES, eliteName} from "../names";
+import {MOB_NAMES, COMMANDERS, CLASS_NAMES, NPC_NAMES, eliteName, bossName} from "../names";
 import skills from "./skills";
 
 /**
@@ -143,9 +143,10 @@ function update(unit) {
         isMob = !target.name && !isNpc,
         level = isNpc ? null : target.level,
         color = isMob ? levelColor(level) : '',
-        elite = isMob && target.elite,
-        name = target.name || (elite && eliteName(id, target.skill)) || (isNpc ? NPC_NAMES[id] : MOB_NAMES[id]) || (isNpc ? 'Житель' : 'Моб'),
-        kind = isNpc ? 'поговорить' : isMob ? (elite ? 'элита · ' : 'моб · ') + dangerName(level) : 'игрок',
+        boss = isMob && target.boss,
+        elite = isMob && target.elite && !boss,
+        name = target.name || (boss && bossName(id, target.skill)) || (elite && eliteName(id, target.skill)) || (isNpc ? NPC_NAMES[id] : MOB_NAMES[id]) || (isNpc ? 'Житель' : 'Моб'),
+        kind = isNpc ? 'поговорить' : isMob ? (boss ? 'босс · ' : elite ? 'элита · ' : 'моб · ') + dangerName(level) : 'игрок',
         skill = isMob ? COMMANDERS[target.skill || target.variant] : null,
         commander = isMob && target.variant ? COMMANDERS[target.variant] : null,
         statuses = statusItems(target),
@@ -155,7 +156,7 @@ function update(unit) {
         questList = extra && extra.quests ? extra.quests : [];
 
     targetName.textContent = name;
-    targetName.classList.toggle('elite-name', !!elite);
+    targetName.classList.toggle('elite-name', !!(elite || boss));
     targetKind.textContent = kind;
     targetHpBar.parentNode.style.display = isNpc ? 'none' : '';
     targetFrame.style.borderColor = color;
@@ -184,7 +185,7 @@ function update(unit) {
         plaqueLevel.style.color = color;
         plaqueLevel.style.borderColor = color;
         plaqueName.textContent = name;
-        plaqueName.classList.toggle('elite-name', !!elite);
+        plaqueName.classList.toggle('elite-name', !!(elite || boss));
         const plaqueParts = [kind];
         if (commander) plaqueParts.push(commander.icon + ' ' + commander.title);
         else if (skill) plaqueParts.push(skill.icon + ' ' + skill.title);

@@ -12,7 +12,7 @@ import floaters from "./floaters";
 import netclock from "./netclock";
 import newYear from "./newyear";
 import gear from "./gear";
-import {MOB_NAMES, COMMANDERS, eliteName} from "./names";
+import {MOB_NAMES, COMMANDERS, eliteName, bossName} from "./names";
 
 const CHARACTER_DEFAULT = 'blond';
 
@@ -45,7 +45,10 @@ const VARIANTS = {
 // Элита: крупнее, золотистая
 const ELITE_SCALE = 1.3,
     ELITE_TINT = 'rgba(255, 190, 30, 0.30)',
-    ELITE_COLOR = '#ffd23f';
+    ELITE_COLOR = '#ffd23f',
+    BOSS_SCALE = 1.6,
+    BOSS_TINT = 'rgba(255, 80, 30, 0.35)',
+    BOSS_COLOR = '#ffb347';
 
 
 // Выбранная цель (ID юнита): ей рисуется метка в мире
@@ -170,6 +173,7 @@ export default class Unit{
         this.alert = !!data.alert;
         this.enraged = !!data.enraged;
         this.elite = !!data.elite;
+        this.boss = !!data.boss;
         this.talk = data.talk;
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
@@ -260,7 +264,7 @@ export default class Unit{
             this.health > 0 && typeof data.health === 'number' &&
             data.health !== this.health && data.room_id === this.room_id &&
             // Стал элитой - здоровья прибавилось, но это не лечение
-            !(data.elite && !this.elite)
+            !(data.elite && !this.elite) && !(data.boss && !this.boss)
         ) {
             floaters.add(this, data.health - this.health, 'health');
         }
@@ -292,6 +296,7 @@ export default class Unit{
         this.alert = !!data.alert;
         this.enraged = !!data.enraged;
         this.elite = !!data.elite;
+        this.boss = !!data.boss;
         this.talk = data.talk;
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
@@ -308,7 +313,8 @@ export default class Unit{
     }
 
     mouseBox(){
-        const extra = this.elite ? ELITE_SCALE - 1 : 0;
+        const scale = this.boss ? BOSS_SCALE : this.elite ? ELITE_SCALE : 1,
+            extra = scale - 1;
 
         return {
             left: this.x - this.width * extra / 2,
@@ -425,10 +431,11 @@ export default class Unit{
             return true;
         }
 
-        let chx = x, chy = y - this.character.height * (this.elite ? ELITE_SCALE : 1);
+        const scale = this.boss ? BOSS_SCALE : this.elite ? ELITE_SCALE : 1;
+        let chx = x, chy = y - this.character.height * scale;
 
         this.drawShadow(camera.context, x, y);
-        if(this.elite) this.drawEliteGlow(camera.context, x, y);
+        if(this.elite || this.boss) this.drawEliteGlow(camera.context, x, y);
 
         const selected = selectedId !== null && this.ID === selectedId && !this.isHero;
         if(selected) this.drawSelection(camera.context, x, y);
@@ -450,7 +457,8 @@ export default class Unit{
         }
         if(this.talk === 1) this.drawTalkBubble(camera.context, chx, chy);
 
-        if(this.elite) this.drawName(camera.context, chx, chy - 20, eliteName(this.data.character_id, this.skill), null, false, ELITE_COLOR);
+        if(this.boss) this.drawName(camera.context, chx, chy - 20, bossName(this.data.character_id, this.skill), null, false, BOSS_COLOR);
+        else if(this.elite) this.drawName(camera.context, chx, chy - 20, eliteName(this.data.character_id, this.skill), null, false, ELITE_COLOR);
         else if(selected) this.drawSelectionMarker(camera.context, chx, chy);
 
         // Если есть - рисуем индикатор
@@ -466,17 +474,19 @@ export default class Unit{
     }
 
 
-    // Фигура, стоящая в точке (x, y); элита крупнее, а место на земле у нее прежнее
+    // Фигура, стоящая в точке (x, y); элита и босс крупнее, место на земле то же
     drawBody(context, x, y){
-        if(!this.elite) {
+        const scale = this.boss ? BOSS_SCALE : this.elite ? ELITE_SCALE : 1;
+
+        if(scale === 1) {
             this.drawCharacter(context, x, y - this.character.height);
             return;
         }
 
         context.save();
         // Начало - в левом верхнем углу фигуры: кадры выше нуля движок отбрасывает
-        context.translate(x - this.width * (ELITE_SCALE - 1) / 2, y - this.character.height * ELITE_SCALE);
-        context.scale(ELITE_SCALE, ELITE_SCALE);
+        context.translate(x - this.width * (scale - 1) / 2, y - this.character.height * scale);
+        context.scale(scale, scale);
         this.drawCharacter(context, 0, 0);
         context.restore();
     }
@@ -491,7 +501,7 @@ export default class Unit{
         context.translate(cx, cy);
         context.scale(1, 0.5);
         const glow = context.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius);
-        glow.addColorStop(0, 'rgba(255, 170, 0, 0.85)');
+        glow.addColorStop(0, this.boss ? 'rgba(255, 90, 30, 0.9)' : 'rgba(255, 170, 0, 0.85)');
         glow.addColorStop(1, 'rgba(255, 150, 0, 0)');
         context.fillStyle = glow;
         context.beginPath();
@@ -522,7 +532,7 @@ export default class Unit{
         }
 
         const variant = this.variant && VARIANTS[this.variant],
-            tint = this.elite ? ELITE_TINT : variant && variant.tint,
+            tint = this.boss ? BOSS_TINT : this.elite ? ELITE_TINT : variant && variant.tint,
             character = tint && this.character.tinted ? this.character.tinted(tint) : newYear.dressed(this.data && this.data.character_id, this.character);
 
         character.draw(context, x, y, this.state, this.direction, this.currentSpriteNum, this.width, this.height);

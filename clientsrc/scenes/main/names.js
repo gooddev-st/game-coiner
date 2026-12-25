@@ -32,10 +32,15 @@ export const COMMANDERS = {
 };
 
 // Прозвище элитного моба - по его свойству
-const ELITE_TITLES = {shield: 'Несокрушимый', berserk: 'Неистовый', charge: 'Стремительный', sweep: 'Беспощадный'};
+const ELITE_TITLES = {shield: 'Несокрушимый', berserk: 'Неистовый', charge: 'Стремительный', sweep: 'Беспощадный',
+    warcry: 'Громовой', volley: 'Меткий', frostbreath: 'Ледяной'};
 
 export function eliteName(characterId, skill) {
     return '★ ' + (MOB_NAMES[characterId] || 'Моб') + (ELITE_TITLES[skill] ? ' ' + ELITE_TITLES[skill] : '');
+}
+
+export function bossName(characterId, skill) {
+    return '☠ ' + (MOB_NAMES[characterId] || 'Босс') + (ELITE_TITLES[skill] ? ' ' + ELITE_TITLES[skill] : '');
 }
 
 export const CLASS_NAMES = {warrior: 'Воин', mage: 'Маг', shooter: 'Стрелок'};

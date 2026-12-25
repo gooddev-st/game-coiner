@@ -29,6 +29,8 @@ let questsClaimed = {};
 let rush = {count: 0, coins: 0};
 // Элитные мобы: появилось, убито, ушло
 let elite = {spawned: 0, killed: 0, left: 0};
+// Боссы: появилось, убито, ушло, секунд боя
+let boss = {spawned: 0, killed: 0, left: 0, time: 0};
 // Бои по классу и уровню: {'mage 6-10': {time - секунд, dealt: {weapon, push, holera}, taken, skills: {push: раз}}}
 let fights = {};
 let timer = null;
@@ -167,6 +169,12 @@ function addElite(what) {
 }
 
 
+function addBoss(what, seconds) {
+    boss[what]++;
+    if (seconds) boss.time += seconds;
+}
+
+
 function addDeath(player) {
     counter(player.className).deaths++;
     const key = roomKey(player.room_id);
@@ -192,7 +200,7 @@ function sum(target, source) {
 
 
 function newDay(date) {
-    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, deathRooms: {}, levels: {}, drops: {}, ranks: {}, quests: {}, shop: {spent: 0, sold: 0}, elite: {spawned: 0, killed: 0, left: 0}, fights: {}, peakOnline: 0};
+    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, deathRooms: {}, levels: {}, drops: {}, ranks: {}, quests: {}, shop: {spent: 0, sold: 0}, elite: {spawned: 0, killed: 0, left: 0}, boss: {spawned: 0, killed: 0, left: 0, time: 0}, fights: {}, peakOnline: 0};
 }
 
 
@@ -226,7 +234,7 @@ function report() {
     // Холостые минуты (никто ничего не сделал) в лог не пишем
     const active = Object.keys(counters).length || Object.keys(roomKills).length || Object.keys(itemDrops).length ||
         Object.keys(rankKills).length || shop.spent || shop.sold || Object.keys(questsClaimed).length || rush.count || rush.coins ||
-        elite.spawned || elite.killed || elite.left || Object.keys(fights).length;
+        elite.spawned || elite.killed || elite.left || boss.spawned || boss.killed || boss.left || Object.keys(fights).length;
 
     if (active) {
         const classes = new Set([...Object.keys(online), ...Object.keys(counters)]);
@@ -263,6 +271,7 @@ function report() {
         if (rush.count || rush.coins) parts.push('rush: started ' + rush.count + ', bonus coins ' + rush.coins);
 
         if (elite.spawned || elite.killed || elite.left) parts.push('elite: spawned ' + elite.spawned + ', killed ' + elite.killed + ', left ' + elite.left);
+        if (boss.spawned || boss.killed || boss.left) parts.push('boss: spawned ' + boss.spawned + ', killed ' + boss.killed + ', left ' + boss.left + ', time ' + Math.round(boss.time) + ' s');
 
         Object.keys(fights).sort().forEach((key) => {
             const f = fights[key],
@@ -289,7 +298,7 @@ function report() {
 
         append('minutes-' + date + '.jsonl', {
             t: now.toISOString(), online: onlineTotal, classes: classStats,
-            rooms: roomKills, deathRooms, levels: levelStats, drops: itemDrops, ranks: rankKills, shop, quests: questsClaimed, rush, elite, fights: roundFights(fights),
+            rooms: roomKills, deathRooms, levels: levelStats, drops: itemDrops, ranks: rankKills, shop, quests: questsClaimed, rush, elite, boss, fights: roundFights(fights),
         });
 
         if (day.date !== date) {
@@ -310,6 +319,7 @@ function report() {
         sum(day.ranks, rankKills);
         sum(day.quests, questsClaimed);
         sum(day.elite, elite);
+        sum(day.boss, boss);
         sumFights(day.fights, fights);
         day.shop.spent += shop.spent;
         day.shop.sold += shop.sold;
@@ -325,6 +335,7 @@ function report() {
     questsClaimed = {};
     rush = {count: 0, coins: 0};
     elite = {spawned: 0, killed: 0, left: 0};
+    boss = {spawned: 0, killed: 0, left: 0, time: 0};
     fights = {};
 }
 
@@ -342,4 +353,4 @@ function stop() {
 }
 
 
-module.exports = {addExp, addKill, addDeath, addItemDrop, addRankKill, addShopSpent, addShopSold, addQuest, addRush, addRushCoins, addElite, addCombat, addDamage, addTaken, addSkill, start, stop};
+module.exports = {addExp, addKill, addDeath, addItemDrop, addRankKill, addShopSpent, addShopSold, addQuest, addRush, addRushCoins, addElite, addBoss, addCombat, addDamage, addTaken, addSkill, start, stop};
