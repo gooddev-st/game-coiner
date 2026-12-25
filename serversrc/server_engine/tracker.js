@@ -24,6 +24,8 @@ const ENABLED = process.env.TRACKER !== 'off',
     PUBLIC_USER_MAX = 3 * 1024 * 1024,
     PUBLIC_SHOT_TIME = 10 * 60 * 1000,
     SHOT_KEEP_DAYS = 30,
+    // Снимки, которые можно убрать кнопкой: закрытые задачи посторонних
+    CLEARABLE = "(t.is_owner=0 AND t.status IN ('done','declined'))",
     LIST_MAX = 200,
     GROUP_MAX = 40,
     // Срочно, обычно, потом
@@ -39,7 +41,9 @@ const hits = new Map(),
     permits = new Map();
 
 // Чужие снимки пишем по одному, чтобы параллельные запросы не обошли пределы места
-let publicQueue = Promise.resolve();
+let publicQueue = Promise.resolve(),
+    // Не сохранённые из-за места снимки: сколько упёрлось в предел учётки и в общий, время последнего
+    refused = {user: 0, common: 0, last: null};
 
 
 function start() {
@@ -110,6 +114,7 @@ function handle(user, socket, data, ack) {
             if (data.action === 'comment') return addComment(user, data);
             if (data.action === 'edit') return edit(data);
             if (data.action === 'shot-remove') return removeShot(data);
+            if (data.action === 'shots-clear') return clearShots();
 
             throw fail('Неизвестное действие');
         })
@@ -241,8 +246,13 @@ async function savePublicShot(user, id, buffer) {
     const [row] = await db.query("SELECT COALESCE(SUM(s.size), 0) AS total, COALESCE(SUM(IF(t.is_owner=0, s.size, 0)), 0) AS public, " +
         "COALESCE(SUM(IF(t.user_id=?, s.size, 0)), 0) AS mine FROM tracker_shot s JOIN tracker_task t ON t.id=s.task_id", [user.id]);
 
-    if (Number(row.mine) + buffer.length > PUBLIC_USER_MAX || Number(row.public) + buffer.length > PUBLIC_STORAGE_MAX ||
-        Number(row.total) + buffer.length > STORAGE_MAX) throw fail('Место для картинок кончилось');
+    const commonFull = Number(row.public) + buffer.length > PUBLIC_STORAGE_MAX || Number(row.total) + buffer.length > STORAGE_MAX;
+
+    if (commonFull || Number(row.mine) + buffer.length > PUBLIC_USER_MAX) {
+        refused[commonFull ? 'common' : 'user']++;
+        refused.last = Date.now();
+        throw fail('Место для картинок кончилось');
+    }
 
     await db.query("INSERT INTO tracker_shot (task_id, size, data) VALUES (?, ?, ?)", [id, buffer.length, buffer]);
     return {};
@@ -280,7 +290,9 @@ function list() {
             "t.id DESC LIMIT ?", [LIST_MAX]),
         db.query("SELECT task_id, author, text, DATE_FORMAT(created_at, '%d.%m %H:%i') AS created " +
             "FROM tracker_comment ORDER BY id"),
-    ]).then(([rows, comments]) => ({
+        storage(),
+    ]).then(([rows, comments, storage]) => ({
+        storage,
         tasks: rows.map((row) => {
             const thread = comments.filter((item) => item.task_id === row.id)
                 .map(({author, text, created}) => ({author, text, created}));
@@ -304,6 +316,29 @@ function list() {
             };
         }),
     }));
+}
+
+
+// Занятое под картинки место для страницы трекера. Чужие - картинки задач посторонних
+async function storage() {
+    const [row] = await db.query("SELECT COALESCE(SUM(s.size), 0) AS total, COALESCE(SUM(IF(t.is_owner=0, s.size, 0)), 0) AS public, " +
+        "COALESCE(SUM(IF(" + CLEARABLE + ", s.size, 0)), 0) AS clearable, COALESCE(SUM(" + CLEARABLE + "), 0) AS clearableCount " +
+        "FROM tracker_shot s JOIN tracker_task t ON t.id=s.task_id");
+
+    return {
+        total: Number(row.total), totalMax: STORAGE_MAX,
+        public: Number(row.public), publicMax: PUBLIC_STORAGE_MAX,
+        clearable: Number(row.clearable), clearableCount: Number(row.clearableCount),
+        refused,
+    };
+}
+
+
+async function clearShots() {
+    const result = await db.query("DELETE s FROM tracker_shot s JOIN tracker_task t ON t.id=s.task_id WHERE " + CLEARABLE);
+
+    refused = {user: 0, common: 0, last: null};
+    return {removed: result.affectedRows};
 }
 
 

@@ -57,6 +57,7 @@
 | №37: колпаки и подарок под ёлкой, шаг 2 | `task/new-year-gifts` | B | в master | `serversrc/server_engine/newyear.js`, `player.js`; `clientsrc/scenes/main/newyear.js`, `chest_click.js`, `index.js`, `unit.js`, `engine/lpc.js`, `characters_lpc.js`; `static/i/lpc/`, `static/game.html`, `static/js/client.js`; `TODO.md` | события `newyear-gift`, `hero`/`newyear`; `newyear_gift` в `avatar_treasure`; миграций нет |
 | №38: сворачиваемая подсказка | `task/guide-collapse` | B | в master | `clientsrc/scenes/main/guide.js`, `touch.js`, `ui/roomname.js`, `clientsrc/scenes/characters.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | миграций нет |
 | №35, №36: автоснимок в трекере для всех, закрытие окна | `task/tracker-shots` | B | в master | `serversrc/server_engine/tracker.js`; `clientsrc/scenes/main/ui/tracker.js`; `tools/tracker.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `AGENTS.md`, `TODO.md` | миграций нет |
+| №39: место под картинки на странице трекера | `task/tracker-storage` | B | в master | `serversrc/server_engine/tracker.js`; `static/tracker.html`, `static/tracker.js`, `static/css/tracker.css`; `TODO.md` | действие `shots-clear`; миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

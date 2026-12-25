@@ -16,6 +16,9 @@
         SHOT_MAX = 500 * 1024,
         SHOT_SIDE = 1600,
         SHOTS = 3,
+        // Доли занятого места: предупредить, считать заполненным
+        STORAGE_WARN = 0.8,
+        STORAGE_FULL = 0.99,
         TEXT_MAX = 2000,
         KEY = 'coiner_tracker';
 
@@ -30,6 +33,7 @@
     let socket = null,
         session = stored(KEY),
         tasks = [],
+        storage = null,
         selected = Number(location.hash.slice(1)) || null,
         ready = false,
         nodes = null,
@@ -176,7 +180,7 @@
             add_ = element('button', 'primary', 'Добавить');
 
         nodes = {page: element('div', 'page'), menu, count, search, chips: element('div', 'row'), filters: element('div', 'row'),
-            order: element('div', 'row'), list: element('div', 'list'), shade: element('div', 'shade')};
+            order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'), shade: element('div', 'shade')};
         nodes.shade.hidden = true;
 
         text.placeholder = 'Новая задача';
@@ -210,7 +214,7 @@
             add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
             quick,
             add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.filters), nodes.order),
-            nodes.list), nodes.shade);
+            nodes.storage, nodes.list), nodes.shade);
     }
 
     async function load() {
@@ -219,6 +223,7 @@
         if (!result.ok) return toast(result.error);
 
         tasks = result.tasks;
+        storage = result.storage;
         render();
     }
 
@@ -280,6 +285,7 @@
         if (!nodes) return;
         const rows = sorted().filter(passes);
         renderTools(rows.length);
+        renderStorage();
         renderList(rows);
         // Пока в окне печатают, его не перерисовываем
         if (!typing()) renderModal();
@@ -324,6 +330,51 @@
             element('small', '', 'Показано ' + count + ' из ' + tasks.length));
     }
 
+    const megabytes = (bytes) => (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' МБ';
+
+    // Плашка над списком, только когда место под картинки кончается или снимки уже теряются
+    function renderStorage() {
+        const box = nodes.storage,
+            lines = [];
+        box.textContent = '';
+        box.hidden = true;
+        if (!storage) return;
+
+        const {total, totalMax, refused, clearableCount, clearable} = storage,
+            shots = storage.public,
+            used = Math.max(shots / storage.publicMax, total / totalMax),
+            lost = refused.user + refused.common;
+
+        if (total >= totalMax * STORAGE_FULL) lines.push('Место под все картинки кончилось, новые не сохраняются: ' + megabytes(total) + ' из ' + megabytes(totalMax));
+        else if (total >= totalMax * STORAGE_WARN) lines.push('Место под все картинки заканчивается: ' + megabytes(total) + ' из ' + megabytes(totalMax));
+
+        if (shots >= storage.publicMax * STORAGE_FULL) lines.push('Снимки игроков больше не сохраняются, тексты приходят: занято ' + megabytes(shots) + ' из ' + megabytes(storage.publicMax));
+        else if (shots >= storage.publicMax * STORAGE_WARN) lines.push('Место для снимков игроков заканчивается: ' + megabytes(shots) + ' из ' + megabytes(storage.publicMax));
+
+        if (lost) {
+            lines.push('Не сохранилось снимков с последнего перезапуска или очистки: ' + lost +
+                (refused.user ? ' (из них из-за предела на учётку: ' + refused.user + ')' : '') + ', последний ' +
+                new Date(refused.last).toLocaleString('ru', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}));
+        }
+        if (!lines.length) return;
+
+        box.hidden = false;
+        box.classList.toggle('full', used >= STORAGE_FULL);
+        lines.forEach((line) => add(box, element('div', '', line)));
+        add(box, clearableCount ?
+            control('Удалить снимки закрытых чужих задач: ' + clearableCount + ' шт. (' + megabytes(clearable) + ')', clearShots) :
+            element('small', '', 'Очистить нечего: у закрытых чужих задач картинок нет'));
+    }
+
+    async function clearShots() {
+        if (!confirm('Удалить картинки закрытых чужих задач: ' + storage.clearableCount + ' шт., ' + megabytes(storage.clearable) +
+            '? Удалятся и те, что вы сами добавили к этим задачам. Вернуть их нельзя.')) return;
+
+        const result = await request('tracker', {action: 'shots-clear'});
+        toast(result.ok ? 'Удалено картинок: ' + result.removed : result.error);
+        if (result.ok) await load();
+    }
+
     function renderList(rows) {
         const list = nodes.list,
             scroll = [list.scrollTop, nodes.page.scrollTop];
@@ -355,6 +406,10 @@
         });
 
         if (!rows.length) add(list, element('div', 'empty', 'Под фильтры ничего не подходит'));
+        if (storage) {
+            add(list, element('small', 'usage', 'Снимки игроков: ' + megabytes(storage.public) + ' из ' + megabytes(storage.publicMax) +
+                ' · все картинки: ' + megabytes(storage.total) + ' из ' + megabytes(storage.totalMax)));
+        }
         add(list, control('Выйти из трекера', logout, 'logout'));
 
         list.scrollTop = scroll[0];
