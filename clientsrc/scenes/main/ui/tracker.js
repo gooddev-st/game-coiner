@@ -5,6 +5,7 @@
 import {domToCanvas} from 'modern-screenshot';
 import events from "../../../events";
 import {isTouchDevice} from "../touch";
+import {register} from "./modal";
 
 export default {start, getState, setState};
 
@@ -20,6 +21,8 @@ const KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
 
 let button = null,
     panel = null,
+    backdrop = null,
+    swallowKeyup = false,
     owner = false,
     busy = false,
     sending = false,
@@ -45,6 +48,17 @@ function start() {
     button.style.display = 'none';
     button.addEventListener('click', open, false);
 
+    backdrop = element('div', 'tracker-backdrop');
+    backdrop.style.display = 'none';
+    for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend', 'pointerdown', 'pointerup', 'wheel']) {
+        backdrop.addEventListener(type, (e) => e.stopPropagation(), false);
+    }
+    backdrop.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        close();
+    }, false);
+
     panel = element('div', 'tracker-panel');
     panel.id = 'tracker-panel';
     panel.style.display = 'none';
@@ -62,10 +76,14 @@ function start() {
     }, false);
 
     document.body.appendChild(button);
+    document.body.appendChild(backdrop);
     document.body.appendChild(panel);
 
     document.addEventListener('keydown', onHotkey, false);
     document.addEventListener('paste', onPaste, false);
+    // Пока окно открыто, оно как модалка: фон и чужие горячие клавиши не срабатывают
+    window.addEventListener('keydown', onModalKeydown, true);
+    window.addEventListener('keyup', onModalKeyup, true);
 
     events.on('logged', (eventName, type) => {
         if (type !== 'success') return;
@@ -102,6 +120,54 @@ function control(text, onClick, className) {
 
 const isOpen = () => panel.style.display !== 'none';
 
+register('tracker', () => close());
+
+
+function isTypingInPanel(target) {
+    return !!(target && target.closest && target.closest('#tracker-panel') &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable));
+}
+
+
+function onModalKeydown(e) {
+    // Повтор Escape, пока клавиша ещё не отпущена, тоже не должен доходить до игры
+    if (swallowKeyup && (e.key === 'Escape' || e.code === 'Escape')) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return;
+    }
+    if (!isOpen()) return;
+
+    if (e.key === 'Escape' || e.code === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        swallowKeyup = true;
+        close();
+        return;
+    }
+    // В поле трекера печатаем как обычно, остальные клавиши игры и окон не пропускаем
+    if (isTypingInPanel(e.target)) return;
+
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+}
+
+
+function onModalKeyup(e) {
+    if (swallowKeyup) {
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        if (e.key === 'Escape' || e.code === 'Escape') swallowKeyup = false;
+        return;
+    }
+    if (!isOpen() || isTypingInPanel(e.target)) return;
+
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+}
+
 
 function onHotkey(e) {
     if (e.code !== 'KeyB' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -135,8 +201,7 @@ async function open() {
     if (auto && shots.length < SHOTS) shots.unshift(Object.assign(auto, {auto: true}));
 
     tab = 'new';
-    panel.style.display = 'block';
-    render();
+    show();
 }
 
 
@@ -153,8 +218,7 @@ function setState(state) {
     if (!state.open) return;
 
     tab = state.tab;
-    panel.style.display = 'block';
-    render();
+    show();
 
     // Права могли еще не прийти: спросим, потом покажем нужное
     events.request('tracker', {action: 'info'}).then((info) => {
@@ -167,11 +231,19 @@ function setState(state) {
 }
 
 
+function show() {
+    panel.style.display = 'block';
+    backdrop && (backdrop.style.display = 'block');
+    render();
+}
+
+
 function close() {
     if (!panel) return;
     clearTimeout(closeTimer);
     document.querySelector('.tracker-preview')?.remove();
     panel.style.display = 'none';
+    backdrop && (backdrop.style.display = 'none');
 }
 
 
