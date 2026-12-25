@@ -171,6 +171,8 @@ function describe(entry) {
         case 'trophy':
             return {icon: '<img class="item-icon-inline" src="i/items/trophy-' + escape(d.mob) + '.png" alt="">', color: COLORS.gold, html: 'Трофей: ' + escape(d.name) + ' (' + room(d.room) + ')' +
                     (d.full ? '. Набор собран: +' + d.bonus + '% к урону в этом пределе' : '')};
+        case 'achievement':
+            return {icon: '🏅', color: COLORS.gold, html: (d.count ? 'Новых достижений: ' + d.count : 'Достижение: ' + escape(d.name) + ', титул «' + escape(d.title) + '»') + ' — +' + d.coins + ' 🪙'};
         case 'guardian-enter':
             return {icon: '⚔️', color: COLORS.info, html: 'Испытание предела: ' + room(d.room)};
         case 'guardian-win':

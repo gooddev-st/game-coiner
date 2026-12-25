@@ -96,6 +96,7 @@ function give(player, npc, share) {
     player.notice(full ? 'Набор трофеев собран: +' + Math.round(BONUS * 100) + '% урона здесь' :
         'Трофей: ' + NAMES[family] + (had ? '' : ' (' + collected(player, npc.room_id) + '/' + set.need + ')'), full ? 5 : undefined);
     player.journal('trophy', {room: npc.room_id, mob: family, name: NAMES[family], full, bonus: Math.round(BONUS * 100)});
+    if (full) require('./achievements.js').event(player, 'trophy');
 }
 
 

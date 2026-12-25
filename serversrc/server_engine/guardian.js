@@ -214,6 +214,7 @@ function defeated(room, npc, killer) {
 
         owner.notice('Хранитель повержен: проход открыт');
         journal.add(owner, 'seal', {room: origin, seal: 'guardian'});
+        require('./achievements.js').event(owner, 'guardian');
 
         // Редкая+ вещь уровня хранителя
         const item = items.generate(room.baseLevel + 3, owner.className, 1);

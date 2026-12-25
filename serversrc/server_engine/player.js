@@ -19,6 +19,7 @@ const quests = require('./quests.js');
 const seals = require('./seals.js');
 const treasures = require('./treasures.js');
 const trophies = require('./trophies.js');
+const achievements = require('./achievements.js');
 const newyear = require('./newyear.js');
 const chest = require('./chest.js');
 const liveRooms = require('./live_rooms.js');
@@ -309,6 +310,7 @@ Player.prototype.init = function () {
     journal.sendHistory(this);
     quests.ensureDay(this);
     quests.send(this);
+    achievements.login(this);
     this.sendCircles();
     cemetery.send(this);
     seals.send(this);
@@ -507,6 +509,8 @@ Player.prototype.init = function () {
     this.on('guardian-pass', () => { this.rematch = null; this.rematchAt = 0; });
     this.on('quest-claim', (id) => quests.claim(this, id));
     this.on('quest-accept', (kind) => quests.accept(this, kind));
+    this.on('achievements', () => achievements.send(this));
+    this.on('title-set', (code) => achievements.setTitle(this, code));
     this.on('target-unit', (id) => this.sendTargetInfo(id));
 
     this.on('skill-change',(skill_id)=>{
@@ -704,6 +708,7 @@ Player.prototype.addExp = function (value) {
             health: Math.round(this.maxHealth),
             damage: Math.round(LEVEL_DAMAGE_BONUS * (level - 1) * 100),
         });
+        achievements.event(this, 'level');
 
         sound_event.add('level_up', this.room_id, this.x, this.y);
     }
@@ -1356,6 +1361,7 @@ function worldInfo() {
 // Событие для заданий: 'kill', 'coins', 'dungeon' (quests.progress)
 Player.prototype.questProgress = function (event, data) {
     quests.progress(this, event, data);
+    achievements.event(this, event, data);
 };
 
 
@@ -1511,6 +1517,7 @@ Player.prototype.discoverCircle = function () {
 
     db.addCircle(this.db_id, room_id)
         .catch((err) => console.log("Ошибка записи круга героя " + this.name, err));
+    achievements.event(this, 'circle');
 
     return true;
 };
@@ -2262,6 +2269,7 @@ Player.prototype.commonInfo = function(){
         state: this.state,
         direction: this.direction,
         appearance: items.appearance(this.items, this.className),
+        title: achievements.title(this),
 
         level: this.level,
 
@@ -2294,6 +2302,7 @@ Player.prototype.allInfo = function(){
         state: this.state,
         direction: this.direction,
         appearance: items.appearance(this.items, this.className),
+        title: achievements.title(this),
 
         coins_count: this.coins_count,
         score: this.score,

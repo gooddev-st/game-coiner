@@ -14,6 +14,8 @@ import newYear from "./newyear";
 import gear from "./gear";
 import {MOB_NAMES, COMMANDERS, eliteName, bossName} from "./names";
 
+const TITLE_HEIGHT = 14;
+
 const CHARACTER_DEFAULT = 'blond';
 
 const MAX_HEALTH = 100;
@@ -166,6 +168,7 @@ export default class Unit{
         this.direction = data.direction || 'south';
 
         this.name = data.name;
+        this.title = data.title || '';
 
         this.level = data.level;
         this.variant = data.variant || null;
@@ -282,6 +285,7 @@ export default class Unit{
             charactersLpc.get(CHARACTER_DEFAULT);
 
         this.name = data.name;
+        this.title = data.title || '';
 
         if(this.state !== data.state){
             this.faza = 0;
@@ -450,16 +454,20 @@ export default class Unit{
             this.drawCollizoinBox(camera, x, y);
         }
 
-        // Имя игрока с уровнем или уровень моба
+        // Имя игрока с уровнем или уровень моба. Титул стоит между именем и полосой здоровья
+        const nameY = this.name && this.title ? chy - TITLE_HEIGHT : chy;
         if(this.level != undefined) {
-            if (this.name) this.drawName(camera.context, chx, chy, this.name, this.level, this.isHero);
+            if (this.name) {
+                if (this.title) this.drawTitle(camera.context, chx, chy);
+                this.drawName(camera.context, chx, nameY, this.name, this.level, this.isHero);
+            }
             else this.drawMobLevel(camera.context, chx, chy, this.level);
         }
         if(this.talk === 1) this.drawTalkBubble(camera.context, chx, chy);
 
         if(this.boss) this.drawName(camera.context, chx, chy - 20, bossName(this.data.character_id, this.skill), null, false, BOSS_COLOR);
         else if(this.elite) this.drawName(camera.context, chx, chy - 20, eliteName(this.data.character_id, this.skill), null, false, ELITE_COLOR);
-        else if(selected) this.drawSelectionMarker(camera.context, chx, chy);
+        else if(selected) this.drawSelectionMarker(camera.context, chx, nameY);
 
         // Если есть - рисуем индикатор
         if(this.health!=undefined) {
@@ -617,6 +625,20 @@ export default class Unit{
         context.strokeText(name, left + levelWidth + levelGap, baseline);
         context.fillText(name, left + levelWidth + levelGap, baseline);
 
+        context.restore();
+    }
+
+
+    drawTitle(context, sx, sy){
+        context.save();
+        context.font = "bold 11px sans-serif";
+        context.textAlign = "center";
+        context.lineJoin = "round";
+        context.lineWidth = 3;
+        context.strokeStyle = "rgba(0,0,0,0.85)";
+        context.fillStyle = "#ffd76a";
+        context.strokeText(this.title, sx + this.width / 2, sy - 5);
+        context.fillText(this.title, sx + this.width / 2, sy - 5);
         context.restore();
     }
 

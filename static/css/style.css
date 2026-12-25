@@ -4514,12 +4514,12 @@ html:not(.touch) .quest-tracker{
 }
 
 /* Окна лежат в .game-wrapper, то есть слоем ниже панели героя: пока окно открыто, язычок прячем, чтобы он не торчал поверх */
-html:has(.dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .side-handle{
+html:has(#achievements-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .side-handle{
     visibility: hidden;
 }
 
 /* Телефон: индикатор связи не лезет поверх окон, пока связь в порядке; при обрыве он виден */
-html.touch:has(.dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"], #tracker-panel[style*="display: block"]) .net-status:not(.bad){
+html.touch:has(#achievements-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"], #tracker-panel[style*="display: block"]) .net-status:not(.bad){
     visibility: hidden;
 }
 
@@ -4529,7 +4529,7 @@ html:has(.dialog-panel[style*="display: block"], .class-panel[style*="display: b
 }
 
 /* Джойстик на мобильном лежит поверх .game-wrapper, поэтому прячем его, пока открыто окно */
-html.touch:has(.dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .joystick{
+html.touch:has(#achievements-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .joystick{
     visibility: hidden;
 }
 
@@ -5526,6 +5526,93 @@ html:not(.touch) .tracker-button{
         min-height: 38px;
         padding: 5px 8px;
     }
+}
+
+/* Достижения и титулы: то же окно, что «Сегодня», шире */
+.achievements-panel{
+    width: min(520px, calc(100vw - 24px));
+}
+.achievements-summary{
+    margin: 0 0 6px;
+    color: #c9b98a;
+    font-size: 12px;
+}
+.achievement{
+    display: flex;
+    gap: 9px;
+    padding: 8px 0;
+    border-top: 1px solid rgba(255,184,0,0.25);
+}
+.achievement-body{
+    flex: 1;
+    min-width: 0;
+}
+.achievement-head{
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+}
+.achievement-head span{
+    white-space: nowrap;
+    color: #c9b98a;
+}
+.achievement-body small{
+    color: #c9b98a;
+    font-size: 11px;
+}
+.achievement-titles{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 5px;
+}
+.achievement-title{
+    min-height: 32px;
+    padding: 4px 9px;
+    background: rgba(255,184,0,0.12);
+    border: 1px solid rgba(255,184,0,0.6);
+    border-radius: 6px;
+    color: #ffe9a8;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.achievement-title.active{
+    background: #ffb800;
+    color: #1a1400;
+    font-weight: bold;
+}
+.achievement-title:disabled{
+    background: none;
+    border-color: rgba(255,255,255,0.15);
+    color: #9a917a;
+    cursor: default;
+}
+.touch .achievement-title{
+    min-height: 40px;
+}
+.side-panel button.hero-achievements{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2px 8px;
+    width: 100%;
+    min-height: 36px;
+    margin: 2px 0 6px;
+    padding: 5px 9px;
+    background: rgba(255,184,0,0.1);
+    border: 1px solid rgba(255,184,0,0.5);
+    border-radius: 6px;
+    color: #ffe9a8;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+.side-panel .hero-achievements small{
+    color: #c9b98a;
 }
 
 /* Лавка: вкладка «Спутник» (этап 12а) */

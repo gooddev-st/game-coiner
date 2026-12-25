@@ -386,6 +386,7 @@ function stop() {
     ui.world.stop();
     ui.treasures.stop();
     ui.today.stop();
+    ui.achievements.stop();
     minimap.reset();
     ui.potion.stop();
 
@@ -899,6 +900,11 @@ function onHero(event, type, data) {
     // Ключи, осколки и другие ценности героя
     if(type=="treasures") {
         ui.treasures.update(data);
+        return;
+    }
+
+    if(type=="achievements") {
+        ui.achievements.update(data);
         return;
     }
 

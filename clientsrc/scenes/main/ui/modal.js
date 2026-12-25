@@ -34,7 +34,8 @@ export function anyOpen() {
         '.dialog-panel[style*="display: block"], .class-panel[style*="display: block"], ' +
         '.inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], ' +
         '#settings-panel[style*="display: block"], #tracker-panel[style*="display: block"], ' +
-        '#chest-panel[style*="display: block"], #today-panel[style*="display: block"]'
+        '#chest-panel[style*="display: block"], #today-panel[style*="display: block"], ' +
+        '#achievements-panel[style*="display: block"]'
     );
 }
 

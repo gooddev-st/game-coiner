@@ -11,6 +11,7 @@ const sound_event = require('./sound_event.js');
 const journal = require('./journal.js');
 const seals = require('./seals.js');
 const weekly = require('./weekly.js');
+const achievements = require('./achievements.js');
 const ranks = require('./ranks.js');
 const gates = require('./rooms/gates.js');
 const shop = require('./shop.js');
@@ -671,6 +672,7 @@ function giveReward(player, quest) {
         giveItem(player, 2);
         player.notice('Все задания недели сданы: эпическая вещь!', 4);
         journal.add(player, 'week-done', {});
+        achievements.event(player, 'week');
     }
 }
 
@@ -697,7 +699,10 @@ function claim(player, id) {
     }
 
     giveReward(player, quest);
-    if (!quest.params.week) progress(player, 'claim', {});
+    if (!quest.params.week) {
+        progress(player, 'claim', {});
+        achievements.event(player, 'claim');
+    }
     // Печати пределов: охота и тайна (этап 22)
     seals.onQuestClaim(player, quest);
     // Сундук героя: расширение за сданные задания
