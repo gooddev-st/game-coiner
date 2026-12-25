@@ -58,6 +58,7 @@
 | №38: сворачиваемая подсказка | `task/guide-collapse` | B | в master | `clientsrc/scenes/main/guide.js`, `touch.js`, `ui/roomname.js`, `clientsrc/scenes/characters.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | миграций нет |
 | №35, №36: автоснимок в трекере для всех, закрытие окна | `task/tracker-shots` | B | в master | `serversrc/server_engine/tracker.js`; `clientsrc/scenes/main/ui/tracker.js`; `tools/tracker.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `AGENTS.md`, `TODO.md` | миграций нет |
 | №39: место под картинки на странице трекера | `task/tracker-storage` | B | в master | `serversrc/server_engine/tracker.js`; `static/tracker.html`, `static/tracker.js`, `static/css/tracker.css`; `TODO.md` | действие `shots-clear`; миграций нет |
+| №26: элитные мобы, лихорадка вскоре после входа | `task/elite` | B | в master | `serversrc/server_engine/{elite,rush,balance,game}.js`, `lib/idle.js`, `npcs/{npc,skills}.js`; `clientsrc/scenes/main/{unit,names,minimap,index}.js`, `ui/unitinfo.js`; `static/css/style.css`, `game.html`, `js/client.js`; `TODO.md` | событие `hero elite`; миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

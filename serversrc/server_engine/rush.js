@@ -1,13 +1,17 @@
 /**
- * Золотая лихорадка: раз в 30-60 минут в одной комнате на 15 минут монеты ×2 и их больше на карте
+ * Золотая лихорадка: раз в 30-60 минут, а вошедшему после затишья - через 5-10 минут,
+ * в одной комнате на 15 минут монеты ×2 и их больше на карте
  */
 const events = require('./events.js');
 const balance = require('./balance.js');
 const log = require('./log.js');
+const cameBack = require('./lib/idle.js')();
 
 const DURATION = 15 * 60 * 1000,
     PAUSE_MIN = 30 * 60 * 1000,
     PAUSE_MAX = 60 * 60 * 1000,
+    LOGIN_MIN = 5 * 60 * 1000,
+    LOGIN_MAX = 10 * 60 * 1000,
     MULTIPLIER = 2,
     MORE_COINS = 1.5;
 
@@ -20,6 +24,7 @@ const WHERE = {
 let active = null,
     nextAt = Date.now() + pause(),
     lastRoom = null,
+    lastEnd = 0,
     timer = null;
 
 
@@ -34,12 +39,18 @@ function start() {
 
 
 function tick() {
-    const now = Date.now();
+    const now = Date.now(),
+        online = require('./players.js').count();
+
+    // Давно не было лихорадки - вошедший не должен ждать её целый час
+    if (cameBack(now, online) && !active && now - lastEnd > PAUSE_MIN) {
+        nextAt = now + LOGIN_MIN + Math.random() * (LOGIN_MAX - LOGIN_MIN);
+    }
 
     if (active) {
         if (now >= active.until) end();
     }
-    else if (now >= nextAt) {
+    else if (online && now >= nextAt) {
         begin();
     }
 }
@@ -77,6 +88,7 @@ function end() {
     room.coins_max_limit = active.limit;
     room.generation_interval = active.interval;
     active = null;
+    lastEnd = Date.now();
     nextAt = Date.now() + pause();
 
     announce('Лихорадка ' + WHERE[room.ID] + ' закончилась');

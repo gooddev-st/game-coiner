@@ -24,6 +24,13 @@ export const COMMANDERS = {
     sweep: {icon: '⚔️', title: 'широкий замах', hint: 'замахивается и бьёт по дуге перед собой'},
 };
 
+// Прозвище элитного моба - по его свойству
+const ELITE_TITLES = {shield: 'Несокрушимый', berserk: 'Неистовый', charge: 'Стремительный', sweep: 'Беспощадный'};
+
+export function eliteName(characterId, skill) {
+    return '★ ' + (MOB_NAMES[characterId] || 'Моб') + (ELITE_TITLES[skill] ? ' ' + ELITE_TITLES[skill] : '');
+}
+
 export const CLASS_NAMES = {warrior: 'Воин', mage: 'Маг', shooter: 'Стрелок'};
 
 // NPC, с которыми говорят (как в serversrc/server_engine/shop.js)

@@ -240,6 +240,10 @@ class MapView {
                 this.dot(x, y, 4 * zoom, '#ffb800', '#3a2a00');
                 if (getQuestsReady()) this.label('!', x, y, 4 * zoom, '#ffd54a');
             }
+            else if (unit.elite) {
+                this.dot(x, y, 4 * zoom, '#ffd23f', '#5a1d00');
+                this.label('★', x, y, 4 * zoom, '#ffd23f', true);
+            }
             else if (unit.name) {
                 this.dot(x, y, 2.5 * zoom, '#64b5f6', '#0b1a2a');
             }

@@ -4978,6 +4978,17 @@ body.hover-unit canvas{
     }
 }
 
+.unit-frames .elite-name,
+.target-plaque .elite-name{
+    color: #ffd23f;
+}
+
+.unit-frames .elite-name{
+    white-space: normal;
+    font-size: 12px;
+    line-height: 15px;
+}
+
 /* Пульсация: куда нажать по подсказке */
 .feature-hint{
     animation: feature-pulse 1.4s ease-in-out infinite;

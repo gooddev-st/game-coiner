@@ -1,6 +1,6 @@
 import hero from "../hero";
 import {levelColor, getHeroLevel} from "../unit";
-import {MOB_NAMES, COMMANDERS, CLASS_NAMES, NPC_NAMES} from "../names";
+import {MOB_NAMES, COMMANDERS, CLASS_NAMES, NPC_NAMES, eliteName} from "../names";
 
 /**
  * Рамки героя и цели на ПК: сверху имя и уровень, под ними фигура целиком, ниже полоски здоровья и опыта.
@@ -141,8 +141,9 @@ function update(unit) {
         isMob = !target.name && !isNpc,
         level = isNpc ? null : target.level,
         color = isMob ? levelColor(level) : '',
-        name = target.name || (isNpc ? NPC_NAMES[id] : MOB_NAMES[id]) || (isNpc ? 'Житель' : 'Моб'),
-        kind = isNpc ? 'поговорить' : isMob ? 'моб · ' + dangerName(level) : 'игрок',
+        elite = isMob && target.elite,
+        name = target.name || (elite && eliteName(id, target.skill)) || (isNpc ? NPC_NAMES[id] : MOB_NAMES[id]) || (isNpc ? 'Житель' : 'Моб'),
+        kind = isNpc ? 'поговорить' : isMob ? (elite ? 'элита · ' : 'моб · ') + dangerName(level) : 'игрок',
         skill = isMob ? COMMANDERS[target.skill || target.variant] : null,
         commander = isMob && target.variant ? COMMANDERS[target.variant] : null,
         statuses = statusItems(target),
@@ -151,6 +152,7 @@ function update(unit) {
         questList = extra && extra.quests ? extra.quests : [];
 
     targetName.textContent = name;
+    targetName.classList.toggle('elite-name', !!elite);
     targetKind.textContent = kind;
     targetHpBar.parentNode.style.display = isNpc ? 'none' : '';
     targetFrame.style.borderColor = color;
@@ -177,6 +179,7 @@ function update(unit) {
         plaqueLevel.style.color = color;
         plaqueLevel.style.borderColor = color;
         plaqueName.textContent = name;
+        plaqueName.classList.toggle('elite-name', !!elite);
         const plaqueParts = [kind];
         if (commander) plaqueParts.push(commander.icon + ' ' + commander.title);
         else if (skill) plaqueParts.push(skill.icon + ' ' + skill.title);

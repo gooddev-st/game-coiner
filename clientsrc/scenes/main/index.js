@@ -36,6 +36,7 @@ import roomLoading from "./roomloading";
 import preload from "./preload";
 import help from "./ui/help";
 import guide from "./guide";
+import {eliteName} from "./names";
 import netclock from "./netclock";
 import predict from './predict.js'
 import rushUi from './ui/rush.js'
@@ -827,6 +828,11 @@ function onHero(event, type, data) {
 
     if(type=="notice") {
         hero && hero.unit && floaters.addText(hero.unit, data.text, '#ffd54a');
+        return;
+    }
+
+    if(type=="elite") {
+        hero && hero.unit && floaters.addText(hero.unit, eliteName(data.character_id, data.skill) + ' где-то рядом!', '#ffd23f');
         return;
     }
 

@@ -14,6 +14,7 @@ const sound_event = require('./sound_event.js');//звуковые событи�
 const balance = require('./balance.js');
 const net = require('./net.js');
 const rush = require('./rush.js');
+const elite = require('./elite.js');
 const dungeon = require('./dungeon.js');
 const guardian = require('./guardian.js');
 
@@ -50,6 +51,8 @@ function run(io) {
     tracker.start();
 
     rush.start();
+
+    elite.start();
 
     process.once('SIGTERM', saveAndExit);
     process.once('SIGINT', saveAndExit);

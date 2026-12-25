@@ -285,6 +285,24 @@ Npc.prototype.applyLevel = function (level, options) {
 
 
 /**
+ * Поднять уровень уже рождённого моба: сила и опыт растут по тем же формулам, прочие множители остаются
+ */
+Npc.prototype.raiseLevel = function (delta) {
+    if (this.level == null || !delta) return;
+
+    const level = this.level + delta,
+        ratio = (perLevel) => (1 + perLevel * (level - 1)) / (1 + perLevel * (this.level - 1)),
+        exp = (value) => MOB_EXP_BY_LEVEL[Math.min(value, MOB_EXP_BY_LEVEL.length - 1)];
+
+    this.maxHealth = Math.round(this.maxHealth * ratio(MOB_HEALTH_PER_LEVEL));
+    this.health = this.maxHealth;
+    this.damageMultiplier = (this.damageMultiplier || 1) * ratio(MOB_DAMAGE_PER_LEVEL);
+    this.exp = Math.round(this.exp * exp(level) / exp(this.level));
+    this.level = level;
+};
+
+
+/**
  * Ранг моба: свой лист и множители здоровья/урона/скорости поверх рассчитанного уровня
  * @param rank - запись из ranks.js
  */
@@ -1126,6 +1144,7 @@ Npc.prototype.info = function(){
         variant: this.variant || undefined,
         // Навык любого NPC (у командиров совпадает с variant, у рангов свой)
         skill: this.skill || undefined,
+        elite: this.elite ? 1 : undefined,
         alert: this.alert ? 1 : undefined,
         enraged: (this.enraged || this.rageBuff) ? 1 : undefined,
     }
@@ -1158,7 +1177,10 @@ Npc.prototype.onDie = function() {
     // Внутри Старого кладбища добыча лучше
     const rich = this.room_id === cemetery.ROOM && cemetery.inside(this.x, this.y);
 
-    if (killer && this.level != null && items.rollDrop(this.level, dropBonus + (rich ? cemetery.DROP_BONUS : 0))) {
+    if (killer && this.elite) {
+        require('../elite.js').reward(this, room, killer);
+    }
+    else if (killer && this.level != null && items.rollDrop(this.level, dropBonus + (rich ? cemetery.DROP_BONUS : 0))) {
         // Командир роняет вещь не ниже редкой; ранг только получает прибавку к шансу
         const rare = this.variant || (rich && Math.random() < cemetery.RARE_CHANCE),
             item = items.generate(this.level, killer.className, rare ? 1 : undefined);
@@ -1220,7 +1242,7 @@ Npc.prototype.giveExp = function() {
     this.damageByPlayer.forEach((damage, player) => {
         if (players.get(player.ID) !== player) return;
         player.addExp(Math.max(1, Math.round(this.exp * damage / total)));
-        player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant, rank: this.rank || null});
+        player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant, rank: this.rank || null, elite: !!this.elite});
         player.journalVictory(this);
         if (this.family === 'skeleton' && this.room_id === cemetery.ROOM) cemetery.onSkeletonKill(player);
     });
