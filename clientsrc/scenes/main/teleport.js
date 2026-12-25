@@ -391,6 +391,17 @@ export default class {
     }
 
     // Врата и вход в пещеру стоят на земле: рисуются по глубине вместе с юнитами
+    // Сам рисунок без свечения и запаса - для просвечивания (seethrough.js)
+    bounds(){
+        if (!this.standing()) return null;
+
+        const cx = this.x + this.width / 2,
+            half = this.kind === 'gate' ? GATE_W / 2 : this.width / 2 + 30,
+            height = this.kind === 'gate' ? GATE_H : this.height + 45;
+
+        return {left: cx - half, right: cx + half, top: this.y - height, bottom: this.y};
+    }
+
     standing(){
         return this.kind === 'gate' || this.kind === 'cave';
     }

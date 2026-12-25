@@ -113,6 +113,18 @@ export default class Entity{
     }
 
 
+    /**
+     * Границы рисунка для просвечивания (seethrough.js); у временных эффектов и костров их нет
+     */
+    bounds(){
+        if(!this.character || !this.immortal || this.flat) return null;
+
+        const left = this.x - (this.character.width - this.width) / 2;
+
+        return {left, right: left + this.character.width, top: this.y - this.character.height, bottom: this.y};
+    }
+
+
     drawCharacter(camera, sx, sy){
         let x = sx - (this.character.width-this.width)/2,
             y = sy - this.character.height;

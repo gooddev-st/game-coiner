@@ -83,6 +83,13 @@ export default class EntityTiled{
     }
 
 
+    bounds(){
+        if(!this.tile) return null;
+
+        return {left: this.x, right: this.x + this.tile.width, top: this.y - this.tile.height, bottom: this.y};
+    }
+
+
     drawTile(context, sx, sy){
         let x = sx, y = sy - this.tile.height;
         this.tile.draw(context, this.imageManager, x, y, this.currentFrameID);

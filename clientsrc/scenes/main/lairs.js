@@ -134,6 +134,14 @@ function Tent(x, y, seed, flip) {
     this.hue = noise(seed + 2);
 }
 
+// x, y - середина основания
+function centered() {
+    return {left: this.x - this.width / 2, right: this.x + this.width / 2, top: this.y - this.height, bottom: this.y};
+}
+
+
+Tent.prototype.bounds = centered;
+
 Tent.prototype.draw = function (camera) {
     const context = camera.context,
         w = this.width,
@@ -330,6 +338,8 @@ function Hut(x, y, seed, flip, stylePos) {
     this.chimney = noise(seed + 6) < 0.7;
     this.lantern = noise(seed + 7) < 0.6;
 }
+
+Hut.prototype.bounds = centered;
 
 Hut.prototype.draw = function (camera) {
     const context = camera.context;
@@ -725,6 +735,10 @@ function GlowMushroom(x, y, seed, scale) {
     this.hue = GLOW_HUES[Math.floor(noise(seed + 4) * GLOW_HUES.length) % GLOW_HUES.length];
     this.phase = noise(seed + 5) * Math.PI * 2;
 }
+
+GlowMushroom.prototype.bounds = function () {
+    return {left: this.x - this.size / 2, right: this.x + this.size / 2, top: this.y - this.height, bottom: this.y};
+};
 
 GlowMushroom.prototype.draw = function (camera) {
     const context = camera.context,

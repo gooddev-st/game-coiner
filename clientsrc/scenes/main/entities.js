@@ -14,9 +14,10 @@ function add(ID, x, y, character_id, lifetime, faza) {
 }
 
 function addFromSet(ID, x, y, setID, sprite_id, lifetime, faza) {
-    entities.push(
-        new Entity(ID, x, y, characters.getFromSet(setID, sprite_id), lifetime, faza)
-    );
+    const entity = new Entity(ID, x, y, characters.getFromSet(setID, sprite_id), lifetime, faza);
+
+    entity.flat = setID === 'campfire';
+    entities.push(entity);
 }
 
 //Добавляет созданную

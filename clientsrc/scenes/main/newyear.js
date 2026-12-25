@@ -193,6 +193,12 @@ function Prop(kind, x, y) {
     this.y = y;
 }
 
+Prop.prototype.bounds = function () {
+    const art = ART[this.kind];
+
+    return {left: this.x - art.width / 2, right: this.x + art.width / 2, top: this.y - art.height + art.below, bottom: this.y + art.below};
+};
+
 Prop.prototype.draw = function (camera) {
     const art = ART[this.kind],
         x = Math.round(this.x - camera.x),

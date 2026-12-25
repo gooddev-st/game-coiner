@@ -32,6 +32,7 @@ import entities from "./entities";
 import floaters from "./floaters";
 import projectiles from "./projectiles";
 import skillfx from "./skillfx";
+import seeThrough from "./seethrough";
 import minimap from "./minimap";
 import roomLoading from "./roomloading";
 import preload from "./preload";
@@ -1256,8 +1257,9 @@ function draw(camera){
         return a.y - b.y;
     });
 
+    seeThrough.update(renderArray, units.toArray().filter((unit) => unit.room_id == room_id), camera);
     for(let i in renderArray){
-        renderArray[i].item.draw(camera);
+        seeThrough.draw(renderArray[i].item, camera);
     }
 
     for (let i in teleports) {
@@ -1328,6 +1330,7 @@ function roomInit(settings, players, heroUnit){
     units.reset(true);
     projectiles.reset();
     skillfx.reset();
+    seeThrough.reset();
 
 
     room_id = settings.ID;
