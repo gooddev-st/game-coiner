@@ -91,6 +91,7 @@
 | №68: вид героя в инвентаре не отстает от надетого | `task/inventory-gear` | A | в master | `clientsrc/scenes/main/ui/herotab.js`, `unit.js`, `news.js`; `static/game.html`, `js/client.js`; `COORDINATION.md`, `TODO.md` | миграций нет |
 | №67: задания не берутся в панели героя | `task/quests-panel` | A | в master | `clientsrc/scenes/main/ui/quests.js`, `clientsrc/scenes/main/news.js`; `static/game.html`, `static/js/client.js`; `TODO.md`, `COORDINATION.md` | миграций нет |
 | №64: подсказка объединения, когда вещей не хватает | `task/merge-empty` | A | в master | `clientsrc/scenes/main/ui/merge.js`, `ui/shop.js`, `clientsrc/scenes/main/news.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md`, `COORDINATION.md` | миграций нет |
+| №70: титулы — только высшая открытая ступень строки | `task/title-rank` | A | в работе | `serversrc/server_engine/achievements.js`; `clientsrc/scenes/main/ui/achievements.js`, `clientsrc/scenes/main/news.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md`, `COORDINATION.md` | миграций нет; `ach-title` нормализуется при чтении |
 
 Поля для заполнения:
 - **Задача** — короткое название.

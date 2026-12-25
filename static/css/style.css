@@ -5738,6 +5738,14 @@ html:not(.touch) .tracker-button{
     color: #9a917a;
     cursor: default;
 }
+.achievement-title.passed{
+    display: inline-flex;
+    align-items: center;
+    background: none;
+    border-color: rgba(255,255,255,0.1);
+    color: #7d7663;
+    cursor: default;
+}
 .touch .achievement-title{
     min-height: 40px;
 }

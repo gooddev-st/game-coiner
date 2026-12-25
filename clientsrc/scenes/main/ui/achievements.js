@@ -119,10 +119,14 @@ function row(it) {
 
     const titles = it.titles.map((title, index) => {
         const code = it.num * 10 + index + 1,
-            earned = index < it.done;
+            earned = index < it.done,
+            top = earned && index === it.done - 1;
+
+        // Пройденные младшие ступени строки не выбираются: носить можно только высший открытый титул
+        if (earned && !top) return '<span class="achievement-title passed">' + title + '</span>';
 
         return '<button type="button" class="achievement-title' + (code === data.title ? ' active' : '') + '" data-title="' + code + '"' +
-            (earned ? '' : ' disabled') + '>' + (earned ? '' : '🔒 ' + sign + it.steps[index] + ' · ') + title + '</button>';
+            (top ? '' : ' disabled') + '>' + (top ? '' : '🔒 ' + sign + it.steps[index] + ' · ') + title + '</button>';
     }).join('');
 
     return '<div class="achievement">' +
@@ -145,7 +149,7 @@ function render() {
     rendered = next;
 
     const {done, total} = totals();
-    summary.textContent = 'Получено ' + done + ' из ' + total + '. Нажми на титул, чтобы надеть его под имя, ещё раз — снять.';
+    summary.textContent = 'Получено ' + done + ' из ' + total + '. В строке можно надеть только высший открытый титул: нажми, чтобы надеть его под имя, ещё раз — снять.';
     rowsElement.innerHTML = data.list.map(row).join('');
     drawMobs();
 }

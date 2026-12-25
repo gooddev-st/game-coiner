@@ -90,6 +90,8 @@ function award(player, list) {
     if (!player.treasures || player.treasures[TITLE_KEY] === undefined) {
         save(player, TITLE_KEY, got.reduce((best, it) => it.code % 10 > best.code % 10 ? it : best).code);
     }
+    // Надетый титул этой строки уступает место новой открытой ступени
+    normalizeTitle(player);
     player.changed = true;
     db.updateAvatar(player.info());
 
@@ -135,17 +137,38 @@ function login(player) {
 }
 
 
-// Титул по коду, если он заработан
+// Титул по коду, если это высшая открытая ступень строки (младшие уже пройдены)
 function titleByCode(player, code) {
     const it = LIST.find((item) => item.num === Math.floor(code / 10)),
         step = code % 10;
 
-    return it && step >= 1 && step <= stepsDone(player, it) ? it.titles[step - 1] : '';
+    return it && step >= 1 && step === stepsDone(player, it) ? it.titles[step - 1] : '';
+}
+
+
+// Надетый титул: если открылась следующая ступень той же строки, поднимаем его до неё
+function normalizeTitle(player) {
+    const code = stored(player, TITLE_KEY);
+    if (!code) return 0;
+
+    const it = LIST.find((item) => item.num === Math.floor(code / 10)),
+        done = it ? stepsDone(player, it) : 0,
+        step = code % 10;
+
+    if (!it || step < 1 || step > done) return 0;
+
+    if (step < done) {
+        const next = it.num * 10 + done;
+        save(player, TITLE_KEY, next);
+        return next;
+    }
+
+    return code;
 }
 
 
 function title(player) {
-    return titleByCode(player, stored(player, TITLE_KEY));
+    return titleByCode(player, normalizeTitle(player));
 }
 
 
@@ -161,8 +184,10 @@ function setTitle(player, code) {
 
 
 function info(player) {
+    const code = normalizeTitle(player);
+
     return {
-        title: title(player) ? stored(player, TITLE_KEY) : 0,
+        title: code || 0,
         list: LIST.map((it) => {
             const done = stepsDone(player, it);
 
