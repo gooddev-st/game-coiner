@@ -1,5 +1,4 @@
 import events from "../../../events";
-import {back} from "./modal";
 import {addTab, open as openSide, isOpen as isSideOpen, setBadges} from "./side";
 import {setQuestsReady, setCaveQuests} from "../unit";
 import {drawPreview} from "./preview";
@@ -15,8 +14,7 @@ export default {start, stop, update, open: show, readyCount, offerCount, subscri
 
 const panel = document.getElementById('side-tab-quests'),
     content = document.getElementById('quests-content'),
-    tracker = document.getElementById('quest-tracker'),
-    backButton = document.getElementById('quests_back');
+    tracker = document.getElementById('quest-tracker');
 
 const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', commander: '👑', rank: '⭐', gate: '🚪', merge: '✨', elite: '★', claims: '📜', caves: '🕳️', sharpen: '🗡️'};
 
@@ -82,8 +80,6 @@ function scheduleLimitTimer() {
         listeners.forEach((fn) => fn());
     }, 1000);
 }
-
-backButton && backButton.addEventListener('click', () => back(), false);
 
 content && content.addEventListener('click', (e) => {
     const tabButton = e.target.closest('button[data-tab]');
@@ -485,8 +481,6 @@ function weekHtml() {
 
 function render() {
     if (!isOpen()) return;
-
-    backButton && (backButton.style.display = canClaim ? '' : 'none');
 
     if (!loaded) {
         content.innerHTML = '<p class="inventory-hint">Загрузка…</p>';

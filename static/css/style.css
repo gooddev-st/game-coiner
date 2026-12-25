@@ -3109,11 +3109,6 @@ span.quest-claimed{
 .side-open .quest-tracker{
     display: none !important;
 }
-.side-panel .quests-back{
-    display: block;
-    margin: 0 0 8px;
-}
-
 .treasures-group-title{
     margin: 12px 0 8px;
     color: #ffb800;
