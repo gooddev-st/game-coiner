@@ -5230,6 +5230,57 @@ body.hover-unit canvas{
 .shop-offer-buy button[data-action="merge-open"]{
     min-height: 44px;
 }
+.merge-shop-progress{
+    margin-top: 3px;
+    font-size: 11px;
+    color: rgba(243,234,210,.7);
+}
+.merge-empty{
+    margin: 10px 0 12px;
+    padding: 10px;
+    border: 1px solid rgba(255,184,0,.4);
+    border-radius: 6px;
+    background: rgba(255,184,0,.07);
+    font-size: 13px;
+    line-height: 1.4;
+}
+.merge-empty b{
+    display: block;
+    margin-bottom: 4px;
+    color: #ffd23f;
+}
+.merge-empty p{
+    margin: 0 0 8px;
+}
+.merge-progress-list{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 8px;
+}
+.merge-progress-row{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+}
+.merge-progress-count{
+    margin-left: auto;
+    color: rgba(243,234,210,.75);
+}
+.merge-progress-bar{
+    flex: none;
+    width: 72px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255,255,255,.12);
+    overflow: hidden;
+}
+.merge-progress-bar span{
+    display: block;
+    height: 100%;
+    background: #ffb800;
+}
 
 
 /* Трекер ошибок: кнопка и окно поверх всех окон игры */

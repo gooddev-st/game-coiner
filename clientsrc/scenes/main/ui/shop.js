@@ -362,12 +362,24 @@ function renderBuy() {
         '</div></div>';
 
     // Карточка объединения - первой в списке
+    const groups = merge.progress(),
+        best = groups.slice().sort((a, b) => b.have / b.need - a.have / a.need)[0],
+        canMerge = !!best && best.have >= best.need,
+        left = best ? Math.max(1, best.need - best.have) : 0,
+        have = groups.filter((row) => row.have > 0),
+        mergeNote = canMerge ? '' :
+            '<div class="merge-shop-progress">' + (have.length ?
+                'Есть: ' + have.map((row) => '<span style="color:' + RARITY_COLORS[row.rarity] + '">' + RARITY_NAMES[row.rarity] + ' ' + row.have + ' из ' + row.need + '</span>').join(' · ') +
+                    '. Нужно ещё ' + left + ' ' + (left === 1 ? 'вещь' : 'вещи') + '.' :
+                'Пока нечего объединять: нужны ' + s.mergeCount + ' вещи одной редкости — обычные или редкие.') + '</div>',
+        mergeButton = canMerge ?
+            '<button type="button" data-action="merge-open">Выбрать вещи</button>' :
+            '<button type="button" disabled>' + (have.length ? 'Ещё ' + left + ' ' + (left === 1 ? 'вещь' : 'вещи') : 'Нет вещей') + '</button>';
+
     html = '<div class="shop-offer' + (merge.ready() ? ' feature-hint' : '') + '">' +
         '<span class="shop-offer-icon">✨</span>' +
-        '<div class="shop-offer-text"><b>Объединение вещей</b><br>' + s.mergeCount + ' вещи одной редкости → одна вещь следующей.</div>' +
-        '<div class="shop-offer-buy">' +
-            '<button type="button" data-action="merge-open">Выбрать вещи</button>' +
-        '</div></div>' + html;
+        '<div class="shop-offer-text"><b>Объединение вещей</b><br>' + s.mergeCount + ' вещи одной редкости → одна вещь следующей.' + mergeNote + '</div>' +
+        '<div class="shop-offer-buy">' + mergeButton + '</div></div>' + html;
 
     buyElement.innerHTML = html;
 

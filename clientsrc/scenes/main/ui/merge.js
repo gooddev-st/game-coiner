@@ -5,7 +5,7 @@ import events from "../../../events";
 import {register, opened} from "./modal";
 import inventory, {RARITY_COLORS, RARITY_NAMES, iconHtml, itemName, itemDetails} from './inventory';
 
-export default {open, update, result, stop, isNew, ready, getState, setState};
+export default {open, update, result, stop, isNew, ready, progress, getState, setState};
 
 // Пояснение в окне держится, пока игрок не подтвердит, что увидел, или не объединит вещи
 const SEEN_KEY = 'coiner_merge_ack';
@@ -92,13 +92,24 @@ function isNew() {
 }
 
 
+// Сколько вещей для объединения есть сейчас по редкостям: [{rarity, have, need}]
+function progress() {
+    const need = (data.shop && data.shop.mergeCount) || 3,
+        counts = {};
+
+    bag().forEach((item) => {
+        if (NEXT_RARITY[item.rarity]) counts[item.rarity] = (counts[item.rarity] || 0) + 1;
+    });
+
+    return Object.keys(NEXT_RARITY).map((rarity) => ({rarity, have: counts[rarity] || 0, need}));
+}
+
+
 // Есть что объединить, а герой этого еще не делал: для подсказки
 function ready() {
     if (data.merged !== false || !data.shop || coins < data.shop.mergePrice) return false;
 
-    const counts = {};
-
-    return bag().some((item) => NEXT_RARITY[item.rarity] && (counts[item.rarity] = (counts[item.rarity] || 0) + 1) >= data.shop.mergeCount);
+    return progress().some((row) => row.have >= row.need);
 }
 
 
@@ -199,13 +210,36 @@ function forecast(list) {
 }
 
 
+function progressBlock() {
+    const rows = progress().map((row) => {
+        const percent = Math.min(100, Math.round(100 * row.have / row.need));
+
+        return '<div class="merge-progress-row">' +
+            '<span style="color:' + RARITY_COLORS[row.rarity] + '">' + RARITY_NAMES[row.rarity] + '</span>' +
+            '<span class="merge-progress-count">' + row.have + ' / ' + row.need + '</span>' +
+            '<div class="merge-progress-bar"><span style="width:' + percent + '%"></span></div>' +
+        '</div>';
+    }).join('');
+
+    return '<div class="merge-empty">' +
+        '<b>Пока нечего объединять</b>' +
+        '<p>Нужно ' + ((data.shop && data.shop.mergeCount) || 3) + ' вещи одной редкости: обычные дают редкую, редкие — эпическую. Эпические не объединяются.</p>' +
+        '<div class="merge-progress-list">' + rows + '</div>' +
+        '<p class="inventory-hint">Лишние вещи падают с мобов и лежат в сумке — складывай обычные и редкие.</p>' +
+    '</div>';
+}
+
+
 function render() {
     if (!isOpen() || !data.shop) return;
 
     const count = data.shop.mergeCount,
         list = picked.map(findItem),
         made = !list.length && madeId ? findItem(madeId) : null,
-        reason = !canShop ? 'Торговец далеко' : (coins < data.shop.mergePrice ? 'Не хватает монет' : '');
+        reason = !canShop ? 'Торговец далеко' : (coins < data.shop.mergePrice ? 'Не хватает монет' : ''),
+        groups = progress(),
+        hasGroup = groups.some((row) => row.have >= row.need),
+        empty = !hasGroup && !made && !list.length && !error;
 
     let slots = '';
     for (let i = 0; i < count; i++) {
@@ -218,29 +252,38 @@ function render() {
         '<div class="merge-intro"><p>Три ненужные вещи одной редкости превращаются в одну лучше.</p>' +
         '<button type="button" data-action="seen">Понятно, попробую</button></div>' : '';
 
-    content.innerHTML = intro +
-        '<div class="merge-slots">' + slots + '<span class="merge-arrow">➜</span>' +
-            (made ? cell(made, ' merge-made') : '<div class="inventory-cell empty merge-unknown">?</div>') +
-        '</div>' +
-        (made ?
-            '<div class="merge-info"><b style="color:' + RARITY_COLORS[made.rarity] + '">Получилось: ' + itemName(made) + ' (' + RARITY_NAMES[made.rarity] + ')</b>' +
-                itemDetails(made, data.items, data.heroClass) + '</div>' :
-            '<p class="merge-info">' + forecast(list) + '</p>') +
-        (error ? '<p class="inventory-warning">' + error + '</p>' : '') +
-        '<div class="merge-buttons">' +
-            '<button type="button" data-action="go"' + (list.length < count || reason || pending ? ' disabled' : '') + '>' +
-                (reason || ('Объединить · ' + data.shop.mergePrice + ' 🪙')) + '</button>' +
-            '<button type="button" data-action="back" class="discard">‹ В лавку</button>' +
-        '</div>' +
-        '<h3>Сумка</h3>' +
+    const bagHtml = '<h3>Сумка</h3>' +
         (items.length ?
             '<div class="merge-bag">' + items.map((item) =>
                 cell(item, picked.includes(item.id) ? ' merge-picked' : (blocked(item) ? ' merge-off' : ''))).join('') + '</div>' :
             '<p class="inventory-hint">Сумка пуста — вещи падают с мобов.</p>');
 
+    if (empty) {
+        content.innerHTML = intro + progressBlock() +
+            '<div class="merge-buttons">' +
+                '<button type="button" data-action="back" class="discard">‹ В лавку</button>' +
+            '</div>' + bagHtml;
+    }
+    else {
+        content.innerHTML = intro +
+            '<div class="merge-slots">' + slots + '<span class="merge-arrow">➜</span>' +
+                (made ? cell(made, ' merge-made') : '<div class="inventory-cell empty merge-unknown">?</div>') +
+            '</div>' +
+            (made ?
+                '<div class="merge-info"><b style="color:' + RARITY_COLORS[made.rarity] + '">Получилось: ' + itemName(made) + ' (' + RARITY_NAMES[made.rarity] + ')</b>' +
+                    itemDetails(made, data.items, data.heroClass) + '</div>' :
+                '<p class="merge-info">' + forecast(list) + '</p>') +
+            (error ? '<p class="inventory-warning">' + error + '</p>' : '') +
+            '<div class="merge-buttons">' +
+                '<button type="button" data-action="go"' + (list.length < count || reason || pending ? ' disabled' : '') + '>' +
+                    (reason || ('Объединить · ' + data.shop.mergePrice + ' 🪙')) + '</button>' +
+                '<button type="button" data-action="back" class="discard">‹ В лавку</button>' +
+            '</div>' + bagHtml;
+    }
+
     content.querySelectorAll('button[data-id]').forEach((button) => button.addEventListener('click', () => pick(+button.dataset.id), false));
     content.querySelector('[data-action="back"]').addEventListener('click', close, false);
-    content.querySelector('[data-action="go"]').addEventListener('click', go, false);
+    content.querySelector('[data-action="go"]') && content.querySelector('[data-action="go"]').addEventListener('click', go, false);
 
     const understood = content.querySelector('[data-action="seen"]');
     understood && understood.addEventListener('click', () => {
