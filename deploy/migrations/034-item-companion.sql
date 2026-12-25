@@ -1,0 +1,2 @@
+ALTER TABLE `item`
+    ADD COLUMN IF NOT EXISTS `companion_equipped` TINYINT(1) NOT NULL DEFAULT 0;

@@ -11,6 +11,8 @@ const rooms = require('../rooms.js');
 const events = require('../events.js');
 const effects = require('../effects.js');
 const sound_event = require('../sound_event.js');
+const items = require('../items.js');
+const balance = require('../balance.js');
 const {Claws, Pistol, Curezzler} = require('../weapons.js');
 require('../constants.js')();
 
@@ -34,6 +36,8 @@ const
     URGENT_COOLDOWN = 20,
     URGENT_SHARE = 0.2,
     URGENT_RADIUS = 250,
+    DUNGEON_BOSS_HEALTH = 1.5, // +50% здоровья спутнику в бою с боссом пещеры
+    DUNGEON_BOSS_RADIUS = 350, // px: на таком расстоянии финальная группа уже считается боем
     SAY_MIN_GAP = 20, // секунд между репликами
     SAY_PERIOD = 60, // секунд: редкая реплика сама по себе
     SAY_TIME = 3.5; // секунд висит облачко
@@ -63,6 +67,8 @@ function Companion(ID, x, y, room_id, owner, kind) {
     this.currentWeapon = 'weapon1';
 
     this.skillReadyAt = 0;
+    this.skillRecharge = 1;
+    this.dungeonBoss = false;
     this.volleyLeft = 0;
     this.volleyNextAt = 0;
 
@@ -93,9 +99,18 @@ function makeWeapon(kind) {
 }
 
 
-function recharge(owner) {
-    return owner && owner.skillRecharge || 1;
+function recharge(companion) {
+    return companion && companion.skillRecharge || 1;
 }
+
+
+/**
+ * Бонусы вещи, отданной спутнику (амулет или шлем)
+ */
+Companion.prototype.gear = function () {
+    const item = (this.owner && this.owner.items || []).find((it) => it.companionEquipped);
+    return item ? items.stats(item) : {};
+};
 
 
 /**
@@ -108,17 +123,25 @@ Companion.prototype.recalc = function (owner) {
 
     const oldMax = this.maxHealth,
         ratio = oldMax > 0 ? this.health / oldMax : 1,
-        bond = companions.bondMultiplier(this.owner.companionBond);
+        bond = companions.bondMultiplier(this.owner.companionBond),
+        group = companions.groupMultiplier(this.owner),
+        boss = this.dungeonBoss ? DUNGEON_BOSS_HEALTH : 1,
+        gear = this.gear(),
+        gearHealth = 1 + (gear.health || 0) / 100,
+        gearDamage = 1 + (gear.damage || 0) / 100,
+        gearRecharge = 1 + (gear.recharge || 0) / 100,
+        scale = bond * group;
 
-    this.maxHealth = Math.max(1, Math.round((this.owner.maxHealth || 100) * cfg.health * bond));
+    this.maxHealth = Math.max(1, Math.round((this.owner.maxHealth || 100) * cfg.health * scale * gearHealth * boss));
     this.health = Math.min(this.maxHealth, Math.max(1, Math.round(this.maxHealth * ratio)));
-    this.armor = Math.max(0, Math.round((this.owner.armor || 0) * bond));
+    this.armor = Math.max(0, Math.round(((this.owner.armor || 0) * bond + (gear.armor || 0)) * group));
 
-    this.normalSpeed = Math.max(90, this.owner.normalSpeed || 190);
+    this.normalSpeed = Math.max(90, (this.owner.normalSpeed || 190) + (gear.speed || 0));
     this.attackSpeed = this.normalSpeed;
     this.speed = this.normalSpeed;
     this.attackDistance = cfg.distance;
     this.viewDistance = 320;
+    this.skillRecharge = (this.owner.skillRecharge || 1) * gearRecharge;
 
     // Урон: доля от текущего ДПС оружия героя, с поправкой на верность
     const heroWeapon = this.owner.weapons && (this.owner.weapons[this.owner.currentWeapon] || this.owner.weapons.weapon1),
@@ -129,7 +152,7 @@ Companion.prototype.recalc = function (owner) {
         heroDps = heroWeapon.hitPoints * (this.owner.damageMultiplier || 1) * heroWeapon.increment / 100;
     }
 
-    weapon.hitPoints = Math.max(1, Math.round(heroDps * cfg.damage * bond * 100 / weapon.increment));
+    weapon.hitPoints = Math.max(1, Math.round(heroDps * cfg.damage * scale * gearDamage * 100 / weapon.increment));
     this.damageMultiplier = 1;
     this.changed = true;
 };
@@ -219,6 +242,33 @@ Companion.prototype.healTarget = function () {
 };
 
 
+/**
+ * Идёт ли бой с финальной группой пещеры (боссом)
+ */
+Companion.prototype.inDungeonBossFight = function () {
+    const owner = this.owner,
+        room = rooms.get(this.room_id);
+    if (!owner || !room || !room.instance || !Array.isArray(room.populations)) return false;
+
+    const finalIds = new Set();
+    room.populations.forEach((population, index) => {
+        if (population && population.kind === 'final') finalIds.add(index);
+    });
+    if (!finalIds.size) return false;
+
+    let fighting = false;
+    room.npcs.each((id, npc) => {
+        if (fighting || npc.die || npc.health <= 0 || !finalIds.has(npc.population_id)) return;
+        const engaged = !!(npc.damageByPlayer && npc.damageByPlayer.size) ||
+            npc.targetOfAttack === owner || npc.targetOfAttack === this,
+            near = Math.hypot(npc.x - owner.x, npc.y - owner.y) <= DUNGEON_BOSS_RADIUS ||
+                Math.hypot(npc.x - this.x, npc.y - this.y) <= DUNGEON_BOSS_RADIUS;
+        if (engaged || near) fighting = true;
+    });
+    return fighting;
+};
+
+
 Companion.prototype.update = function () {
     const owner = this.owner;
 
@@ -228,6 +278,12 @@ Companion.prototype.update = function () {
     }
 
     if (this.orderMode !== companions.normalizeMode(owner.companionMode)) this.setMode(owner.companionMode);
+
+    const boss = this.inDungeonBossFight();
+    if (boss !== this.dungeonBoss) {
+        this.dungeonBoss = boss;
+        this.recalc(owner);
+    }
 
     if (this.orderMode !== 'guard' && distance(this, owner) > TELEPORT_FAR) {
         this.teleportNearOwner(owner);
@@ -365,7 +421,7 @@ Companion.prototype.guardPush = function () {
     });
     if (!found) return;
 
-    this.skillReadyAt = this.age + PUSH_COOLDOWN / recharge(this.owner);
+    this.skillReadyAt = this.age + PUSH_COOLDOWN / recharge(this);
     const damage = Math.round(PUSH_DAMAGE * ((this.owner && this.owner.damageMultiplier) || 1));
 
     effects.push('push', {
@@ -394,7 +450,7 @@ Companion.prototype.tryUrgentHeal = function () {
     if (owner.health >= owner.maxHealth * URGENT_BELOW) return false;
     if (distance(this, owner) > URGENT_RADIUS) return false;
 
-    this.skillReadyAt = this.age + URGENT_COOLDOWN / recharge(owner);
+    this.skillReadyAt = this.age + URGENT_COOLDOWN / recharge(this);
     const amount = Math.max(1, Math.round(owner.maxHealth * URGENT_SHARE));
 
     sound_event.add('heal-up', owner.room_id, owner.x, owner.y);
@@ -478,7 +534,7 @@ Companion.prototype.bah = function (target) {
 
     if (!heal) {
         if (this.companionKind === 'shooter' && this.age >= this.skillReadyAt && isEnemy(target, this)) {
-            this.skillReadyAt = this.age + VOLLEY_COOLDOWN / recharge(this.owner);
+            this.skillReadyAt = this.age + VOLLEY_COOLDOWN / recharge(this);
             this.volleyLeft = VOLLEY_SHOTS - 1;
             this.volleyNextAt = this.age + VOLLEY_GAP;
             this.fireShot(target);
@@ -502,6 +558,8 @@ Companion.prototype.bah = function (target) {
 
 
 Companion.prototype.inBossFight = function () {
+    if (this.inDungeonBossFight()) return true;
+
     const room = rooms.get(this.room_id);
     if (!room) return false;
 
@@ -545,6 +603,7 @@ Companion.prototype.onDie = function () {
     const owner = this.owner;
     if (!owner) return;
 
+    if (this.kind === 'companion') balance.addCompanionFall(this.companionKind);
     if (owner.companionEntity === this) owner.companionEntity = null;
     owner.companionDownUntil = Date.now() + companions.DOWN_TIME;
     owner.notice('Спутник без сознания');

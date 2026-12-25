@@ -290,7 +290,7 @@ module.exports.createItem = function (avatarId, item) {
  * Где лежит вещь: надета или в ячейке
  */
 module.exports.updateItemPlace = function (item) {
-    return query("UPDATE item SET equipped=?, cell=?, storage=? WHERE id=?", [item.equipped ? 1 : 0, item.cell, Number(item.storage) || 0, item.id])
+    return query("UPDATE item SET equipped=?, companion_equipped=?, cell=?, storage=? WHERE id=?", [item.equipped ? 1 : 0, item.companionEquipped ? 1 : 0, item.cell, Number(item.storage) || 0, item.id])
         .catch((err) => {
             log("Ошибка записи вещи " + item.id);
             log(err);
@@ -325,6 +325,7 @@ function itemRow(item) {
         bonuses: JSON.stringify(item.bonuses || {}),
         sharpen: item.sharpen || 0,
         equipped: item.equipped ? 1 : 0,
+        companion_equipped: item.companionEquipped ? 1 : 0,
         cell: item.cell,
         storage: Number(item.storage) || 0,
     };

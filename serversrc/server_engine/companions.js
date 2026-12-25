@@ -12,7 +12,8 @@ const MIN_LEVEL = 5,
     BOND_MAX = 10,
     BOND_PER_STAT = 0.03,
     BOND_KILLS_PER_LEVEL = 20,
-    BOND_CAVE = 1;
+    BOND_CAVE = 1,
+    GROUP_PENALTY = 0.7; // спутник слабее на 30% в группе из 2+ игроков
 
 // Приказы по кругу: Рядом -> Охраняй -> Не трогай
 const MODES = ['near', 'guard', 'passive'];
@@ -109,6 +110,26 @@ function clampBondKills(value) {
 
 function bondMultiplier(bond) {
     return 1 + BOND_PER_STAT * clampBond(bond);
+}
+
+
+/**
+ * Сколько игроков в группе героя. Групп пока нет: если появится player.group/party
+ * (массив, Set или объект с members), учтём его размер
+ */
+function groupSize(player) {
+    const group = player && (player.group || player.party);
+    if (!group) return 1;
+    if (Array.isArray(group)) return group.length;
+    if (typeof group.size === 'number') return group.size;
+    if (group.members && typeof group.members.length === 'number') return group.members.length;
+    if (typeof group.count === 'number') return group.count;
+    return 1;
+}
+
+
+function groupMultiplier(player) {
+    return groupSize(player) >= 2 ? GROUP_PENALTY : 1;
 }
 
 
@@ -372,7 +393,7 @@ function dismiss(player) {
 
 module.exports = {
     KINDS, MIN_LEVEL, DOWN_TIME, MODES, MODE_INFO, SPEECH,
-    BOND_MAX, BOND_PER_STAT, BOND_KILLS_PER_LEVEL, BOND_CAVE,
-    get, normalizeMode, clampBond, clampBondKills, bondMultiplier, speechFor,
+    BOND_MAX, BOND_PER_STAT, BOND_KILLS_PER_LEVEL, BOND_CAVE, GROUP_PENALTY,
+    get, normalizeMode, clampBond, clampBondKills, bondMultiplier, groupSize, groupMultiplier, speechFor,
     priceFor, ui, spawnPos, spawn, remove, tick, order, onKill, onCave, hire, dismiss,
 };

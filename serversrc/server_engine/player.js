@@ -493,6 +493,8 @@ Player.prototype.init = function () {
 
     this.on('item-equip', (id) => this.equipItem(id));
     this.on('item-unequip', (id) => this.unequipItem(id));
+    this.on('item-companion-equip', (id) => this.companionEquipItem(id));
+    this.on('item-companion-unequip', (id) => this.unequipCompanionItem(id));
     this.on('item-discard', (id) => this.discardItem(id));
     this.on('companion-hire', (data) => companions.hire(this, data && data.kind));
     this.on('companion-dismiss', () => companions.dismiss(this));
@@ -804,16 +806,26 @@ function loadItems(rows) {
     const list = [],
         slots = {},
         cells = {};
+    let companionTaken = false;
 
     rows.forEach((row) => {
-        const item = Object.assign({}, row, {equipped: !!row.equipped});
+        const item = Object.assign({}, row, {
+            equipped: !!row.equipped,
+            companionEquipped: !!row.companion_equipped,
+        });
 
-        if (item.equipped && !slots[item.slot]) {
+        if (item.companionEquipped && !companionTaken && !item.equipped && items.companionFits(item)) {
+            companionTaken = true;
+            item.cell = null;
+        }
+        else if (item.equipped && !slots[item.slot]) {
             slots[item.slot] = true;
+            item.companionEquipped = false;
             item.cell = null;
         }
         else {
             item.equipped = false;
+            item.companionEquipped = false;
             if (item.cell == null || item.cell < 0 || item.cell >= items.INVENTORY_SIZE || cells[item.cell]) item.cell = null;
             else cells[item.cell] = true;
         }
@@ -823,7 +835,7 @@ function loadItems(rows) {
 
     // Без ячейки - в первую свободную; не влезли - лишние остаются в БД, но в игре не видны
     return list.filter((item) => {
-        if (item.equipped || item.cell != null) return true;
+        if (item.equipped || item.companionEquipped || item.cell != null) return true;
 
         for (let c = 0; c < items.INVENTORY_SIZE; c++) {
             if (!cells[c]) {
@@ -842,7 +854,7 @@ function loadItems(rows) {
  * Свободная ячейка инвентаря или null
  */
 Player.prototype.freeCell = function () {
-    const used = new Set(this.items.filter((item) => !item.equipped).map((item) => item.cell));
+    const used = new Set(this.items.filter((item) => !item.equipped && !item.companionEquipped).map((item) => item.cell));
 
     for (let c = 0; c < items.INVENTORY_SIZE; c++) {
         if (!used.has(c)) return c;
@@ -860,6 +872,7 @@ Player.prototype.pickItem = function (item) {
     if (cell === null) return;
 
     item.equipped = false;
+    item.companionEquipped = false;
     item.cell = cell;
     this.items.push(item);
     journal.add(this, 'item', {item: items.info(item)});
@@ -891,7 +904,7 @@ Player.prototype.findItem = function (id) {
  */
 Player.prototype.equipItem = function (id) {
     const item = this.findItem(id);
-    if (!item || item.equipped || !items.fits(item, this.className)) return;
+    if (!item || item.equipped || item.companionEquipped || !items.fits(item, this.className)) return;
 
     const old = this.items.find((it) => it.equipped && it.slot === item.slot);
     if (old) {
@@ -929,6 +942,78 @@ Player.prototype.unequipItem = function (id) {
 
 
 /**
+ * Снаряжение спутника: амулет или шлем из сумки или с героя (бонусы действуют на спутника)
+ */
+Player.prototype.companionEquipItem = function (id) {
+    if (!this.companion) {
+        this.notice('Сначала найми спутника');
+        return;
+    }
+
+    const item = this.findItem(id);
+    if (!item || item.companionEquipped || !items.companionFits(item)) return;
+
+    const old = this.items.find((it) => it.companionEquipped);
+
+    if (item.equipped) {
+        if (old) {
+            const cell = this.freeCell();
+            if (cell === null) {
+                this.notice('Сумка полна');
+                return;
+            }
+            old.companionEquipped = false;
+            old.equipped = false;
+            old.cell = cell;
+            db.updateItemPlace(old);
+        }
+        item.equipped = false;
+        item.cell = null;
+    }
+    else if (old) {
+        old.companionEquipped = false;
+        old.equipped = false;
+        old.cell = item.cell;
+        db.updateItemPlace(old);
+        item.cell = null;
+    }
+    else {
+        item.cell = null;
+    }
+
+    item.companionEquipped = true;
+    item.equipped = false;
+    db.updateItemPlace(item);
+
+    this.recalcStats();
+    this.sendInventory();
+};
+
+
+/**
+ * Снять снаряжение спутника в свободную ячейку сумки
+ */
+Player.prototype.unequipCompanionItem = function (id) {
+    const item = this.findItem(id);
+    if (!item || !item.companionEquipped) return;
+
+    const cell = this.freeCell();
+    if (cell === null) {
+        this.notice('Сумка полна');
+        return;
+    }
+
+    item.companionEquipped = false;
+    item.equipped = false;
+    item.cell = cell;
+    db.updateItemPlace(item);
+
+    this.recalcStats();
+    this.sendInventory();
+};
+
+
+/**
  * Выбросить вещь насовсем
  */
 Player.prototype.discardItem = function (id) {
@@ -938,7 +1023,7 @@ Player.prototype.discardItem = function (id) {
     this.items = this.items.filter((it) => it !== item);
     db.deleteItem(item.id);
 
-    if (item.equipped) this.recalcStats();
+    if (item.equipped || item.companionEquipped) this.recalcStats();
     this.sendInventory();
 };
 
@@ -1184,7 +1269,7 @@ Player.prototype.shopMerge = function (ids) {
     const fail = (reason) => this.shopResult(false, {action: 'merge', reason}),
         list = Array.isArray(ids) ? [...new Set(ids)].map((id) => this.findItem(id)) : [];
 
-    if (list.length !== shop.MERGE.count || list.some((item) => !item || item.equipped ||
+    if (list.length !== shop.MERGE.count || list.some((item) => !item || item.equipped || item.companionEquipped ||
         item.rarity !== list[0].rarity || item.rarity > shop.MERGE.maxRarity)) {
         return fail('items');
     }
@@ -1232,7 +1317,7 @@ Player.prototype.shopSell = function (id) {
     }
 
     const item = this.findItem(id);
-    if (!item || item.equipped) {
+    if (!item || item.equipped || item.companionEquipped) {
         this.shopResult(false, {action: 'sell', reason: 'items'});
         return;
     }

@@ -97,7 +97,7 @@ function render() {
     const items = chest.items || [],
         byCell = {},
         bagCells = {},
-        bagItems = (bag.items || []).filter((item) => !item.equipped);
+        bagItems = (bag.items || []).filter((item) => !item.equipped && !item.companionEquipped);
 
     items.forEach((item) => { byCell[item.cell] = item; });
     bagItems.forEach((item) => { if (item.cell != null) bagCells[item.cell] = item; });

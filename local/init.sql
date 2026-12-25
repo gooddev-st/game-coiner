@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS `item` (
     `equipped` TINYINT NOT NULL DEFAULT 0,
     `cell` TINYINT NULL,
     `storage` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `companion_equipped` TINYINT(1) NOT NULL DEFAULT 0,
     `created_at` DATETIME NOT NULL,
     PRIMARY KEY (`id`),
     KEY `item_avatar` (`avatar_id`)

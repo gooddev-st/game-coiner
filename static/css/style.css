@@ -3283,6 +3283,29 @@ span.quest-claimed{
     display: grid;
     gap: 8px;
 }
+.companion-equip{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: -2px 0 8px;
+}
+.companion-equip-label{
+    font-size: 11px;
+    color: rgba(243,234,210,.65);
+    text-align: right;
+}
+.companion-slot{
+    display: inline-block;
+}
+.companion-slot .inventory-cell{
+    width: 44px;
+    height: 44px;
+}
+.companion-slot .inventory-icon .item-icon{
+    width: 32px;
+    height: 32px;
+}
 .hero-tab-portrait{
     -webkit-flex: none;
     flex: none;

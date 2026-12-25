@@ -156,7 +156,7 @@ function stop() {
 
 
 function bag() {
-    return (data.items || []).filter((item) => !item.equipped);
+    return (data.items || []).filter((item) => !item.equipped && !item.companionEquipped);
 }
 
 

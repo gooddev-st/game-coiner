@@ -160,6 +160,14 @@ function fits(item, heroClass) {
 
 
 /**
+ * Можно ли отдать вещь спутнику: только амулет или шлем
+ */
+function companionFits(item) {
+    return !!item && (item.slot === 'amulet' || item.slot === 'helmet');
+}
+
+
+/**
  * Сумма свойств надетых вещей, которые действуют на героя
  * @param items - все вещи героя
  * @param heroClass
@@ -168,7 +176,7 @@ function totals(items, heroClass) {
     const result = {damage: 0, health: 0, armor: 0, speed: 0, recharge: 0, exp: 0};
 
     items.forEach((item) => {
-        if (!item.equipped || !fits(item, heroClass)) return;
+        if (!item.equipped || item.companionEquipped || !fits(item, heroClass)) return;
 
         const s = stats(item);
         for (const k in s) result[k] = (result[k] || 0) + s[k];
@@ -195,6 +203,7 @@ function info(item) {
         stats: stats(item),
         sharpen: item.sharpen || 0,
         equipped: !!item.equipped,
+        companionEquipped: !!item.companionEquipped,
         cell: item.cell,
     };
 }
@@ -209,7 +218,7 @@ function appearance(items, heroClass) {
     const result = {};
 
     (items || []).forEach((item) => {
-        if (!item.equipped || !fits(item, heroClass)) return;
+        if (!item.equipped || item.companionEquipped || !fits(item, heroClass)) return;
 
         const rarity = RARITIES[Number(item.rarity)] || RARITIES[0],
             entry = {
@@ -225,4 +234,4 @@ function appearance(items, heroClass) {
 }
 
 
-module.exports = {SLOTS, INVENTORY_SIZE, SHARPEN_BONUS, rollDrop, generate, merge, stats, fits, totals, info, appearance};
+module.exports = {SLOTS, INVENTORY_SIZE, SHARPEN_BONUS, rollDrop, generate, merge, stats, fits, companionFits, totals, info, appearance};

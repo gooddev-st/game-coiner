@@ -37,9 +37,10 @@ const panel = document.getElementById('side-tab-hero'),
     slotsElements = {left: document.getElementById('inventory-slots-left'), right: document.getElementById('inventory-slots-right')},
     gridElement = document.getElementById('inventory-grid'),
     cardElement = document.getElementById('inventory-card'),
+    companionSlot = document.getElementById('companion-slot'),
     heroMenu = document.getElementById('hero-menu');
 
-let inventory = {size: 12, items: [], totals: {}, heroClass: null},
+let inventory = {size: 12, items: [], totals: {}, heroClass: null, companion: null},
     selectedId = null,
     confirmDiscard = false,
     started = false,
@@ -70,7 +71,7 @@ function saveSeen() {
 
 // Новая вещь: лежит в сумке и еще не просмотрена
 function isNew(item) {
-    return !item.equipped && !!seenItems && !seenItems.has(item.id);
+    return !item.equipped && !item.companionEquipped && !!seenItems && !seenItems.has(item.id);
 }
 
 // Вещи обновились: забываем исчезнувшие, надетые считаем просмотренными, показываем число новых на вкладке
@@ -90,7 +91,7 @@ function syncSeen() {
             }
         });
         inventory.items.forEach((item) => {
-            if (item.equipped && !seenItems.has(item.id)) {
+            if ((item.equipped || item.companionEquipped) && !seenItems.has(item.id)) {
                 seenItems.add(item.id);
                 changed = true;
             }
@@ -140,7 +141,7 @@ function stop() {
     started = false;
 
     events.off('inventory');
-    inventory = {size: 12, items: [], totals: {}, heroClass: null};
+    inventory = {size: 12, items: [], totals: {}, heroClass: null, companion: null};
     selectedId = null;
     setBadges('hero', []);
     hide();
@@ -250,6 +251,16 @@ function render() {
         });
     }
 
+    // Снаряжение спутника
+    if (companionSlot) {
+        const companionItem = inventory.items.find((item) => item.companionEquipped);
+        companionSlot.innerHTML = '';
+        const element = cellElement(companionItem, 'Спутник');
+        element.classList.add('inventory-slot');
+        if (!companionItem && !(inventory.companion && inventory.companion.current)) element.title = 'Сначала найми спутника';
+        companionSlot.appendChild(element);
+    }
+
     // Ячейки
     gridElement.innerHTML = '';
     for (let c = 0; c < inventory.size; c++) {
@@ -294,7 +305,8 @@ function select(id) {
 
 
 function toggleEquip(item) {
-    if (item.equipped) events.add('item-unequip', item.id);
+    if (item.companionEquipped) events.add('item-companion-unequip', item.id);
+    else if (item.equipped) events.add('item-unequip', item.id);
     else if (fits(item)) events.add('item-equip', item.id);
 }
 
@@ -314,8 +326,8 @@ function statText(stat, value, signed) {
  */
 export function itemDetails(item, items, heroClass) {
     const fitsHero = (it) => it.slot !== 'weapon' || it.class === heroClass,
-        worn = items.find((it) => it.equipped && it.slot === item.slot),
-        current = !item.equipped && worn && fitsHero(worn) ? worn : null;
+        worn = items.find((it) => it.equipped && !it.companionEquipped && it.slot === item.slot),
+        current = !item.equipped && !item.companionEquipped && worn && fitsHero(worn) ? worn : null;
 
     const lines = STATS
         .filter((stat) => item.stats[stat.id] || (current && current.stats[stat.id]))
@@ -330,7 +342,8 @@ export function itemDetails(item, items, heroClass) {
         });
 
     let note = '';
-    if (!fitsHero(item)) note = '<p class="inventory-warning">Только для ' + (CLASS_NAMES[item.class] || item.class) + (item.equipped ? ' — сейчас не действует' : '') + '</p>';
+    if (item.companionEquipped) note = '<p class="inventory-compare">Надето на спутника — бонусы действуют на него</p>';
+    else if (!fitsHero(item)) note = '<p class="inventory-warning">Только для ' + (CLASS_NAMES[item.class] || item.class) + (item.equipped ? ' — сейчас не действует' : '') + '</p>';
     else if (current) note = '<p class="inventory-compare">В скобках — разница с надетым</p>';
 
     return '<ul class="item-stats">' + lines.join('') + '</ul>' + note;
@@ -349,9 +362,19 @@ function renderCard() {
         return;
     }
 
-    const mainAction = item.equipped ?
-        '<button type="button" data-action="unequip">Снять</button>' :
-        '<button type="button" data-action="equip"' + (fits(item) ? '' : ' disabled') + '>Надеть</button>';
+    const canCompanion = !item.companionEquipped && (item.slot === 'helmet' || item.slot === 'amulet') &&
+        inventory.companion && inventory.companion.current;
+
+    let mainAction;
+    if (item.companionEquipped) {
+        mainAction = '<button type="button" data-action="companion-unequip">Снять</button>';
+    }
+    else {
+        mainAction = item.equipped ?
+            '<button type="button" data-action="unequip">Снять</button>' :
+            '<button type="button" data-action="equip"' + (fits(item) ? '' : ' disabled') + '>Надеть</button>';
+        if (canCompanion) mainAction += '<button type="button" data-action="companion-equip">Спутнику</button>';
+    }
 
     cardElement.innerHTML =
         '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + iconHtml(item, 'item-icon-inline') + ' ' + itemName(item) + '</h3>' +
@@ -367,7 +390,13 @@ function renderCard() {
 
 
 function onCardAction(action, item) {
-    if (action === 'equip' || action === 'unequip') {
+    if (action === 'companion-equip') {
+        events.add('item-companion-equip', item.id);
+    }
+    else if (action === 'companion-unequip') {
+        events.add('item-companion-unequip', item.id);
+    }
+    else if (action === 'equip' || action === 'unequip') {
         toggleEquip(item);
     }
     else if (action === 'discard') {

@@ -381,15 +381,16 @@ Npc.prototype.teleport = function (teleport) {
  */
 Npc.prototype.hit = function (hitPoints, attacker, source) {
     // Урон спутника засчитывается его хозяину-герою
-    const owner = attacker && attacker.type === 'player' ? attacker :
-        attacker && attacker.owner && attacker.owner.type === 'player' ? attacker.owner : null;
+    const companion = !!(attacker && attacker.kind === 'companion'),
+        owner = attacker && attacker.type === 'player' ? attacker :
+            attacker && attacker.owner && attacker.owner.type === 'player' ? attacker.owner : null;
 
     // Прибавка за набор трофеев - только к собственным ударам героя
     if (hitPoints > 0 && owner && owner === attacker) hitPoints *= trophies.damageX(owner, this.room_id);
 
     // Лишний урон по почти убитому не считаем
     if (hitPoints > 0 && owner) {
-        balance.addDamage(owner, source, Math.min(hitPoints, Math.max(0, this.health - this.damage)));
+        balance.addDamage(owner, source, Math.min(hitPoints, Math.max(0, this.health - this.damage)), companion);
     }
 
     this.damage += hitPoints;

@@ -25,7 +25,7 @@ function normalize(data, rows) {
     data.chest = {cells, claimed};
 
     data.chestItems = (rows || []).filter((row) => Number(row.storage) === 1)
-        .map((row) => Object.assign({}, row, {equipped: false, storage: 1}));
+        .map((row) => Object.assign({}, row, {equipped: false, companionEquipped: false, storage: 1}));
 
     data.chestItems.forEach((item) => {
         if (item.cell == null || item.cell < 0 || item.cell >= cells || taken[item.cell]) item.cell = null;
@@ -93,7 +93,7 @@ function open(player) {
 
 function deposit(player, id) {
     const item = player.findItem(id);
-    if (!item || item.equipped || !canUse(player)) return;
+    if (!item || item.equipped || item.companionEquipped || !canUse(player)) return;
 
     const cell = freeCell(player);
     if (cell === null) {
@@ -103,6 +103,7 @@ function deposit(player, id) {
 
     player.items = player.items.filter((it) => it !== item);
     item.equipped = false;
+    item.companionEquipped = false;
     item.cell = cell;
     item.storage = 1;
     player.chestItems.push(item);
@@ -123,6 +124,7 @@ function withdraw(player, id) {
 
     player.chestItems = player.chestItems.filter((it) => it !== item);
     item.equipped = false;
+    item.companionEquipped = false;
     item.cell = cell;
     item.storage = 0;
     player.items.push(item);

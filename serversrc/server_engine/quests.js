@@ -175,7 +175,7 @@ function mergeOffer(player) {
     if (player.merged || player.quests.some((quest) => quest.kind === 'merge')) return null;
 
     const counts = {};
-    const ready = player.items.some((item) => !item.equipped && item.rarity <= shop.MERGE.maxRarity &&
+    const ready = player.items.some((item) => !item.equipped && !item.companionEquipped && item.rarity <= shop.MERGE.maxRarity &&
         (counts[item.rarity] = (counts[item.rarity] || 0) + 1) >= shop.MERGE.count);
 
     return ready ? {kind: 'merge', params: {}, need: 1} : null;
