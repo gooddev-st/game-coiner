@@ -13,7 +13,8 @@ const SEEN_KEY = 'coiner_news_seen',
 
 const panel = document.getElementById('news-panel'),
     backdrop = document.getElementById('news-backdrop'),
-    rowsElement = document.getElementById('news-rows');
+    rowsElement = document.getElementById('news-rows'),
+    heroMenu = document.getElementById('hero-menu');
 
 let open = false,
     afterClose = null,
@@ -24,6 +25,16 @@ register('news', () => hide());
 
 ['news_close', 'news_ok'].forEach((id) => document.getElementById(id).addEventListener('click', () => hide(), false));
 backdrop.addEventListener('click', () => hide(), false);
+
+// Пункт меню на телефоне и кнопка на ПК: показываем весь список
+['news_button', 'menu_news'].forEach((id) => {
+    const button = document.getElementById(id);
+    button && button.addEventListener('click', (e) => {
+        e.stopPropagation();
+        heroMenu && heroMenu.classList.remove('open');
+        show();
+    }, false);
+});
 
 
 function seen() {

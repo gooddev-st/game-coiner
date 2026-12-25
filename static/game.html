@@ -87,7 +87,7 @@
         @keyframes loader-snow { from { background-position: 0 0, 45px 30px, 0 0; } to { background-position: 40px 260px, 20px 210px, 0 0; } }
         @media (prefers-reduced-motion: reduce) { .new-year #loading.loader { animation: none; } }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.47" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.48" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -340,6 +340,7 @@
                 <button id="menu_button" class="tool-button" type="button" title="Меню">☰</button>
                 <div id="hero-menu" class="hero-menu">
                     <button id="menu_today" type="button">Сегодня</button>
+                    <button id="menu_news" type="button">Что нового</button>
                     <button id="menu_inventory" type="button">Вещи</button>
                     <button id="menu_top10" type="button">Топ-10</button>
                     <button id="menu_characters" type="button">Персонажи</button>
@@ -421,6 +422,7 @@
     </div>
     <div id="desk-menu" class="desk-menu">
         <button id="today_button" type="button" title="Сегодня (Y)">📅</button>
+        <button id="news_button" type="button" title="Что нового">📰</button>
         <button id="inventory_button" type="button" title="Вещи (I)">🎒</button>
         <button id="top10_desk_button" type="button" title="Топ-10 (T)">🏆</button>
         <button id="characters_button" type="button" title="Персонажи">👥</button>
@@ -708,7 +710,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.83';
+    window.CLIENT_VERSION = '2.84';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
