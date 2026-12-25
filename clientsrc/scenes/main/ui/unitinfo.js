@@ -1,6 +1,7 @@
 import hero from "../hero";
 import {levelColor, getHeroLevel} from "../unit";
 import {MOB_NAMES, COMMANDERS, CLASS_NAMES, NPC_NAMES, eliteName} from "../names";
+import skills from "./skills";
 
 /**
  * Рамки героя и цели на ПК: сверху имя и уровень, под ними фигура целиком, ниже полоски здоровья и опыта.
@@ -36,6 +37,7 @@ const frames = document.getElementById('unit-frames'),
     targetStates = document.getElementById('target-states'),
     targetNote = document.getElementById('target-note'),
     targetHint = document.getElementById('target-hint'),
+    targetTip = document.getElementById('target-tip'),
     targetXp = document.getElementById('target-xp'),
     targetQuest = document.getElementById('target-quest'),
     targetHpBar = document.getElementById('target-hp-bar'),
@@ -147,6 +149,7 @@ function update(unit) {
         skill = isMob ? COMMANDERS[target.skill || target.variant] : null,
         commander = isMob && target.variant ? COMMANDERS[target.variant] : null,
         statuses = statusItems(target),
+        now = isMob ? actNow(target) : '',
         extra = targetInfo && targetInfo.id === target.ID ? targetInfo : null,
         exp = extra && extra.exp != null ? extra.exp : null,
         questList = extra && extra.quests ? extra.quests : [];
@@ -165,7 +168,9 @@ function update(unit) {
     targetStates.textContent = statuses.map((s) => s.label).join(' · ');
     targetNote.textContent = commander ? commander.icon + ' командир · ' + commander.title :
         (skill ? skill.icon + ' ' + skill.title : '');
-    targetHint.textContent = commander ? commander.hint : (skill ? skill.hint : '');
+    targetHint.textContent = (commander || skill) ? (commander || skill).hint : '';
+    targetTip.textContent = now || (skill && !isNpc ? '💡 ' + skill.tip : '');
+    targetTip.classList.toggle('now', !!now);
     targetXp.textContent = exp != null ? '+' + exp + ' XP' : '';
     targetQuest.textContent = questList.map((q) => '📜 ' + q.progress + ' / ' + q.need + ' · ' + q.text).join('\n');
 
@@ -185,7 +190,8 @@ function update(unit) {
         else if (skill) plaqueParts.push(skill.icon + ' ' + skill.title);
         if (exp != null) plaqueParts.push('+' + exp + ' XP');
         if (questList.length) plaqueParts.push('📜 ' + questList[0].progress + '/' + questList[0].need);
-        plaqueInfo.textContent = plaqueParts.join(' · ');
+        plaqueInfo.textContent = now || plaqueParts.join(' · ');
+        plaqueInfo.classList.toggle('now', !!now);
         plaqueInfo.title = plaqueInfo.textContent;
         plaqueStates.textContent = statuses.map((s) => s.icon).join(' ');
         plaqueStates.title = statuses.map((s) => s.label).join(' · ');
@@ -232,8 +238,26 @@ function statusItems(unit) {
     if (unit.enraged) list.push({icon: '💢', label: 'ярость'});
     if ('freeze' in effects) list.push({icon: '❄️', label: unit.data && unit.data.slowed ? 'замедлен' : 'заморожен'});
     if ('shield' in effects) list.push({icon: '🛡️', label: 'щит'});
+    if (unit.data && unit.data.immune) list.push({icon: '💪', label: 'стойкий'});
 
     return list;
+}
+
+
+// Что делать прямо сейчас: по состоянию цели и готовым умениям героя
+function actNow(unit) {
+    const effects = unit.effects || [];
+
+    if (unit.alert) {
+        if (unit.data && unit.data.immune) return '❗ Отойди вбок!';
+        if (skills.ready('push')) return '❗ Сбей толчком!';
+        if (skills.ready('freeze')) return '❗ Сбей заморозкой!';
+        return '❗ Отойди вбок!';
+    }
+    if ('shield' in effects) return '🛡️ Щит: пережди';
+    if (unit.enraged) return '💢 Ярость: отойди!';
+
+    return '';
 }
 
 

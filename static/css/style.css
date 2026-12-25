@@ -4246,6 +4246,17 @@ html:not(.touch) #hero-panel{
     font-size: 10px;
     line-height: 12px;
 }
+.frame-tip{
+    margin-top: 2px;
+    color: #ffe08a;
+    font-size: 11px;
+    line-height: 13px;
+}
+.frame-tip.now,
+.touch .target-plaque .now{
+    color: #ff8a6b;
+    font-weight: bold;
+}
 .frame-reward{
     margin-top: 3px;
     color: #8fd36f;
@@ -4263,6 +4274,7 @@ html:not(.touch) #hero-panel{
 .frame-states:empty,
 .frame-note:empty,
 .frame-hint:empty,
+.frame-tip:empty,
 .frame-reward:empty,
 .frame-quest:empty{
     display: none;
@@ -4298,6 +4310,7 @@ html:not(.touch) #hero-panel{
 .mode-compact .frame-states,
 .mode-compact .frame-note,
 .mode-compact .frame-hint,
+.mode-compact .frame-tip,
 .mode-compact .frame-reward,
 .mode-compact .frame-quest{
     display: none;

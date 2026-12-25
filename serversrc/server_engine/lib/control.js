@@ -4,7 +4,15 @@
  */
 const IMMUNE_TIME = 5; // секунд
 
-module.exports = {isTough, isImmune, protect};
+module.exports = {isTough, isImmune, protect, isOwn};
+
+
+/**
+ * Сам автор умения или его спутник: на них оно не действует
+ */
+function isOwn(target, author) {
+    return target.ID === author.ID || !!(target.owner && target.owner.ID === author.ID);
+}
 
 
 function isTough(target) {

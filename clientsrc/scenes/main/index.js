@@ -243,6 +243,10 @@ function start(callback) {
         if((type==="charge" || type==="whirl" || type==="blink") && data.room_id===room_id){
             setTimeout(() => skillfx.add(findUnit(data.id), type, data), netclock.delay());
         }
+
+        if(type==="interrupt" && data.room_id===room_id){
+            setTimeout(() => floaters.addText(findUnit(data.id), 'Сбит!', '#ffd23f'), netclock.delay());
+        }
     });
 
     ui.skills.start();

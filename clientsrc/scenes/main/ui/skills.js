@@ -7,7 +7,7 @@ import {SKILL_NAMES} from "../names";
  * Умения / эффекты. Кнопки имеют постоянные места; раскладку умений по кнопкам
  * можно менять в отдельном окне (кнопка ⚙ рядом с умениями).
  */
-export default {start, stop, update}
+export default {start, stop, update, ready}
 
 
 // html-елементы
@@ -129,6 +129,15 @@ function stop() {
     brightUntil = 0;
     pressedSkill = null;
     freshSkills.clear();
+}
+
+
+/**
+ * Умение героя открыто и готово
+ * @param id - 'push', 'freeze'...
+ */
+function ready(id) {
+    return Object.values(serverSkills).some((skill) => skill.id === id && !skill.locked && skill.value >= 100);
 }
 
 

@@ -7,6 +7,7 @@ module.exports = Npc;
 
 const seals = require('../seals.js');
 const events = require("../events.js");
+const control = require("../lib/control.js");
 const rooms = require("../rooms.js");
 const players = require("../players.js");
 const log = require("../log");
@@ -1174,6 +1175,8 @@ Npc.prototype.info = function(){
         elite: this.elite ? 1 : undefined,
         // Элиту и хранителей заморозка только замедляет
         slowed: this.slowed ? 1 : undefined,
+        // После толчка или заморозки они на элиту и хранителей какое-то время не действуют
+        immune: control.isImmune(this) ? 1 : undefined,
         alert: this.alert ? 1 : undefined,
         enraged: (this.enraged || this.rageBuff) ? 1 : undefined,
     }

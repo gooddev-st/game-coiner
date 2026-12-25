@@ -33,8 +33,8 @@ Push.prototype.attach = function(targets){
         //Если разные комнаты, то не воздействует
         if(this.from.room_id !== targets[id].room_id) continue;
 
-        //На себя не применяем вообще
-        if(targets[id].ID === this.author.ID) continue;
+        //На себя и своего спутника не применяем вообще
+        if(control.isOwn(targets[id], this.author)) continue;
 
         //TODO: Проверка условий эффекта (например расстояние до источника)
 
@@ -72,6 +72,8 @@ Push.prototype.run = function (target) {
         //И её начальную позицию
         this.oldX = target.x;
         this.oldY = target.y;
+
+        require('../npcs/skills').interrupt(target);
     }
 
     if (this.faza < this.duration) {

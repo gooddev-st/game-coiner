@@ -4,6 +4,7 @@
  */
 const players = require('../players.js');
 const sound_event = require('../sound_event.js');
+const events = require('../events.js');
 const Shield = require('../effects/shield.js');
 const effects = require('../effects.js');
 require('../constants')();
@@ -14,12 +15,12 @@ const
     // Берсерк: ниже доли здоровья скорость и урон растут
     BERSERK_BELOW = 0.3, BERSERK_X = 1.5,
     // Удар с разгона: дальность запуска, замах, скорость и длительность рывка, урон, отдых после, откат (секунды)
-    CHARGE_MIN = 150, CHARGE_MAX = 300, CHARGE_WINDUP = 0.5, CHARGE_SPEED = 330, CHARGE_TIME = 0.8,
+    CHARGE_MIN = 150, CHARGE_MAX = 300, CHARGE_WINDUP = 0.8, CHARGE_SPEED = 330, CHARGE_TIME = 0.8,
     CHARGE_DAMAGE_X = 2, CHARGE_REST = 2, CHARGE_COOLDOWN = 8, CHARGE_REACH = 45,
     // Ярость вожака: ниже доли здоровья, радиус по семье, длительность, откат, множители
     RAGE_BELOW = 0.6, RAGE_RADIUS = 250, RAGE_TIME = 6, RAGE_COOLDOWN = 25, RAGE_X = 1.25,
     // Широкий замах: дальность запуска, замах, радиус, половина угла (градусы), урон, отдых, откат
-    SWEEP_TRIGGER = 110, SWEEP_WINDUP = 0.5, SWEEP_RADIUS = 120, SWEEP_HALF_ANGLE = 70,
+    SWEEP_TRIGGER = 110, SWEEP_WINDUP = 0.8, SWEEP_RADIUS = 120, SWEEP_HALF_ANGLE = 70,
     SWEEP_DAMAGE_X = 1.6, SWEEP_REST = 0.45, SWEEP_COOLDOWN = 6,
     SWEEP_COS = Math.cos(SWEEP_HALF_ANGLE * Math.PI / 180),
     // Боевой клич орков: ниже доли здоровья, радиус по семье, длительность, откат
@@ -29,7 +30,9 @@ const
     // Ледяное дыхание: радиус, длительность заморозки, откат (секунды)
     FROST_RADIUS = 140, FROST_TIME = 1.5, FROST_COOLDOWN = 18,
     // Залп и дыхание - не в первые секунды боя: герой успевает ответить
-    FIRST_DELAY = 3;
+    FIRST_DELAY = 3,
+    // Сбитый замах или рывок: сколько моб приходит в себя
+    INTERRUPT_REST = 1.5;
 
 const SKILLS = {
     shield: {control: shield},
@@ -42,7 +45,7 @@ const SKILLS = {
     frostbreath: {control: frostbreath},
 };
 
-module.exports = {init, control, has, SKILLS};
+module.exports = {init, control, interrupt, has, SKILLS};
 
 
 function has(skill) {
@@ -73,6 +76,27 @@ function control(npc) {
     const skill = npc.skill && SKILLS[npc.skill];
 
     return skill ? !!skill.control(npc) : false;
+}
+
+
+/**
+ * Толчок и заморозка сбивают замах и рывок: удара не будет, моб стоит INTERRUPT_REST секунд
+ * @returns {boolean} было что сбивать
+ */
+function interrupt(npc) {
+    const st = npc.skillState;
+
+    if (!st || (st.phase !== 'windup' && st.phase !== 'dash')) return false;
+
+    st.phase = 'rest';
+    st.until = npc.age + INTERRUPT_REST;
+    npc.alert = false;
+    npc.state = 'default';
+    npc.changed = true;
+
+    events.room(npc.room_id, 'entity', 'interrupt', {room_id: npc.room_id, id: npc.ID});
+
+    return true;
 }
 
 
@@ -254,7 +278,7 @@ function charge(npc) {
     const st = npc.skillState;
 
     if (!st.phase) {
-        if (npc.age < st.readyAt) return false;
+        if (npc.age < st.readyAt || npc.freeze) return false;
 
         const found = players.nearest(npc.room_id, npc.x, npc.y, npc.targetOfAttackPlayerCondition, npc);
         if (!found || found.distance < CHARGE_MIN || found.distance > CHARGE_MAX) return false;
@@ -339,7 +363,7 @@ function sweep(npc) {
     const st = npc.skillState;
 
     if (!st.phase) {
-        if (npc.age < st.readyAt) return false;
+        if (npc.age < st.readyAt || npc.freeze) return false;
 
         const found = players.nearest(npc.room_id, npc.x, npc.y, npc.targetOfAttackPlayerCondition, npc);
         if (!found || found.distance > SWEEP_TRIGGER) return false;

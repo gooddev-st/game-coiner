@@ -1,6 +1,8 @@
 const rooms = require("../rooms");
 const {damageMultiplier} = require("../weapons");
 
+const control = require("../lib/control");
+
 module.exports = Holera;
 /**
  * Эффект Холера (вытягивает жизнь)
@@ -30,8 +32,8 @@ Holera.prototype.attach = function(targets){
         //Если разные комнаты, то не воздействует
         if(this.from.room_id !== targets[id].room_id) continue;
 
-        //На себя не применяем вообще
-        if(targets[id].ID === this.author.ID) continue;
+        //На себя и своего спутника не применяем вообще
+        if(control.isOwn(targets[id], this.author)) continue;
 
         //Если этот эффект ещё не применен
         if (this.name in targets[id].effects===false) {

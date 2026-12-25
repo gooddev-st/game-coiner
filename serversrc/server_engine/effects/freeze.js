@@ -34,8 +34,8 @@ Freeze.prototype.attach = function(targets){
         //Если разные комнаты, то не воздействует
         if(this.from.room_id !== targets[id].room_id) continue;
 
-        //На себя не применяем вообще
-        if(targets[id].ID === this.author.ID) continue;
+        //На себя и своего спутника не применяем вообще
+        if(control.isOwn(targets[id], this.author)) continue;
         if(control.isImmune(targets[id])) continue;
 
         //Ледяное дыхание моба замораживает только игроков
@@ -67,6 +67,7 @@ Freeze.prototype.run = function (target) {
     if(!this.started){
         this.started = true;
         target.changed = true;
+        require('../npcs/skills').interrupt(target);
     }
 
     if (this.faza < this.duration) {
