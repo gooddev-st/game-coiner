@@ -230,7 +230,7 @@ function statusItems(unit) {
 
     if (unit.alert) list.push({icon: '❗', label: 'замах'});
     if (unit.enraged) list.push({icon: '💢', label: 'ярость'});
-    if ('freeze' in effects) list.push({icon: '❄️', label: 'заморожен'});
+    if ('freeze' in effects) list.push({icon: '❄️', label: unit.data && unit.data.slowed ? 'замедлен' : 'заморожен'});
     if ('shield' in effects) list.push({icon: '🛡️', label: 'щит'});
 
     return list;

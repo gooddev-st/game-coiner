@@ -12,7 +12,7 @@ function Holera(from, author) {
     this.name = 'holera';
 
     this.from = from;
-    this.duration = 2.0;
+    this.duration = 3.0;
     this.distance = 200;
     this.entity = 'holera-effect';
     this.sound = 'holera-effect';

@@ -1,4 +1,5 @@
 const rooms = require("../rooms");
+const control = require("../lib/control");
 const {damageMultiplier} = require("../weapons");
 
 module.exports = Push;
@@ -38,7 +39,7 @@ Push.prototype.attach = function(targets){
         //TODO: Проверка условий эффекта (например расстояние до источника)
 
         //Если этот эффект ещё не применен
-        if ('push' in targets[id].effects===false) {
+        if ('push' in targets[id].effects===false && !control.isImmune(targets[id])) {
 
             //Проверим условия
             //Расстояние до источника
@@ -84,7 +85,7 @@ Push.prototype.run = function (target) {
         }
 
         //Вектор перемещения
-        let increment = this.speed * STEP,
+        let increment = this.speed * (control.isTough(target) ? 0.5 : 1) * STEP,
             x = target.x - this.from.x,
             y = target.y - this.from.y,
             l = Math.sqrt(x * x + y * y),
@@ -102,6 +103,8 @@ Push.prototype.run = function (target) {
         target.changed = true;
         return null;
     }
+
+    control.protect(target);
 
     //Сбросим цель движения
     target.target = false;

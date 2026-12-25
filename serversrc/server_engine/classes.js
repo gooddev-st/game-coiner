@@ -5,19 +5,21 @@ const {Sword, Pistol, MagicBolt} = require('./weapons');
 
 const DEFAULT_CLASS = 'warrior';
 
-// Скорость восстановления (increment, % в секунду) и стартовая готовность
+// Перезарядка в секундах и стартовая готовность в процентах. Меняя числа, прогнать tools/balance-sim.js
 const SKILLS = {
-    push: {icon: 'push', increment: 150.0, value: 0.0},
-    freeze: {icon: 'freeze', increment: 25.0, value: 0.0},
-    holera: {icon: 'holera', increment: 50.0, value: 0.0},
-    shield: {icon: 'shield', increment: 10.0, value: 100.0},
+    push: {icon: 'push', cooldown: 6, value: 100.0},
+    freeze: {icon: 'freeze', cooldown: 10, value: 100.0},
+    holera: {icon: 'holera', cooldown: 6, value: 100.0},
+    shield: {icon: 'shield', cooldown: 14, value: 100.0},
 };
 
 const CLASSES = {
     warrior: {
         weapon: () => new Sword(32, 350),
         attackDistance: 50,
-        health: 130,
+        health: 160,
+        // Броня за уровень: бьётся вплотную и получает больше ударов
+        armorPerLevel: 1.5,
         speed: 190,
         skills: ['shield', 'push', 'holera'],
         characters: {m: 'warrior_m', f: 'warrior_f'},
@@ -25,7 +27,7 @@ const CLASSES = {
     mage: {
         weapon: () => new MagicBolt(40, 250),
         attackDistance: 120,
-        health: 80,
+        health: 105,
         speed: 200,
         skills: ['freeze', 'holera', 'push'],
         characters: {m: 'mage_m', f: 'mage_f'},
@@ -38,7 +40,7 @@ const CLASSES = {
             return weapon;
         },
         attackDistance: 200,
-        health: 90,
+        health: 115,
         speed: 220,
         skills: ['freeze', 'push'],
         characters: {m: 'shooter_m', f: 'shooter_f'},
@@ -68,7 +70,10 @@ function makeSkills(id) {
     const skills = {};
 
     get(id).skills.forEach((skillId, i) => {
-        skills['skill' + (i + 1)] = {id: skillId, ...SKILLS[skillId]};
+        const {icon, cooldown, value} = SKILLS[skillId];
+
+        // increment - % в секунду
+        skills['skill' + (i + 1)] = {id: skillId, icon, increment: 100 / cooldown, value};
     });
 
     return skills;

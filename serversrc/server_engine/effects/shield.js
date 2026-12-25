@@ -8,9 +8,11 @@ module.exports = Shield;
 function Shield(author) {
     this.name = 'shield';
 
-    this.duration = 5.0;//60.0*60.0*2.0;//2 часа
+    this.duration = 4.0;
 
-    this.protect = 500;
+    // Какую долю урона гасит; у щита мобов вместо доли - число за удар (protect)
+    this.part = 0.7;
+    this.protect = 0;
 
     this.entity = 'shield-effect';
     this.sound = 'shield-effect';
@@ -56,6 +58,7 @@ Shield.prototype.run = function (target) {
         this.faza += STEP;
 
         target.protect = this.protect;
+        target.protectPart = this.part;
 
         return null;
         /*return {
@@ -68,6 +71,7 @@ Shield.prototype.run = function (target) {
     delete target.effects[this.name];
 
     target.protect = 0;
+    target.protectPart = 0;
 
     target.changed = true;
 

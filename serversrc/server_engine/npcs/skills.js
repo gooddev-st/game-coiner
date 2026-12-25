@@ -9,7 +9,7 @@ require('../constants')();
 
 const
     // Щит: ниже доли здоровья, держится секунд, откат секунд, сколько урона гасит за удар
-    SHIELD_BELOW = 0.5, SHIELD_COOLDOWN = 20, SHIELD_PROTECT = 60,
+    SHIELD_BELOW = 0.5, SHIELD_COOLDOWN = 20, SHIELD_PROTECT = 60, SHIELD_TIME = 5,
     // Берсерк: ниже доли здоровья скорость и урон растут
     BERSERK_BELOW = 0.3, BERSERK_X = 1.5,
     // Удар с разгона: дальность запуска, замах, скорость и длительность рывка, урон, отдых после, откат (секунды)
@@ -20,9 +20,7 @@ const
     // Широкий замах: дальность запуска, замах, радиус, половина угла (градусы), урон, отдых, откат
     SWEEP_TRIGGER = 110, SWEEP_WINDUP = 0.5, SWEEP_RADIUS = 120, SWEEP_HALF_ANGLE = 70,
     SWEEP_DAMAGE_X = 1.6, SWEEP_REST = 0.45, SWEEP_COOLDOWN = 6,
-    SWEEP_COS = Math.cos(SWEEP_HALF_ANGLE * Math.PI / 180),
-    // Элита и так бьёт в полтора раза сильнее: с полной прибавкой навык убивал бы с одного удара
-    ELITE_DAMAGE_X = {berserk: 1.2, charge: 1.35, sweep: 1.2};
+    SWEEP_COS = Math.cos(SWEEP_HALF_ANGLE * Math.PI / 180);
 
 const SKILLS = {
     shield: {control: shield},
@@ -73,6 +71,8 @@ function shield(npc) {
 
     const effect = new Shield(npc);
     effect.protect = SHIELD_PROTECT;
+    effect.part = 0;
+    effect.duration = SHIELD_TIME;
     npc.effects.shield = effect;
     st.readyAt = npc.age + SHIELD_COOLDOWN;
     sound_event.add('shield-effect', npc.room_id, npc.x, npc.y);
@@ -86,7 +86,7 @@ function berserk(npc) {
     if (st.enraged || npc.health >= npc.maxHealth * BERSERK_BELOW) return;
 
     st.enraged = true;
-    npc.damageMultiplier *= npc.elite ? ELITE_DAMAGE_X.berserk : BERSERK_X;
+    npc.damageMultiplier *= BERSERK_X;
     npc.normalSpeed *= BERSERK_X;
     npc.attackSpeed *= BERSERK_X;
     npc.speed = npc.normalSpeed;
@@ -203,7 +203,7 @@ function charge(npc) {
 
             if (player && weapon) {
                 sound_event.add(weapon.getSound(), player.room_id, player.x, player.y);
-                player.hit(weapon.hitPoints * (npc.damageMultiplier || 1) * (npc.elite ? ELITE_DAMAGE_X.charge : CHARGE_DAMAGE_X), npc);
+                player.hit(weapon.hitPoints * (npc.damageMultiplier || 1) * CHARGE_DAMAGE_X, npc);
             }
             return endDash(npc);
         }
@@ -305,6 +305,6 @@ function sweepHit(npc, st) {
         if (distance > 1 && (dx * st.dx + dy * st.dy) / distance < SWEEP_COS) return;
         if (!weapon) return;
 
-        player.hit(weapon.hitPoints * (npc.damageMultiplier || 1) * (npc.elite ? ELITE_DAMAGE_X.sweep : SWEEP_DAMAGE_X), npc);
+        player.hit(weapon.hitPoints * (npc.damageMultiplier || 1) * SWEEP_DAMAGE_X, npc);
     });
 }

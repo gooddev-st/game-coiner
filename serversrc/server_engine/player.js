@@ -689,6 +689,8 @@ Player.prototype.setupClass = function () {
 
     this.skills = classes.makeSkills(this.className);
     if (!this.skills[this.currentSkill]) this.currentSkill = 'skill1';
+    // Готовые умения не меняются, а клиенту нужен их состав сразу
+    this.skillsDirty = true;
 };
 
 
@@ -733,7 +735,7 @@ Player.prototype.recalcStats = function () {
     this.maxHealth = Math.round(heroClass.health * (1 + LEVEL_HEALTH_BONUS * bonusLevels) * (1 + gear.health / 100));
     this.damageMultiplier = (1 + LEVEL_DAMAGE_BONUS * bonusLevels) * (1 + gear.damage / 100) *
         (this.springBuffUntil > Date.now() ? liveRooms.SPRING_DAMAGE : 1);
-    this.armor = BASE_ARMOR + gear.armor;
+    this.armor = BASE_ARMOR + (heroClass.armorPerLevel || 0) * this.level + gear.armor;
     this.skillRecharge = 1 + gear.recharge / 100;
     this.expMultiplier = 1 + gear.exp / 100;
 
@@ -2415,10 +2417,12 @@ Player.prototype.applyDamage = function () {
     if(this.damage > 0) {
         this.damage -= this.armor;
         this.damage -= this.protect;
+        this.damage *= 1 - (this.protectPart || 0);
         if(this.damage < 0) this.damage = 0;
         balance.addTaken(this, Math.min(this.damage, this.health));
     }
     this.protect = 0;
+    this.protectPart = 0;
 
     this.health -= this.damage;
     this.damage = 0;

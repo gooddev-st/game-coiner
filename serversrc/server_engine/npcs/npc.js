@@ -1152,6 +1152,8 @@ Npc.prototype.info = function(){
         // Навык любого NPC (у командиров совпадает с variant, у рангов свой)
         skill: this.skill || undefined,
         elite: this.elite ? 1 : undefined,
+        // Элиту и хранителей заморозка только замедляет
+        slowed: this.slowed ? 1 : undefined,
         alert: this.alert ? 1 : undefined,
         enraged: (this.enraged || this.rageBuff) ? 1 : undefined,
     }
@@ -1361,7 +1363,7 @@ Npc.prototype.move = function() {
     }
 
     // Проходим весь шаг, даже если по дороге миновали точку пути
-    let rest = this.speed * STEP;
+    let rest = this.speed * (this.slowed ? 0.5 : 1) * STEP;
 
     while (rest > 0 && this.path.length) {
         const point = this.path[0],

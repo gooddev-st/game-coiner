@@ -1,4 +1,5 @@
 const rooms = require("../rooms");
+const control = require("../lib/control");
 
 module.exports = Freeze;
 /**
@@ -12,7 +13,7 @@ function Freeze(from, author) {
 
     this.from = from;
     this.speed = 0;
-    this.duration = 3.0;
+    this.duration = 2.5;
     this.distance = 200;
     this.entity = 'freeze-effect';
     this.sound = 'freeze-effect';
@@ -32,6 +33,7 @@ Freeze.prototype.attach = function(targets){
 
         //На себя не применяем вообще
         if(targets[id].ID === this.author.ID) continue;
+        if(control.isImmune(targets[id])) continue;
 
         //Если этот эффект ещё не применен
         if (this.name in targets[id].effects===false) {
@@ -58,17 +60,22 @@ Freeze.prototype.run = function (target) {
 
     if(!this.started){
         this.started = true;
+        target.changed = true;
     }
 
     if (this.faza < this.duration) {
 
         this.faza += STEP;
 
-        target.freeze = true;
+        if(control.isTough(target)) target.slowed = true;
+        else target.freeze = true;
         return;
     }
 
     target.freeze = false;
+    target.slowed = false;
+
+    control.protect(target);
 
     //Сбросим цель движения
     target.target = false;

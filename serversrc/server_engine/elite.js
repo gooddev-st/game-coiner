@@ -23,8 +23,11 @@ const MINUTE = 60 * 1000,
     // Ближе к игроку моба не меняем: он не должен вдруг стать сильнее посреди боя
     PLAYER_DISTANCE = 350,
     LEVEL = 2,
-    HEALTH_X = 4,
-    DAMAGE_X = 1.5,
+    HEALTH_X = 6,
+    // Удары чуть слабее, чем у рядового её уровня: бой с ней в несколько раз дольше
+    DAMAGE_X = 0.85,
+    // Догоняет тех, кто бьёт издали
+    SPEED_X = 2,
     EXP_X = 5,
     COINS = [10, 20],
     COINS_RADIUS = 70,
@@ -116,6 +119,7 @@ function make(npc, skill) {
     npc.maxHealth = Math.round(npc.maxHealth * HEALTH_X);
     npc.health = npc.maxHealth;
     npc.damageMultiplier = (npc.damageMultiplier || 1) * DAMAGE_X;
+    npc.attackSpeed *= SPEED_X;
     npc.exp = Math.round(npc.exp * EXP_X);
     npc.alert = false;
     skills.init(npc, skill || pick(weapon && weapon.type === 'edged' ? MELEE_SKILLS : RANGED_SKILLS));
