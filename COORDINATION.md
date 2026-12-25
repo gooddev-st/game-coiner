@@ -78,7 +78,7 @@
 | №42: трофеи с элиты и боссов | `task/trophies` | B | в master | `serversrc/server_engine/trophies.js`, `treasures.js`, `player.js`, `npcs/npc.js`; `clientsrc/scenes/main/ui/{treasures,herotab,journal}.js`; `static/i/items/trophy-*.png`, `static/css/style.css`, `static/game.html`, `static/js/client.js`; `tools/sprites/make-trophies.mjs`; `TODO.md` | ключи `trophy:<предел>:<вид>` в `avatar_treasure`; поле `trophies` в событии `treasures`, `trophyBonus` у героя, запись журнала `trophy`; миграций нет |
 | №25: недельные задания | `task/weekly` | B | в master | `serversrc/server_engine/weekly.js`, `quests.js`, `player.js`; `clientsrc/scenes/main/ui/{quests,today,journal,world}.js`, `guide.js`, `gate_plan.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | недельные лежат в `quest` (`params.week`, `day` - понедельник, `slot` 1-3); поля `week`, `weekNow`, `weekEnds` в событии `quests`; миграций нет |
 | №19: достижения и титулы | `task/achievements` | B | в master | `serversrc/server_engine/achievements.js`, `player.js`, `quests.js`, `guardian.js`, `trophies.js`; `clientsrc/scenes/main/ui/{achievements,ui,modal,journal}.js`, `unit.js`, `index.js`, `touch.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | событие `hero achievements`, от клиента `achievements` и `title-set`; поле `title` у героя; ключи `ach*` в `avatar_treasure`; миграций нет |
-| №57: спутник, 12б | `task/companion-orders` | A | в работе | `serversrc/server_engine/{companions,player,items,dungeon,npcs/npc,npcs/companion,effects/push,effects}.js`; `clientsrc/scenes/main/ui/{companion,ui,index}.js`, `scenes/main/{unit,index}.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `deploy/migrations/033-companion-mode.sql`, `local/init.sql`; `TODO.md` | миграция `033` (`avatar.companion_mode`, `companion_bond`, `companion_bond_kills`); событие от клиента `companion-order`; поля героя `companionMode`, `companionBond`; поле NPC `say` в облачке |
+| №57: спутник, 12б | `task/companion-orders` | A | в master | `serversrc/server_engine/{companions,player,items,dungeon,npcs/npc,npcs/companion,effects/push,effects}.js`; `clientsrc/scenes/main/ui/{companion,ui,index}.js`, `scenes/main/{unit,index}.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `deploy/migrations/033-companion-mode.sql`, `local/init.sql`; `TODO.md` | миграция `033` (`avatar.companion_mode`, `companion_bond`, `companion_bond_kills`); событие от клиента `companion-order`; поля героя `companionMode`, `companionBond`; поле NPC `say` в облачке |
 | №55: карточка «Сегодня» по кнопке | `task/today-button` | B | в master | `clientsrc/scenes/main/ui/{today,rush}.js`, `guide.js`, `touch.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | только клиент; миграций нет |
 
 Поля для заполнения:
@@ -142,4 +142,4 @@
 
 ## Идущий деплой
 
-- нет
+- A: №57, спутник 12б (2026-12-25)
