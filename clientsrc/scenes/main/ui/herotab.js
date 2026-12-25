@@ -22,7 +22,8 @@ const portrait = document.getElementById('hero-tab-portrait'),
 let info = null,
     unit = null,
     totals = {},
-    renderedAt = 0;
+    renderedAt = 0,
+    renderTimer = null;
 
 addTab('hero', () => render());
 
@@ -38,8 +39,17 @@ function update(heroInfo, heroUnit) {
     unit = heroUnit;
     if (!isOpen('hero')) return;
 
-    const now = Date.now();
-    if (now - renderedAt < RENDER_EVERY) return;
+    const wait = RENDER_EVERY - (Date.now() - renderedAt);
+    if (wait > 0) {
+        // Не теряем последнее изменение: после «Надеть»/«Снять» важный кадр может прийти в троттлинг
+        if (!renderTimer) {
+            renderTimer = setTimeout(() => {
+                renderTimer = null;
+                if (isOpen('hero')) render();
+            }, wait);
+        }
+        return;
+    }
     render();
 }
 

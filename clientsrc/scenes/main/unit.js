@@ -207,6 +207,10 @@ export default class Unit{
         const prev = this.data;
         data = this.data = Object.assign({}, prev, data);
 
+        // Вид героя (надетые вещи) не зависит от плавности движения - применяем сразу, без задержки снимка,
+        // иначе портрет в панели героя отстает от надетого в инвентаре
+        this.appearance = data.appearance || null;
+
         if (
             t === undefined ||
             data.room_id !== prev.room_id ||
@@ -306,7 +310,7 @@ export default class Unit{
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
         this.levelupCounter = data.levelupCounter;
-        this.appearance = data.appearance || null;
+        this.appearance = (this.data && this.data.appearance) || null;
         this.companion = data.companion || null;
         this.say = data.say || null;
 
