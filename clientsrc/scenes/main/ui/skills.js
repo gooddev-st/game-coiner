@@ -261,7 +261,13 @@ function renderLayout() {
 
     layoutRows.innerHTML = '';
 
+    // В выборе участвуют только открытые умения; заблокированные слоты не показываем
+    const unlocked = serverKeys.filter((key) => !serverSkills[key].locked);
+
     layout.forEach((assignedKey, i) => {
+        const data = serverSkills[assignedKey];
+        if (!data || data.locked) return;
+
         const row = document.createElement('div');
         row.className = 'skills-layout-row';
 
@@ -273,12 +279,11 @@ function renderLayout() {
         preview.className = 'skill skills-layout-preview';
         preview.innerHTML = '<div class="skill-icon"></div><div class="veko value0"></div>';
         const icon = preview.querySelector('.skill-icon');
-        const data = serverSkills[assignedKey];
-        icon.className = 'skill-icon ' + (data ? data.icon : '');
+        icon.className = 'skill-icon ' + data.icon;
 
         const select = document.createElement('select');
         select.setAttribute('aria-label', 'Умение для кнопки ' + (i + 1));
-        serverKeys.forEach((key) => {
+        unlocked.forEach((key) => {
             const option = document.createElement('option');
             option.value = key;
             option.textContent = skillTitle(key);
