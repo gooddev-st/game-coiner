@@ -6,7 +6,7 @@ import Lpc from "./engine/lpc";
 const lpcs = {};
 
 // Менять при пересборке листов, чтобы браузер не брал старые из кэша
-const VERSION = 9;
+const VERSION = 10;
 
 const lpcs_src = {
     'blond': 'i/lpc/blond.png',
@@ -71,10 +71,18 @@ for(let id in lpcs_src){
     add(id, lpcs_src[id]);
 }
 
-export default {get}
+export default {get, layer}
+
+// Прозрачные слои экипировки героев (tools/sprites/render-equip.mjs)
+const layers = {};
 
 function get(ID) {
     return lpcs[ID];
+}
+
+function layer(name) {
+    if (!layers[name]) layers[name] = new Lpc('i/lpc/equip/' + name + '.png?v=' + VERSION);
+    return layers[name];
 }
 
 function add(ID, filename) {

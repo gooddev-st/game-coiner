@@ -11,6 +11,7 @@ import camera from "./camera";
 import floaters from "./floaters";
 import netclock from "./netclock";
 import newYear from "./newyear";
+import gear from "./gear";
 import {MOB_NAMES, COMMANDERS, eliteName} from "./names";
 
 const CHARACTER_DEFAULT = 'blond';
@@ -173,6 +174,7 @@ export default class Unit{
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
         this.levelupCounter = data.levelupCounter;
+        this.appearance = data.appearance || null;
 
         this.maxHealth = data.maxHealth;
         this.health = data.health;
@@ -293,6 +295,7 @@ export default class Unit{
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
         this.levelupCounter = data.levelupCounter;
+        this.appearance = data.appearance || null;
 
         // Максимум меняется с выбором класса и с уровнем - иначе полоска считается от старого
         this.maxHealth = data.maxHealth;
@@ -499,6 +502,22 @@ export default class Unit{
     drawCharacter(context, sx, sy){
         let x = sx + (this.width - this.character.width)/2,
             y = sy;
+
+        // Герой в экипировке: базовый лист класса и отдельные слои видимых вещей
+        if (this.appearance && gear.isHeroCharacter(this.data && this.data.character_id)) {
+            gear.draw(context, {
+                characterId: this.data.character_id,
+                appearance: this.appearance,
+                base: this.character,
+                x, y,
+                width: this.character.width,
+                height: this.character.height,
+                state: this.state,
+                direction: this.direction,
+                frame: this.currentSpriteNum,
+            });
+            return;
+        }
 
         const variant = this.variant && VARIANTS[this.variant],
             tint = this.elite ? ELITE_TINT : variant && variant.tint,

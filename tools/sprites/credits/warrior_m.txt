@@ -66,19 +66,6 @@ hair/plain/adult/walk.png
 		- https://opengameart.org/content/ponytail-and-plain-hairstyles
 		- https://opengameart.org/content/lpc-expanded-hair
 
-hat/helmet/nasal/adult/walk.png
-	- Licenses:
-		- CC-BY 3.0
-		- CC-BY 4.0
-		- OGA-BY 3.0
-		- GPL 2.0
-		- GPL 3.0
-	- Authors:
-		- bluecarrot16
-	- Links:
-		- https://opengameart.org/content/lpc-helmets
-		- https://opengameart.org/content/lpc-expanded-hats-facial-helmets
-
 cape/solid/fg/walk.png
 	- Licenses:
 		- OGA-BY 3.0
@@ -104,64 +91,55 @@ cape/solid/bg/walk.png
 		- https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more
 		- https://opengameart.org/content/lpc-roman-armor
 
-torso/armour/plate/male/walk.png
-	- Note: original by wulax, recolor by bigbeargames, color reduced to 7 colors and adapted to v3 bases by bluecarrot16, run/jump/sit/climb/revised combat by JaidynReiman, reduced colors to 6 (based on Napsio's Vitruvian)
+torso/clothes/longsleeve/longsleeve/male/walk.png
+	- Note: original by wulax; tweaks and further recolors by bluecarrot16; cleanup and climb/jump/run/sit/emote/revised combat adapted from LPC Revised by JaidynReiman
 	- Licenses:
 		- OGA-BY 3.0
 		- CC-BY-SA 3.0
 		- GPL 3.0
 	- Authors:
-		- Napsio (Vitruvian Studio)
 		- JaidynReiman
-		- bluecarrot16
-		- Michael Whitlock (bigbeargames)
 		- Johannes Sjölund (wulax)
-	- Links:
-		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
-		- https://opengameart.org/content/lpc-combat-armor-for-women
-
-arms/armour/plate/male/walk.png
-	- Note: original by wulax, recolors by bigbeargames; adapted to v3 bases and further recolors by bluecarrot16, climb/emote/jump by JaidynReiman
-	- Licenses:
-		- OGA-BY 3.0
-		- CC-BY-SA 3.0
-		- GPL 3.0
-	- Authors:
-		- Michael Whitlock (bigbeargames)
-		- Matthew Krohn (makrohn)
-		- Johannes Sjölund (wulax)
-		- bluecarrot16
-		- JaidynReiman
 	- Links:
 		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
 		- http://opengameart.org/content/lpc-clothing-updates
+		- https://opengameart.org/content/lpc-revised-character-basics
+		- https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+		- https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+		- https://opengameart.org/content/lpc-expanded-simple-shirts
 
-legs/armour/plate/male/walk.png
-	- Note: reduced to 7 colors an adapted to v3 bases by bluecarrot16, climb/jump/sit/emote/run by JaidynReiman
+legs/pants/male/walk.png
+	- Note: original male pants by wulax, recolors and edits to v3 base by bluecarrot16, climb/jump/run/sit/emotes/revised combat by JaidynReiman based on ElizaWy's LPC Revised
 	- Licenses:
 		- OGA-BY 3.0
-		- CC-BY-SA 3.0
 		- GPL 3.0
+		- CC-BY-SA 3.0
 	- Authors:
 		- bluecarrot16
 		- JaidynReiman
-		- Michael Whitlock (bigbeargames)
+		- ElizaWy
 		- Matthew Krohn (makrohn)
 		- Johannes Sjölund (wulax)
+		- Stephen Challener (Redshrike)
 	- Links:
+		- https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
 		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- https://opengameart.org/content/lpc-expanded-pants
 
-feet/armour/plate/male/walk.png
-	- Note: original by wulax, recolors by bigbeargames, edits for v3 base and recolors by bluecarrot16
+feet/boots/basic/male/walk.png
+	- Note: original by Nila122, edited for male and v3 bases by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman
 	- Licenses:
 		- OGA-BY 3.0
 		- CC-BY-SA 3.0
+		- GPL 2.0
 		- GPL 3.0
 	- Authors:
-		- Matthew Krohn (makrohn)
-		- Johannes Sjölund (wulax)
+		- JaidynReiman
+		- bluecarrot16
+		- Nila122
 	- Links:
-		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+		- https://opengameart.org/content/lpc-clothes-and-hair
+		- https://opengameart.org/content/lpc-expanded-socks-shoes
 
 shield/heater/original/wood/bg/walk.png
 	- Licenses:
@@ -194,16 +172,3 @@ shield/heater/original/paint/bg/walk.png
 	- Links:
 		- https://github.com/ElizaWy/LPC/tree/main/Characters/Props/Shield%2001%20-%20Heater%20Shield
 		- https://opengameart.org/content/lpc-expanded-sit-run-jump-more
-
-weapon/sword/dagger/walk/dagger.png
-	- Licenses:
-		- OGA-BY 3.0
-		- CC-BY-SA 3.0
-		- GPL 3.0
-	- Authors:
-		- bluecarrot16
-		- Johannes Sjölund (wulax)
-		- Matthew Krohn (makrohn)
-	- Links:
-		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
-		- https://opengameart.org/content/lpc-extended-weapon-animations

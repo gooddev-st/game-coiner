@@ -15,21 +15,40 @@ export default class {
     }
 
     load(){
-        if(this.loading) return;
+        if(this.loading || this.image) return;
 
         let image = new Image();
 
-        image.onload = _ => {
+        const done = () => {
             this.loading = false;
+            const list = this.readyCallbacks || [];
+            this.readyCallbacks = [];
+            list.forEach((fn) => fn());
+        };
+
+        image.onload = _ => {
             this.image = image;
+            done();
         };
 
         image.onerror = _ => {
-            this.loading = false;
+            done();
         };
 
         image.src = this.filename;
         this.loading = true;
+    }
+
+    /**
+     * Позвать, когда лист загрузится (для портретов без постоянной перерисовки)
+     */
+    whenReady(fn){
+        if(this.image){
+            fn();
+            return;
+        }
+        (this.readyCallbacks = this.readyCallbacks || []).push(fn);
+        this.load();
     }
 
     /**

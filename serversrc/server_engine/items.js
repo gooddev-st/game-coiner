@@ -47,6 +47,9 @@ const MAX_RECHARGE = 50,
 // Урон за уровень заточки оружия (цены заточки - в shop.js)
 const SHARPEN_BONUS = 5;
 
+// Вид вещи на герое: уровень делится на две ступени (до 10 и с 10)
+const APPEARANCE_LEVEL = 10;
+
 // Оружие героя по классу
 const CLASS_WEAPON = {warrior: 'sword', mage: 'staff', shooter: 'gun'};
 
@@ -196,4 +199,29 @@ function info(item) {
 }
 
 
-module.exports = {SLOTS, INVENTORY_SIZE, SHARPEN_BONUS, rollDrop, generate, merge, stats, fits, totals, info};
+/**
+ * Вид надетого героя для клиента: только действующие вещи, по слоту - редкость и ступень уровня
+ * @param items - все вещи героя
+ * @param heroClass
+ */
+function appearance(items, heroClass) {
+    const result = {};
+
+    (items || []).forEach((item) => {
+        if (!item.equipped || !fits(item, heroClass)) return;
+
+        const rarity = RARITIES[Number(item.rarity)] || RARITIES[0],
+            entry = {
+                rarity: rarity.id,
+                tier: item.level >= APPEARANCE_LEVEL ? 1 : 0,
+            };
+
+        if (item.slot === 'weapon') entry.weapon = CLASS_WEAPON[item.class];
+        result[item.slot] = entry;
+    });
+
+    return result;
+}
+
+
+module.exports = {SLOTS, INVENTORY_SIZE, SHARPEN_BONUS, rollDrop, generate, merge, stats, fits, totals, info, appearance};

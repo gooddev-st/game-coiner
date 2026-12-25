@@ -322,7 +322,7 @@ function makeCard(character, archived) {
     canvas.className = 'character-avatar';
     canvas.width = canvas.height = 64;
     card.appendChild(canvas);
-    drawPreview(canvas, character.character_id, render);
+    drawPreview(canvas, character.character_id, render, character.appearance);
 
     const info = document.createElement('div');
     info.className = 'character-info';

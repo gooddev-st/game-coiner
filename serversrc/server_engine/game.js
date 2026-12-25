@@ -21,6 +21,7 @@ const guardian = require('./guardian.js');
 const world = require('./world.js');
 const rooms = require('./rooms.js');
 const classes = require('./classes.js');
+const items = require('./items.js');
 const users = require("./users"); //Пользователи
 const auth = require("./auth.js");
 const players = require("./players.js");//,// игроки
@@ -455,7 +456,14 @@ function sendCharacters(user) {
 
     db.listCharacters(user.id)
         .then((list) => {
-            const data = {active: list.active, archived: list.archived};
+            const withLook = (row) => Object.assign({}, row, {
+                appearance: items.appearance(row.equipment, row.class),
+                equipment: undefined,
+            });
+            const data = {
+                active: list.active.map(withLook),
+                archived: list.archived.map(withLook),
+            };
             if (list.active.length || list.archived.length) return data;
 
             // Первый персонаж: предлагаем имя по логину, свободное

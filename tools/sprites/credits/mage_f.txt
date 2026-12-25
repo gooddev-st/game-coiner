@@ -66,21 +66,6 @@ hair/long_straight/adult/walk.png
 		- https://opengameart.org/content/lpc-hair
 		- https://opengameart.org/content/lpc-expanded-hair
 
-hat/magic/wizard/base/adult/walk/purple.png
-	- Note: Original Wizard Hat and Recolors by bigbeargames and reemax; split into separate layers with new recolors by JaidynReiman
-	- Licenses:
-		- CC-BY-SA 3.0
-		- GPL 2.0
-		- GPL 3.0
-	- Authors:
-		- Michael Whitlock (bigbeargames)
-		- Tuomo Untinen (reemax)
-		- JaidynReiman
-	- Links:
-		- https://opengameart.org/content/lpc-items-and-game-effects
-		- https://opengameart.org/content/lpc-pointed-hats
-		- https://opengameart.org/content/lpc-expanded-hats-facial-helmets
-
 cape/solid/fg/walk.png
 	- Licenses:
 		- OGA-BY 3.0
@@ -153,13 +138,3 @@ feet/slippers/thin/walk.png
 		- https://opengameart.org/content/thin-mage-clothing-set
 		- http://opengameart.org/content/lpc-clothing-updates
 		- https://opengameart.org/content/lpc-expanded-socks-shoes
-
-weapon/magic/simple/foreground/walk/simple.png
-	- Note: original by DrJamgo, hands switched and split into to layers by bluecarrot16
-	- Licenses:
-		- CC0
-	- Authors:
-		- bluecarrot16
-		- Dr. Jamgo
-	- Links:
-		- https://opengameart.org/content/lpc-simple-staff

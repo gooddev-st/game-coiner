@@ -2214,6 +2214,7 @@ Player.prototype.commonInfo = function(){
         character_id: this.character_id,
         state: this.state,
         direction: this.direction,
+        appearance: items.appearance(this.items, this.className),
 
         level: this.level,
 
@@ -2245,6 +2246,7 @@ Player.prototype.allInfo = function(){
         character_id: this.character_id,
         state: this.state,
         direction: this.direction,
+        appearance: items.appearance(this.items, this.className),
 
         coins_count: this.coins_count,
         score: this.score,

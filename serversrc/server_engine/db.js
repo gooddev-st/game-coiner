@@ -190,11 +190,28 @@ module.exports.listCharacters = function (userId) {
         "WHERE user_id=? ORDER BY last_played_at IS NULL, last_played_at DESC, id ASC",
         [userId]
     ).then((rows) => {
-        const active = [], archived = [];
-        rows.forEach((row) => {
-            (row.archived_at ? archived : active).push(row);
+        const ids = rows.map((row) => row.id);
+        if (!ids.length) return {active: [], archived: []};
+
+        return query(
+            "SELECT avatar_id, slot, class, level, rarity, equipped FROM item WHERE equipped=1 AND avatar_id IN (" +
+                ids.map(() => '?').join(',') + ")",
+            ids
+        ).then((itemRows) => {
+            const byAvatar = {};
+            itemRows.forEach((item) => {
+                (byAvatar[item.avatar_id] = byAvatar[item.avatar_id] || []).push(item);
+            });
+            rows.forEach((row) => {
+                row.equipment = byAvatar[row.id] || [];
+            });
+
+            const active = [], archived = [];
+            rows.forEach((row) => {
+                (row.archived_at ? archived : active).push(row);
+            });
+            return {active, archived};
         });
-        return {active, archived};
     });
 };
 

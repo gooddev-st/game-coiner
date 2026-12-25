@@ -1,0 +1,171 @@
+{
+    "default_head": {
+        "warrior": {
+            "hat": "Nasal helm steel"
+        },
+        "mage": {
+            "hat": "Wizard Hat Base purple"
+        },
+        "shooter": {
+            "hat": "Leather Cap forest",
+            "hat_accessory": "Leather Cap Feather red"
+        }
+    },
+    "default_weapon": {
+        "warrior": {
+            "weapon": "Dagger dagger"
+        },
+        "mage": {
+            "weapon": "Simple staff simple"
+        },
+        "shooter": {
+            "weapon": "Normal light"
+        }
+    },
+    "armor": {
+        "common": {
+            "0": {
+                "armour": "Leather leather"
+            },
+            "1": {
+                "armour": "Leather leather",
+                "legs": "Pants leather",
+                "shoes": "Basic Boots leather",
+                "bracers": "Bracers bronze"
+            }
+        },
+        "rare": {
+            "0": {
+                "armour": "Legion steel",
+                "bracers": "Bracers steel"
+            },
+            "1": {
+                "armour": "Plate steel",
+                "legs": "Armour steel",
+                "shoes": "Armour steel",
+                "bracers": "Armour steel"
+            }
+        },
+        "epic": {
+            "0": {
+                "armour": "Plate silver",
+                "legs": "Armour silver",
+                "shoes": "Armour silver",
+                "bracers": "Armour silver"
+            },
+            "1": {
+                "armour": "Plate gold",
+                "legs": "Armour gold",
+                "shoes": "Armour gold",
+                "bracers": "Armour gold"
+            }
+        }
+    },
+    "helmet": {
+        "common": {
+            "0": {
+                "hat": "Leather Cap leather"
+            },
+            "1": {
+                "hat": "Leather Cap leather",
+                "hat_accessory": "Leather Cap Feather red"
+            }
+        },
+        "rare": {
+            "0": {
+                "hat": "Nasal helm steel"
+            },
+            "1": {
+                "hat": "Close helm steel"
+            }
+        },
+        "epic": {
+            "0": {
+                "hat": "Horned helmet silver"
+            },
+            "1": {
+                "hat": "Horned helmet gold"
+            }
+        }
+    },
+    "weapon": {
+        "warrior": {
+            "common": {
+                "0": {
+                    "weapon": "Dagger dagger"
+                },
+                "1": {
+                    "weapon": "Saber saber"
+                }
+            },
+            "rare": {
+                "0": {
+                    "weapon": "Longsword longsword"
+                },
+                "1": {
+                    "weapon": "Scimitar scimitar"
+                }
+            },
+            "epic": {
+                "0": {
+                    "weapon": "Arming Sword silver"
+                },
+                "1": {
+                    "weapon": "Glowsword blue"
+                }
+            }
+        },
+        "mage": {
+            "common": {
+                "0": {
+                    "weapon": "Simple staff simple"
+                },
+                "1": {
+                    "weapon": "Gnarled staff light"
+                }
+            },
+            "rare": {
+                "0": {
+                    "weapon": "Gnarled staff steel"
+                },
+                "1": {
+                    "weapon": "Loop staff silver"
+                }
+            },
+            "epic": {
+                "0": {
+                    "weapon": "Diamond staff gold"
+                },
+                "1": {
+                    "weapon_magic_crystal": "Crystal purple"
+                }
+            }
+        },
+        "shooter": {
+            "common": {
+                "0": {
+                    "weapon": "Normal light"
+                },
+                "1": {
+                    "weapon": "Recurve light"
+                }
+            },
+            "rare": {
+                "0": {
+                    "weapon": "Recurve steel"
+                },
+                "1": {
+                    "weapon": "Crossbow crossbow"
+                }
+            },
+            "epic": {
+                "0": {
+                    "weapon": "Great silver"
+                },
+                "1": {
+                    "weapon": "Great gold"
+                }
+            }
+        }
+    }
+}
