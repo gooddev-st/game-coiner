@@ -24,6 +24,7 @@ import {setOpened as setCirclesOpened, setSeals, sealsComplete, rematchReady, is
 import atmosphere from "./atmosphere";
 import campZones from "./camps";
 import lairZones from "./lairs";
+import newYear from "./newyear";
 import cemetery from "./cemetery";
 import { themeDefs, savedTheme, THEME_KEY, CUSTOM_THEME, CUSTOM_KEY } from "../../sounds";
 import SoundEngine from "../../engine/sound";
@@ -1208,7 +1209,7 @@ function draw(camera){
     };
 
     // Камни по границе лагерей и декорации стойбищ
-    renderArray.push(...campZones.stones(), ...lairZones.items());
+    renderArray.push(...campZones.stones(), ...lairZones.items(), ...newYear.items());
     if (room_id === cemetery.ROOM) renderArray.push(...cemetery.items());
 
     renderArray.sort((a, b)=>{
@@ -1315,6 +1316,7 @@ function roomInit(settings, players, heroUnit){
     roomFeatures.set(settings.features || null);
     lairs = settings.lairs || [];
     lairZones.set(lairs);
+    newYear.setRoom(settings);
     fireLights = [];
     if('cartoons' in settings){
         for(const item of settings.cartoons){

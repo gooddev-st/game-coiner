@@ -14,6 +14,15 @@
     <link rel="apple-touch-icon" href="i/game-icon-192.png">
     <!-- Экран загрузки рисуется сразу, поэтому его стили здесь, а остальные стили не держат первую отрисовку:
          на медленной сети иначе долго белый экран. Скрипт игры запустится только после них -->
+    <script>
+    // Новогоднее оформление (newyear.js): 25.12.2026 - 19.01.2027 включительно по Москве
+    window.NEW_YEAR = {from: Date.UTC(2026, 11, 24, 21), to: Date.UTC(2027, 0, 19, 21)};
+    (function () {
+        var on = true, now = Date.now();
+        try { on = localStorage.getItem('coiner_newyear') !== 'off'; } catch (e) {}
+        if (on && now >= window.NEW_YEAR.from && now < window.NEW_YEAR.to) document.documentElement.classList.add('new-year');
+    })();
+    </script>
     <style>
         html, body { background: #313425; }
         #loading.loader {
@@ -63,8 +72,22 @@
             #loading.loader .loader-coin, #loading.loader .loader-bar.indeterminate > div { animation-duration: 3s; }
         }
         #login-panel, #login-form { z-index: 110; }
+        .new-year #loading.loader {
+            background-color: #17263d;
+            background-image:
+                radial-gradient(circle, #fff 1.6px, transparent 2.4px), radial-gradient(circle, rgba(255,255,255,.7) 1.2px, transparent 2px),
+                linear-gradient(#0f1a2e, #35557c);
+            background-size: 130px 130px, 90px 90px, 100% 100%;
+            animation: loader-snow 9s linear infinite;
+        }
+        .new-year #loading.loader .loader-box { background: rgba(14,24,42,.88); border: 1px solid rgba(190,220,255,.35); }
+        .new-year #loading.loader .loader-name { color: #d8e8fa; }
+        .new-year #loading.loader .loader-name::before { content: '🎄 '; }
+        .new-year #loading.loader .loader-name::after { content: ' ⛄'; }
+        @keyframes loader-snow { from { background-position: 0 0, 45px 30px, 0 0; } to { background-position: 40px 260px, 20px 210px, 0 0; } }
+        @media (prefers-reduced-motion: reduce) { .new-year #loading.loader { animation: none; } }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.30" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.31" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -85,6 +108,8 @@
         <button id="loader-retry" class="loader-retry" type="button">Попробовать ещё раз</button>
     </div>
 </div>
+
+<div class="new-year-garland" aria-hidden="true"><i></i><i></i></div>
 
 <div class="game-wrapper">
     <div id="skills-panel" class="skills-panel" style="display: none">
@@ -374,6 +399,10 @@
                 <label><input type="radio" name="effects" value="off"> Выключены</label>
                 <div id="settings-effects-note" class="settings-note" style="display: none"></div>
             </div>
+            <div class="settings-group" style="display: none">
+                <div class="settings-title">Праздник</div>
+                <label><input type="checkbox" id="settings-newyear"> Новогоднее оформление <span class="small">снег, ёлки и гирлянды</span></label>
+            </div>
             <div class="settings-group">
                 <div class="settings-title">Освещение</div>
                 <label><input type="radio" name="light" value="normal"> Как сейчас</label>
@@ -630,7 +659,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.57';
+    window.CLIENT_VERSION = '2.58';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

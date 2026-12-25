@@ -13,6 +13,7 @@
  */
 
 import settings, {warmUp} from './ui/settings';
+import newYear from './newyear';
 
 // Частицы заданы на экран 1280×720; на больших экранах больше, но не выше потолка
 const BASE_AREA = 1280 * 720,
@@ -78,6 +79,14 @@ const DEFAULTS = {
         particles: [{kind: 'dust', count: 24, size: 1}, {kind: 'fireflies', count: 6, size: 1}]},
 };
 
+// Зимой вместо листьев, пыльцы и бабочек - снег. simple - слой для «простых» эффектов: на телефоне они по умолчанию
+const WINTER = {
+    tint: [205, 226, 255, 0.20],
+    particles: [{kind: 'snow', count: 110, size: 1}],
+    front: [{kind: 'snow', count: 8, size: 1}],
+    simple: [{kind: 'snow', count: 90, size: 1}],
+};
+
 const fxMode = /[?&]fx\b/.test(location.search);
 const ROOMS = loadRooms();
 
@@ -109,6 +118,20 @@ function glow(rgb, size, core = 0.35) {
         gradient.addColorStop(0, `rgba(${rgb},1)`);
         gradient.addColorStop(core, `rgba(${rgb},0.5)`);
         gradient.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, w, w);
+    });
+}
+
+// Белая середина и голубоватый край: видно и на светлой земле
+function snowflake(size) {
+    return sprite(size, size, (ctx, w) => {
+        const r = w / 2,
+            gradient = ctx.createRadialGradient(r, r, 0, r, r, r);
+        gradient.addColorStop(0, 'rgba(255,255,255,1)');
+        gradient.addColorStop(0.55, 'rgba(255,255,255,0.95)');
+        gradient.addColorStop(0.72, 'rgba(120,160,215,0.5)');
+        gradient.addColorStop(1, 'rgba(120,160,215,0)');
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, w, w);
     });
@@ -216,6 +239,7 @@ function makeSprites() {
         sparkles: [glow('255,255,235', 10, 0.2), glow('255,240,200', 8, 0.2)],
         fireflies: [glow('220,255,120', 20, 0.2), glow('255,240,140', 16, 0.2)],
         butterflies: [butterfly('#f0a030', 26), butterfly('#ffffff', 22), butterfly('#6fa8f0', 24), butterfly('#f2e05a', 22)],
+        snow: [snowflake(12), snowflake(9), snowflake(7)],
         shadow: ellipse('rgba(0,0,0,1)', 12, 5),
         clouds: [cloud(), cloud(), cloud()],
         ray: ray(),
@@ -223,7 +247,7 @@ function makeSprites() {
         glows: {},
     };
     s.blur = {};
-    for (const kind of ['pollen', 'leaves', 'embers', 'sand', 'petals']) {
+    for (const kind of ['pollen', 'leaves', 'embers', 'sand', 'petals', 'snow']) {
         s.blur[kind] = s[kind].map((image) => blurred(image, 2));
     }
     return s;
@@ -285,6 +309,10 @@ const KINDS = {
         step: (p, dt, t) => { p.x += (p.vx + Math.sin(t * 1.1 + p.phase) * 16) * dt; p.y += p.vy * dt; },
         flip: true, shadow: true,
     },
+    snow: {
+        born: (p) => { p.vx = random(-14, 8); p.vy = random(32, 68); p.phase = random(0, 6); p.alpha = random(0.65, 1); },
+        step: (p, dt, t) => { p.x += (p.vx + Math.sin(t * 0.9 + p.phase) * 14) * dt; p.y += p.vy * dt; },
+    },
     sparkles: {
         born: (p) => { p.phase = random(0, 6); p.speed = random(2, 4); p.alpha = 0; p.vy = random(-6, -2); },
         step: (p, dt, t) => { p.y += p.vy * dt; p.alpha = Math.max(0, Math.sin(t * p.speed + p.phase)) ** 2; },
@@ -323,7 +351,8 @@ let roomId = null,
     lastTime = null,
     lastCamera = null,
     elapsed = 0,
-    brightNow = false;
+    brightNow = false,
+    winter = false;
 
 
 export default {setRoom, draw};
@@ -334,10 +363,16 @@ export default {setRoom, draw};
  */
 function setRoom(id) {
     roomId = id;
-    config = ROOMS[id] || null;
+    applySeason();
     reset();
     warmUp();
     fxMode && fxPanel();
+}
+
+function applySeason() {
+    winter = !fxMode && newYear.snowIn(roomId);
+    config = ROOMS[roomId] || null;
+    if (winter && config) config = Object.assign({}, config, WINTER);
 }
 
 function reset() {
@@ -360,6 +395,12 @@ function draw(camera, scene) {
         dt = lastTime === null ? 0 : Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
     elapsed += dt;
+
+    // Праздник начался, кончился или выключен в настройках
+    if (!fxMode && newYear.snowIn(roomId) !== winter) {
+        applySeason();
+        reset();
+    }
 
     const level = settings.effects(dt);
     if (!config || level === 'off' || !camera) return;
@@ -385,6 +426,7 @@ function draw(camera, scene) {
 
     if (motion && config.clouds) drawClouds(ctx, camera, dt);
     if (motion) drawLayers(ctx, camera, dt, config.particles, layers);
+    else if (!full && !settings.reducedMotion()) drawLayers(ctx, camera, dt, config.simple, layers);
 
     drawOverlay(ctx);
 

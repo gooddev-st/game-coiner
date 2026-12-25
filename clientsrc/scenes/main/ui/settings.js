@@ -8,6 +8,7 @@ import {register, opened} from "./modal";
 import {isTouchDevice, isJoystickOn, setJoystickEnabled} from "../touch";
 import guide from "../guide";
 import predict from "../predict";
+import newYear from "../newyear";
 
 export default {start, show, hide, isActive, effects, reducedMotion, isLowered, brighter};
 
@@ -88,6 +89,9 @@ function start() {
 
     const prediction = document.getElementById('settings-prediction');
     prediction && prediction.addEventListener('change', () => predict.setEnabled(prediction.checked), false);
+
+    const holiday = document.getElementById('settings-newyear');
+    holiday && holiday.addEventListener('change', () => newYear.setEnabled(holiday.checked), false);
 
     // Клики в окне не должны уходить в игру (ходьба, выбор цели)
     for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) {
@@ -217,6 +221,12 @@ function render() {
 
     const prediction = document.getElementById('settings-prediction');
     if (prediction) prediction.checked = predict.enabled();
+
+    const holiday = document.getElementById('settings-newyear');
+    if (holiday) {
+        holiday.checked = newYear.enabled();
+        holiday.closest('.settings-group').style.display = newYear.inSeason() ? '' : 'none';
+    }
 
     const level = chosen();
     for (const input of panel.querySelectorAll('input[name="effects"]')) {
