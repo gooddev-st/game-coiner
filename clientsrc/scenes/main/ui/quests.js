@@ -8,8 +8,8 @@ import {roomName} from "./roomname";
 import gatePlan from "../gate_plan";
 
 /**
- * Задания (этап 7б): берутся у квестодателя, вкладка панели героя; из разговора с квестодателем (dialog.js)
- * открывается она же. Взять и сдать можно, пока он рядом. Трекер на экране - на ПК, пока панель закрыта
+ * Задания (этап 7б): вкладка панели героя показывает взятые и завершенные; новые берутся только в разговоре
+ * с квестодателем (dialog.js). Сдать можно, пока он рядом. Трекер на экране - на ПК, пока панель закрыта
  */
 export default {start, stop, update, open: show, readyCount, offerCount, subscribe, list: () => list, fillGiver, bindActions, setSleepingCircle, week: weekInfo};
 
@@ -35,8 +35,6 @@ let started = false,
     seen = null,
     // Когда задание менялось в последний раз (id -> мс): в трекере сверху те, где что-то произошло позже всех
     lastChange = {},
-    // Предложения квестодателя, которые герой уже видел во вкладке: красная точка про них больше не горит
-    seenOffers = '',
     canClaim = false,
     // Лимит сдач (этап 21): {claims, nextAt} - после 3 сдач следующая доступна по времени nextAt
     limit = {claims: 0, nextAt: 0},
@@ -159,18 +157,10 @@ function fillGiver(element) {
     if (!html) html = '<p class="inventory-hint">Нечего сдавать и новых заданий нет. Загляни позже.</p>';
 
     element.innerHTML = html;
-
-    // Предложения на виду: красная точка про них больше не нужна
-    if (seenOffers !== offersKey()) {
-        seenOffers = offersKey();
-        showBadges();
-    }
 }
 
 
 addTab('quests', () => {
-    seenOffers = offersKey();
-    showBadges();
     render();
 });
 
@@ -189,7 +179,6 @@ function stop() {
     loaded = false;
     seen = null;
     lastChange = {};
-    seenOffers = '';
     list = [];
     offers = [];
     canClaim = false;
@@ -279,8 +268,6 @@ function onQuests(eventName, type, data) {
     offers = data.offers || [];
     limit = data.limit || {claims: 0, nextAt: 0};
     weekEnds = data.weekEnds || 0;
-    // Вкладка открыта: предложения тут же на виду
-    if (isSideOpen('quests')) seenOffers = offersKey();
     setQuestsReady(readyCount() > 0);
     setCaveQuests(list);
     showBadges();
@@ -292,18 +279,12 @@ function onQuests(eventName, type, data) {
 }
 
 
-function offersKey() {
-    return offers.map((offer) => offer.text).sort().join('|');
-}
-
-
-// Кружки на панели: зеленый - выполнено, не сдано; желтый - взято; красная точка - есть что взять у квестодателя рядом
+// Кружки на панели: зеленый - выполнено, не сдано; желтый - взято
 function showBadges() {
     setBadges('quests', [
         {kind: 'ready', count: readyCount()},
         {kind: 'active', count: list.filter((quest) => quest.state === 'active' && !quest.week).length},
-        {kind: 'alert', count: offers.length > 0 && offersKey() !== seenOffers ? 1 : 0},
-    ].filter((badge) => badge.kind !== 'alert' || badge.count));
+    ]);
 }
 
 
@@ -542,8 +523,7 @@ function render() {
         }
 
         if (canClaim && offers.length) {
-            html += '<h4 class="quest-offers-title">Можно взять</h4>' +
-                offers.map((offer) => card(offer, '<button type="button" data-accept="' + escape(offer.key) + '">Взять</button>')).join('');
+            html += '<p class="inventory-hint">Чтобы взять новое задание, поговори с Профессором или Доктором.</p>';
         }
         else if (!canClaim) {
             html += '<p class="inventory-hint">Задания выдают Профессор и Доктора. Подойди к одному из них. Начатое и не сделанное к концу суток считается проваленным.</p>';
