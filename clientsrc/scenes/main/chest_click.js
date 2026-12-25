@@ -1,5 +1,5 @@
 /**
- * Клик или тап по сундуку (лагерь, Лабиринт): открыть, а если герой далеко - сначала подойти
+ * Клик или тап по сундуку (лагерь, Лабиринт) или подаркам под ёлкой: открыть, а если герой далеко - сначала подойти
  */
 
 import events from '../../events.js'
@@ -7,6 +7,7 @@ import followTarget from './follow_target.js'
 import campChest from './campchest.js'
 import campZones from './camps.js'
 import roomFeatures from './roomfeatures.js'
+import newYear from './newyear.js'
 import hero from './hero.js'
 import {anyOpen} from './ui/modal.js'
 
@@ -33,7 +34,7 @@ function start() {
 
 
 /**
- * @returns {{event, data, x, y, near}|null} сундук в точке мира
+ * @returns {{event, data, x, y, near}|null} сундук или подарок в точке мира
  */
 function hitAt(x, y) {
     if (campChest.hit(x, y)) {
@@ -42,7 +43,7 @@ function hitAt(x, y) {
     }
 
     const chest = roomFeatures.hitChest(x, y);
-    if (!chest) return null;
+    if (!chest) return newYear.giftAt(x, y);
 
     return {
         event: 'labirint-chest', data: chest.id, x: chest.x, y: chest.y,

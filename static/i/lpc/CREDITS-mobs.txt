@@ -2887,3 +2887,17 @@ weapon/sword/saber/walk/saber.png
 	- Links:
 		- https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
 		- https://opengameart.org/content/lpc-extended-weapon-animations
+
+=== holiday_hat.png ===
+
+hat/holiday/christmas, hat/holiday/santa
+	- Note: Santa/Elf Hat by bluecarrot16, untrimmed Santa Hat and split into layers by JaidynReiman
+	- Licenses:
+		- OGA-BY 3.0
+		- GPL 3.0
+	- Authors:
+		- bluecarrot16
+		- JaidynReiman
+	- Links:
+		- https://opengameart.org/content/lpc-santa
+		- https://opengameart.org/content/lpc-expanded-hats-facial-helmets

@@ -15,7 +15,7 @@
     <!-- Экран загрузки рисуется сразу, поэтому его стили здесь, а остальные стили не держат первую отрисовку:
          на медленной сети иначе долго белый экран. Скрипт игры запустится только после них -->
     <script>
-    // Новогоднее оформление (newyear.js): 25.12.2026 - 19.01.2027 включительно по Москве
+    // Новогоднее оформление (newyear.js): 25.12.2026 - 19.01.2027 включительно по Москве; те же сроки в serversrc/server_engine/newyear.js
     window.NEW_YEAR = {from: Date.UTC(2026, 11, 24, 21), to: Date.UTC(2027, 0, 19, 21)};
     (function () {
         var on = true, now = Date.now();
@@ -659,7 +659,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.58';
+    window.CLIENT_VERSION = '2.59';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

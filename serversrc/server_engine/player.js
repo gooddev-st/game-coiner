@@ -18,6 +18,7 @@ const db = require('./db.js');
 const quests = require('./quests.js');
 const seals = require('./seals.js');
 const treasures = require('./treasures.js');
+const newyear = require('./newyear.js');
 const chest = require('./chest.js');
 const liveRooms = require('./live_rooms.js');
 const rush = require('./rush.js');
@@ -298,6 +299,7 @@ Player.prototype.init = function () {
     cemetery.send(this);
     seals.send(this);
     treasures.send(this);
+    newyear.send(this);
 
     //Отправим комнату, в которой герой
     let room = rooms.get(this.room_id);
@@ -473,6 +475,7 @@ Player.prototype.init = function () {
     this.on('chest-deposit', (id) => chest.deposit(this, id));
     this.on('chest-withdraw', (id) => chest.withdraw(this, id));
     this.on('labirint-chest', (id) => liveRooms.openChest(this, id));
+    this.on('newyear-gift', () => newyear.open(this));
 
     this.on('shop-buy', (data) => this.shopBuy(data));
     this.on('shop-sell', (id) => this.shopSell(id));

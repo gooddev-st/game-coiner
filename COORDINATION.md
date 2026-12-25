@@ -54,6 +54,7 @@
 | №34: форма входа поверх экрана загрузки | `task/logout-screen` | B | в master | `static/css/style.css`, `static/game.html`, `static/chat.html`; `TODO.md` | миграций нет |
 | №32: подойти к сундуку по клику | `task/chest-walk` | B | в master | `clientsrc/scenes/main/chest_click.js`, `talk_click.js`, `touch.js`, `camps.js`, `index.js`; `static/game.html`, `static/js/client.js`; `TODO.md` | миграций нет |
 | №37: новогоднее оформление, шаг 1 | `task/new-year` | B | в master | `clientsrc/scenes/main/newyear.js`, `atmosphere.js`, `index.js`, `ui/settings.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `TODO.md` | миграций нет |
+| №37: колпаки и подарок под ёлкой, шаг 2 | `task/new-year-gifts` | B | в master | `serversrc/server_engine/newyear.js`, `player.js`; `clientsrc/scenes/main/newyear.js`, `chest_click.js`, `index.js`, `unit.js`, `engine/lpc.js`, `characters_lpc.js`; `static/i/lpc/`, `static/game.html`, `static/js/client.js`; `TODO.md` | события `newyear-gift`, `hero`/`newyear`; `newyear_gift` в `avatar_treasure`; миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

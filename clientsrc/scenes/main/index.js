@@ -830,6 +830,11 @@ function onHero(event, type, data) {
         return;
     }
 
+    if(type=="newyear") {
+        newYear.setGiftDay(data.day);
+        return;
+    }
+
     if(type=="cemetery") {
         cemetery.set(data);
         return;

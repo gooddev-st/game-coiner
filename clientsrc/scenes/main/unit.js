@@ -10,6 +10,7 @@ import Entity from "./entity";
 import camera from "./camera";
 import floaters from "./floaters";
 import netclock from "./netclock";
+import newYear from "./newyear";
 import {MOB_NAMES, COMMANDERS} from "./names";
 
 const CHARACTER_DEFAULT = 'blond';
@@ -451,7 +452,7 @@ export default class Unit{
             y = sy;
 
         const variant = this.variant && VARIANTS[this.variant],
-            character = variant && this.character.tinted ? this.character.tinted(variant.tint) : this.character;
+            character = variant && this.character.tinted ? this.character.tinted(variant.tint) : newYear.dressed(this.data && this.data.character_id, this.character);
 
         character.draw(context, x, y, this.state, this.direction, this.currentSpriteNum, this.width, this.height);
     }

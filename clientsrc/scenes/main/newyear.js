@@ -1,9 +1,11 @@
 /**
  * Новогоднее оформление: ёлки, снеговики и подарки на картах, гирлянда над игрой. Снег - в atmosphere.js.
- * Только картинка: столкновений и кликов нет. Сроки - window.NEW_YEAR в game.html (там же украшен экран загрузки)
+ * Столкновений нет, кликаются только подарки под ёлкой: раз в день их выдаёт сервер (serversrc/server_engine/newyear.js). Сроки - window.NEW_YEAR в game.html (там же украшен экран загрузки)
  */
 
-export default {active, inSeason, enabled, setEnabled, setRoom, items, snowIn};
+export default {active, inSeason, enabled, setEnabled, setRoom, items, snowIn, giftAt, setGiftDay, dressed};
+
+import charactersLpc from '../../characters_lpc';
 
 const KEY = 'coiner_newyear',
     CHECK_EVERY = 1000, // мс
@@ -11,6 +13,10 @@ const KEY = 'coiner_newyear',
     SNOW_ROOMS = ['start', 'forest', 'glade', 'desert', 'sea', 'paradise', 'pandora', 'finish'],
     // Где украшена и сама карта, а не только лагерь
     DECOR_ROOMS = ['start', 'forest', 'glade', 'desert', 'paradise', 'pandora'],
+    // Кому на праздник надеваем колпак
+    HATS = ['prof', 'doc'],
+    // Сервер выдаёт подарок со 140 px от ёлки
+    GIFT_DISTANCE = 120,
     CELL = 520, // px: по одному украшению примерно на такой квадрат
     EDGE = 70,
     LIGHTS = ['#ff5148', '#ffd23f', '#4fc3ff', '#7dff6a', '#ff8af0'],
@@ -21,7 +27,10 @@ const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-moti
 
 let checkedAt = -Infinity,
     activeNow = false,
-    props = [];
+    props = [],
+    trees = [],
+    // День последнего подарка по Москве, ГГГГММДД; null - сервер ещё не сообщил
+    giftDay = null;
 
 
 function inSeason() {
@@ -65,14 +74,17 @@ function snowIn(roomId) {
  */
 function setRoom(settings) {
     props = [];
+    trees = [];
 
     const camps = settings.camps || [],
         snow = SNOW_ROOMS.includes(settings.ID);
 
     for (const camp of camps) {
         const x = camp.x - 120, y = camp.y - 62;
+        trees.push({x, y});
         props.push(new Prop('bigTree', x, y));
         props.push(new Prop('giftRed', x - 30, y + 10), new Prop('giftBlue', x + 26, y + 14), new Prop('giftGreen', x + 2, y + 22));
+        props.push(new GiftMark(x, y + 30));
         if (snow) props.push(new Prop('snowman', camp.x + 58, camp.y + 150));
     }
 
@@ -117,6 +129,41 @@ function isFree(settings, camps, x, y) {
 }
 
 
+function setGiftDay(day) {
+    giftDay = Number(day) || 0;
+}
+
+
+function giftReady() {
+    if (giftDay === null) return false;
+    const today = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+    return giftDay !== Number(today);
+}
+
+
+/**
+ * Подарки под ёлкой в точке мира - для chest_click.js
+ */
+function giftAt(x, y) {
+    if (!active()) return null;
+
+    const tree = trees.find((it) => Math.abs(x - it.x) <= 52 && y >= it.y - 34 && y <= it.y + 34);
+    return tree ? {
+        event: 'newyear-gift', data: {}, x: tree.x, y: tree.y + 40,
+        near: (unit) => Math.hypot(unit.x + unit.width / 2 - tree.x, unit.y - unit.height / 2 - tree.y) <= GIFT_DISTANCE,
+    } : null;
+}
+
+
+/**
+ * Персонаж в праздничном колпаке или он же без изменений
+ */
+function dressed(characterId, character) {
+    if (!HATS.includes(characterId) || !character.withOverlay || !active()) return character;
+    return character.withOverlay(charactersLpc.get('holiday_hat'));
+}
+
+
 function noise(seed) {
     const value = Math.sin(seed * 12.9898) * 43758.5453;
     return value - Math.floor(value);
@@ -148,6 +195,32 @@ Prop.prototype.draw = function (camera) {
     const ctx = camera.context;
     ctx.drawImage(imageOf(this.kind), x - art.width / 2, y - art.height + art.below, art.width, art.height);
     if (art.lights) drawLights(ctx, art, x, y, this.x);
+};
+
+
+// Метка над подарками, пока сегодняшний не взят
+function GiftMark(x, y) {
+    this.x = x;
+    this.y = y;
+}
+
+GiftMark.prototype.draw = function (camera) {
+    if (!giftReady()) return;
+
+    const ctx = camera.context,
+        still = !!(motionQuery && motionQuery.matches),
+        x = this.x - camera.x,
+        y = this.y - camera.y - 62 + (still ? 0 : Math.sin(performance.now() / 300) * 4);
+
+    ctx.save();
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.strokeText('Подарок!', x, y);
+    ctx.fillStyle = '#ffe07a';
+    ctx.fillText('Подарок!', x, y);
+    ctx.restore();
 };
 
 

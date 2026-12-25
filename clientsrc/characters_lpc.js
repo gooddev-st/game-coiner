@@ -35,6 +35,8 @@ const lpcs_src = {
     'mag': 'i/lpc/mag.png',
     'doc': 'i/lpc/doc.png',
     'mentor': 'i/lpc/mentor.png',
+    // Накладывается на других персонажей (newyear.js)
+    'holiday_hat': 'i/lpc/holiday_hat.png',
     // Хранители пределов (этап 22): свои имена на существующих листах
     'guardian_start': 'i/lpc/gob_leader.png',
     'guardian_forest': 'i/lpc/skeleton_reaper.png',

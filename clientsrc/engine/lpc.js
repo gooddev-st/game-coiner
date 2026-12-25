@@ -70,6 +70,43 @@ export default class {
 
 
     /**
+     * Копия листа, поверх которого положен другой (шапка). Пока тот грузится - рисуется исходный
+     * @param overlay - Lpc с такой же раскладкой кадров
+     */
+    withOverlay(overlay){
+        const base = this;
+
+        if(!this._dressed || this._dressed.overlay !== overlay){
+            const copy = Object.create(this);
+            let canvas = null;
+
+            copy.overlay = overlay;
+            copy.load = () => base.load();
+            Object.defineProperty(copy, 'image', {
+                get(){
+                    if(canvas || !base.image) return canvas;
+                    if(!overlay.image){
+                        overlay.load();
+                        return base.image;
+                    }
+                    canvas = document.createElement('canvas');
+                    canvas.width = base.image.width;
+                    canvas.height = base.image.height;
+                    const context = canvas.getContext('2d');
+                    context.drawImage(base.image, 0, 0);
+                    context.drawImage(overlay.image, 0, 0);
+                    return canvas;
+                }
+            });
+
+            this._dressed = copy;
+        }
+
+        return this._dressed;
+    }
+
+
+    /**
      * Количество фреймов анимации
      * @param state
      * @param direction
