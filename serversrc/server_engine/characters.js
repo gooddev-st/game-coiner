@@ -34,6 +34,11 @@ exports.CHARACTER_ORK = 'ork';
 exports.CHARACTER_ELF = 'elf';
 exports.CHARACTER_PIRAT = 'pirat';
 
+// Спутники (этап 12)
+exports.CHARACTER_COMP_GUARD = 'comp_guard';
+exports.CHARACTER_COMP_SHOOTER = 'comp_shooter';
+exports.CHARACTER_COMP_HEALER = 'comp_healer';
+
 //Игроки
 exports.CHARACTER_BLOND = 'blond';
 exports.CHARACTER_GIRL = 'girl';

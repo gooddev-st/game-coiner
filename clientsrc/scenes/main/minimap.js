@@ -244,6 +244,9 @@ class MapView {
                 this.dot(x, y, 4 * zoom, '#ffd23f', '#5a1d00');
                 this.label('★', x, y, 4 * zoom, '#ffd23f', true);
             }
+            else if (unit.companion) {
+                this.dot(x, y, 3 * zoom, '#4caf50', '#0b2a12');
+            }
             else if (unit.name) {
                 this.dot(x, y, 2.5 * zoom, '#64b5f6', '#0b1a2a');
             }

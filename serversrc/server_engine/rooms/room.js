@@ -318,7 +318,7 @@ Room.prototype.cleanUp = function () {
         if(it.isDie()){
             it.onDie();
             this.npcs.remove(i);
-            this.populations[it.population_id].num--;
+            if (this.populations && this.populations[it.population_id]) this.populations[it.population_id].num--;
 
             events.room(this.ID, "room", "npc-remove", {info: it.info()});
 

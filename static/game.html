@@ -87,7 +87,7 @@
         @keyframes loader-snow { from { background-position: 0 0, 45px 30px, 0 0; } to { background-position: 40px 260px, 20px 210px, 0 0; } }
         @media (prefers-reduced-motion: reduce) { .new-year #loading.loader { animation: none; } }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.36" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.37" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -207,6 +207,7 @@
         <div class="shop-mobile-tabs">
             <button type="button" data-mobile-tab="buy" class="active">Купить</button>
             <button type="button" data-mobile-tab="sell">Вещи</button>
+            <button type="button" data-mobile-tab="companion">Спутник</button>
         </div>
         <p id="shop-away" class="inventory-warning shop-away" style="display: none">Торговец далеко — подойди к Профессору или Доктору.</p>
         <div class="shop-body">
@@ -232,6 +233,10 @@
                     </div>
                 </div>
             </section>
+        </div>
+        <div id="shop-companion" class="shop-companion">
+            <h3>Спутник</h3>
+            <div id="shop-companion-content"></div>
         </div>
         <div class="panel-buttons">
             <button id="shop_back" type="button" class="panel-back">‹ Назад</button>
@@ -672,7 +677,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.70';
+    window.CLIENT_VERSION = '2.71';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

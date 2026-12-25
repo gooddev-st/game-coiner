@@ -2,6 +2,7 @@ import events from "../../../events";
 import {register, opened, back} from "./modal";
 import merge from './merge';
 import inventory, {RARITY_COLORS, RARITY_NAMES, iconHtml, itemName, itemDetails} from './inventory';
+import {drawPreview} from './preview';
 
 /**
  * Лавка (вариант B): товары и инвентарь в одном окне.
@@ -23,6 +24,7 @@ const panel = document.getElementById('shop-panel'),
     statusElement = document.getElementById('shop-status'),
     awayElement = document.getElementById('shop-away'),
     toastElement = document.getElementById('shop-toast'),
+    companionElement = document.getElementById('shop-companion-content'),
     tabs = panel ? panel.querySelectorAll('.shop-mobile-tabs button') : [],
     closeButton = document.getElementById('shop_close'),
     closeX = document.getElementById('shop_close_x'),
@@ -41,7 +43,7 @@ let started = false,
     canShop = false,
     coins = 0,
     potions = 0,
-    data = {items: [], shop: null, heroClass: null},
+    data = {items: [], shop: null, heroClass: null, companion: null},
     mobileTab = 'buy',
     potionCount = 1,
     activeId = null,
@@ -64,6 +66,15 @@ tabs.forEach((button) => button.addEventListener('click', () => {
     mobileTab = button.dataset.mobileTab;
     render();
 }, false));
+
+companionElement && companionElement.addEventListener('click', (e) => {
+    const button = e.target.closest('button[data-companion-action]');
+    if (!button || button.disabled || pending) return;
+
+    markPending();
+    if (button.dataset.companionAction === 'hire') events.add('companion-hire', {kind: button.dataset.kind});
+    else events.add('companion-dismiss', {});
+}, false);
 
 inventory.subscribe((type, value) => {
     if (type !== 'update') return;
@@ -94,7 +105,7 @@ function stop() {
     clearTimeout(toastTimer);
     canShop = false;
     pending = false;
-    data = {items: [], shop: null, heroClass: null};
+    data = {items: [], shop: null, heroClass: null, companion: null};
     resetSelection();
     hide();
     merge.stop();
@@ -199,7 +210,8 @@ function render() {
     backButton && (backButton.style.display = canShop ? '' : 'none');
 
     panel.classList.toggle('mobile-buy', mobileTab === 'buy');
-    panel.classList.toggle('mobile-sell', mobileTab !== 'buy');
+    panel.classList.toggle('mobile-sell', mobileTab === 'sell');
+    panel.classList.toggle('mobile-companion', mobileTab === 'companion');
     tabs.forEach((button) => button.classList.toggle('active', button.dataset.mobileTab === mobileTab));
 
     if (!data.shop) {
@@ -209,6 +221,7 @@ function render() {
         filtersElement.innerHTML = '';
         sellCard.innerHTML = '';
         confirmElement.style.display = 'none';
+        renderCompanion();
         return;
     }
 
@@ -218,6 +231,54 @@ function render() {
     renderSellGrid();
     renderSellCard();
     renderConfirm();
+    renderCompanion();
+}
+
+
+function renderCompanion() {
+    if (!companionElement) return;
+
+    const c = data.companion;
+    if (!c) {
+        companionElement.innerHTML = '<p class="inventory-hint">Загрузка…</p>';
+        return;
+    }
+
+    let html = '';
+    if (c.current) html += '<p class="companion-current">Сейчас с тобой: <b>' + escape(c.currentName) + '</b></p>';
+    if (!c.canHire) html += '<p class="inventory-hint">Спутник станет доступен с ' + c.minLevel + ' уровня.</p>';
+
+    html += '<div class="companion-cards">' + c.kinds.map((kind) => {
+        const isCurrent = c.current === kind.kind,
+            free = c.free && !isCurrent,
+            notEnough = !isCurrent && !free && coins < c.price,
+            action = isCurrent ? 'dismiss' : 'hire';
+
+        let reason = '';
+        if (!c.canHire) reason = 'С ' + c.minLevel + ' уровня';
+        else if (!canShop) reason = 'Торговец далеко';
+        else if (pending) reason = '…';
+        else if (notEnough) reason = 'Не хватает ' + (c.price - coins) + ' 🪙';
+
+        const disabled = !c.canHire || !canShop || pending || notEnough,
+            label = isCurrent ? 'Отпустить' : (free ? 'Нанять бесплатно' : 'Нанять · ' + c.price + ' 🪙');
+
+        return '<div class="companion-card' + (isCurrent ? ' current' : '') + '">' +
+            '<canvas width="64" height="64" data-companion="' + escape(kind.character_id) + '"></canvas>' +
+            '<div class="companion-info"><b>' + escape(kind.name) + '</b>' +
+                '<small>' + escape(kind.role) + '</small>' +
+                '<span>' + escape(kind.description) + '</span>' +
+                (isCurrent ? '<small>Ваш спутник</small>' : '') +
+            '</div>' +
+            '<button type="button" data-companion-action="' + action + '" data-kind="' + escape(kind.kind) + '"' +
+                (disabled ? ' disabled' : '') + '>' + escape(reason || label) + '</button>' +
+        '</div>';
+    }).join('') + '</div>';
+
+    companionElement.innerHTML = html;
+    companionElement.querySelectorAll('canvas[data-companion]').forEach((canvas) => {
+        drawPreview(canvas, canvas.dataset.companion, render);
+    });
 }
 
 
@@ -596,6 +657,12 @@ function onShopResult(eventName, type, result) {
         else if (result.action === 'sharpen') {
             message = 'Заточено до +' + result.sharpen + ' · −' + result.price + ' 🪙';
         }
+        else if (result.action === 'companion-hire') {
+            message = 'Нанят спутник: ' + (result.name || '') + (result.price ? ' · −' + result.price + ' 🪙' : ' · бесплатно');
+        }
+        else if (result.action === 'companion-dismiss') {
+            message = 'Спутник отпущен';
+        }
         else {
             message = 'Продано · +' + result.price + ' 🪙';
         }
@@ -628,6 +695,10 @@ function reasonText(reason) {
         case 'count': return 'Недопустимое количество';
         case 'sharpen': return 'Заточка сейчас недоступна';
         case 'items': return 'Вещи изменились — обнови выбор';
+        case 'level': return 'Спутник доступен с 5 уровня';
+        case 'kind': return 'Неизвестный вид спутника';
+        case 'same': return 'Этот спутник уже с тобой';
+        case 'none': return 'Спутника нет';
         default: return 'Не получилось — попробуй ещё раз';
     }
 }

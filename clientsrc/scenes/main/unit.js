@@ -175,6 +175,7 @@ export default class Unit{
         this.levelupValue = data.levelupValue;
         this.levelupCounter = data.levelupCounter;
         this.appearance = data.appearance || null;
+        this.companion = data.companion || null;
 
         this.maxHealth = data.maxHealth;
         this.health = data.health;
@@ -296,6 +297,7 @@ export default class Unit{
         this.levelupValue = data.levelupValue;
         this.levelupCounter = data.levelupCounter;
         this.appearance = data.appearance || null;
+        this.companion = data.companion || null;
 
         // Максимум меняется с выбором класса и с уровнем - иначе полоска считается от старого
         this.maxHealth = data.maxHealth;

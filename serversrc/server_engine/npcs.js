@@ -168,6 +168,19 @@ NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id, options
 };
 
 
+/**
+ * Добавить спутника героя (этап 12а): не в population, level = null, вид из companions.js
+ */
+NpcsList.prototype.addCompanion = function (room_id, x, y, owner, kind) {
+    const Companion = require('./npcs/companion'),
+        ID = getName(),
+        npc = new Companion(ID, x, y, room_id, owner, kind);
+
+    this.npcs[ID] = npc;
+    return npc;
+};
+
+
 NpcsList.prototype.remove = function (id) {
     if (id in this.npcs) {
         delete this.npcs[id];

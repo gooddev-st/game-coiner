@@ -377,16 +377,20 @@ Npc.prototype.teleport = function (teleport) {
  * @param source - чем: weapon, push, holera (для замера баланса)
  */
 Npc.prototype.hit = function (hitPoints, attacker, source) {
+    // Урон спутника засчитывается его хозяину-герою
+    const owner = attacker && attacker.type === 'player' ? attacker :
+        attacker && attacker.owner && attacker.owner.type === 'player' ? attacker.owner : null;
+
     // Лишний урон по почти убитому не считаем
-    if (hitPoints > 0 && attacker && attacker.type === 'player') {
-        balance.addDamage(attacker, source, Math.min(hitPoints, Math.max(0, this.health - this.damage)));
+    if (hitPoints > 0 && owner) {
+        balance.addDamage(owner, source, Math.min(hitPoints, Math.max(0, this.health - this.damage)));
     }
 
     this.damage += hitPoints;
     if (hitPoints > 0) this.lastDamagedAt = Date.now();
 
-    if (hitPoints > 0 && attacker && attacker.type === 'player') {
-        this.damageByPlayer.set(attacker, (this.damageByPlayer.get(attacker) || 0) + hitPoints);
+    if (hitPoints > 0 && owner) {
+        this.damageByPlayer.set(owner, (this.damageByPlayer.get(owner) || 0) + hitPoints);
     }
 };
 
@@ -1158,8 +1162,10 @@ Npc.prototype.info = function(){
 
         effects: effects,
 
-        // Имя хранителя предела (обычные мобы берут имя из MOB_NAMES клиента)
-        name: this.guardianName || undefined,
+        // Имя хранителя предела или спутника (обычные мобы берут имя из MOB_NAMES клиента)
+        name: this.guardianName || this.companionName || undefined,
+        // Спутник героя: вид для клиента (стрелка, точка на миникарте)
+        companion: this.kind === 'companion' ? this.companionKind : undefined,
 
         // Командир/хранитель: навык (shield, berserk, charge), замах рывка и ярость - для ауры и значков
         variant: this.variant || undefined,

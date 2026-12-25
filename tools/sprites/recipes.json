@@ -313,5 +313,46 @@
         "legs": "Armour steel",
         "shoes": "Armour steel",
         "weapon": "Longsword longsword"
+    },
+    "comp_guard": {
+        "sex": "muscular",
+        "body": "Body Color brown",
+        "head": "Minotaur brown",
+        "armour": "Plate steel",
+        "arms": "Armour steel",
+        "legs": "Armour steel",
+        "shoes": "Armour steel",
+        "shield": "Heater Shield Base oak",
+        "shield_trim": "Heater Shield Trim steel",
+        "shield_paint": "Heater Shield Paint maroon",
+        "_rows": {
+            "slash": {
+                "weapon": "Longsword longsword"
+            }
+        }
+    },
+    "comp_shooter": {
+        "sex": "male",
+        "body": "Body Color light",
+        "head": "Rat light",
+        "hat": "Hood brown",
+        "cape": "Solid brown",
+        "clothes": "Longsleeve brown",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown",
+        "weapon": "Crossbow crossbow"
+    },
+    "comp_healer": {
+        "sex": "female",
+        "body": "Body Color light",
+        "head": "Sheep light",
+        "cape": "Solid white",
+        "clothes": "Robe white",
+        "shoes": "Slippers black",
+        "_rows": {
+            "spellcast": {
+                "weapon": "Simple staff simple"
+            }
+        }
     }
 }

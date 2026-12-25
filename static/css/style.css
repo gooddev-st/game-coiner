@@ -5446,3 +5446,102 @@ html:not(.touch) .tracker-button{
         padding: 5px 8px;
     }
 }
+
+/* Лавка: вкладка «Спутник» (этап 12а) */
+.shop-mobile-tabs{
+    display: -webkit-flex;
+    display: flex;
+}
+.shop-companion{
+    display: none;
+}
+.shop-panel.mobile-companion .shop-body{
+    display: none;
+}
+.shop-panel.mobile-companion .shop-companion{
+    display: block;
+}
+.shop-companion h3{
+    margin: 0 0 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255,184,0,.3);
+    color: #ffb800;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+.companion-current{
+    margin: 0 0 8px;
+    color: #ffe9a8;
+    font-size: 13px;
+}
+.companion-cards{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+.companion-card{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid rgba(255,184,0,.35);
+    border-radius: 8px;
+    background: rgba(255,184,0,.06);
+    text-align: center;
+}
+.companion-card.current{
+    border-color: #ffb800;
+    background: rgba(255,184,0,.15);
+}
+.companion-card canvas{
+    width: 72px;
+    height: 72px;
+    image-rendering: pixelated;
+}
+.companion-info{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.companion-info b{
+    color: #ffe9a8;
+    font-size: 14px;
+}
+.companion-info small{
+    color: #ffb800;
+    font-size: 11px;
+}
+.companion-info span{
+    color: #c9b98a;
+    font-size: 11px;
+    line-height: 1.3;
+}
+.companion-card button{
+    width: 100%;
+}
+@media (max-width: 700px){
+    .companion-cards{
+        grid-template-columns: 1fr;
+    }
+    .companion-card{
+        flex-direction: row;
+        flex-wrap: wrap;
+        text-align: left;
+        align-items: center;
+    }
+    .companion-card canvas{
+        flex: none;
+        width: 56px;
+        height: 56px;
+    }
+    .companion-info{
+        flex: 1;
+    }
+    .companion-card button{
+        width: auto;
+        flex: 1 0 100%;
+    }
+}

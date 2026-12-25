@@ -6,7 +6,7 @@ import Lpc from "./engine/lpc";
 const lpcs = {};
 
 // Менять при пересборке листов, чтобы браузер не брал старые из кэша
-const VERSION = 10;
+const VERSION = 11;
 
 const lpcs_src = {
     'blond': 'i/lpc/blond.png',
@@ -41,6 +41,9 @@ const lpcs_src = {
     'elf_ranger': 'i/lpc/elf_ranger.png',
     'darka_witch': 'i/lpc/darka_witch.png',
     'dead_knight': 'i/lpc/dead_knight.png',
+    'comp_guard': 'i/lpc/comp_guard.png',
+    'comp_shooter': 'i/lpc/comp_shooter.png',
+    'comp_healer': 'i/lpc/comp_healer.png',
     'mag': 'i/lpc/mag.png',
     'doc': 'i/lpc/doc.png',
     'mentor': 'i/lpc/mentor.png',

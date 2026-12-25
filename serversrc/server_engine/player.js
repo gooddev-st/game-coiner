@@ -29,6 +29,7 @@ const cemetery = require('./cemetery.js');
 const classes = require('./classes.js');
 const heroSkills = require('./hero_skills.js');
 const items = require('./items.js');
+const companions = require('./companions.js');
 const shop = require('./shop.js');
 const balance = require('./balance.js');
 
@@ -180,6 +181,12 @@ function Player(id, name, socket, data) {
 
     // Уже объединял вещи: обучающее задание и подсказка не нужны
     this.merged = !!data.merged;
+
+    // Спутник (этап 12а): вид из БД, был ли первый бесплатный найм, и сам Npc в комнате
+    this.companion = companions.get(data.companion) ? data.companion : null;
+    this.companionHired = !!Number(data.companion_hired);
+    this.companionEntity = null;
+    this.companionDownUntil = 0;
 
     // Задания на сутки: сегодняшние из БД, остальные заменит ensureDay при входе
     quests.load(this, data.quests, data.questLimits);
@@ -337,6 +344,8 @@ Player.prototype.init = function () {
         elites: elite.state(),
     });
 
+    companions.spawn(this);
+
 
     //Отправим игроков. Кроме самого
     /*players.each((playerID, player)=>{
@@ -477,6 +486,8 @@ Player.prototype.init = function () {
     this.on('item-equip', (id) => this.equipItem(id));
     this.on('item-unequip', (id) => this.unequipItem(id));
     this.on('item-discard', (id) => this.discardItem(id));
+    this.on('companion-hire', (data) => companions.hire(this, data && data.kind));
+    this.on('companion-dismiss', () => companions.dismiss(this));
     this.on('chest-open', () => chest.open(this));
     this.on('chest-deposit', (id) => chest.deposit(this, id));
     this.on('chest-withdraw', (id) => chest.withdraw(this, id));
@@ -766,6 +777,7 @@ Player.prototype.recalcStats = function () {
     this.speed = this.normalSpeed;
 
     if (this.health > this.maxHealth) this.health = this.maxHealth;
+    if (this.companionEntity) this.companionEntity.recalc(this);
     this.changed = true;
 };
 
@@ -931,6 +943,7 @@ Player.prototype.sendInventory = function () {
         totals: items.totals(this.items, this.className),
         heroClass: this.className,
         merged: this.merged,
+        companion: companions.ui(this),
         shop: {
             potionPrice: shop.POTION.price,
             potionMax: shop.POTION.max,
@@ -1264,6 +1277,8 @@ Player.prototype.updateLevelProgress = function () {
  */
 Player.prototype.changeRoom = function (room_id) {
 
+    companions.remove(this, true);
+
     players.each((i, it)=>{
         if(it.ID!==this.ID) {
             //Отправим в старую комнату "уход"
@@ -1292,6 +1307,7 @@ Player.prototype.changeRoom = function (room_id) {
     });
 
     this.room_id = room_id;
+    companions.spawn(this);
 };
 
 
@@ -1666,6 +1682,8 @@ Player.prototype.update = function () {
     if(this.die){
         this.makeDie();
     }
+
+    companions.tick(this);
 
     if (Date.now() - (this.combatAt || 0) < COMBAT_TIME) balance.addCombat(this, STEP);
 
@@ -2205,6 +2223,8 @@ Player.prototype.info = function(){
         potions: this.potions,
 
         merged: this.merged ? 1 : 0,
+        companion: this.companion || null,
+        companion_hired: this.companionHired ? 1 : 0,
     }
 };
 
@@ -2300,6 +2320,8 @@ Player.prototype.allInfo = function(){
 
 
 Player.prototype.destroy = function(){
+
+    companions.remove(this, true);
 
     events.not_me(this.socket, "server", "info", {message: "Игрок["+this.name+"] покинул этот мир"});
 

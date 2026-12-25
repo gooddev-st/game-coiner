@@ -10,6 +10,7 @@ export const MOB_NAMES = {
     koil_flame: 'Пламенный коил', kroko_devourer: 'Кроко-пожиратель', juk_knight: 'Жук-рыцарь',
     gunner_sniper: 'Снайпер', mag_archmage: 'Архимаг', ork_warlord: 'Орк-воевода',
     elf_ranger: 'Эльф-следопыт', darka_witch: 'Тёмная ведьма', dead_knight: 'Мёртвый рыцарь',
+    comp_guard: 'Страж', comp_shooter: 'Стрелок', comp_healer: 'Лекарь',
     // Хранители пределов (этап 22)
     guardian_start: 'Хранитель Первых шагов', guardian_forest: 'Хранитель Леса',
     guardian_glade: 'Хранитель Грибного Предела', guardian_paradise: 'Хранитель Лазурного Предела',
