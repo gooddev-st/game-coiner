@@ -2409,6 +2409,12 @@ html.touch,
     font-size: 14px;
     color: #ffb800;
 }
+.quest-week-title span{
+    margin-left: 6px;
+    color: #b8a978;
+    font-size: 12px;
+    font-weight: normal;
+}
 .quest-card{
     display: -webkit-flex;
     display: flex;
@@ -2470,6 +2476,9 @@ html.touch,
     -webkit-flex: none;
     flex: none;
     min-width: 72px;
+}
+.quest-info span:first-child:not(:last-child){
+    white-space: nowrap;
 }
 .quest-claimed{
     opacity: .55;

@@ -243,7 +243,8 @@ function step({hero, units, teleports, lairs, roomId}) {
         return null;
     }
 
-    const list = ui.quests.list(),
+    // Недельные задания стрелкой не ведем, только готовые к сдаче
+    const list = ui.quests.list().filter((quest) => !quest.week || quest.state === 'done'),
         gateQuest = list.find((quest) => quest.state === 'active' && quest.kind === 'gate' && quest.room === roomId),
         gate = Object.values(teleports || {}).find((teleport) => teleport.kind === 'gate' && teleport.room_id === roomId),
         // Врата уже открыты (три печати и уровень): это главная цель, даже если есть другие задания
@@ -256,7 +257,7 @@ function step({hero, units, teleports, lairs, roomId}) {
         };
     }
 
-    const done = list.find((quest) => quest.state === 'done' && (quest.giver === roomId || quest.kind === 'merge'));
+    const done = list.find((quest) => quest.state === 'done' && (quest.giver === roomId || quest.kind === 'merge' || quest.week));
 
     if (done) return {text: 'Задание выполнено: вернись за наградой', target: giver()};
 

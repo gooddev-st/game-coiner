@@ -33,7 +33,7 @@ export function giverName(room) {
 }
 
 function activeQuest(list, room, kinds) {
-    return (list || []).find((quest) => quest.room === room && (quest.state === 'active' || quest.state === 'done') &&
+    return (list || []).find((quest) => !quest.week && quest.room === room && (quest.state === 'active' || quest.state === 'done') &&
         kinds.includes(quest.kind)) || null;
 }
 

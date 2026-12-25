@@ -11,14 +11,14 @@ import gatePlan from "../gate_plan";
  * Задания (этап 7б): берутся у квестодателя, вкладка панели героя; из разговора с квестодателем (dialog.js)
  * открывается она же. Взять и сдать можно, пока он рядом. Трекер на экране - на ПК, пока панель закрыта
  */
-export default {start, stop, update, open: show, readyCount, offerCount, subscribe, list: () => list, fillGiver, bindActions, setSleepingCircle};
+export default {start, stop, update, open: show, readyCount, offerCount, subscribe, list: () => list, fillGiver, bindActions, setSleepingCircle, week: weekInfo};
 
 const panel = document.getElementById('side-tab-quests'),
     content = document.getElementById('quests-content'),
     tracker = document.getElementById('quest-tracker'),
     backButton = document.getElementById('quests_back');
 
-const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', commander: '👑', rank: '⭐', gate: '🚪', merge: '✨'};
+const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', commander: '👑', rank: '⭐', gate: '🚪', merge: '✨', elite: '★', claims: '📜', caves: '🕳️', sharpen: '🗡️'};
 
 // Вкладки: текущие (сверху выполненные, ждущие сдачи; затем взятые; затем то, что можно взять) и завершенные (сданные и проваленные)
 const TABS = [
@@ -41,6 +41,8 @@ let started = false,
     // Лимит сдач (этап 21): {claims, nextAt} - после 3 сдач следующая доступна по времени nextAt
     limit = {claims: 0, nextAt: 0},
     limitTimer = null,
+    // Когда сменятся недельные задания, мс
+    weekEnds = 0,
     // Комната, где круг камней еще спит: цель без квестодателя и наград, засчитывается самим открытием круга
     sleepingCircle = null;
 
@@ -276,6 +278,7 @@ function onQuests(eventName, type, data) {
     list = data.list;
     offers = data.offers || [];
     limit = data.limit || {claims: 0, nextAt: 0};
+    weekEnds = data.weekEnds || 0;
     // Вкладка открыта: предложения тут же на виду
     if (isSideOpen('quests')) seenOffers = offersKey();
     setQuestsReady(readyCount() > 0);
@@ -298,7 +301,7 @@ function offersKey() {
 function showBadges() {
     setBadges('quests', [
         {kind: 'ready', count: readyCount()},
-        {kind: 'active', count: list.filter((quest) => quest.state === 'active').length},
+        {kind: 'active', count: list.filter((quest) => quest.state === 'active' && !quest.week).length},
         {kind: 'alert', count: offers.length > 0 && offersKey() !== seenOffers ? 1 : 0},
     ].filter((badge) => badge.kind !== 'alert' || badge.count));
 }
@@ -322,7 +325,7 @@ function diffQuests(next) {
 
         // Взяли новое задание
         if (!old) {
-            if (quest.state === 'active' || quest.state === 'done') lastChange[quest.id] = now;
+            if (!quest.week && (quest.state === 'active' || quest.state === 'done')) lastChange[quest.id] = now;
             return;
         }
 
@@ -352,7 +355,7 @@ function showDoneBanner(quest) {
         document.body.appendChild(banner);
     }
 
-    banner.innerHTML = '<b>✔ Задание выполнено</b><span>' + escape(quest.text) + '</span><em>Сдай ' + (giverLabel(quest) || 'Профессору или Доктору') + '</em>';
+    banner.innerHTML = '<b>✔ ' + (quest.week ? 'Недельное задание' : 'Задание') + ' выполнено</b><span>' + escape(quest.text) + '</span><em>Сдай ' + (giverLabel(quest) || 'Профессору или Доктору') + '</em>';
     // Клик по плашке закрывает ее сразу, не передавая событие в игру
     banner.onclick = (e) => {
         e.preventDefault();
@@ -395,7 +398,7 @@ function rewardText(reward) {
     const parts = [];
     if (reward.exp) parts.push('✨ ' + reward.exp + ' опыта');
     if (reward.coins) parts.push('🪙 ' + reward.coins);
-    if (reward.item) parts.push('🎁 вещь');
+    if (reward.item) parts.push(reward.rarity ? '🎁 редкая вещь' : '🎁 вещь');
     return parts.join(' · ');
 }
 
@@ -468,6 +471,37 @@ function card(quest, action) {
 }
 
 
+// Задания этой недели: {done - сдано, ready - ждут сдачи, total, left - «3 д 5 ч»} или null
+function weekInfo() {
+    const quests = list.filter((quest) => quest.weekNow);
+    if (!quests.length) return null;
+
+    const hours = Math.max(0, Math.ceil((weekEnds - Date.now()) / 3600000)),
+        days = Math.floor(hours / 24);
+
+    return {
+        done: quests.filter((quest) => quest.state === 'claimed').length,
+        ready: quests.filter((quest) => quest.state === 'done').length,
+        total: quests.length,
+        left: (days ? days + ' д ' : '') + (hours % 24) + ' ч',
+    };
+}
+
+
+function weekHtml() {
+    const week = weekInfo();
+    if (!week) return '';
+
+    const allDone = week.done === week.total;
+
+    return '<h4 class="quest-offers-title quest-week-title">На неделю <span>' + week.done + ' / ' + week.total + ' · обновятся через ' + week.left + '</span></h4>' +
+        list.filter((quest) => quest.weekNow).sort((a, b) => a.week - b.week).map((quest) => card(quest, quest.state === 'done' ? claimButton(quest, canClaim && !!quest.id) :
+            quest.state === 'claimed' ? '<span class="quest-claimed">✔ Сдано</span>' : '')).join('') +
+        '<p class="inventory-hint">' + (allDone ? '🏆 Все задания недели сданы, эпическая вещь получена.' :
+            '🏆 Сдай все три и получи эпическую вещь. Сдавать можно любому Профессору или Доктору.') + '</p>';
+}
+
+
 function render() {
     if (!isOpen()) return;
 
@@ -478,20 +512,20 @@ function render() {
         return;
     }
 
-    const ready = list.filter((quest) => quest.state === 'done').sort((a, b) => a.id - b.id),
-        taken = list.filter((quest) => quest.state === 'active')
+    const ready = list.filter((quest) => quest.state === 'done' && !quest.week).sort((a, b) => a.id - b.id),
+        taken = list.filter((quest) => quest.state === 'active' && !quest.week)
             .sort((a, b) => b.progress / b.need - a.progress / a.need || a.id - b.id),
         // Новые сверху: по времени закрытия, у старых записей - по порядку взятия
         closed = list.filter((quest) => quest.state === 'claimed' || quest.state === 'failed')
             .sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0) || b.id - a.id);
 
     let html = '<div class="quest-tabs">' + TABS.map((it) => {
-        const badge = it.id === 'current' ? (ready.length ? '✔' + ready.length : (taken.length || '')) : '';
+        const badge = it.id === 'current' ? (readyCount() ? '✔' + readyCount() : (taken.length || '')) : '';
         return '<button type="button" data-tab="' + it.id + '"' + (it.id === tab ? ' class="active"' : '') + '>' + it.label + (badge ? '<b>' + badge + '</b>' : '') + '</button>';
     }).join('') + '</div>';
 
     if (tab === 'current') {
-        if (!canClaim && ready.length) {
+        if (!canClaim && readyCount()) {
             html += '<p class="inventory-warning shop-away">Чтобы сдать, подойди к тому, кто дал задание.</p>';
         }
 
@@ -518,6 +552,8 @@ function render() {
         if (canClaim && offerCooldownText()) {
             html += '<p class="inventory-hint">' + offerCooldownText() + '</p>';
         }
+
+        html += weekHtml();
     }
     else {
         html += closed.map((quest) => card(quest, quest.state === 'claimed' ? '<span class="quest-claimed">✔ Сдано</span>' :
@@ -565,7 +601,9 @@ function renderTracker(changes) {
         touch = document.documentElement.classList.contains('touch');
 
     // Сверху то, что менялось позже всех (видно «собрал 12 из 40»); если перемен еще не было - выполненные, потом по близости к концу
-    const active = current().sort((a, b) => (lastChange[b.id] || 0) - (lastChange[a.id] || 0) ||
+    // Недельные - только когда по ним что-то произошло
+    const active = current().filter((quest) => !quest.week || quest.state === 'done' || lastChange[quest.id])
+        .sort((a, b) => (lastChange[b.id] || 0) - (lastChange[a.id] || 0) || (a.week || 0) - (b.week || 0) ||
         (b.state === 'done') - (a.state === 'done') ||
         b.progress / b.need - a.progress / a.need);
 

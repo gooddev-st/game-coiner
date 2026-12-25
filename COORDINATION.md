@@ -75,6 +75,7 @@
 | №44, №45: план баланса классов, замер боёв | `task/class-measure` | B | в master | `serversrc/server_engine/{balance,player,weapons}.js`, `effects/{push,holera}.js`, `npcs/npc.js`; `tools/balance-sim.js`; `TODO.md` | третий аргумент `Npc.hit` - источник урона; миграций нет |
 | №53: просвечивание декораций | `task/see-through` | B | в master | `clientsrc/scenes/main/{seethrough,index,entity,entities,entity_tiled,newyear,lairs,teleport}.js`; `static/game.html`, `js/client.js`; `TODO.md` | только клиент, версия 2.74 |
 | №42: трофеи с элиты и боссов | `task/trophies` | B | в master | `serversrc/server_engine/trophies.js`, `treasures.js`, `player.js`, `npcs/npc.js`; `clientsrc/scenes/main/ui/{treasures,herotab,journal}.js`; `static/i/items/trophy-*.png`, `static/css/style.css`, `static/game.html`, `static/js/client.js`; `tools/sprites/make-trophies.mjs`; `TODO.md` | ключи `trophy:<предел>:<вид>` в `avatar_treasure`; поле `trophies` в событии `treasures`, `trophyBonus` у героя, запись журнала `trophy`; миграций нет |
+| №25: недельные задания | `task/weekly` | B | в master | `serversrc/server_engine/weekly.js`, `quests.js`, `player.js`; `clientsrc/scenes/main/ui/{quests,today,journal,world}.js`, `guide.js`, `gate_plan.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | недельные лежат в `quest` (`params.week`, `day` - понедельник, `slot` 1-3); поля `week`, `weekNow`, `weekEnds` в событии `quests`; миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

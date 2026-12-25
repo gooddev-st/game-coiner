@@ -1148,6 +1148,7 @@ Player.prototype.shopBuy = function (data) {
 
         item.sharpen = (item.sharpen || 0) + 1;
         journal.add(this, 'sharpen', {item: items.info(item), price});
+        this.questProgress('sharpen', {});
         db.updateItemSharpen(item);
         db.updateAvatar(this.info());
 

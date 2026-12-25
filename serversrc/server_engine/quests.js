@@ -10,6 +10,7 @@ const events = require('./events.js');
 const sound_event = require('./sound_event.js');
 const journal = require('./journal.js');
 const seals = require('./seals.js');
+const weekly = require('./weekly.js');
 const ranks = require('./ranks.js');
 const gates = require('./rooms/gates.js');
 const shop = require('./shop.js');
@@ -188,7 +189,7 @@ function mergeCard(player, offer, reward) {
 
 // Такое задание у героя уже взято и не сдано: второго пока не предлагаем
 function isTaken(player, kind, room) {
-    return player.quests.some((quest) => (quest.state === 'active' || quest.state === 'done') && quest.kind === kind &&
+    return player.quests.some((quest) => !quest.params.week && (quest.state === 'active' || quest.state === 'done') && quest.kind === kind &&
         quest.params.room === room.ID);
 }
 
@@ -300,6 +301,11 @@ function accept(player, kind) {
     player.notice('Задание взято');
     send(player);
 
+    create(player, quest);
+}
+
+
+function create(player, quest) {
     db.createQuest(player.db_id, quest)
         .then((id) => {
             quest.id = id;
@@ -325,6 +331,8 @@ function finish(quest, reward) {
 
 function text(quest, player) {
     const room = ROOM_NAMES[quest.params.room] || quest.params.room;
+
+    if (quest.params.week) return weekly.text(quest, MOB_NAMES[quest.params.mob] || quest.params.mob, room);
 
     switch (quest.kind) {
         case 'kill':
@@ -390,6 +398,10 @@ function info(quest, player) {
         state: quest.state,
         reward: quest.reward,
         closedAt: quest.closedAt || null,
+        // Недельное: 1 - охота, 2 - сбор, 3 - испытание
+        week: quest.params.week ? quest.slot : undefined,
+        // Задание этой недели: сданное остается в блоке «На неделю»
+        weekNow: isThisWeek(quest) ? 1 : undefined,
     };
 }
 
@@ -418,7 +430,7 @@ function limitInfo(player) {
 
 
 function send(player) {
-    events.one(player.socket, "quests", "update", {list: player.quests.map((quest) => info(quest, player)), offers: offersFor(player), limit: limitInfo(player)});
+    events.one(player.socket, "quests", "update", {list: player.quests.map((quest) => info(quest, player)), offers: offersFor(player), limit: limitInfo(player), weekEnds: weekly.endsAt()});
 }
 
 
@@ -435,9 +447,14 @@ function load(player, rows, limits) {
 }
 
 
+function isThisWeek(quest) {
+    return !!quest.params.week && quest.day === weekly.week();
+}
+
+
 // Из истории оставляем последние HISTORY_MAX сданных и проваленных
 function prune(player) {
-    const closed = player.quests.filter((quest) => quest.state === 'claimed' || quest.state === 'failed')
+    const closed = player.quests.filter((quest) => (quest.state === 'claimed' || quest.state === 'failed') && !isThisWeek(quest))
             .sort((a, b) => (a.closedAt || 0) - (b.closedAt || 0) || (a.id || 0) - (b.id || 0)),
         extra = closed.slice(0, Math.max(0, closed.length - HISTORY_MAX));
 
@@ -455,16 +472,40 @@ function prune(player) {
 function ensureDay(player) {
     const day = today(),
         // Задание через врата не сгорает до конца суток, пока не выполнено: это цепочка по пределам
-        old = player.quests.filter((quest) => quest.day !== day && (quest.state === 'active' || quest.state === 'done') &&
+        old = player.quests.filter((quest) => !quest.params.week && quest.day !== day && (quest.state === 'active' || quest.state === 'done') &&
             !((quest.kind === 'gate' || quest.kind === 'merge') && quest.state === 'active'));
 
-    if (!old.length) return;
+    // Неделя раньше суток: иначе очистка истории могла бы убрать сданные недельные до награды за все три
+    ensureWeek(player);
+    if (old.length) closeOld(player, old);
+}
 
+
+// Новая неделя: прошлые недельные закрываются как дневные, недостающие появляются
+function ensureWeek(player) {
+    const old = player.quests.filter((quest) => quest.params.week && !isThisWeek(quest) && (quest.state === 'active' || quest.state === 'done'));
+    if (old.length) closeOld(player, old, true);
+
+    if (player.level < weekly.MIN_LEVEL) return;
+
+    const added = weekly.SLOTS.filter((slot) => !player.quests.some((quest) => isThisWeek(quest) && quest.slot === slot))
+        .map((slot) => weekly.build(slot, player, mobTypes, tier)).filter(Boolean);
+    if (!added.length) return;
+
+    added.forEach((quest) => {
+        player.quests.push(quest);
+        create(player, quest);
+    });
+    send(player);
+}
+
+
+function closeOld(player, old, week) {
     const unclaimed = old.filter((quest) => quest.state === 'done');
     unclaimed.forEach((quest) => giveReward(player, quest));
     if (unclaimed.length) {
-        player.notice('Награда за вчерашние задания');
-        journal.add(player, 'quests-offline', sumRewards(unclaimed));
+        player.notice(week ? 'Награда за прошлую неделю' : 'Награда за вчерашние задания');
+        journal.add(player, 'quests-offline', Object.assign(sumRewards(unclaimed), week ? {week: 1} : {}));
     }
 
     const failed = old.filter((quest) => quest.state === 'active' && quest.progress > 0),
@@ -474,7 +515,7 @@ function ensureDay(player) {
         quest.state = 'failed';
         quest.closedAt = Date.now();
         save(quest);
-        journal.add(player, 'quest-fail', {text: text(quest)});
+        journal.add(player, 'quest-fail', Object.assign({text: text(quest)}, week ? {week: 1} : {}));
     });
     if (failed.length) player.notice('Не выполнено заданий: ' + failed.length);
 
@@ -489,7 +530,7 @@ function ensureDay(player) {
 /**
  * Событие героя: убил моба, подобрал монеты, вошел в комнату
  * @param player
- * @param event - 'kill' {mob, room}, 'coins' {room, amount}, 'dungeon' {room}, 'merge' {}
+ * @param event - 'kill' {mob, room}, 'coins' {room, amount}, 'dungeon' {room}, 'merge' {}, 'elite-kill', 'claim', 'sharpen'
  * @param data
  */
 function progress(player, event, data) {
@@ -500,12 +541,13 @@ function progress(player, event, data) {
     player.quests.forEach((quest) => {
         if (quest.state !== 'active') return;
 
-        let add = 0;
-        if (event === 'kill' && quest.kind === 'kill' && quest.params.mob === data.mob && quest.params.room === data.room) add = 1;
+        const daily = !quest.params.week;
+        let add = daily ? 0 : weekly.gain(quest, event, data);
+        if (daily && event === 'kill' && quest.kind === 'kill' && quest.params.mob === data.mob && quest.params.room === data.room) add = 1;
         if (event === 'kill' && quest.kind === 'killAny') add = 1;
         if (event === 'kill' && quest.kind === 'commander' && data.commander && quest.params.mob === data.mob && quest.params.room === data.room) add = 1;
         if (event === 'kill' && quest.kind === 'rank' && data.rank && quest.params.mob === data.rank && quest.params.room === data.room) add = 1;
-        if (event === 'coins' && quest.kind === 'coins' && quest.params.room === data.room) add = data.amount;
+        if (daily && event === 'coins' && quest.kind === 'coins' && quest.params.room === data.room) add = data.amount;
         if (event === 'dungeon' && quest.kind === 'dungeon' && quest.params.room === data.room) add = 1;
         if (event === 'merge' && quest.kind === 'merge') add = 1;
         if (event === 'gate' && quest.kind === 'gate' && quest.params.room === data.room && quest.params.to === data.to) add = 1;
@@ -516,7 +558,7 @@ function progress(player, event, data) {
 
         if (quest.progress >= quest.need) {
             quest.state = 'done';
-            player.notice('Задание выполнено');
+            player.notice(daily ? 'Задание выполнено' : 'Недельное задание выполнено');
             journal.add(player, 'quest-done', {text: text(quest)});
             sound_event.add('level_up', player.room_id, player.x, player.y);
         }
@@ -540,7 +582,7 @@ function forTarget(player, npc) {
         if (quest.state !== 'active') return false;
 
         const params = quest.params || {};
-        if (quest.kind === 'killAny') return true;
+        if (quest.kind === 'killAny' || (quest.kind === 'elite' && (npc.elite || npc.boss))) return true;
         if (quest.kind === 'kill' && params.mob === npc.family && params.room === npc.room_id) return true;
         if (quest.kind === 'commander' && npc.variant && params.mob === npc.family && params.room === npc.room_id) return true;
         if (quest.kind === 'rank' && npc.rank && params.mob === npc.rank && params.room === npc.room_id) return true;
@@ -590,6 +632,21 @@ function sumRewards(list) {
 }
 
 
+// rarity - не ниже этой редкости
+function giveItem(player, rarity) {
+    const item = items.generate(player.level, player.className, rarity);
+
+    if (player.freeCell() !== null) {
+        player.pickItem(item);
+        return;
+    }
+
+    // Инвентарь полон - на землю под ноги
+    const room = rooms.get(player.room_id);
+    room && room.addItem(player.x + player.width / 2, player.y + 6, item);
+}
+
+
 function giveReward(player, quest) {
     const reward = quest.reward || {};
 
@@ -598,15 +655,7 @@ function giveReward(player, quest) {
     }
 
     if (reward.item) {
-        const item = items.generate(player.level, player.className);
-        if (player.freeCell() !== null) {
-            player.pickItem(item);
-        }
-        else {
-            // Инвентарь полон - на землю под ноги
-            const room = rooms.get(player.room_id);
-            room && room.addItem(player.x + player.width / 2, player.y + 6, item);
-        }
+        giveItem(player, reward.rarity);
     }
 
     // addExp пишет героя в БД и отмечает изменения
@@ -615,7 +664,14 @@ function giveReward(player, quest) {
     quest.state = 'claimed';
     quest.closedAt = Date.now();
     save(quest);
-    balance.addQuest(quest.kind);
+    balance.addQuest((quest.params.week ? 'week-' : '') + quest.kind);
+
+    // Все три задания недели сданы - эпическая вещь
+    if (quest.params.week && player.quests.filter((it) => it.params.week && it.day === quest.day && it.state === 'claimed').length === weekly.SLOTS.length) {
+        giveItem(player, 2);
+        player.notice('Все задания недели сданы: эпическая вещь!', 4);
+        journal.add(player, 'week-done', {});
+    }
 }
 
 
@@ -630,7 +686,7 @@ function claim(player, id) {
     if (quest.params.giver && quest.params.giver !== player.room_id) return;
 
     // Лимит появления новых заданий расходуют только повторяемые задания
-    if (REPEATABLE_KINDS.has(quest.kind)) {
+    if (!quest.params.week && REPEATABLE_KINDS.has(quest.kind)) {
         const giver = quest.params.giver || player.room_id,
             limit = limitFor(player, giver);
 
@@ -641,6 +697,7 @@ function claim(player, id) {
     }
 
     giveReward(player, quest);
+    if (!quest.params.week) progress(player, 'claim', {});
     // Печати пределов: охота и тайна (этап 22)
     seals.onQuestClaim(player, quest);
     // Сундук героя: расширение за сданные задания

@@ -18,7 +18,7 @@ const panel = document.getElementById('today-panel'),
     rowsElement = document.getElementById('today-rows'),
     closeButton = document.getElementById('today_close');
 
-const QUEST_ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', commander: '👑', rank: '⭐', gate: '🚪', merge: '✨'};
+const QUEST_ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', commander: '👑', rank: '⭐', gate: '🚪', merge: '✨', elite: '★', claims: '📜', caves: '🕳️', sharpen: '🗡️'};
 
 let started = false,
     open = false,
@@ -40,6 +40,7 @@ rowsElement && rowsElement.addEventListener('click', (e) => {
 
     if (row.focus) guide.setFocus(row.focus);
     hide();
+    row.action && row.action();
 }, false);
 
 
@@ -137,7 +138,7 @@ function buildRows() {
         });
     }
 
-    const current = quests.list().filter((quest) => quest.state === 'active' || quest.state === 'done');
+    const current = quests.list().filter((quest) => (quest.state === 'active' && !quest.week) || quest.state === 'done');
     if (current.length) {
         current.forEach((quest) => list.push({
             key: 'quest:' + quest.id,
@@ -153,6 +154,16 @@ function buildRows() {
             title: 'Дневных заданий нет',
             note: 'возьми у Профессора или Доктора',
             focus: {type: 'giver'},
+        });
+    }
+
+    const week = quests.week();
+    if (week) {
+        list.push({
+            key: 'week', icon: '🏆',
+            title: 'Задания недели: ' + week.done + ' из ' + week.total,
+            note: week.done === week.total ? 'всё сдано, новые через ' + week.left : 'за все — эпическая вещь, ещё ' + week.left,
+            action: () => quests.open(),
         });
     }
 
