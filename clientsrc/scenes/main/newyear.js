@@ -3,7 +3,7 @@
  * Столкновений нет, кликаются только подарки под ёлкой: раз в день их выдаёт сервер (serversrc/server_engine/newyear.js). Сроки - window.NEW_YEAR в game.html (там же украшен экран загрузки)
  */
 
-export default {active, inSeason, enabled, setEnabled, setRoom, items, snowIn, giftAt, setGiftDay, dressed};
+export default {active, inSeason, enabled, setEnabled, setRoom, items, snowIn, giftAt, giftReady, giftPoints, setGiftDay, dressed};
 
 import charactersLpc from '../../characters_lpc';
 
@@ -138,6 +138,14 @@ function giftReady() {
     if (giftDay === null) return false;
     const today = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
     return giftDay !== Number(today);
+}
+
+
+/**
+ * Ёлки с подарками в текущей комнате (по одной на лагерь) - для стрелки карточки «Сегодня»
+ */
+function giftPoints() {
+    return trees.slice();
 }
 
 

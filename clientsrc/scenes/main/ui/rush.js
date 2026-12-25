@@ -2,7 +2,7 @@
  * Золотая лихорадка: плашка с таймером и комната, где она идет
  */
 
-export default {set, room};
+export default {set, room, get};
 
 const banner = document.getElementById('rush-banner');
 
@@ -19,8 +19,15 @@ function set(state) {
 }
 
 
+function get() {
+    return current && current.until > Date.now() ?
+        {room: current.room, where: current.where, until: current.until} : null;
+}
+
+
 function room() {
-    return current && current.until > Date.now() ? current.room : null;
+    const state = get();
+    return state ? state.room : null;
 }
 
 

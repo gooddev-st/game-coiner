@@ -3,7 +3,7 @@
  */
 import {eliteName} from "../names";
 
-export default {set, inRoom, any};
+export default {set, inRoom, any, list};
 
 let elites = [];
 
@@ -16,6 +16,11 @@ function set(list) {
 
 function any() {
     return elites.length > 0;
+}
+
+
+function list() {
+    return elites.slice();
 }
 
 

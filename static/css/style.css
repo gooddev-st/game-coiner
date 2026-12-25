@@ -5291,3 +5291,126 @@ html:not(.touch) .tracker-button{
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='13' viewBox='0 0 120 13'%3E%3Cpath d='M0 0H120V5Q114 9 108 6T96 7Q90 13 84 7T70 6Q62 11 55 7T42 6Q36 12 29 7T16 6Q8 10 0 5Z' fill='%23f3f9ff'/%3E%3Cpath d='M0 5Q8 10 16 6T29 7Q36 12 42 6T55 7Q62 11 70 6T84 7Q90 13 96 7T108 6Q114 9 120 5' fill='none' stroke='%23a9c6df' stroke-width='1.2'/%3E%3C/svg%3E") repeat-x;
     pointer-events: none;
 }
+
+/* Карточка «Сегодня» при входе: подарок, задания, лихорадка, элита */
+.today-backdrop{
+    position: fixed;
+    z-index: 45;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+}
+.today-panel{
+    position: fixed;
+    z-index: 46;
+    top: 50%;
+    left: 50%;
+    -webkit-transform: translate(-50%, -50%);
+    transform: translate(-50%, -50%);
+    width: min(420px, calc(100vw - 24px));
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    padding: 12px 14px 10px;
+    background: rgba(12,10,4,0.97);
+    border: 1px solid #ffb800;
+    border-radius: 10px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.55);
+    color: #f3ead2;
+    font-family: sans-serif;
+}
+.today-head{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+.today-head h2{
+    margin: 0;
+    color: #ffb800;
+    font-size: 18px;
+}
+.today-head button{
+    padding: 4px 8px;
+    background: none;
+    border: none;
+    color: #ffb800;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+.today-rows{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.today-row{
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    box-sizing: border-box;
+    background: rgba(255,184,0,0.08);
+    border: 1px solid rgba(255,184,0,0.35);
+    border-radius: 8px;
+    color: #f3ead2;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.today-row:hover:not(:disabled){
+    background: rgba(255,184,0,0.16);
+    border-color: #ffb800;
+}
+.today-row:disabled,
+.today-row.disabled{
+    opacity: .55;
+    cursor: default;
+}
+.today-icon{
+    flex: none;
+    width: 26px;
+    font-size: 18px;
+    text-align: center;
+}
+.today-body{
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+.today-body b{
+    color: #ffe9a8;
+    font-size: 13px;
+    font-weight: bold;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.today-body small{
+    margin-top: 2px;
+    color: #c9b98a;
+    font-size: 11px;
+    line-height: 1.25;
+}
+.today-go{
+    flex: none;
+    color: #ffb800;
+    font-size: 20px;
+    line-height: 1;
+}
+@media (max-height: 460px){
+    .today-panel{
+        top: 8px;
+        -webkit-transform: translateX(-50%);
+        transform: translateX(-50%);
+        max-height: calc(100vh - 16px);
+        max-height: calc(100dvh - 16px);
+    }
+    .today-row{
+        min-height: 38px;
+        padding: 5px 8px;
+    }
+}

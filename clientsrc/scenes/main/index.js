@@ -258,6 +258,7 @@ function start(callback) {
     ui.side.start();
     ui.potion.start();
     ui.settings.start();
+    ui.today.start();
 
     ui.top10.start();
 
@@ -373,6 +374,7 @@ function stop() {
     ui.roomName.stop();
     ui.world.stop();
     ui.treasures.stop();
+    ui.today.stop();
     minimap.reset();
     ui.potion.stop();
 
@@ -1286,6 +1288,7 @@ function reportRoomReady(current) {
 
     roomReadySent = true;
     events.add('room-ready', room_id);
+    ui.today.showOnEntry();
 }
 
 

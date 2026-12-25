@@ -6,10 +6,14 @@ import ui from "./ui/ui";
 import inventory from "./ui/inventory";
 import merge from "./ui/merge";
 import {anyOpen} from "./ui/modal";
-import {sealsComplete, guardianWon} from "./circles";
+import {sealsComplete, guardianWon, isOpened as isCircleOpened} from "./circles";
 import gatePlan from "./gate_plan";
+import newYear from "./newyear";
+import rushUi from "./ui/rush";
+import eliteUi from "./ui/elite";
+import {roomName} from "./ui/roomname";
 
-export default {draw, stop, enabled, setEnabled};
+export default {draw, stop, enabled, setEnabled, setFocus, clearFocus};
 
 const KEY = 'coiner_guide',
     NOTED_KEY = 'coiner_guide_noted',
@@ -33,7 +37,9 @@ let items = [],
     stepKey = '',
     collapsed = false,
     expandedAt = 0,
-    noteTimer = null;
+    noteTimer = null,
+    // Цель, выбранная в карточке «Сегодня»: ведет стрелку раньше автоподсказок
+    focus = null;
 
 inventory.subscribe((type, data) => {
     if (type !== 'update') return;
@@ -73,8 +79,27 @@ function hide() {
 function stop() {
     hide();
     stepKey = '';
+    focus = null;
     clearTimeout(noteTimer);
     if (noteElement) noteElement.textContent = '';
+}
+
+
+/**
+ * @param next - {type, room?, id?} из карточки «Сегодня» или null
+ */
+function setFocus(next) {
+    focus = next || null;
+    if (focus) {
+        stepKey = '';
+        collapsed = false;
+        expandedAt = 0;
+    }
+}
+
+
+function clearFocus() {
+    focus = null;
 }
 
 
@@ -189,6 +214,13 @@ function step({hero, units, teleports, lairs, roomId}) {
         return {text: hero.data.potions ? 'Мало здоровья: выпей зелье (Q)' : 'Мало здоровья: отойди от врагов и отдышись', urgent: true};
     }
 
+    // Выбранная строка карточки «Сегодня» ведет стрелку, пока цель существует
+    if (focus) {
+        const focused = focusStep({hero, roomId, from, teleports, mobUnits, mobPoints, lairPoints, caveTp, giver}, focus);
+        if (focused) return focused;
+        focus = null;
+    }
+
     // Арена хранителя: объясняем, что проход охраняется, и ведем к хранителю
     if (String(roomId).startsWith('arena:')) {
         const origin = String(roomId).split(':')[1],
@@ -280,6 +312,81 @@ function step({hero, units, teleports, lairs, roomId}) {
     // Первый шаг новичка: нет ни одного задания - к Профессору
     if (roomId === 'start' && !list.some((quest) => quest.state === 'claimed' || quest.state === 'active' || quest.state === 'done')) {
         return {text: 'Поговори с Профессором: тапни по нему и возьми задание', target: live('prof').length ? giver() : null};
+    }
+
+    return null;
+}
+
+
+// Цель выбранной строки карточки «Сегодня»; null - цель пропала (подарок взят, элита ушла, задание закрыто)
+function focusStep(ctx, current) {
+    const {hero, roomId, from, teleports, mobUnits, mobPoints, lairPoints, caveTp, giver} = ctx,
+        circle = Object.values(teleports || {}).find((teleport) => teleport.kind === 'circle'),
+        toCircle = circle && isCircleOpened(roomId) ? center(circle) : null;
+
+    if (current.type === 'gift') {
+        if (!newYear.inSeason() || !newYear.giftReady()) return null;
+        return {text: 'Подарок под ёлкой в лагере', target: nearest(from, newYear.giftPoints())};
+    }
+
+    if (current.type === 'giver') {
+        if (ui.quests.list().some((quest) => quest.state === 'active' || quest.state === 'done')) return null;
+        return {text: 'Возьми задание у Профессора или Доктора', target: giver() || toCircle};
+    }
+
+    if (current.type === 'rush') {
+        const state = rushUi.get();
+        if (!state || state.room !== current.room) return null;
+        if (state.room === roomId) return {text: 'Лихорадка уже здесь: монеты ×2', target: null};
+        return {text: 'Лихорадка ' + state.where + ' — иди к каменному кругу', target: toCircle};
+    }
+
+    if (current.type === 'elite') {
+        const elite = eliteUi.list().find((it) => it.room === current.room);
+        if (!elite) return null;
+        if (elite.room === roomId) {
+            const targets = mobUnits.filter((unit) => unit.data.elite).map(center);
+            return {text: 'Элита: ' + elite.name, target: nearest(from, targets)};
+        }
+        return {text: elite.name + ' — ' + roomName(elite.room) + ', иди к каменному кругу', target: toCircle};
+    }
+
+    if (current.type === 'quest') {
+        const list = ui.quests.list(),
+            quest = list.find((it) => it.id === current.id),
+            here = !!quest && (quest.room === roomId || quest.kind === 'killAny');
+
+        if (!quest || (quest.state !== 'active' && quest.state !== 'done')) return null;
+
+        if (quest.state === 'done') {
+            return {text: 'Задание выполнено: сдай у Профессора или Доктора', target: giver() || toCircle};
+        }
+
+        if (quest.kind === 'gate') {
+            const gate = Object.values(teleports || {}).find((teleport) => teleport.kind === 'gate' && teleport.room_id === roomId);
+            if (quest.room !== roomId) return {text: quest.text, target: toCircle};
+            if (gate && sealsComplete(roomId) && hero.data.level >= ((gate.target && gate.target.min_level) || 1)) {
+                return {text: quest.text, target: center(gate)};
+            }
+            const item = gatePlan.pick(roomId, list),
+                planned = item ? planStep(item, ctx) : null;
+            return planned || {text: quest.text, target: gate ? center(gate) : toCircle};
+        }
+
+        if (quest.kind === 'dungeon') {
+            if (quest.room === roomId && caveTp) return {text: quest.text + ' — войди в пещеру', target: center(caveTp)};
+            return {text: quest.text, target: toCircle};
+        }
+
+        if (['kill', 'commander', 'rank', 'killAny'].includes(quest.kind)) {
+            if (!here) return {text: quest.text, target: toCircle};
+            const targets = mobPoints(combatFilter(quest));
+            return {text: quest.text, target: nearest(from, targets.length ? targets : lairPoints())};
+        }
+
+        if (quest.kind === 'merge') return {text: quest.text, target: giver() || toCircle};
+
+        return {text: quest.text, target: here ? null : toCircle};
     }
 
     return null;
