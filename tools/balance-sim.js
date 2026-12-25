@@ -1,10 +1,11 @@
 /**
  * Расчёт боёв: настоящие герой, мобы и элита (serversrc) на пустой карте, без базы и сервера.
  *
- * Запуск: node tools/balance-sim.js [--levels=2,5,10,15,20] [--runs=20] [--gear=none|rare] [--no-skills]
+ * Запуск: node tools/balance-sim.js [--levels=2,5,10,15,20] [--runs=20] [--gear=none|rare] [--no-skills] [--pack=2]
  *
  * Бои: один моб своего уровня, трое сразу, элита (моб своего уровня, ставший элитой), хранитель каждого предела
  * (герой - уровня, с которого пускают в следующий предел), двое мобов каждого ранга против героя их уровня.
+ * --pack - сколько мобов в бою с рангом.
  * --only=элита - только эти бои (так же: хранитель, ранг).
  * Игра: «стоит» - подошёл на удар и бьёт; «отходит» - держит дальность (для воина то же, что «стоит»).
  * Умения нажимаются, как только готовы. Зелий нет. Случайность одинакова при каждом запуске.
@@ -17,6 +18,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((it) => it.replace(/^-
     RUNS = Number(args.runs || 20),
     GEAR = args.gear || 'none',
     USE_SKILLS = !('no-skills' in args),
+    PACK = Number(args.pack || 2),
     TIME_LIMIT = 90,
     ROOM = 'sim',
     MOBS = ['gob', 'skeleton', 'kroko', 'pirat', 'gunner'];
@@ -130,7 +132,7 @@ function fight(className, level, kind, style, run) {
     room.awake = true;
     room.npcs = new NpcsList(0, {[family]: {level: guard ? guard.mobLevel : level}});
 
-    const count = kind === 'трое' ? 3 : RANKED[kind] ? 2 : 1;
+    const count = kind === 'трое' ? 3 : RANKED[kind] ? PACK : 1;
     for (let i = 0; i < count; i++) {
         const angle = Math.random() * 2 * Math.PI,
             npc = room.npcs.add(ROOM, 0, 1500 + Math.cos(angle) * (230 + 20 * i), 1500 + Math.sin(angle) * (230 + 20 * i), family);

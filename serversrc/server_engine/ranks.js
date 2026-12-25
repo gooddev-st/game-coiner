@@ -85,7 +85,7 @@ const RANKS = {
         genitive: 'снайперов',
         character_id: 'gunner_sniper',
         healthX: 1.2,
-        damageX: 1.35,
+        damageX: 1.15,
         speedX: 1.05,
         skill: 'volley',
     },
@@ -94,8 +94,7 @@ const RANKS = {
         name: 'Архимаг',
         genitive: 'архимагов',
         character_id: 'mag_archmage',
-        healthX: 1.3,
-        damageX: 1.25,
+        // Бьет издалека и замораживает, поэтому сила обычного мага
         skill: 'frostbreath',
     },
     ork_warlord: {

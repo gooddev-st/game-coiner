@@ -21,6 +21,7 @@ function make(npc, skill) {
     if (!SKILLS.includes(skill) || npc.level == null) return false;
 
     npc.variant = skill;
+    npc.dropTough();
     npc.maxHealth = Math.round(npc.maxHealth * HEALTH_X);
     npc.health = npc.maxHealth;
     npc.damageMultiplier = (npc.damageMultiplier || 1) * DAMAGE_X;

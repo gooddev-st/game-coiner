@@ -27,7 +27,9 @@ const
     // Залп: длительность ускоренной стрельбы и откат (секунды)
     VOLLEY_TIME = 4, VOLLEY_COOLDOWN = 15, VOLLEY_RATE_X = 2,
     // Ледяное дыхание: радиус, длительность заморозки, откат (секунды)
-    FROST_RADIUS = 140, FROST_TIME = 1.5, FROST_COOLDOWN = 18;
+    FROST_RADIUS = 140, FROST_TIME = 1.5, FROST_COOLDOWN = 18,
+    // Залп и дыхание - не в первые секунды боя: герой успевает ответить
+    FIRST_DELAY = 3;
 
 const SKILLS = {
     shield: {control: shield},
@@ -149,13 +151,26 @@ function familyRage(npc, family, below, cooldown) {
 
 
 /**
+ * Первые секунды боя: отсчет от первой цели, после долгого перерыва - заново
+ */
+function warmingUp(npc) {
+    const st = npc.skillState;
+
+    if (st.foughtAt === undefined || npc.age - st.foughtAt > FIRST_DELAY) st.fightFrom = npc.age;
+    st.foughtAt = npc.age;
+
+    return npc.age - st.fightFrom < FIRST_DELAY;
+}
+
+
+/**
  * Залп: пока цель атаки в зоне удара, заряд оружия идет вдвое быстрее
  */
 function volley(npc) {
     const st = npc.skillState;
 
     if (!st.volleyUntil) {
-        if (npc.age < st.readyAt || !npc.targetOfAttack) return false;
+        if (!npc.targetOfAttack || warmingUp(npc) || npc.age < st.readyAt) return false;
 
         st.volleyUntil = npc.age + VOLLEY_TIME;
         st.readyAt = npc.age + VOLLEY_COOLDOWN;
@@ -182,7 +197,7 @@ function volley(npc) {
 function frostbreath(npc) {
     const st = npc.skillState;
 
-    if (npc.age < st.readyAt) return false;
+    if (!npc.targetOfAttack || warmingUp(npc) || npc.age < st.readyAt) return false;
 
     const found = players.nearest(npc.room_id, npc.x, npc.y, npc.targetOfAttackPlayerCondition, npc);
     if (!found || found.distance > FROST_RADIUS) return false;

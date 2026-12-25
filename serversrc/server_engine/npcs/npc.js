@@ -56,6 +56,9 @@ const
     MOB_HEALTH_BASE = 100, // здоровье моба 1 уровня
     MOB_HEALTH_PER_LEVEL = 0.15, // +15% здоровья за уровень
     MOB_DAMAGE_PER_LEVEL = 0.10, // +10% урона за уровень
+    // Выше этого уровня у героев много вещей и умений: рядовым и ранговым еще +3% здоровья за уровень
+    TOUGH_FROM_LEVEL = 8,
+    TOUGH_PER_LEVEL = 0.03,
     ELITE_EXP = 1.5; // элита дает больше опыта, чем рядовой того же уровня
 
 // Опыт за моба по его уровню (этап 21): темп от 5 убийств на уровень в start до 36 в sea. Выше таблицы - последнее значение
@@ -277,10 +280,21 @@ Npc.prototype.applyLevel = function (level, options) {
         damagePower = 1 + MOB_DAMAGE_PER_LEVEL * (level - 1);
 
     this.level = level;
-    this.maxHealth = options.health || Math.round(MOB_HEALTH_BASE * healthPower * profile.hpX);
+    this.toughX = options.health ? 1 : 1 + TOUGH_PER_LEVEL * Math.max(0, level - TOUGH_FROM_LEVEL);
+    this.maxHealth = options.health || Math.round(MOB_HEALTH_BASE * healthPower * profile.hpX * this.toughX);
     this.health = this.maxHealth;
     this.damageMultiplier = damagePower;
     this.exp = Math.round(MOB_EXP_BY_LEVEL[Math.min(level, MOB_EXP_BY_LEVEL.length - 1)] * (options.elite ? ELITE_EXP : 1));
+};
+
+
+/**
+ * Снять прибавку здоровья рядовых: у элиты, командиров и хранителей свои множители
+ */
+Npc.prototype.dropTough = function () {
+    this.maxHealth = Math.round(this.maxHealth / (this.toughX || 1));
+    this.health = this.maxHealth;
+    this.toughX = 1;
 };
 
 

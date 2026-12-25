@@ -115,6 +115,7 @@ function make(npc, skill) {
     const weapon = npc.weapons[npc.currentWeapon] || npc.weapons.weapon1;
 
     npc.elite = true;
+    npc.dropTough();
     npc.raiseLevel(LEVEL);
     npc.maxHealth = Math.round(npc.maxHealth * HEALTH_X);
     npc.health = npc.maxHealth;
