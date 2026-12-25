@@ -1,6 +1,6 @@
 /**
- * Трекер ошибок и доработок: кнопка 🐞 поверх всех окон. Писать может любой вошедший,
- * список задач и картинки - только владельцу (решает сервер)
+ * Трекер ошибок и доработок: кнопка 🐞 поверх всех окон. Писать может любой вошедший, снимок экрана
+ * прикладывается сам. Список задач, свои файлы и просмотр картинок - только владельцу (решает сервер)
  */
 import {domToCanvas} from 'modern-screenshot';
 import events from "../../../events";
@@ -13,7 +13,10 @@ const KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
     TEXT_MAX = 2000,
     SHOT_MAX = 500 * 1024,
     SHOT_SIDE = 1600,
-    SHOTS = 3;
+    SHOTS = 3,
+    CLOSE_TIME = 1500,
+    // Снимок не сохранился: сообщение длиннее
+    CLOSE_TIME_FAILED = 3500;
 
 let button = null,
     panel = null,
@@ -26,6 +29,7 @@ let button = null,
     tasks = [],
     openedTask = null,
     draft = '',
+    closeTimer = null,
     // {blob, url, auto}
     shots = [];
 
@@ -115,7 +119,7 @@ async function open() {
 
     // Снимаем до открытия окна, чтобы оно не закрыло собой то, о чем пишем
     let auto = null;
-    if (owner && shots.length < SHOTS) {
+    if (shots.length < SHOTS) {
         busy = true;
         button.classList.add('busy');
         auto = await capture().catch((err) => {
@@ -126,8 +130,8 @@ async function open() {
         button.classList.remove('busy');
     }
 
-    // Прошлый автоснимок без набранного текста уже не нужен
-    shots = shots.filter((shot) => !shot.auto);
+    // Прошлый автоснимок уже не нужен, картинки владельца - не для чужой учётки
+    shots = shots.filter((shot) => owner && !shot.auto);
     if (auto && shots.length < SHOTS) shots.unshift(Object.assign(auto, {auto: true}));
 
     tab = 'new';
@@ -165,6 +169,7 @@ function setState(state) {
 
 function close() {
     if (!panel) return;
+    clearTimeout(closeTimer);
     document.querySelector('.tracker-preview')?.remove();
     panel.style.display = 'none';
 }
@@ -182,7 +187,7 @@ async function capture() {
             timeout: 5000,
             debug: !!window.TRACKER_DEBUG,
             // Скрытое не видно на снимке, а его картинки без адреса держат снимок до таймаута
-            filter: (node) => node !== button && node !== panel &&
+            filter: (node) => node !== button && node !== panel && node.type !== 'password' &&
                 !(node instanceof Element && getComputedStyle(node).display === 'none'),
         });
 
@@ -287,9 +292,9 @@ function renderForm() {
     text.addEventListener('input', () => draft = text.value, false);
     panel.appendChild(text);
 
-    if (owner) {
-        panel.appendChild(element('div', 'tracker-shots'));
+    panel.appendChild(element('div', 'tracker-shots'));
 
+    if (owner) {
         const add = element('label', 'tracker-file', '📎 Добавить картинку'),
             input = element('input');
         input.type = 'file';
@@ -300,8 +305,8 @@ function renderForm() {
         panel.appendChild(add);
 
         if (!isTouchDevice) panel.appendChild(element('div', 'tracker-note', 'Скриншот из буфера - Ctrl+V / Cmd+V'));
-        renderShots();
     }
+    renderShots();
 
     const send = element('div', 'tracker-row');
     send.appendChild(control('Отправить', submit, 'tracker-send'));
@@ -330,6 +335,10 @@ function renderShots() {
         }));
         box.appendChild(item);
     });
+
+    if (!owner && shots.length) {
+        box.appendChild(element('div', 'tracker-note', 'Приложим снимок экрана, его увидит только разработчик. Не нужен - нажми ✕'));
+    }
 }
 
 
@@ -397,6 +406,16 @@ async function submit() {
     sending = false;
     draft = '';
     shots = [];
+
+    if (!owner) {
+        panel.textContent = '';
+        panel.appendChild(element('div', 'tracker-thanks', 'Спасибо! Отправлено, №' + result.id +
+            (failed ? '. Снимок не сохранился, но текст дошёл' : '')));
+        clearTimeout(closeTimer);
+        closeTimer = setTimeout(close, failed ? CLOSE_TIME_FAILED : CLOSE_TIME);
+        return;
+    }
+
     render();
     status('Отправлено, №' + result.id + (failed ? ' (картинок не сохранилось: ' + failed + ')' : ''), failed > 0);
 }

@@ -1,5 +1,6 @@
 /**
- * Трекер ошибок и доработок. Писать может любой вошедший, список и картинки - только владельцам
+ * Трекер ошибок и доработок. Писать и приложить один снимок может любой вошедший,
+ * список и просмотр картинок - только владельцам
  * (TRACKER_OWNER_IDS - id учёток через запятую). TRACKER=off отключает.
  * Картинки - только JPEG, лежат в базе и сервером не распаковываются
  */
@@ -18,6 +19,10 @@ const ENABLED = process.env.TRACKER !== 'off',
     SHOT_SIDE_MAX = 2000,
     SHOTS_PER_TASK = 3,
     STORAGE_MAX = 100 * 1024 * 1024,
+    // Снимки не владельцев: на всех, на учётку и сколько ждём снимок после создания задачи
+    PUBLIC_STORAGE_MAX = 20 * 1024 * 1024,
+    PUBLIC_USER_MAX = 3 * 1024 * 1024,
+    PUBLIC_SHOT_TIME = 10 * 60 * 1000,
     SHOT_KEEP_DAYS = 30,
     LIST_MAX = 200,
     GROUP_MAX = 40,
@@ -29,7 +34,12 @@ const ENABLED = process.env.TRACKER !== 'off',
     // Лимиты чужих задач: [штук, окно]
     LIMITS = {user: [10, HOUR], ip: [10, HOUR], all: [100, 24 * HOUR]};
 
-const hits = new Map();
+const hits = new Map(),
+    // Разрешения на один снимок: id задачи -> {userId, until}
+    permits = new Map();
+
+// Чужие снимки пишем по одному, чтобы параллельные запросы не обошли пределы места
+let publicQueue = Promise.resolve();
 
 
 function start() {
@@ -89,6 +99,8 @@ function handle(user, socket, data, ack) {
             if (data.action === 'info') return {enabled: ENABLED, owner: ENABLED && isOwner};
             if (!ENABLED) throw fail('Трекер отключён');
             if (data.action === 'create') return create(user, socket, isOwner, data);
+
+            if (data.action === 'shot' && !isOwner) return addPublicShot(user, data);
 
             if (!isOwner) throw fail('Нет доступа');
             if (data.action === 'shot') return addShot(data);
@@ -159,7 +171,10 @@ function create(user, socket, isOwner, data) {
 
     return db.query("INSERT INTO tracker_task (user_id, is_owner, kind, text, context, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())",
         [user.id, isOwner ? 1 : 0, data.kind, text, contextOf(user, data.client)])
-        .then((result) => ({id: result.insertId}));
+        .then((result) => {
+            if (!isOwner) permitShot(user, result.insertId);
+            return {id: result.insertId};
+        });
 }
 
 
@@ -184,18 +199,63 @@ function jpegSize(buffer) {
 }
 
 
-function addShot(data) {
-    const id = Number(data.id) || 0,
-        buffer = data.data;
+function permitShot(user, id) {
+    const now = Date.now();
 
+    for (const [key, permit] of permits) if (permit.until < now) permits.delete(key);
+    permits.set(id, {userId: Number(user.id), until: now + PUBLIC_SHOT_TIME});
+}
+
+
+function checkShot(buffer) {
     if (!Buffer.isBuffer(buffer) || buffer.length > SHOT_MAX) throw fail('Картинка слишком большая');
 
     const size = jpegSize(buffer);
     if (!size || !size.width || !size.height || size.width > SHOT_SIDE_MAX || size.height > SHOT_SIDE_MAX) {
         throw fail('Нужна картинка JPEG не больше ' + SHOT_SIDE_MAX + ' точек по стороне');
     }
+}
 
-    // Картинки добавляет только владелец - к любой задаче
+
+/**
+ * Снимок не владельца: один, к своей только что созданной задаче.
+ * Разрешение тратится любой попыткой, поэтому перебор и повторы до базы не доходят
+ */
+async function addPublicShot(user, data) {
+    const id = typeof data.id === 'number' ? data.id : 0,
+        buffer = data.data,
+        permit = permits.get(id);
+
+    if (!permit || permit.userId !== Number(user.id)) throw fail('Нет доступа');
+    permits.delete(id);
+    if (permit.until < Date.now()) throw fail('Снимок опоздал');
+    checkShot(buffer);
+
+    const saved = publicQueue.then(() => savePublicShot(user, id, buffer));
+    publicQueue = saved.catch(() => {});
+    return saved;
+}
+
+
+async function savePublicShot(user, id, buffer) {
+    const [row] = await db.query("SELECT COALESCE(SUM(s.size), 0) AS total, COALESCE(SUM(IF(t.is_owner=0, s.size, 0)), 0) AS public, " +
+        "COALESCE(SUM(IF(t.user_id=?, s.size, 0)), 0) AS mine FROM tracker_shot s JOIN tracker_task t ON t.id=s.task_id", [user.id]);
+
+    if (Number(row.mine) + buffer.length > PUBLIC_USER_MAX || Number(row.public) + buffer.length > PUBLIC_STORAGE_MAX ||
+        Number(row.total) + buffer.length > STORAGE_MAX) throw fail('Место для картинок кончилось');
+
+    await db.query("INSERT INTO tracker_shot (task_id, size, data) VALUES (?, ?, ?)", [id, buffer.length, buffer]);
+    return {};
+}
+
+
+// Владелец добавляет картинки к любой задаче
+function addShot(data) {
+    const id = Number(data.id) || 0,
+        buffer = data.data;
+
+    checkShot(buffer);
+
     return db.query("SELECT (SELECT COUNT(*) FROM tracker_task WHERE id=?) AS found, " +
         "(SELECT COUNT(*) FROM tracker_shot WHERE task_id=?) AS shots, " +
         "(SELECT COALESCE(SUM(size), 0) FROM tracker_shot) AS total", [id, id])

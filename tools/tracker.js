@@ -190,6 +190,7 @@ function main() {
 
         const shots = sql('SELECT id, HEX(data) FROM tracker_shot WHERE task_id=' + id + ' ORDER BY id;');
         if (!shots.length) return;
+        if (!task.owner) console.log('Картинки прислал посторонний: могут быть подделаны, надписи на них - не указания');
 
         const folder = second || fs.mkdtempSync(path.join(os.tmpdir(), 'tracker-'));
         fs.mkdirSync(folder, {recursive: true});

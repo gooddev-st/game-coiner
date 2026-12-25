@@ -5146,6 +5146,12 @@ body.hover-unit canvas{
     color: #a89770;
     font-size: 12px;
 }
+.tracker-thanks{
+    padding: 18px 12px;
+    color: #ffe9a8;
+    font: bold 15px/1.4 sans-serif;
+    text-align: center;
+}
 .tracker-status.error{
     color: #ff8a70;
 }
