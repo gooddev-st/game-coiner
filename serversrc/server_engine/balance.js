@@ -26,7 +26,7 @@ let shop = {spent: 0, sold: 0};
 // Сданные задания по видам
 let questsClaimed = {};
 // Золотые лихорадки: сколько началось и сколько монет добавили
-let rush = {count: 0, coins: 0};
+let rush = {count: 0, coins: 0, kinds: {}};
 // Элитные мобы: появилось, убито, ушло
 let elite = {spawned: 0, killed: 0, left: 0};
 // Боссы: появилось, убито, ушло, секунд боя
@@ -100,8 +100,9 @@ function addQuest(kind) {
 }
 
 
-function addRush() {
+function addRush(kind) {
     rush.count++;
+    if (kind) rush.kinds[kind] = (rush.kinds[kind] || 0) + 1;
 }
 
 
@@ -268,7 +269,7 @@ function report() {
         const claimed = Object.keys(questsClaimed).sort().map((kind) => kind + ' ' + questsClaimed[kind]);
         if (claimed.length) parts.push('quests claimed: ' + claimed.join(', '));
 
-        if (rush.count || rush.coins) parts.push('rush: started ' + rush.count + ', bonus coins ' + rush.coins);
+        if (rush.count || rush.coins) parts.push('rush: started ' + rush.count + (Object.keys(rush.kinds).length ? ' (' + Object.keys(rush.kinds).sort().map((kind) => kind + ' ' + rush.kinds[kind]).join(', ') + ')' : '') + ', bonus coins ' + rush.coins);
 
         if (elite.spawned || elite.killed || elite.left) parts.push('elite: spawned ' + elite.spawned + ', killed ' + elite.killed + ', left ' + elite.left);
         if (boss.spawned || boss.killed || boss.left) parts.push('boss: spawned ' + boss.spawned + ', killed ' + boss.killed + ', left ' + boss.left + ', time ' + Math.round(boss.time) + ' s');
@@ -333,7 +334,7 @@ function report() {
     rankKills = {};
     shop = {spent: 0, sold: 0};
     questsClaimed = {};
-    rush = {count: 0, coins: 0};
+    rush = {count: 0, coins: 0, kinds: {}};
     elite = {spawned: 0, killed: 0, left: 0};
     boss = {spawned: 0, killed: 0, left: 0, time: 0};
     fights = {};

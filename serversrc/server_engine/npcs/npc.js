@@ -27,6 +27,7 @@ const camps = require("../camps.js");
 const skills = require("./skills.js");
 const profiles = require("./profiles.js");
 const items = require("../items.js");
+const rush = require('../rush.js');
 const shop = require("../shop.js");
 
 /**
@@ -1220,7 +1221,7 @@ Npc.prototype.onDie = function() {
     if (killer && this.elite) {
         require('../elite.js').reward(this, room, killer);
     }
-    else if (killer && this.level != null && items.rollDrop(this.level, dropBonus + (rich ? cemetery.DROP_BONUS : 0))) {
+    else if (killer && this.level != null && items.rollDrop(this.level, dropBonus + (rich ? cemetery.DROP_BONUS : 0), rush.dropMultiplier(this.room_id))) {
         // Командир роняет вещь не ниже редкой; ранг только получает прибавку к шансу
         const rare = this.variant || (rich && Math.random() < cemetery.RARE_CHANCE),
             item = items.generate(this.level, killer.className, rare ? 1 : undefined);
@@ -1281,7 +1282,7 @@ Npc.prototype.giveExp = function() {
 
     this.damageByPlayer.forEach((damage, player) => {
         if (players.get(player.ID) !== player) return;
-        player.addExp(Math.max(1, Math.round(this.exp * damage / total)));
+        player.addExp(Math.max(1, Math.round(this.exp * damage / total * rush.expMultiplier(this.room_id))));
         player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant, rank: this.rank || null, elite: !!this.elite});
         if (this.elite || this.boss) player.questProgress('elite-kill', {elite: !!this.elite, boss: !!this.boss, room: this.room_id});
         player.journalVictory(this);

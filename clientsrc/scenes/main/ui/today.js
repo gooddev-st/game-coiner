@@ -171,7 +171,7 @@ function buildRows() {
     if (rush) {
         list.push({
             key: 'rush', icon: '⚡',
-            title: rush.room === getCurrentRoom() ? 'Лихорадка здесь' : 'Лихорадка ' + rush.where,
+            title: rushUi.title(rush.kind) + (rush.room === getCurrentRoom() ? ' здесь' : ' ' + rush.where),
             note: leftClock(rush.until - Date.now()),
             focus: {type: 'rush', room: rush.room},
         });

@@ -154,7 +154,7 @@ function card(room, locked, roomQuests) {
     return '<div class="world-card' + (here ? ' here' : '') + (locked ? ' locked' : '') + (roomQuests.length ? ' quest' : '') + '">' +
         '<b>' + escape(roomName(room.ID)) + '</b>' +
         (here ? '<span class="world-here">📍 Вы здесь</span>' : '') +
-        (rush.room() === room.ID ? '<span class="world-rush">⚡ Лихорадка: монеты ×2</span>' : '') +
+        (rush.room() === room.ID ? '<span class="world-rush">' + escape(rush.text()) + '</span>' : '') +
         (hunt ? '<span class="world-rush">' + escape(hunt.name) + (hunt.left ? ' · ещё ' + hunt.left + ' мин' : ' · скоро скроется') + '</span>' : '') +
         (bossHere ? '<span class="world-boss">' + escape(bossHere.name) + (bossHere.left ? ' · ещё ' + bossHere.left + ' мин' : ' · скоро скроется') + '</span>' : '') +
         '<small>' + levels + '</small>' +
