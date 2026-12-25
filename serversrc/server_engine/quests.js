@@ -97,8 +97,9 @@ function tier(room) {
 }
 
 
-// Виды заданий, которые предлагает квестодатель: по одному каждого вида
-const OFFER_KINDS = ['kill', 'commander', 'rank', 'coins', 'dungeon'];
+// Виды заданий, которые предлагает квестодатель: по одному каждого вида.
+// Сначала особые задания (пещера, командир, ранг), ниже — повторяемые на мобов и монеты
+const OFFER_KINDS = ['dungeon', 'commander', 'rank', 'kill', 'coins'];
 // Повторяемые задания: только они расходуют лимит появления у квестодателя
 const REPEATABLE_KINDS = new Set(['kill', 'commander', 'rank', 'coins', 'dungeon']);
 
