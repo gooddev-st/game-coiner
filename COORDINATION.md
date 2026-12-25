@@ -90,7 +90,7 @@
 | №51: волк-спутник | `task/wolf` | B | в master | `companions.js`, `npcs/companion.js`, `effects/bite.js`, `player.js`, `balance.js`; клиент: `characters_lpc.js`, `sounds.js`, `ui/shop.js`, `ui/preview.js`, `ui/journal.js`, `news.js`; `tools/sprites/render-wolf.mjs` | клиент 2.87, стили 1.49, миграций нет |
 | №68: вид героя в инвентаре не отстает от надетого | `task/inventory-gear` | A | в master | `clientsrc/scenes/main/ui/herotab.js`, `unit.js`, `news.js`; `static/game.html`, `js/client.js`; `COORDINATION.md`, `TODO.md` | миграций нет |
 | №67: задания не берутся в панели героя | `task/quests-panel` | A | в master | `clientsrc/scenes/main/ui/quests.js`, `clientsrc/scenes/main/news.js`; `static/game.html`, `static/js/client.js`; `TODO.md`, `COORDINATION.md` | миграций нет |
-| №64: подсказка объединения, когда вещей не хватает | `task/merge-empty` | A | в работе | `clientsrc/scenes/main/ui/merge.js`, `ui/shop.js`, `clientsrc/scenes/main/news.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md`, `COORDINATION.md` | миграций нет |
+| №64: подсказка объединения, когда вещей не хватает | `task/merge-empty` | A | в master | `clientsrc/scenes/main/ui/merge.js`, `ui/shop.js`, `clientsrc/scenes/main/news.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md`, `COORDINATION.md` | миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.
@@ -153,4 +153,4 @@
 
 ## Идущий деплой
 
-- нет
+- машина A, №64
