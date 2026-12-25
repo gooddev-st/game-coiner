@@ -11,6 +11,8 @@ export const ROOM_NAMES = {
 };
 
 const BANNER_TIME = 2500; // мс до начала угасания
+// Совпадает с transition у .room-banner.fading
+const FADE_TIME = 1000;
 
 const banner = document.getElementById('room-banner'),
     bannerName = document.getElementById('room-banner-name'),
@@ -55,7 +57,10 @@ function show(id, mobs) {
     banner.classList.add('shown');
 
     clearTimeout(timer);
-    timer = setTimeout(() => banner.classList.add('fading'), BANNER_TIME);
+    timer = setTimeout(() => {
+        banner.classList.add('fading');
+        timer = setTimeout(() => banner.classList.remove('shown', 'fading'), FADE_TIME);
+    }, BANNER_TIME);
 }
 
 

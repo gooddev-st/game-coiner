@@ -4886,32 +4886,95 @@ body.hover-unit canvas{
 /* Подсказка новичку */
 .guide{
     position: fixed;
-    z-index: 5;
+    z-index: 6;
     left: 50%;
-    top: 112px;
+    top: 30px;
     transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     width: max-content;
-    max-width: min(300px, calc(100vw - 24px));
-    padding: 7px 12px;
-    background: rgba(12,10,4,.88);
+    max-width: min(560px, calc(100vw - 24px));
+    pointer-events: none;
+}
+.guide-card{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 9px 5px 12px;
+    background: rgba(12,10,4,.94);
     border: 1px solid #ffb800;
     border-radius: 8px;
     color: #ffe9a8;
-    font: bold 14px/1.35 sans-serif;
+    font: bold 13px/1.3 sans-serif;
     text-align: center;
+    pointer-events: auto;
+    cursor: pointer;
+}
+.guide-close{
+    flex: none;
+    color: #c9b98a;
+    font-size: 12px;
+}
+.guide-more{
+    position: relative;
+    display: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: rgba(12,10,4,.9);
+    border: 1px solid #ffb800;
+    border-radius: 50%;
+    color: #ffd23f;
+    font: bold 16px/1 sans-serif;
+    pointer-events: auto;
+    cursor: pointer;
+}
+/* Кружок мал, а попасть пальцем надо */
+.guide-more::after{
+    content: '';
+    position: absolute;
+    inset: -8px;
+}
+.guide.collapsed .guide-card{
+    display: none;
+}
+.guide.collapsed .guide-more{
+    display: block;
+}
+/* «Мало здоровья» не сворачивается и не ловит касания */
+.guide.urgent .guide-card{
+    border-color: #ff5a3c;
     pointer-events: none;
 }
+.guide.urgent .guide-close{
+    display: none;
+}
 .guide-note{
-    margin-top: 3px;
+    margin-top: 4px;
+    padding: 3px 8px;
+    background: rgba(12,10,4,.82);
+    border-radius: 6px;
     color: #c9b98a;
-    font: 11px sans-serif;
+    font: 11px/1.3 sans-serif;
+    text-align: center;
 }
 .guide-note:empty{
     display: none;
 }
-@media (max-height: 500px){
-    .guide{
-        top: 56px;
+/* В портрете - под полосой героя и плашкой цели, в альбомной - слева от полосы героя */
+.touch .guide{
+    top: calc(78px + env(safe-area-inset-top));
+    /* справа ручка боковой панели */
+    max-width: min(420px, calc(100vw - 76px));
+}
+@media (orientation: landscape){
+    .touch .guide{
+        top: calc(5px + env(safe-area-inset-top));
+        left: calc(110px + env(safe-area-inset-left));
+        transform: none;
+        align-items: flex-start;
+        max-width: min(420px, calc(100vw - 430px - env(safe-area-inset-left)));
     }
 }
 

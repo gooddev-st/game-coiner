@@ -9,7 +9,6 @@ import {drawPreview} from "./main/ui/preview";
 import {CLASS_NAMES} from "./main/names";
 import {roomName} from "./main/ui/roomname";
 import confirmDialog from "./main/ui/confirm";
-import guide from "./main/guide";
 
 export default {start, show, hide, isActive};
 
@@ -240,8 +239,6 @@ function submitCreate() {
     creating = true;
     error = '';
     render();
-
-    if (hasCharacters()) guide.noteSecondHero();
 
     events.add('character-create', {name, class: chosenClass, gender});
 }

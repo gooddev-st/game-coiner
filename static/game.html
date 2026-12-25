@@ -87,7 +87,7 @@
         @keyframes loader-snow { from { background-position: 0 0, 45px 30px, 0 0; } to { background-position: 40px 260px, 20px 210px, 0 0; } }
         @media (prefers-reduced-motion: reduce) { .new-year #loading.loader { animation: none; } }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.31" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.32" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -109,7 +109,6 @@
     </div>
 </div>
 
-<div class="new-year-garland" aria-hidden="true"><i></i><i></i></div>
 
 <div class="game-wrapper">
     <div id="skills-panel" class="skills-panel" style="display: none">
@@ -138,7 +137,12 @@
             <button id="skills-setup" type="button" class="skills-setup" title="Настроить умения">⚙</button>
         </div>
     </div>
-    <div id="guide" class="guide" style="display: none"><div class="guide-text"></div><div class="guide-note"></div></div>
+    <div class="new-year-garland" aria-hidden="true"><i></i><i></i></div>
+    <div id="guide" class="guide" style="display: none">
+        <div class="guide-card" title="Свернуть подсказку"><span class="guide-text"></span><span class="guide-close" aria-hidden="true">✕</span></div>
+        <button type="button" class="guide-more" title="Показать подсказку" aria-label="Показать подсказку">?</button>
+        <div class="guide-note"></div>
+    </div>
     <div id="class-panel" class="class-panel" style="display: none">
         <h2>Выбери класс</h2>
         <div class="class-gender">
@@ -659,7 +663,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.59';
+    window.CLIENT_VERSION = '2.60';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

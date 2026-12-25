@@ -9,10 +9,12 @@ import {anyOpen} from "./ui/modal";
 import {sealsComplete, guardianWon} from "./circles";
 import gatePlan from "./gate_plan";
 
-export default {draw, stop, enabled, setEnabled, noteSecondHero};
+export default {draw, stop, enabled, setEnabled};
 
 const KEY = 'coiner_guide',
-    SECOND_KEY = 'coiner_guide_second',
+    NOTED_KEY = 'coiner_guide_noted',
+    SHOW_TIME = 6000,
+    NOTE_TIME = 6000,
     NEWBIE_BELOW = 3,
     PAID_RETURN_FROM = 6,
     LOW_HEALTH = 0.35,
@@ -21,11 +23,17 @@ const KEY = 'coiner_guide',
     AROUND = 70,
     EDGE = 56;
 
-const element = document.getElementById('guide');
+const element = document.getElementById('guide'),
+    textElement = element && element.querySelector('.guide-text'),
+    noteElement = element && element.querySelector('.guide-note'),
+    roomBanner = document.getElementById('room-banner');
 
 let items = [],
     heroClass = null,
-    text = '';
+    stepKey = '',
+    collapsed = false,
+    expandedAt = 0,
+    noteTimer = null;
 
 inventory.subscribe((type, data) => {
     if (type !== 'update') return;
@@ -56,28 +64,78 @@ function setEnabled(value) {
 }
 
 
-// Создают не первого персонажа: подскажем, что подсказки выключаются
-function noteSecondHero() {
-    write(SECOND_KEY, '1');
-}
-
-
-function show(value) {
-    if (!element) return;
-
-    const note = value && read(SECOND_KEY) ? 'Подсказки можно выключить в настройках ⚙' : '',
-        next = value ? value + '\n' + note : '';
-    if (next === text) return;
-    text = next;
-
-    element.style.display = value ? '' : 'none';
-    element.querySelector('.guide-text').textContent = value || '';
-    element.querySelector('.guide-note').textContent = note;
+function hide() {
+    if (element) element.style.display = 'none';
+    expandedAt = 0;
 }
 
 
 function stop() {
-    show('');
+    hide();
+    stepKey = '';
+    clearTimeout(noteTimer);
+    if (noteElement) noteElement.textContent = '';
+}
+
+
+function setCollapsed(value) {
+    collapsed = value;
+    expandedAt = 0;
+
+    if (value && !read(NOTED_KEY)) {
+        write(NOTED_KEY, '1');
+        noteElement.textContent = 'Текст подсказки - здесь. Выключить совсем - в настройках ⚙';
+        noteTimer = setTimeout(() => { noteElement.textContent = ''; }, NOTE_TIME);
+    }
+}
+
+
+/**
+ * Плашка с текстом шага. Новый шаг разворачивает её, дальше она сворачивается в «?» сама или по нажатию
+ */
+function show(current, level, roomId) {
+    if (!element) return;
+
+    if (!current.urgent) {
+        // Счётчик внутри текста («2/5») - тот же шаг
+        const key = roomId + '|' + current.text.replace(/\d+\s*\/\s*\d+/g, '');
+        if (key !== stepKey) {
+            stepKey = key;
+            collapsed = false;
+            expandedAt = 0;
+        }
+
+        if (!collapsed) {
+            const now = Date.now();
+            if (!expandedAt) expandedAt = now;
+            // Новичку даём дочитать: у него сворачивается только по нажатию
+            if (level >= NEWBIE_BELOW && now - expandedAt > SHOW_TIME) setCollapsed(true);
+        }
+    }
+
+    element.style.display = '';
+    element.classList.toggle('urgent', !!current.urgent);
+    element.classList.toggle('collapsed', collapsed && !current.urgent);
+    if (textElement.textContent !== current.text) textElement.textContent = current.text;
+}
+
+
+// Касание обрабатываем сами: click не приходит, пока другой палец на джойстике
+function onPress(target, handler) {
+    target.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        handler();
+    }, {passive: false});
+    target.addEventListener('click', () => {
+        target.blur();
+        handler();
+    }, false);
+}
+
+
+if (element) {
+    onPress(element.querySelector('.guide-card'), () => setCollapsed(true));
+    onPress(element.querySelector('.guide-more'), () => setCollapsed(false));
 }
 
 
@@ -128,7 +186,7 @@ function step({hero, units, teleports, lairs, roomId}) {
     }
 
     if (hero.data.health < hero.data.maxHealth * LOW_HEALTH) {
-        return {text: hero.data.potions ? 'Мало здоровья: выпей зелье (Q)' : 'Мало здоровья: отойди от врагов и отдышись'};
+        return {text: hero.data.potions ? 'Мало здоровья: выпей зелье (Q)' : 'Мало здоровья: отойди от врагов и отдышись', urgent: true};
     }
 
     // Арена хранителя: объясняем, что проход охраняется, и ведем к хранителю
@@ -338,7 +396,10 @@ function draw(scene) {
     if (!camera || !hero) return;
 
     const current = enabled() && !anyOpen() ? step(scene) : null;
-    show(current ? current.text : '');
+
+    // Название комнаты появляется на том же месте
+    if (current && !(roomBanner && roomBanner.classList.contains('shown'))) show(current, hero.data.level, scene.roomId);
+    else hide();
 
     if (!current || !current.target) return;
 
