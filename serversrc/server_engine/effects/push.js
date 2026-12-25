@@ -115,7 +115,7 @@ Push.prototype.run = function (target) {
 
     //Отнимем здоровья
     //TODO: Отнимать в зависимости от защиты
-    target.hit(50 * damageMultiplier(this.author), this.author);
+    target.hit(50 * damageMultiplier(this.author), this.author, 'push');
 
     //Удалим эффект
     delete target.effects.push;

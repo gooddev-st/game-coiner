@@ -71,7 +71,7 @@ Holera.prototype.run = function (target) {
         this.faza += STEP;
 
         //Отнимем здоровья
-        target.hit(1 * damageMultiplier(this.author), this.author);
+        target.hit(1 * damageMultiplier(this.author), this.author, 'holera');
 
         return null;
         /*return {

@@ -8,6 +8,8 @@ const log = require('./log');
 const players = require('./players.js');
 
 const INTERVAL = 60 * 1000;
+// Уровни героя для сравнения классов
+const LEVEL_BANDS = [{name: '1-5', to: 5}, {name: '6-10', to: 10}, {name: '11-15', to: 15}, {name: '16-20', to: 20}, {name: '21+', to: Infinity}];
 // Куда писать замеры, чтобы они переживали переустановку и ротацию журнала (на проде - StateDirectory юнита)
 const DIR = process.env.BALANCE_LOG_DIR || path.join(__dirname, '../.balance');
 
@@ -27,6 +29,8 @@ let questsClaimed = {};
 let rush = {count: 0, coins: 0};
 // Элитные мобы: появилось, убито, ушло
 let elite = {spawned: 0, killed: 0, left: 0};
+// Бои по классу и уровню: {'mage 6-10': {time - секунд, dealt: {weapon, push, holera}, taken, skills: {push: раз}}}
+let fights = {};
 let timer = null;
 // Итоги суток (по UTC), пишутся при смене даты и при остановке
 let day = newDay(null);
@@ -104,6 +108,60 @@ function addRushCoins(coins) {
 }
 
 
+function fight(player) {
+    const band = LEVEL_BANDS.find((it) => player.level <= it.to),
+        key = (player.className || 'none') + ' ' + band.name;
+    if (!fights[key]) fights[key] = newFight();
+    return fights[key];
+}
+
+
+function newFight() {
+    return {time: 0, dealt: {}, taken: 0, skills: {}};
+}
+
+
+function addCombat(player, seconds) {
+    fight(player).time += seconds;
+}
+
+
+function addDamage(player, source, value) {
+    const dealt = fight(player).dealt;
+    dealt[source || 'other'] = (dealt[source || 'other'] || 0) + value;
+}
+
+
+function addTaken(player, value) {
+    fight(player).taken += value;
+}
+
+
+function addSkill(player, id) {
+    const used = fight(player).skills;
+    used[id] = (used[id] || 0) + 1;
+}
+
+
+function sumFights(target, source) {
+    Object.keys(source).forEach((key) => {
+        const to = target[key] = target[key] || newFight();
+        to.time += source[key].time;
+        to.taken += source[key].taken;
+        sum(to.dealt, source[key].dealt);
+        sum(to.skills, source[key].skills);
+    });
+}
+
+
+function roundFights(list) {
+    const round = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Math.round(value)]));
+
+    return Object.fromEntries(Object.entries(list).map(([key, f]) =>
+        [key, {time: Math.round(f.time), dealt: round(f.dealt), taken: Math.round(f.taken), skills: f.skills}]));
+}
+
+
 function addElite(what) {
     elite[what]++;
 }
@@ -134,7 +192,7 @@ function sum(target, source) {
 
 
 function newDay(date) {
-    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, deathRooms: {}, levels: {}, drops: {}, ranks: {}, quests: {}, shop: {spent: 0, sold: 0}, elite: {spawned: 0, killed: 0, left: 0}, peakOnline: 0};
+    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, deathRooms: {}, levels: {}, drops: {}, ranks: {}, quests: {}, shop: {spent: 0, sold: 0}, elite: {spawned: 0, killed: 0, left: 0}, fights: {}, peakOnline: 0};
 }
 
 
@@ -149,7 +207,7 @@ function sumLevels(target, source) {
 
 
 function flushDay() {
-    if (day.date && day.minutes) append('daily.jsonl', day);
+    if (day.date && day.minutes) append('daily.jsonl', Object.assign({}, day, {fights: roundFights(day.fights)}));
 }
 
 
@@ -168,7 +226,7 @@ function report() {
     // Холостые минуты (никто ничего не сделал) в лог не пишем
     const active = Object.keys(counters).length || Object.keys(roomKills).length || Object.keys(itemDrops).length ||
         Object.keys(rankKills).length || shop.spent || shop.sold || Object.keys(questsClaimed).length || rush.count || rush.coins ||
-        elite.spawned || elite.killed || elite.left;
+        elite.spawned || elite.killed || elite.left || Object.keys(fights).length;
 
     if (active) {
         const classes = new Set([...Object.keys(online), ...Object.keys(counters)]);
@@ -206,6 +264,17 @@ function report() {
 
         if (elite.spawned || elite.killed || elite.left) parts.push('elite: spawned ' + elite.spawned + ', killed ' + elite.killed + ', left ' + elite.left);
 
+        Object.keys(fights).sort().forEach((key) => {
+            const f = fights[key],
+                time = Math.max(1, f.time),
+                total = Object.values(f.dealt).reduce((a, b) => a + b, 0),
+                by = Object.keys(f.dealt).map((source) => source + ' ' + Math.round(100 * f.dealt[source] / (total || 1)) + '%'),
+                used = Object.keys(f.skills).map((id) => id + ' ' + f.skills[id]);
+
+            parts.push('fight ' + key + ': ' + Math.round(f.time) + ' s, dealt/s ' + Math.round(total / time) +
+                (by.length ? ' (' + by.join(', ') + ')' : '') + ', taken/s ' + Math.round(f.taken / time) + (used.length ? ', used ' + used.join(', ') : ''));
+        });
+
         log('[balance] ' + parts.join(' | '));
 
         const now = new Date(),
@@ -220,7 +289,7 @@ function report() {
 
         append('minutes-' + date + '.jsonl', {
             t: now.toISOString(), online: onlineTotal, classes: classStats,
-            rooms: roomKills, deathRooms, levels: levelStats, drops: itemDrops, ranks: rankKills, shop, quests: questsClaimed, rush, elite,
+            rooms: roomKills, deathRooms, levels: levelStats, drops: itemDrops, ranks: rankKills, shop, quests: questsClaimed, rush, elite, fights: roundFights(fights),
         });
 
         if (day.date !== date) {
@@ -241,6 +310,7 @@ function report() {
         sum(day.ranks, rankKills);
         sum(day.quests, questsClaimed);
         sum(day.elite, elite);
+        sumFights(day.fights, fights);
         day.shop.spent += shop.spent;
         day.shop.sold += shop.sold;
     }
@@ -255,6 +325,7 @@ function report() {
     questsClaimed = {};
     rush = {count: 0, coins: 0};
     elite = {spawned: 0, killed: 0, left: 0};
+    fights = {};
 }
 
 
@@ -271,4 +342,4 @@ function stop() {
 }
 
 
-module.exports = {addExp, addKill, addDeath, addItemDrop, addRankKill, addShopSpent, addShopSold, addQuest, addRush, addRushCoins, addElite, start, stop};
+module.exports = {addExp, addKill, addDeath, addItemDrop, addRankKill, addShopSpent, addShopSold, addQuest, addRush, addRushCoins, addElite, addCombat, addDamage, addTaken, addSkill, start, stop};

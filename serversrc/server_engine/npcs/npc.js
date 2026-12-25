@@ -359,8 +359,15 @@ Npc.prototype.teleport = function (teleport) {
 /**
  * Удар по мобу
  * @param hitPoints
+ * @param attacker
+ * @param source - чем: weapon, push, holera (для замера баланса)
  */
-Npc.prototype.hit = function (hitPoints, attacker) {
+Npc.prototype.hit = function (hitPoints, attacker, source) {
+    // Лишний урон по почти убитому не считаем
+    if (hitPoints > 0 && attacker && attacker.type === 'player') {
+        balance.addDamage(attacker, source, Math.min(hitPoints, Math.max(0, this.health - this.damage)));
+    }
+
     this.damage += hitPoints;
     if (hitPoints > 0) this.lastDamagedAt = Date.now();
 

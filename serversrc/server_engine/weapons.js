@@ -52,7 +52,7 @@ Weapon.prototype.bah = function(target, owner) {
 
     sound_event.add(this.getSound(), target.room_id, target.x, target.y, this.shot(target, owner));
 
-    target.hit(this.hitPoints * damageMultiplier(owner), owner);
+    target.hit(this.hitPoints * damageMultiplier(owner), owner, 'weapon');
 };
 
 /**

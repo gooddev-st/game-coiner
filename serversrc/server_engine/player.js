@@ -68,6 +68,8 @@ const
     LEVEL_SPEED_BONUS = 10,
     MAX_SPEED = 400,
     BASE_ARMOR = 25,
+    // Столько мс после удара герой считается в бою (замер баланса)
+    COMBAT_TIME = 3000,
     // Как часто писать в журнал «Инвентарь полон», мс
     INVENTORY_FULL_EVERY = 60 * 1000;
 
@@ -522,6 +524,7 @@ Player.prototype.fire = function (skillID) {
 
     if(skill.value === 100.0) {
         skill.value = 0.0;
+        balance.addSkill(this, skill.id);
         events.one(this.socket, "skills", "update", this.skills);
 
 
@@ -1639,6 +1642,8 @@ Player.prototype.update = function () {
         this.makeDie();
     }
 
+    if (Date.now() - (this.combatAt || 0) < COMBAT_TIME) balance.addCombat(this, STEP);
+
     //Восстановление энергии скилов
     this.updateSkillsValues();
 
@@ -2411,6 +2416,7 @@ Player.prototype.applyDamage = function () {
         this.damage -= this.armor;
         this.damage -= this.protect;
         if(this.damage < 0) this.damage = 0;
+        balance.addTaken(this, Math.min(this.damage, this.health));
     }
     this.protect = 0;
 

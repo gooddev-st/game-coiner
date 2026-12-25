@@ -60,6 +60,7 @@
 | №39: место под картинки на странице трекера | `task/tracker-storage` | B | в master | `serversrc/server_engine/tracker.js`; `static/tracker.html`, `static/tracker.js`, `static/css/tracker.css`; `TODO.md` | действие `shots-clear`; миграций нет |
 | №26: элитные мобы, лихорадка вскоре после входа | `task/elite` | B | в master | `serversrc/server_engine/{elite,rush,balance,game}.js`, `lib/idle.js`, `npcs/{npc,skills}.js`; `clientsrc/scenes/main/{unit,names,minimap,index}.js`, `ui/unitinfo.js`; `static/css/style.css`, `game.html`, `js/client.js`; `TODO.md` | событие `hero elite`; миграций нет |
 | №40: охота на элиту, вкладка «Мир» | `task/elite-hunt` | B | в master | `serversrc/server_engine/{elite,balance,player}.js`; `clientsrc/scenes/main/{index,unit}.js`, `ui/{elite,world}.js`; `static/game.html`, `js/client.js`; `TODO.md` | поле `elites` в `room change` и `hero elite`; `gone` в `npc-remove`; миграций нет |
+| №44, №45: план баланса классов, замер боёв | `task/class-measure` | B | в master | `serversrc/server_engine/{balance,player,weapons}.js`, `effects/{push,holera}.js`, `npcs/npc.js`; `tools/balance-sim.js`; `TODO.md` | третий аргумент `Npc.hit` - источник урона; миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.
