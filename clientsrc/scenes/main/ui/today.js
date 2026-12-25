@@ -1,6 +1,6 @@
 /**
- * Карточка «Сегодня»: подарок под ёлкой, задания, лихорадка, элита и босс. Открывается при входе, кнопкой меню и клавишей Y.
- * Нажатие на строку закрывает карточку и ставит стрелку-подсказку к выбранной цели
+ * Карточка «Сегодня»: подарок под ёлкой, задания, лихорадка, элита и босс. При входе показывается один раз в день
+ * (по Москве), дальше - из меню и клавишей Y. Нажатие на строку закрывает карточку и ставит стрелку к цели
  */
 import {isTouchDevice} from "../touch";
 import {register, opened, anyOpen} from "./modal";
@@ -23,9 +23,13 @@ const panel = document.getElementById('today-panel'),
 
 const QUEST_ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', commander: '👑', rank: '⭐', gate: '🚪', merge: '✨', elite: '★', claims: '📜', caves: '🕳️', sharpen: '🗡️'};
 
+// День по Москве: к нему привязаны подарок и задания, он же - ключ «уже показана сегодня»
+const SEEN_KEY = 'coiner_today_seen',
+    MSK_OFFSET = 3 * 3600 * 1000;
+
 let started = false,
     open = false,
-    shownOnEntry = false,
+    shownDay = null,
     timer = null,
     rows = [],
     // Состав строк на экране: пока он тот же, меняем только тексты, чтобы не терять нажатие
@@ -68,7 +72,6 @@ function start() {
 function stop() {
     if (!started) return;
     started = false;
-    shownOnEntry = false;
     document.removeEventListener('keydown', onKeydown, true);
     hide();
 }
@@ -89,14 +92,30 @@ function onKeydown(e) {
 }
 
 
+function dayKey() {
+    return new Date(Date.now() + MSK_OFFSET).toISOString().slice(0, 10);
+}
+
+
+function shownToday() {
+    const key = dayKey();
+    if (shownDay === key) return true;
+    try { return localStorage.getItem(SEEN_KEY) === key; } catch (e) { return false; }
+}
+
+
+function markToday() {
+    const key = dayKey();
+    shownDay = key;
+    try { localStorage.setItem(SEEN_KEY, key); } catch (e) {}
+}
+
+
 /**
- * Показать карточку один раз при входе в игру (если подсказки не выключены и нет открытого окна)
+ * Показать карточку при первом входе за день (если подсказки не выключены и нет открытого окна)
  */
 function showOnEntry() {
-    if (shownOnEntry) return;
-    shownOnEntry = true;
-
-    if (!guide.enabled() || anyOpen()) return;
+    if (shownToday() || !guide.enabled() || anyOpen()) return;
     show();
 }
 
@@ -114,6 +133,7 @@ function isOpen() {
 function show() {
     if (!panel || open) return;
 
+    markToday();
     opened('today');
     open = true;
     panel.style.display = 'block';

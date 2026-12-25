@@ -1,6 +1,6 @@
 /**
- * Окно «Что нового»: само открывается при входе, если есть непрочитанное, дальше - по кнопке в карточке «Сегодня».
- * Прочитанным считается при закрытии
+ * Окно «Что нового»: само открывается при входе, если есть непрочитанное, дальше - из меню и карточки «Сегодня».
+ * Автоматически показанное считается прочитанным сразу, чтобы перезагрузка/смена комнаты не показывали его снова
  */
 import {register, opened, anyOpen} from "./modal";
 import list from "../news";
@@ -63,17 +63,20 @@ function showOnEntry(level, next) {
     // Уже открыто окно из прошлого раза: новости подождут следующего входа
     if (anyOpen()) return;
 
-    show();
+    // Метки «новое» считаем до того, как запомним список прочитанным
+    const last = seen();
+    show(last);
+    markSeen();
     afterClose = next;
 }
 
 
-function show() {
+function show(lastSeen) {
     if (open) return;
 
     opened('news');
     open = true;
-    render();
+    render(lastSeen);
     panel.style.display = 'block';
     backdrop.style.display = 'block';
     panel.scrollTop = 0;
@@ -108,8 +111,8 @@ function onKeydown(e) {
 }
 
 
-function render() {
-    const last = seen();
+function render(lastSeen) {
+    const last = lastSeen == null ? seen() : lastSeen;
     let date = '';
 
     rowsElement.innerHTML = list.map((it) => {
