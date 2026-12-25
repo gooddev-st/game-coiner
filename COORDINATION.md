@@ -80,7 +80,7 @@
 | №19: достижения и титулы | `task/achievements` | B | в master | `serversrc/server_engine/achievements.js`, `player.js`, `quests.js`, `guardian.js`, `trophies.js`; `clientsrc/scenes/main/ui/{achievements,ui,modal,journal}.js`, `unit.js`, `index.js`, `touch.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | событие `hero achievements`, от клиента `achievements` и `title-set`; поле `title` у героя; ключи `ach*` в `avatar_treasure`; миграций нет |
 | №57: спутник, 12б | `task/companion-orders` | A | в master | `serversrc/server_engine/{companions,player,items,dungeon,npcs/npc,npcs/companion,effects/push,effects}.js`; `clientsrc/scenes/main/ui/{companion,ui,index}.js`, `scenes/main/{unit,index}.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `deploy/migrations/033-companion-mode.sql`, `local/init.sql`; `TODO.md` | миграция `033` (`avatar.companion_mode`, `companion_bond`, `companion_bond_kills`); событие от клиента `companion-order`; поля героя `companionMode`, `companionBond`; поле NPC `say` в облачке |
 | №58: спутник, 12в | `task/companion-gear` | A | в master | `serversrc/server_engine/{companions,items,player,db,dungeon,balance,quests,chest}.js`, `npcs/{npc,companion}.js`; `clientsrc/scenes/main/{unit,news}.js`, `ui/{inventory,shop,merge}.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `deploy/migrations/034-item-companion.sql`, `local/init.sql`; `TODO.md` | миграция `034` (`item.companion_equipped`); события от клиента `item-companion-equip`, `item-companion-unequip`; поле предмета `companionEquipped`; в balance `companions`, `companionFalls`, `companionDealt` |
-| №59: «Что нового» в меню | `task/news-menu` | A | в работе | `clientsrc/scenes/main/{news,ui/news,ui/modal}.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `TODO.md` | миграций нет; кнопки `menu_news` (телефон) и `news_button` (ПК) открывают окно `news` |
+| №59: «Что нового» в меню | `task/news-menu` | A | в master | `clientsrc/scenes/main/{news,ui/news,ui/modal}.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `TODO.md` | миграций нет; кнопки `menu_news` (телефон) и `news_button` (ПК) открывают окно `news` |
 | №55: карточка «Сегодня» по кнопке | `task/today-button` | B | в master | `clientsrc/scenes/main/ui/{today,rush}.js`, `guide.js`, `touch.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | только клиент; миграций нет |
 | №56: окно «Что нового» | `task/whats-new` | B | в master | `clientsrc/scenes/main/news.js`, `ui/{news,today,ui,modal}.js`, `index.js`, `touch.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `AGENTS.md`, `TODO.md` | только клиент; миграций нет |
 
@@ -145,4 +145,4 @@
 
 ## Идущий деплой
 
-- нет
+- A: №59, «Что нового» в меню (2026-12-25)
