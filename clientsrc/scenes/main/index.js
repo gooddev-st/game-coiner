@@ -8,6 +8,7 @@ import Unit, {setHeroLevel, setSelectedUnit, getHeroLevel} from "./unit";
 import pickUnit from "./pick_unit";
 import Teleport, {setHeroPoint} from "./teleport";
 import teleportClick from "./teleport_click";
+import chestClick from "./chest_click";
 import campChest from "./campchest";
 import roomFeatures from "./roomfeatures";
 import followTarget from "./follow_target";
@@ -162,15 +163,14 @@ function start(callback) {
         const isTouchClick = document.documentElement.classList.contains('touch');
 
         // Сундук в лагере и сундуки Лабиринта
-        if (campChest.hit(pos.x, pos.y)) {
-            events.add('chest-open', {});
+        const chest = chestClick.hitAt(pos.x, pos.y);
+        if (chest) {
+            if (selectOnly) return;
+            ui.dialog.cancelTalkTo();
+            if (!chestClick.open(chest)) controller.stopClickMove();
             return;
         }
-        const featureChest = roomFeatures.hitChest(pos.x, pos.y);
-        if (featureChest) {
-            events.add('labirint-chest', featureChest.id);
-            return;
-        }
+        if (!selectOnly) chestClick.cancel();
 
         // Каменный круг: приоритет над квестодателем, даже если тот стоит рядом/на нем
         const circle = teleportClick.circleAt(pos.x, pos.y, isTouchClick);
@@ -353,6 +353,7 @@ function stop() {
 
     cancelAnimationFrame(frameRequest);
 
+    chestClick.cancel();
     touch.stop();
     help.stop();
     guide.stop();
@@ -921,18 +922,7 @@ function onHero(event, type, data) {
             controller.setClickPad(camera);
             touch.start();
             touch.setClickPad(camera);
-            touch.setTapHandler((x, y) => {
-                if (campChest.hit(x, y)) {
-                    events.add('chest-open', {});
-                    return;
-                }
-                const featureChest = roomFeatures.hitChest(x, y);
-                if (featureChest) {
-                    events.add('labirint-chest', featureChest.id);
-                    return;
-                }
-                talkClick.tapAt(x, y);
-            });
+            touch.setTapHandler((x, y) => talkClick.tapAt(x, y));
             help.start();
             uistate.resume(hero.unit.name);
 
@@ -1129,6 +1119,7 @@ function animate(){
 
     floaters.update(constants.STEP);
     campZones.update(hero.unit, constants.STEP);
+    chestClick.update();
     projectiles.update(constants.STEP);
 
     //Телепорты
@@ -1287,6 +1278,7 @@ function roomInit(settings, players, heroUnit){
     loots = {};
     teleports = {};
     room = null;
+    chestClick.cancel();
     campChest.set(null);
     roomFeatures.reset();
     entities.reset();
@@ -1297,6 +1289,7 @@ function roomInit(settings, players, heroUnit){
     room_id = settings.ID;
     roomReadySent = false;
     predict.start();
+    chestClick.start();
     predict.setRoom(settings);
     // Пещеры: своя атмосфера по теме (crypt/lair/dark)
     atmosphere.setRoom(settings.dungeon && settings.dungeon.theme ? 'dungeon-' + settings.dungeon.theme : room_id);

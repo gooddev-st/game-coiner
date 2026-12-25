@@ -7,6 +7,7 @@ import ui from './ui/ui'
 import followTarget from './follow_target.js'
 import units from './units.js'
 import teleportClick from './teleport_click.js'
+import chestClick from './chest_click.js'
 
 
 export default {tapAt, stopWalk};
@@ -18,9 +19,15 @@ let walkTimer = null;
 
 /**
  * @param x, y точка мира
- * @returns {boolean} true - в точке квестодатель, клик обработан
+ * @returns {boolean} true - в точке квестодатель, сундук или круг, клик обработан
  */
 function tapAt(x, y) {
+    // Сундук уже обработан по нажатию
+    if (chestClick.hitAt(x, y)) {
+        ui.dialog.cancelTalkTo();
+        return true;
+    }
+
     // Клик по каменному кругу не должен открывать диалог с квестодателем поверх него
     if (teleportClick.circleAt(x, y, true)) {
         ui.dialog.cancelTalkTo();

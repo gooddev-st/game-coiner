@@ -3,7 +3,7 @@
  */
 import floaters from "./floaters";
 
-export default {set, update, drawGround, stones};
+export default {set, update, contains, drawGround, stones};
 
 const RING_COLOR = '255,170,80',
     FILL_COLOR = '255,150,60',
@@ -160,6 +160,11 @@ function campOf(unit) {
         y = unit.y - unit.height / 2;
 
     return camps.find((camp) => (x - camp.x) ** 2 + (y - camp.y) ** 2 < camp.radius * camp.radius) || null;
+}
+
+
+function contains(unit) {
+    return !!campOf(unit);
 }
 
 

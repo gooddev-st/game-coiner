@@ -8,6 +8,7 @@
 import events from '../../events.js'
 import followTarget from './follow_target.js'
 import pickUnit from './pick_unit.js'
+import chestClick from './chest_click.js'
 import teleportClick from './teleport_click.js'
 import {anyOpen} from './ui/modal.js'
 
@@ -171,11 +172,12 @@ function onStart(e) {
         else if (!follow) {
             const now = Date.now(),
                 point = clickPad && clickPad.toWorld(touch.clientX, touch.clientY),
+                chest = point && chestClick.hitAt(point.x, point.y),
                 circle = point && teleportClick.circleAt(point.x, point.y, true),
-                unit = !circle && point && pickUnit.pickUnit(point.x, point.y, true),
-                teleport = !circle && point && teleportClick.pickAt(point.x, point.y, true),
+                unit = !chest && !circle && point && pickUnit.pickUnit(point.x, point.y, true),
+                teleport = !chest && !circle && point && teleportClick.pickAt(point.x, point.y, true),
                 onUnit = (!!unit && !unit.isHero) || !!teleport,
-                fixed = circle ? teleportClick.entrancePoint(circle) : null;
+                fixed = chest ? {x: chest.x, y: chest.y} : (circle ? teleportClick.entrancePoint(circle) : null);
 
             follow = {
                 id: touch.identifier, x: touch.clientX, y: touch.clientY,
