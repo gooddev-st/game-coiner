@@ -83,6 +83,7 @@
 | №59: «Что нового» в меню | `task/news-menu` | A | в master | `clientsrc/scenes/main/{news,ui/news,ui/modal}.js`; `static/game.html`, `static/css/style.css`, `static/js/client.js`; `TODO.md` | миграций нет; кнопки `menu_news` (телефон) и `news_button` (ПК) открывают окно `news` |
 | №55: карточка «Сегодня» по кнопке | `task/today-button` | B | в master | `clientsrc/scenes/main/ui/{today,rush}.js`, `guide.js`, `touch.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | только клиент; миграций нет |
 | №56: окно «Что нового» | `task/whats-new` | B | в master | `clientsrc/scenes/main/news.js`, `ui/{news,today,ui,modal}.js`, `index.js`, `touch.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `AGENTS.md`, `TODO.md` | только клиент; миграций нет |
+| №22: сжатие WebSocket | `task/ws-deflate` | B | в master | `serversrc/server.js`, `serversrc/server_engine/net.js`; `readme.MD`, `TODO.md` | только сервер, миграций нет; поле `wireKbps` в `[net]` |
 
 Поля для заполнения:
 - **Задача** — короткое название.

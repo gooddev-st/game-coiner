@@ -11,7 +11,15 @@ const HOST = process.env.HOST || undefined;
 const httpServer = http.createServer();
 
 // Клиент загружается с другого хоста, поэтому разрешаем подключения с любого origin
-const io = new Server(httpServer, {cors: {origin: '*'}});
+const io = new Server(httpServer, {
+    cors: {origin: '*'},
+    // Соседние рассылки почти одинаковы, поэтому словарь между сообщениями сохраняем.
+    // Окно и память малы: около 100 КБ на игрока, на серверах меньше 1 ГБ
+    perMessageDeflate: {
+        zlibDeflateOptions: {level: 1, windowBits: 13, memLevel: 7},
+        clientNoContextTakeover: true,
+    },
+});
 
 game_server.run(io);
 

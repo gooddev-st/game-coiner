@@ -1,5 +1,5 @@
 /**
- * Замер сети: раз в минуту в лог и в net-ГГГГ-ММ-ДД.jsonl - отправленное на игрока (до сжатия),
+ * Замер сети: раз в минуту в лог и в net-ГГГГ-ММ-ДД.jsonl - отправленное на игрока (до сжатия и после),
  * транспорт подключений и причины отключений
  */
 const fs = require('fs');
@@ -17,8 +17,9 @@ let closed = [],
 
 
 function watch(socket) {
-    const connection = {socket, since: Date.now(), bytes: 0, messages: 0, playing: false};
+    const connection = {socket, since: Date.now(), bytes: 0, messages: 0, playing: false, wire: null, wireSent: 0};
     connections.add(connection);
+    connection.wireSent = wireBytes(connection);
 
     const count = (packet) => {
         if (packet.type !== 'message' || !packet.data) return;
@@ -41,14 +42,30 @@ function watch(socket) {
 }
 
 
+// Сколько байт ушло в сеть по этому подключению; у опроса постоянного соединения нет
+function wireBytes(connection) {
+    const ws = connection.socket.conn.transport.socket,
+        wire = ws && ws._socket;
+
+    if (wire && wire !== connection.wire) {
+        connection.wire = wire;
+        connection.wireSent = 0;
+    }
+
+    return connection.wire ? connection.wire.bytesWritten : 0;
+}
+
+
 // Забрать накопленное подключением с прошлого замера
 function take(connection) {
     const now = Date.now(),
-        sample = {bytes: connection.bytes, messages: connection.messages, seconds: (now - connection.since) / 1000,
+        sent = wireBytes(connection),
+        sample = {bytes: connection.bytes, wire: sent - connection.wireSent, messages: connection.messages, seconds: (now - connection.since) / 1000,
             transport: connection.socket.conn.transport.name};
 
     connection.since = now;
     connection.bytes = 0;
+    connection.wireSent = sent;
     connection.messages = 0;
 
     return sample;
@@ -70,6 +87,8 @@ function flush() {
             t: new Date().toISOString(),
             connections: samples.length,
             kbps: kb(total('bytes') / seconds),
+            // После сжатия, вместе с заголовками кадров
+            wireKbps: kb(total('wire') / seconds),
             // Секунду и меньше в максимум не берем: вход шлет комнату целиком
             maxKbps: kb(Math.max(0, ...samples.filter((sample) => sample.seconds > 5).map((sample) => sample.bytes / sample.seconds))),
             messages: +(total('messages') / seconds).toFixed(1),
