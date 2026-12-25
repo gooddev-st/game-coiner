@@ -10,6 +10,7 @@ import rushUi from "./rush";
 import eliteUi from "./elite";
 import bossUi from "./boss";
 import quests from "./quests";
+import news from "./news";
 import {roomName} from "./roomname";
 import {getCurrentRoom} from "./world";
 
@@ -34,6 +35,7 @@ register('today', () => hide());
 
 closeButton && closeButton.addEventListener('click', hide, false);
 backdrop && backdrop.addEventListener('click', hide, false);
+document.getElementById('today_news').addEventListener('click', () => news.show(), false);
 
 ['today_button', 'menu_today'].forEach((id) => {
     const button = document.getElementById(id);

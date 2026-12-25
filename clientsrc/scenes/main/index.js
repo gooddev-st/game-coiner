@@ -387,6 +387,7 @@ function stop() {
     ui.world.stop();
     ui.treasures.stop();
     ui.today.stop();
+    ui.news.hide(true);
     ui.achievements.stop();
     minimap.reset();
     ui.potion.stop();
@@ -1333,7 +1334,7 @@ function reportRoomReady(current) {
 
     roomReadySent = true;
     events.add('room-ready', room_id);
-    ui.today.showOnEntry();
+    ui.news.showOnEntry(hero.unit ? hero.unit.level : 1, () => ui.today.showOnEntry());
 }
 
 

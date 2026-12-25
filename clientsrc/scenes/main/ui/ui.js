@@ -35,7 +35,8 @@ import world from './world'
 import treasures from './treasures'
 import settings from './settings'
 import today from './today'
+import news from './news'
 import achievements from './achievements'
 
 
-export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, chest, shop, circle, gateinfo, dialog, quests, journal, side, heroTab, roomName, potion, companion, world, treasures, settings, today, achievements}
+export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, chest, shop, circle, gateinfo, dialog, quests, journal, side, heroTab, roomName, potion, companion, world, treasures, settings, today, achievements, news}

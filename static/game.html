@@ -87,7 +87,7 @@
         @keyframes loader-snow { from { background-position: 0 0, 45px 30px, 0 0; } to { background-position: 40px 260px, 20px 210px, 0 0; } }
         @media (prefers-reduced-motion: reduce) { .new-year #loading.loader { animation: none; } }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.45" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.46" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -154,6 +154,16 @@
             <button id="today_close" type="button" title="Закрыть (Esc)">✕</button>
         </div>
         <div id="today-rows" class="today-rows"></div>
+        <button id="today_news" type="button" class="today-news">Что нового в игре ›</button>
+    </div>
+    <div id="news-backdrop" class="today-backdrop" style="display: none"></div>
+    <div id="news-panel" class="today-panel news-panel" style="display: none" role="dialog" aria-label="Что нового">
+        <div class="today-head">
+            <h2>Что нового</h2>
+            <button id="news_close" type="button" title="Закрыть (Esc)">✕</button>
+        </div>
+        <div id="news-rows"></div>
+        <button id="news_ok" type="button" class="news-ok">Понятно</button>
     </div>
     <div id="achievements-backdrop" class="today-backdrop" style="display: none"></div>
     <div id="achievements-panel" class="today-panel achievements-panel" style="display: none" role="dialog" aria-label="Достижения">
@@ -694,7 +704,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.81';
+    window.CLIENT_VERSION = '2.82';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

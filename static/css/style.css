@@ -4583,12 +4583,12 @@ html:not(.touch) .quest-tracker{
 }
 
 /* Окна лежат в .game-wrapper, то есть слоем ниже панели героя: пока окно открыто, язычок прячем, чтобы он не торчал поверх */
-html:has(#achievements-panel[style*="display: block"], #today-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .side-handle{
+html:has(#achievements-panel[style*="display: block"], #news-panel[style*="display: block"], #today-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .side-handle{
     visibility: hidden;
 }
 
 /* Телефон: индикатор связи не лезет поверх окон, пока связь в порядке; при обрыве он виден */
-html.touch:has(#achievements-panel[style*="display: block"], #today-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"], #tracker-panel[style*="display: block"]) .net-status:not(.bad){
+html.touch:has(#achievements-panel[style*="display: block"], #news-panel[style*="display: block"], #today-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"], #tracker-panel[style*="display: block"]) .net-status:not(.bad){
     visibility: hidden;
 }
 
@@ -4598,7 +4598,7 @@ html:has(.dialog-panel[style*="display: block"], .class-panel[style*="display: b
 }
 
 /* Джойстик на мобильном лежит поверх .game-wrapper, поэтому прячем его, пока открыто окно */
-html.touch:has(#achievements-panel[style*="display: block"], #today-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .joystick{
+html.touch:has(#achievements-panel[style*="display: block"], #news-panel[style*="display: block"], #today-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .joystick{
     visibility: hidden;
 }
 
@@ -5682,6 +5682,69 @@ html:not(.touch) .tracker-button{
 }
 .side-panel .hero-achievements small{
     color: #c9b98a;
+}
+
+/* Окно «Что нового» */
+html:has(#news-panel[style*="display: block"], #today-panel[style*="display: block"]) #room-banner{
+    visibility: hidden;
+}
+.today-news{
+    width: 100%;
+    min-height: 36px;
+    margin-top: 6px;
+    background: none;
+    border: none;
+    color: #ffb800;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+.news-panel{
+    width: min(480px, calc(100vw - 24px));
+    padding-bottom: 0;
+}
+.news-panel h3{
+    margin: 4px 0 2px;
+    color: #c9b98a;
+    font-size: 12px;
+    font-weight: normal;
+}
+.news-row{
+    display: flex;
+    gap: 9px;
+    padding: 7px 0;
+    border-top: 1px solid rgba(255,184,0,0.2);
+}
+.news-row b{
+    color: #ffe9a8;
+    font-size: 14px;
+}
+.news-row i{
+    margin-left: 4px;
+    padding: 1px 6px;
+    background: #ffb800;
+    border-radius: 8px;
+    color: #1a1400;
+    font-size: 10px;
+    font-style: normal;
+}
+.news-row p{
+    margin: 2px 0 0;
+    font-size: 13px;
+    line-height: 1.35;
+}
+.news-ok{
+    position: sticky;
+    bottom: 0;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+    background: #ffb800;
+    border: none;
+    border-radius: 8px 8px 0 0;
+    color: #1a1400;
+    font: bold 15px sans-serif;
+    cursor: pointer;
 }
 
 /* Лавка: вкладка «Спутник» (этап 12а) */

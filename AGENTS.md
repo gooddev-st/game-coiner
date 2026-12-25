@@ -46,6 +46,7 @@ docker compose -f docker-compose.local.yml down    # ./stop.sh --clean also drop
 
 - Always finish with `./build-client.sh` (production build, works without local Node). Dev/watch builds (`npm run watch`, `npx webpack`) are ~2 MB and must never be committed.
 - Bump the cache-busting version in `static/game.html` (`js/client.js?v=...`) after any client change, and in `static/chat.html` if chat changed.
+- A change players will notice gets an entry at the top of `clientsrc/scenes/main/news.js` (window «Что нового»), with the next `id`.
 - `build-client.sh` also regenerates `static/sound/files.json`; add new sound files before running it.
 - Minimap PNGs are generated from the built client (`node tools/minimap/minimap.mjs`); bump `MAP_VERSION` in `clientsrc/scenes/main/minimap.js` when regenerating.
 
