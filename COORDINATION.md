@@ -51,6 +51,7 @@
 | Замер сети и WebSocket | `task/net-stats` | B | в master | `server_engine/net.js`, `game.js`; `clientsrc/events.js`; `readme.MD` | миграций нет; строка `[net]` и `net-*.jsonl` |
 | Предсказание движения героя | `task/prediction` | B | в master | `scenes/main/predict.js`, `index.js`, `ui/settings.js`; `rooms/room.js` (bariers в info комнаты); `static/game.html` | миграций нет; клиент импортирует серверные `lib/findpath.js`, `lib/collisions.js` - после их правки пересобирать клиент |
 | Золотая лихорадка (9а) | `task/rush` | B | в master | `server_engine/rush.js`, `balance.js`, `chat.js`, `player.js`; `ui/rush.js`, `ui/world.js`, `style.css` | миграций нет |
+| №34: форма входа поверх экрана загрузки | `task/logout-screen` | B | в master | `static/css/style.css`, `static/game.html`, `static/chat.html`; `TODO.md` | миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

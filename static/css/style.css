@@ -159,8 +159,10 @@ h1{
     font-size: 12px;
 }
 
+/* Вход открывается поверх экрана загрузки (#loading) */
 .login-panel{
     position: fixed;
+    z-index: 110;
     left: 0;
     top: 0;
     right: 0;
@@ -169,6 +171,7 @@ h1{
 }
 .login-form{
     position: absolute;
+    z-index: 110;
     top: 50%;
     left: 50%;
     width: 220px;
