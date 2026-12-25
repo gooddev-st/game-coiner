@@ -48,16 +48,17 @@ function add(unit, value, kind) {
  * @param unit
  * @param text
  * @param color
+ * @param life - секунд на экране, если нужно дольше обычного
  */
-function addText(unit, text, color) {
+function addText(unit, text, color, life) {
     if (!unit || !text) return;
-    items.push({unit, text, color, style: 'text', age: 0});
+    items.push({unit, text, color, style: 'text', age: 0, life});
 }
 
 
 function update(step) {
     items.forEach((item) => item.age += step);
-    items = items.filter((item) => item.age < LIFE);
+    items = items.filter((item) => item.age < (item.life || LIFE));
 }
 
 
@@ -78,7 +79,7 @@ function draw(camera) {
         const unit = item.unit,
             style = STYLES[item.style],
             height = unit.character ? unit.character.height : 64,
-            progress = item.age / LIFE,
+            progress = item.age / (item.life || LIFE),
             x = unit.x + unit.width / 2 - camera.x,
             y = unit.y - height - style.offset - RISE * progress - camera.y,
             value = Math.round(item.value),

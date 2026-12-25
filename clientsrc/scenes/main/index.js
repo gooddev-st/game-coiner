@@ -37,9 +37,11 @@ import preload from "./preload";
 import help from "./ui/help";
 import guide from "./guide";
 import {eliteName} from "./names";
+import {roomName} from "./ui/roomname";
 import netclock from "./netclock";
 import predict from './predict.js'
 import rushUi from './ui/rush.js'
+import eliteUi from './ui/elite.js'
 
 /**
  * Основная сцена - собственно игра
@@ -457,6 +459,7 @@ function onRoom(event, type, data) {
 
             roomInit(room, data.players, data.hero);
             rushUi.set(data.rush || null);
+            eliteUi.set(data.elites);
             ui.roomName.show(room.ID, data.mobs);
             rooms[room.ID] && minimap.setRoom(room, rooms[room.ID], data.mobs);
             ui.world.setRooms(data.world, room.ID);
@@ -744,7 +747,7 @@ function onRoom(event, type, data) {
 
             // Умирает, когда отрисовка дойдет до последних снимков
             let unit = units.item(info.ID);
-            if (unit) setTimeout(() => unit.die(), netclock.delay());
+            if (unit) setTimeout(() => data.gone ? unit.vanish() : unit.die(), netclock.delay());
 
         }
         catch (e){
@@ -832,7 +835,17 @@ function onHero(event, type, data) {
     }
 
     if(type=="elite") {
-        hero && hero.unit && floaters.addText(hero.unit, eliteName(data.character_id, data.skill) + ' где-то рядом!', '#ffd23f');
+        const ELITE_NOTICE = 4;
+        eliteUi.set(data.elites);
+        ui.world.refresh();
+        if (!data.what || !hero || !hero.unit) return;
+
+        const here = data.room === hero.unit.room_id,
+            name = eliteName(data.character_id, data.skill);
+
+        if (data.what === 'left') here && floaters.addText(hero.unit, name + ' скрылся', '#c8c8c8', ELITE_NOTICE);
+        else if (here) floaters.addText(hero.unit, name + ' где-то рядом!', '#ffd23f', ELITE_NOTICE);
+        else if (ui.world.isUnlocked(data.room)) floaters.addText(hero.unit, name + ' — ' + roomName(data.room), '#ffd23f', ELITE_NOTICE);
         return;
     }
 

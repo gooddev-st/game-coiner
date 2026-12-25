@@ -1,6 +1,6 @@
 /**
  * Элитные мобы (этап 9б): время от времени в комнате с игроком рядовой моб вдали от всех становится элитным.
- * Сильнее, со случайным свойством, с него гарантированная вещь. Одновременно - один на комнату
+ * Сильнее, со случайным свойством, с него гарантированная вещь. Одновременно - один на комнату, через 15 минут уходит
  */
 const rooms = require('./rooms.js');
 const players = require('./players.js');
@@ -17,6 +17,9 @@ const MINUTE = 60 * 1000,
     AFTER_KILL = [10 * MINUTE, 20 * MINUTE],
     AFTER_LOGIN = [5 * MINUTE, 10 * MINUTE],
     BETWEEN_ROOMS = [3 * MINUTE, 5 * MINUTE],
+    LIFETIME = 15 * MINUTE,
+    // Бьют - не уходит, пока столько не будет ударов
+    FIGHT_DELAY = 30 * 1000,
     // Ближе к игроку моба не меняем: он не должен вдруг стать сильнее посреди боя
     PLAYER_DISTANCE = 350,
     LEVEL = 2,
@@ -31,7 +34,7 @@ const MINUTE = 60 * 1000,
     // Новичков элита просто убьёт
     CLOSED = ['start', 'finish'];
 
-// Комната -> {npc, nextAt}
+// Комната -> {npc, until, nextAt}
 const states = new Map();
 
 let quietUntil = 0,
@@ -60,6 +63,11 @@ function tick() {
         if (state.npc && !(room && room.npcs.get(state.npc.ID) === state.npc)) {
             state.npc = null;
             state.nextAt = now + random(AFTER_KILL);
+            send(null, room_id);
+        }
+        else if (state.npc && now >= state.until && now - (state.npc.lastDamagedAt || 0) > FIGHT_DELAY) {
+            leave(state, room);
+            state.nextAt = now + random(AFTER_KILL);
         }
     });
 
@@ -76,9 +84,13 @@ function tick() {
 
         make(npc);
         state.npc = npc;
+        state.until = now + LIFETIME;
         states.set(room_id, state);
         quietUntil = now + random(BETWEEN_ROOMS);
-        announce(npc);
+
+        balance.addElite('spawned');
+        log('[elite] ' + room_id + ': ' + npc.kind + ' ' + npc.level + ', ' + npc.skill);
+        send('came', room_id, npc);
     });
 }
 
@@ -111,13 +123,43 @@ function make(npc, skill) {
 }
 
 
-function announce(npc) {
-    balance.addElite('spawned');
-    log('[elite] ' + npc.room_id + ': ' + npc.kind + ' ' + npc.level + ', ' + npc.skill);
+// Ушла непобежденной: без награды и могилки, на ее месте родится рядовой
+function leave(state, room) {
+    const npc = state.npc;
 
-    players.each((id, player) => {
-        if (player.room_id === npc.room_id) events.one(player.socket, 'hero', 'elite', {character_id: npc.character_id, skill: npc.skill});
+    state.npc = null;
+    room.npcs.remove(npc.ID);
+    if (room.populations && room.populations[npc.population_id]) room.populations[npc.population_id].num--;
+    events.room(room.ID, 'room', 'npc-remove', {info: npc.info(), gone: 1});
+
+    balance.addElite('left');
+    log('[elite] ' + room.ID + ': ' + npc.kind + ' скрылась');
+    send('left', room.ID, npc);
+}
+
+
+/**
+ * Всем игрокам: где сейчас элита и что случилось
+ * @param what - 'came', 'left' или null (просто обновить список)
+ */
+function send(what, room_id, npc) {
+    players.each((id, player) => events.one(player.socket, 'hero', 'elite', {
+        what, room: room_id, elites: state(),
+        character_id: npc && npc.character_id,
+        skill: npc && npc.skill,
+    }));
+}
+
+
+// Для клиента: [{room, character_id, skill, left - секунд}]
+function state() {
+    const list = [];
+
+    states.forEach(({npc, until}, room_id) => {
+        if (npc) list.push({room: room_id, character_id: npc.character_id, skill: npc.skill, left: Math.max(0, Math.round((until - Date.now()) / 1000))});
     });
+
+    return list;
 }
 
 
@@ -144,4 +186,4 @@ function reward(npc, room, killer) {
 }
 
 
-module.exports = {start, tick, make, reward};
+module.exports = {start, tick, make, reward, state};

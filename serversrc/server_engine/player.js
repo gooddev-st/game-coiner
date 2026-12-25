@@ -22,6 +22,7 @@ const newyear = require('./newyear.js');
 const chest = require('./chest.js');
 const liveRooms = require('./live_rooms.js');
 const rush = require('./rush.js');
+const elite = require('./elite.js');
 const journal = require('./journal.js');
 const cemetery = require('./cemetery.js');
 
@@ -329,6 +330,7 @@ Player.prototype.init = function () {
         mobs: mobLevels(room.ID),
         world: worldInfo(),
         rush: rush.state(),
+        elites: elite.state(),
     });
 
 
@@ -1259,6 +1261,7 @@ Player.prototype.changeRoom = function (room_id) {
         mobs: mobLevels(room.ID),
         world: worldInfo(),
         rush: rush.state(),
+        elites: elite.state(),
     });
 
     this.room_id = room_id;

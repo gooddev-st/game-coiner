@@ -25,8 +25,8 @@ let shop = {spent: 0, sold: 0};
 let questsClaimed = {};
 // Золотые лихорадки: сколько началось и сколько монет добавили
 let rush = {count: 0, coins: 0};
-// Элитные мобы: появилось и убито
-let elite = {spawned: 0, killed: 0};
+// Элитные мобы: появилось, убито, ушло
+let elite = {spawned: 0, killed: 0, left: 0};
 let timer = null;
 // Итоги суток (по UTC), пишутся при смене даты и при остановке
 let day = newDay(null);
@@ -134,7 +134,7 @@ function sum(target, source) {
 
 
 function newDay(date) {
-    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, deathRooms: {}, levels: {}, drops: {}, ranks: {}, quests: {}, shop: {spent: 0, sold: 0}, elite: {spawned: 0, killed: 0}, peakOnline: 0};
+    return {date, minutes: 0, kills: 0, deaths: 0, exp: 0, rooms: {}, deathRooms: {}, levels: {}, drops: {}, ranks: {}, quests: {}, shop: {spent: 0, sold: 0}, elite: {spawned: 0, killed: 0, left: 0}, peakOnline: 0};
 }
 
 
@@ -168,7 +168,7 @@ function report() {
     // Холостые минуты (никто ничего не сделал) в лог не пишем
     const active = Object.keys(counters).length || Object.keys(roomKills).length || Object.keys(itemDrops).length ||
         Object.keys(rankKills).length || shop.spent || shop.sold || Object.keys(questsClaimed).length || rush.count || rush.coins ||
-        elite.spawned || elite.killed;
+        elite.spawned || elite.killed || elite.left;
 
     if (active) {
         const classes = new Set([...Object.keys(online), ...Object.keys(counters)]);
@@ -204,7 +204,7 @@ function report() {
 
         if (rush.count || rush.coins) parts.push('rush: started ' + rush.count + ', bonus coins ' + rush.coins);
 
-        if (elite.spawned || elite.killed) parts.push('elite: spawned ' + elite.spawned + ', killed ' + elite.killed);
+        if (elite.spawned || elite.killed || elite.left) parts.push('elite: spawned ' + elite.spawned + ', killed ' + elite.killed + ', left ' + elite.left);
 
         log('[balance] ' + parts.join(' | '));
 
@@ -254,7 +254,7 @@ function report() {
     shop = {spent: 0, sold: 0};
     questsClaimed = {};
     rush = {count: 0, coins: 0};
-    elite = {spawned: 0, killed: 0};
+    elite = {spawned: 0, killed: 0, left: 0};
 }
 
 

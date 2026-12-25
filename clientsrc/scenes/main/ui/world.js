@@ -1,5 +1,6 @@
 import {addTab, isOpen as isSideOpen, setBadges} from "./side";
 import rush from './rush';
+import elite from './elite';
 import {roomName} from "./roomname";
 import quests from "./quests";
 import {getHeroLevel} from "../unit";
@@ -9,7 +10,7 @@ import {sealIcons} from "../circles";
  * Вкладка «Мир»: карточки всех комнат по уровню входа - замок, уровни мобов, где герой, комнаты из заданий.
  * Телепорты меняют цель, поэтому связей между комнатами нет
  */
-export default {setRooms, stop, update};
+export default {setRooms, stop, update, refresh, isUnlocked};
 
 // Комнаты мира с сервера (для окна каменного круга)
 export function getRooms() {
@@ -36,7 +37,21 @@ addTab('world', () => {
     checkNew(true);
     render();
 });
-quests.subscribe(() => isSideOpen('world') && render());
+quests.subscribe(refresh);
+// Минуты до ухода элиты
+setInterval(() => elite.any() && refresh(), 15000);
+
+
+function refresh() {
+    isSideOpen('world') && render();
+}
+
+
+// Пускает ли в комнату уровень героя
+function isUnlocked(roomId) {
+    const room = rooms.find((it) => it.ID === roomId);
+    return !!room && room.min_level <= getHeroLevel();
+}
 
 
 /**
@@ -127,6 +142,7 @@ function render() {
 function card(room, locked, roomQuests) {
     const mobs = room.mobs || {},
         here = room.ID === current,
+        hunt = elite.inRoom(room.ID),
         levels = mobs.min != null ? 'мобы ' + (mobs.min === mobs.max ? mobs.min : mobs.min + '–' + mobs.max) + ' ур.' : 'мирная';
 
     const questLines = roomQuests.map((quest) =>
@@ -137,6 +153,7 @@ function card(room, locked, roomQuests) {
         '<b>' + escape(roomName(room.ID)) + '</b>' +
         (here ? '<span class="world-here">📍 Вы здесь</span>' : '') +
         (rush.room() === room.ID ? '<span class="world-rush">⚡ Лихорадка: монеты ×2</span>' : '') +
+        (hunt ? '<span class="world-rush">' + escape(hunt.name) + (hunt.left ? ' · ещё ' + hunt.left + ' мин' : ' · скоро скроется') + '</span>' : '') +
         '<small>' + levels + '</small>' +
         (room.ID !== 'finish' ? '<small>Печати: ' + sealIcons(room.ID) + '</small>' : '') +
         (questLines ? '<ul>' + questLines + '</ul>' : '') +

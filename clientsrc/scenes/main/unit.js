@@ -846,6 +846,18 @@ export default class Unit{
     }
 
 
+    // Ушел, а не погиб: стоит и тает, без падения
+    vanish(){
+        this.destroy();
+        this.dying = true;
+        this.dyingTime = DEATH_FALL_TIME;
+        this.state = 'default';
+        this.faza = 0;
+        this.currentSpriteNum = 0;
+        this.animateSpeed = 0;
+    }
+
+
     /**
      * Умирание: падает и гаснет, потом isGone() - можно убирать
      */
