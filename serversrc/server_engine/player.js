@@ -1087,17 +1087,20 @@ Player.prototype.findTalker = function (option) {
  */
 Player.prototype.updateTalk = function () {
     const npc = this.findTalker(),
-        id = npc ? npc.ID : null;
+        talker = npc && shop.talker(this.room_id, npc.character_id),
+        prev = this.talk || null,
+        next = npc ? {npc: npc.ID, name: talker.name, character_id: npc.character_id, options: talker.options} : null;
 
     this.resumeTalk = false;
 
-    if (id === (this.talk && this.talk.npc)) return;
+    // Цена и доступность возвращения могут появиться/измениться, пока герой уже стоит у Наставника
+    if (next && talker.options.includes('return')) next.back = this.returnOffer();
 
-    const talker = npc && shop.talker(this.room_id, npc.character_id),
-        hadQuests = !!(this.talk && this.talk.options.includes('quests'));
+    if (JSON.stringify(next) === JSON.stringify(prev)) return;
 
-    this.talk = npc ? {npc: npc.ID, name: talker.name, character_id: npc.character_id, options: talker.options} : null;
-    if (this.talk && talker.options.includes('return')) this.talk.back = this.returnOffer();
+    const hadQuests = !!(prev && prev.options.includes('quests'));
+
+    this.talk = next;
     this.canShop = !!talker && talker.options.includes('shop');
     this.changed = true;
 
@@ -1146,7 +1149,7 @@ Player.prototype.mentorReturn = function () {
         return;
     }
     if (!this.pay(offer.price)) {
-        this.notice('Не хватает монет');
+        this.notice('Не хватает монет: нужно ' + offer.price + ' 🪙, у тебя ' + this.coins_count);
         return;
     }
 

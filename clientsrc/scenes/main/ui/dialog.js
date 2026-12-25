@@ -49,7 +49,8 @@ const PENDING_MS = 12000;
 let started = false,
     talk = null,
     pending = null,
-    awaited = null;
+    awaited = null,
+    coins = 0;
 
 const images = {};
 
@@ -83,7 +84,19 @@ function stop() {
  * @param info
  */
 function update(info) {
+    if (!info) return;
+
+    let coinsChanged = false;
+    if ('coins_count' in info) {
+        const next = Number(info.coins_count) || 0;
+        if (next !== coins) {
+            coins = next;
+            coinsChanged = true;
+        }
+    }
+
     if (panel && 'talk' in info) setTalk(info.talk);
+    if (coinsChanged && isOpen()) render();
 }
 
 
@@ -114,7 +127,14 @@ function cancelTalkTo() {
 
 
 function setTalk(value) {
-    if ((value && value.npc) === (talk && talk.npc)) return;
+    if ((value && value.npc) === (talk && talk.npc)) {
+        if (!value) return;
+        // Тот же собеседник, но могли появиться/измениться условия (например, цена возвращения)
+        const changed = JSON.stringify(value) !== JSON.stringify(talk);
+        talk = value;
+        if (changed && isOpen()) render();
+        return;
+    }
 
     talk = value || null;
     checkAwaited();
@@ -242,13 +262,21 @@ function deathPhrase(back) {
 
 
 function returnTool(back) {
-    const price = back.price ? back.price + ' 🪙' : 'бесплатно';
+    const price = Number(back.price) || 0,
+        enough = price <= coins,
+        balance = 'у тебя ' + coins + ' 🪙',
+        cost = price ? price + ' 🪙' : 'бесплатно';
+
+    let hint;
+    if (!back.open) hint = 'Круг там ещё спит — иди пешком · ' + balance;
+    else if (!enough) hint = roomName(back.room) + ', к кругу камней · ' + cost + ' · ' + balance + ' · не хватает ' + (price - coins) + ' 🪙';
+    else hint = roomName(back.room) + ', к кругу камней · ' + cost + ' · ' + balance;
 
     return {
         icon: '🧭',
         label: 'Вернуться',
-        hint: back.open ? roomName(back.room) + ', к кругу камней · ' + price : 'Круг там ещё спит — иди пешком',
-        disabled: !back.open,
+        hint,
+        disabled: !back.open || !enough,
         open: () => events.add('mentor-return'),
     };
 }
