@@ -88,7 +88,7 @@
 | №56: окно «Что нового» | `task/whats-new` | B | в master | `clientsrc/scenes/main/news.js`, `ui/{news,today,ui,modal}.js`, `index.js`, `touch.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `AGENTS.md`, `TODO.md` | только клиент; миграций нет |
 | №22: сжатие WebSocket | `task/ws-deflate` | B | в master | `serversrc/server.js`, `serversrc/server_engine/net.js`; `readme.MD`, `TODO.md` | только сервер, миграций нет; поле `wireKbps` в `[net]` |
 | №51: волк-спутник | `task/wolf` | B | в master | `companions.js`, `npcs/companion.js`, `effects/bite.js`, `player.js`, `balance.js`; клиент: `characters_lpc.js`, `sounds.js`, `ui/shop.js`, `ui/preview.js`, `ui/journal.js`, `news.js`; `tools/sprites/render-wolf.mjs` | клиент 2.87, стили 1.49, миграций нет |
-| №68: вид героя в инвентаре не отстает от надетого | `task/inventory-gear` | A | в работе | `clientsrc/scenes/main/ui/herotab.js`, `unit.js`, `news.js`; `static/game.html`, `js/client.js`; `COORDINATION.md`, `TODO.md` | миграций нет |
+| №68: вид героя в инвентаре не отстает от надетого | `task/inventory-gear` | A | в master | `clientsrc/scenes/main/ui/herotab.js`, `unit.js`, `news.js`; `static/game.html`, `js/client.js`; `COORDINATION.md`, `TODO.md` | миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.
