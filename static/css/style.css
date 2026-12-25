@@ -698,6 +698,7 @@ html.touch,
 .touch .skills-panel .skill,
 .touch .skills-panel .skill.active,
 .touch .skills-panel .potion-button,
+.touch .skills-panel .companion-order,
 .touch .skills-panel .skills-setup{
     position: absolute;
     right: 0;
@@ -721,6 +722,20 @@ html.touch,
 .touch .skills-panel .potion-button{
     border-color: rgba(255,90,90,0.7);
 }
+.touch .skills-panel .companion-order{
+    border-color: rgba(120,205,120,0.75);
+    color: #fff;
+    font-family: sans-serif;
+}
+.touch .skills-panel .companion-order .companion-order-icon{
+    top: 7px;
+    font-size: 20px;
+}
+.touch .skills-panel .companion-order .companion-order-label{
+    bottom: 6px;
+    font-size: 8px;
+    color: #fff;
+}
 .touch .skills-panel .skills-setup{
     width: 36px;
     height: 36px;
@@ -729,7 +744,8 @@ html.touch,
     font-size: 18px;
 }
 .touch .skills-panel.calm .skill,
-.touch .skills-panel.calm:not(.low-health) .potion-button{
+.touch .skills-panel.calm:not(.low-health) .potion-button,
+.touch .skills-panel.calm:not(.low-health) .companion-order{
     opacity: .4;
 }
 .touch .skills-panel .skill-icon{
@@ -755,6 +771,7 @@ html.touch,
 /* Книжная: столбик у правого края, снизу выбранное умение, над ним зелье */
 @media (orientation: portrait){
     .touch .skills-panel .potion-button{ bottom: 60px; }
+    .touch .skills-panel .companion-order{ right: 60px; bottom: 60px; }
     .touch .skills-panel .skill[data-slot="1"]{ bottom: 120px; }
     .touch .skills-panel .skill[data-slot="2"]{ bottom: 180px; }
     .touch .skills-panel .skill[data-slot="3"]{ bottom: 240px; }
@@ -782,6 +799,7 @@ html.touch,
     .touch .skills-panel .skill[data-slot="2"]{ right: 68px; bottom: 68px; }
     .touch .skills-panel .potion-button{ bottom: 88px; }
     .touch .skills-panel .skill[data-slot="3"]{ right: 126px; bottom: 56px; }
+    .touch .skills-panel .companion-order{ right: 180px; bottom: 48px; }
     .touch .skills-panel .skills-setup{ right: 160px; bottom: 0; }
 }
 
@@ -2235,6 +2253,52 @@ html.touch,
 }
 .shop-toast.error{
     border-color: #ff6a5a;
+}
+
+/* Кнопка приказа спутнику: как умение, с режимом и значком */
+.skills-panel .companion-order{
+    position: relative;
+    float: left;
+    width: 56px;
+    height: 56px;
+    margin: 2px 0 2px 8px;
+    padding: 0;
+    overflow: hidden;
+    background: rgba(18,15,8,0.86);
+    border: 1px solid rgba(120,205,120,0.7);
+    border-radius: 4px;
+    color: #f3ead2;
+    cursor: pointer;
+    font-family: sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.skills-panel .companion-order[data-mode="guard"]{
+    border-color: rgba(255,150,20,0.85);
+}
+.skills-panel .companion-order[data-mode="passive"]{
+    border-color: rgba(180,180,180,0.65);
+}
+.companion-order-icon{
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 8px;
+    font-size: 24px;
+    line-height: 1;
+    text-align: center;
+}
+.companion-order-label{
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    bottom: 5px;
+    overflow: hidden;
+    font: bold 9px/1 sans-serif;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #ffd76a;
 }
 
 /* Кнопка зелья у умений: как умение, но со счетчиком */

@@ -1282,6 +1282,8 @@ Npc.prototype.giveExp = function() {
 
     this.damageByPlayer.forEach((damage, player) => {
         if (players.get(player.ID) !== player) return;
+        // Верность спутника: до addExp, чтобы он же сохранил счётчик в БД
+        if (player.companion && player.companionEntity) require('../companions.js').onKill(player, this.room_id);
         player.addExp(Math.max(1, Math.round(this.exp * damage / total * rush.expMultiplier(this.room_id))));
         player.questProgress('kill', {mob: this.family, room: this.room_id, commander: !!this.variant, rank: this.rank || null, elite: !!this.elite});
         if (this.elite || this.boss) player.questProgress('elite-kill', {elite: !!this.elite, boss: !!this.boss, room: this.room_id});

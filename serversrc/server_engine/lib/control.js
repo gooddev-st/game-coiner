@@ -11,7 +11,9 @@ module.exports = {isTough, isImmune, protect, isOwn};
  * Сам автор умения или его спутник: на них оно не действует
  */
 function isOwn(target, author) {
-    return target.ID === author.ID || !!(target.owner && target.owner.ID === author.ID);
+    return target.ID === author.ID || !!(target.owner && target.owner.ID === author.ID) ||
+        !!(author.owner && author.owner.ID === target.ID) ||
+        !!(target.owner && author.owner && target.owner.ID === author.owner.ID);
 }
 
 

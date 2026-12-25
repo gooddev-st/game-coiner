@@ -9,7 +9,7 @@ const effects = [];
 module.exports.push = function (name, properties) {
     if(name==="push"){
         effects.push(
-            new Push(properties.from, properties.author)
+            new Push(properties.from, properties.author, properties)
         );
     }
     if(name==="freeze"){

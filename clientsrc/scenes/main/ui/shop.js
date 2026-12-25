@@ -244,8 +244,11 @@ function renderCompanion() {
         return;
     }
 
+    const MODE_NAMES = {near: 'Рядом', guard: 'Охраняй', passive: 'Не трогай'};
     let html = '';
-    if (c.current) html += '<p class="companion-current">Сейчас с тобой: <b>' + escape(c.currentName) + '</b></p>';
+    if (c.current) html += '<p class="companion-current">Сейчас с тобой: <b>' + escape(c.currentName) + '</b>' +
+        (c.bond != null ? ' · верность ' + c.bond + '/' + (c.maxBond || 10) : '') +
+        ' · приказ «' + escape(MODE_NAMES[c.mode] || MODE_NAMES.near) + '»</p>';
     if (!c.canHire) html += '<p class="inventory-hint">Спутник станет доступен с ' + c.minLevel + ' уровня.</p>';
 
     html += '<div class="companion-cards">' + c.kinds.map((kind) => {

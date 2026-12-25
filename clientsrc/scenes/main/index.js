@@ -268,6 +268,7 @@ function start(callback) {
     ui.journal.start();
     ui.side.start();
     ui.potion.start();
+    ui.companion.start();
     ui.settings.start();
     ui.today.start();
 
@@ -389,6 +390,7 @@ function stop() {
     ui.achievements.stop();
     minimap.reset();
     ui.potion.stop();
+    ui.companion.stop();
 
     floaters.reset();
     projectiles.reset();
@@ -966,6 +968,7 @@ function onHero(event, type, data) {
             ui.dialog.update(info);
             ui.quests.update(info);
             ui.potion.update(info);
+            ui.companion.update(info);
             ui.side.update(info);
             ui.heroTab.update(info, hero.unit);
             setHeroLevel(info.level);
@@ -1048,6 +1051,7 @@ function onHero(event, type, data) {
             ui.dialog.update(info);
             ui.quests.update(info);
             ui.potion.update(info);
+            ui.companion.update(info);
             ui.side.update(info);
             ui.heroTab.update(info, hero.unit);
             setHeroLevel(info.level);

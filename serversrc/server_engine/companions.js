@@ -1,6 +1,6 @@
 /**
- * Спутники героев (этап 12а): наёмники у Профессора и Доктора.
- * Конфиг видов, найм/увольнение, создание и удаление в комнате героя.
+ * Спутники героев (этап 12а–12б): наёмники у Профессора и Доктора.
+ * Конфиг видов, найм/увольнение, приказы, верность и создание/удаление в комнате героя.
  */
 const rooms = require('./rooms.js');
 const events = require('./events.js');
@@ -8,7 +8,19 @@ const db = require('./db.js');
 
 const MIN_LEVEL = 5,
     REPLACE_PRICE_PER_LEVEL = 25,
-    DOWN_TIME = 30 * 1000;
+    DOWN_TIME = 30 * 1000,
+    BOND_MAX = 10,
+    BOND_PER_STAT = 0.03,
+    BOND_KILLS_PER_LEVEL = 20,
+    BOND_CAVE = 1;
+
+// Приказы по кругу: Рядом -> Охраняй -> Не трогай
+const MODES = ['near', 'guard', 'passive'];
+const MODE_INFO = {
+    near: {name: 'Рядом', icon: '🐾'},
+    guard: {name: 'Охраняй', icon: '🛡'},
+    passive: {name: 'Не трогай', icon: '✋'},
+};
 
 // health/damage - доля от текущих характеристик героя (с вещами)
 const KINDS = {
@@ -16,7 +28,7 @@ const KINDS = {
         name: 'Страж',
         character_id: 'comp_guard',
         role: 'держит мобов на себе',
-        description: 'Крепкий боец со щитом: много здоровья, бьёт вблизи.',
+        description: 'Крепкий боец со щитом: много здоровья, бьёт вблизи. Навык — толчок раз в 12 с.',
         health: 1.2,
         damage: 0.5,
         distance: 50,
@@ -26,7 +38,7 @@ const KINDS = {
         name: 'Стрелок',
         character_id: 'comp_shooter',
         role: 'бьёт издали',
-        description: 'Стреляет из арбалета, держится на расстоянии.',
+        description: 'Стреляет из арбалета, держится на расстоянии. Навык — залп из 3 выстрелов раз в 15 с.',
         health: 0.7,
         damage: 0.5,
         distance: 180,
@@ -36,7 +48,7 @@ const KINDS = {
         name: 'Лекарь',
         character_id: 'comp_healer',
         role: 'лечит героя',
-        description: 'Слабо бьёт, лечит героя и себя, когда здоровья меньше 70%.',
+        description: 'Слабо бьёт, лечит героя и себя, когда здоровья меньше 70%. Навык — срочное лечение при здоровье героя <35% раз в 20 с.',
         health: 0.7,
         damage: 0.25,
         distance: 100,
@@ -44,11 +56,64 @@ const KINDS = {
     },
 };
 
+// 5–6 реплик на вид в облачке над спутником
+const SPEECH = {
+    guard: [
+        'Держу строй!',
+        'Справа!',
+        'Не пройдут!',
+        'За мной!',
+        'Крепись!',
+        'Я прикрою!',
+    ],
+    shooter: [
+        'Вижу цель!',
+        'Справа!',
+        'Стреляю!',
+        'Не убежит!',
+        'Дистанция — моё!',
+        'Готов!',
+    ],
+    healer: [
+        'Лечу!',
+        'Я вылечу',
+        'Потерпи!',
+        'Раны затянутся!',
+        'Ещё чуть-чуть!',
+        'Береги себя!',
+    ],
+};
+
 const SIZE = 44;
 
 
 function get(kind) {
     return KINDS[kind] || null;
+}
+
+
+function normalizeMode(mode) {
+    return MODES.indexOf(mode) >= 0 ? mode : 'near';
+}
+
+
+function clampBond(value) {
+    return Math.max(0, Math.min(BOND_MAX, Math.round(Number(value) || 0)));
+}
+
+
+function clampBondKills(value) {
+    return Math.max(0, Math.round(Number(value) || 0));
+}
+
+
+function bondMultiplier(bond) {
+    return 1 + BOND_PER_STAT * clampBond(bond);
+}
+
+
+function speechFor(kind) {
+    return SPEECH[kind] || SPEECH.guard;
 }
 
 
@@ -70,6 +135,9 @@ function ui(player) {
         canHire: level >= MIN_LEVEL,
         current: current ? player.companion : null,
         currentName: current ? current.name : null,
+        mode: normalizeMode(player.companionMode),
+        bond: clampBond(player.companionBond),
+        maxBond: BOND_MAX,
         hired: !!player.companionHired,
         price: priceFor(level),
         free: !player.companionHired,
@@ -167,6 +235,71 @@ function tick(player) {
 
 
 /**
+ * Переключить приказ спутнику по кругу
+ */
+function order(player) {
+    if (!player || !player.companion) {
+        if (player) player.notice('Сначала найми спутника');
+        return null;
+    }
+
+    const next = MODES[(MODES.indexOf(normalizeMode(player.companionMode)) + 1) % MODES.length];
+    player.companionMode = next;
+    if (player.companionEntity) {
+        player.companionEntity.setMode(next);
+        player.companionEntity.maybeSay('order', 1);
+    }
+    player.changed = true;
+    player.notice('Спутник: ' + MODE_INFO[next].name);
+    db.updateAvatar(player.info());
+    return next;
+}
+
+
+function gainBond(player, amount, save) {
+    const before = clampBond(player.companionBond);
+    player.companionBond = clampBond(before + amount);
+    if (player.companionBond === before) return false;
+
+    if (player.companionEntity) player.companionEntity.recalc(player);
+    player.changed = true;
+    player.notice('Верность спутника: ' + player.companionBond + '/' + BOND_MAX);
+    if (save) db.updateAvatar(player.info());
+    return true;
+}
+
+
+/**
+ * Убитый вместе моб: копим до следующего уровня верности
+ * Сохранение в БД делает player.addExp, который вызывается после нас в Npc.giveExp
+ */
+function onKill(player, room_id) {
+    if (!player || !player.companion || !player.companionEntity || player.companionBond >= BOND_MAX) return false;
+
+    const npc = player.companionEntity;
+    if (npc.die || npc.room_id !== room_id) return false;
+
+    player.companionBondKills = clampBondKills(player.companionBondKills) + 1;
+    if (npc.maybeSay) npc.maybeSay('kill', 0.35);
+    if (player.companionBondKills < BOND_KILLS_PER_LEVEL) return true;
+
+    player.companionBondKills -= BOND_KILLS_PER_LEVEL;
+    gainBond(player, 1, false);
+    return true;
+}
+
+
+/**
+ * Пройденная вместе пещера: +1 верности
+ */
+function onCave(player, depth) {
+    if (!player || !player.companion || player.companionBond >= BOND_MAX) return false;
+
+    return gainBond(player, BOND_CAVE, true);
+}
+
+
+/**
  * Нанять или заменить спутника у торговца
  */
 function hire(player, kind) {
@@ -197,14 +330,18 @@ function hire(player, kind) {
 
     if (player.companion) remove(player, true);
 
+    // Смена вида (в том числе после увольнения) начинает верность заново
     player.companion = kind;
     player.companionHired = true;
+    player.companionMode = normalizeMode(player.companionMode);
+    player.companionBond = 0;
+    player.companionBondKills = 0;
     player.companionDownUntil = 0;
-    db.updateAvatar(player.info());
 
     spawn(player);
     player.notice('Спутник нанят: ' + cfg.name);
     player.journal('companion', {action: 'hire', kind, name: cfg.name, price});
+    db.updateAvatar(player.info());
     player.shopResult(true, {action: 'companion-hire', kind, name: cfg.name, price});
     player.sendInventory();
 }
@@ -233,4 +370,9 @@ function dismiss(player) {
 }
 
 
-module.exports = {KINDS, MIN_LEVEL, DOWN_TIME, get, priceFor, ui, spawnPos, spawn, remove, tick, hire, dismiss};
+module.exports = {
+    KINDS, MIN_LEVEL, DOWN_TIME, MODES, MODE_INFO, SPEECH,
+    BOND_MAX, BOND_PER_STAT, BOND_KILLS_PER_LEVEL, BOND_CAVE,
+    get, normalizeMode, clampBond, clampBondKills, bondMultiplier, speechFor,
+    priceFor, ui, spawnPos, spawn, remove, tick, order, onKill, onCave, hire, dismiss,
+};

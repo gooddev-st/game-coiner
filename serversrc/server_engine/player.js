@@ -185,9 +185,12 @@ function Player(id, name, socket, data) {
     // Уже объединял вещи: обучающее задание и подсказка не нужны
     this.merged = !!data.merged;
 
-    // Спутник (этап 12а): вид из БД, был ли первый бесплатный найм, и сам Npc в комнате
+    // Спутник (этап 12а–12б): вид из БД, был ли первый бесплатный найм, приказ, верность и сам Npc в комнате
     this.companion = companions.get(data.companion) ? data.companion : null;
     this.companionHired = !!Number(data.companion_hired);
+    this.companionMode = companions.normalizeMode(data.companion_mode);
+    this.companionBond = companions.clampBond(data.companion_bond);
+    this.companionBondKills = companions.clampBondKills(data.companion_bond_kills);
     this.companionEntity = null;
     this.companionDownUntil = 0;
 
@@ -493,6 +496,7 @@ Player.prototype.init = function () {
     this.on('item-discard', (id) => this.discardItem(id));
     this.on('companion-hire', (data) => companions.hire(this, data && data.kind));
     this.on('companion-dismiss', () => companions.dismiss(this));
+    this.on('companion-order', () => companions.order(this));
     this.on('chest-open', () => chest.open(this));
     this.on('chest-deposit', (id) => chest.deposit(this, id));
     this.on('chest-withdraw', (id) => chest.withdraw(this, id));
@@ -2239,6 +2243,9 @@ Player.prototype.info = function(){
         merged: this.merged ? 1 : 0,
         companion: this.companion || null,
         companion_hired: this.companionHired ? 1 : 0,
+        companion_mode: companions.normalizeMode(this.companionMode),
+        companion_bond: companions.clampBond(this.companionBond),
+        companion_bond_kills: companions.clampBondKills(this.companionBondKills),
     }
 };
 
@@ -2315,6 +2322,9 @@ Player.prototype.allInfo = function(){
         potions: this.potions,
         levelupValue: this.levelupValue,
         levelupCounter: this.levelupCounter,
+        companion: this.companion || null,
+        companionMode: companions.normalizeMode(this.companionMode),
+        companionBond: companions.clampBond(this.companionBond),
 
         maxHealth: this.maxHealth,
         health: Math.ceil(this.health),

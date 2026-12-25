@@ -12,11 +12,14 @@ const PUSH_STEP_MAX = 8; // px за один шаг толчка, меньше �
  * @param author
  * @constructor
  */
-function Push(from, author) {
+function Push(from, author, options) {
+    options = options || {};
+
     this.from = from;
     this.speed = 2300;
     this.duration = 0.1;
-    this.distance = 150;
+    this.distance = options.distance || 150;
+    this.damage = options.damage || 50;
     this.entity = 'push-effect';
     this.sound = 'push-effect';
     this.author = author;
@@ -51,7 +54,7 @@ Push.prototype.attach = function(targets){
             if(distance <= this.distance) {
 
                 //Применим
-                targets[id].effects.push = new Push(this.from, this.author);
+                targets[id].effects.push = new Push(this.from, this.author, {damage: this.damage});
             }
         }
     }
@@ -120,7 +123,7 @@ Push.prototype.run = function (target) {
 
     //Отнимем здоровья
     //TODO: Отнимать в зависимости от защиты
-    target.hit(50 * damageMultiplier(this.author), this.author, 'push');
+    target.hit(this.damage * damageMultiplier(this.author), this.author, 'push');
 
     //Удалим эффект
     delete target.effects.push;

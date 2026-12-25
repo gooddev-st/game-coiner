@@ -30,6 +30,7 @@ import side from './side'
 import heroTab from './herotab'
 import roomName from './roomname'
 import potion from './potion'
+import companion from './companion'
 import world from './world'
 import treasures from './treasures'
 import settings from './settings'
@@ -37,4 +38,4 @@ import today from './today'
 import achievements from './achievements'
 
 
-export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, chest, shop, circle, gateinfo, dialog, quests, journal, side, heroTab, roomName, potion, world, treasures, settings, today, achievements}
+export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, chest, shop, circle, gateinfo, dialog, quests, journal, side, heroTab, roomName, potion, companion, world, treasures, settings, today, achievements}

@@ -1,5 +1,6 @@
 /**
- * Спутник героя (этап 12а): идёт рядом с хозяином, бьёт врагов, лекарь лечит хозяина и себя.
+ * Спутник героя (этап 12а–12б): идёт рядом с хозяином, бьёт врагов, лекарь лечит хозяина и себя.
+ * Приказы: Рядом, Охраняй (стоит на посту и бьёт в радиусе 250), Не трогай (идёт следом, не атакует).
  * В комнате лежит в room.npcs как обычный Npc фракции human, level = null.
  */
 module.exports = Companion;
@@ -7,6 +8,8 @@ module.exports = Companion;
 const Npc = require('./npc');
 const companions = require('../companions.js');
 const rooms = require('../rooms.js');
+const events = require('../events.js');
+const effects = require('../effects.js');
 const sound_event = require('../sound_event.js');
 const {Claws, Pistol, Curezzler} = require('../weapons.js');
 require('../constants.js')();
@@ -14,11 +17,26 @@ require('../constants.js')();
 const
     FOLLOW_NEAR = 90, // ближе этого к хозяину не подходим
     FOLLOW_FAST = 300, // дальше этого - ускоряемся
-    TELEPORT_FAR = 700, // дальше этого - телепортируемся к хозяину
+    TELEPORT_FAR = 700, // дальше этого - телепортируемся к хозяину (кроме «Охраняй»)
     ENEMY_RADIUS = 200,
     LEASH = 250,
     HEAL_BELOW = 0.7,
-    HEAL_SHARE = 0.06;
+    HEAL_SHARE = 0.06,
+    GUARD_RADIUS = 250, // «Охраняй»: бьёт врагов в этом радиусе от поста
+    GUARD_RETURN = 12, // px: ближе этого к посту можно стоять
+    PUSH_RADIUS = 150, // радиус толчка стража, как у эффекта push
+    PUSH_COOLDOWN = 12,
+    PUSH_DAMAGE = 50,
+    VOLLEY_COOLDOWN = 15,
+    VOLLEY_SHOTS = 3,
+    VOLLEY_GAP = 0.14, // секунд между выстрелами залпа
+    URGENT_BELOW = 0.35,
+    URGENT_COOLDOWN = 20,
+    URGENT_SHARE = 0.2,
+    URGENT_RADIUS = 250,
+    SAY_MIN_GAP = 20, // секунд между репликами
+    SAY_PERIOD = 60, // секунд: редкая реплика сама по себе
+    SAY_TIME = 3.5; // секунд висит облачко
 
 
 function Companion(ID, x, y, room_id, owner, kind) {
@@ -37,9 +55,21 @@ function Companion(ID, x, y, room_id, owner, kind) {
     this.viewDistance = 320;
     this.attackDistance = cfg.distance;
 
+    this.orderMode = companions.normalizeMode(owner.companionMode);
+    this.guardPoint = this.orderMode === 'guard' ? {x, y} : null;
+
     this.weapons = {};
     this.weapons.weapon1 = makeWeapon(cfg.weapon);
     this.currentWeapon = 'weapon1';
+
+    this.skillReadyAt = 0;
+    this.volleyLeft = 0;
+    this.volleyNextAt = 0;
+
+    this.say = null;
+    this.sayAt = -Infinity;
+    this.sayUntil = 0;
+    this.nextIdleSayAt = SAY_PERIOD;
 
     this.maxHealth = 1;
     this.health = 1;
@@ -63,8 +93,13 @@ function makeWeapon(kind) {
 }
 
 
+function recharge(owner) {
+    return owner && owner.skillRecharge || 1;
+}
+
+
 /**
- * Пересчитать характеристики спутника от текущих характеристик хозяина (с вещами)
+ * Пересчитать характеристики спутника от текущих характеристик хозяина (с вещами) и верности
  */
 Companion.prototype.recalc = function (owner) {
     this.owner = owner || this.owner;
@@ -72,11 +107,12 @@ Companion.prototype.recalc = function (owner) {
     if (!cfg || !this.owner) return;
 
     const oldMax = this.maxHealth,
-        ratio = oldMax > 0 ? this.health / oldMax : 1;
+        ratio = oldMax > 0 ? this.health / oldMax : 1,
+        bond = companions.bondMultiplier(this.owner.companionBond);
 
-    this.maxHealth = Math.max(1, Math.round((this.owner.maxHealth || 100) * cfg.health));
+    this.maxHealth = Math.max(1, Math.round((this.owner.maxHealth || 100) * cfg.health * bond));
     this.health = Math.min(this.maxHealth, Math.max(1, Math.round(this.maxHealth * ratio)));
-    this.armor = Math.max(0, Math.round(this.owner.armor || 0));
+    this.armor = Math.max(0, Math.round((this.owner.armor || 0) * bond));
 
     this.normalSpeed = Math.max(90, this.owner.normalSpeed || 190);
     this.attackSpeed = this.normalSpeed;
@@ -84,7 +120,7 @@ Companion.prototype.recalc = function (owner) {
     this.attackDistance = cfg.distance;
     this.viewDistance = 320;
 
-    // Урон: доля от текущего ДПС оружия героя
+    // Урон: доля от текущего ДПС оружия героя, с поправкой на верность
     const heroWeapon = this.owner.weapons && (this.owner.weapons[this.owner.currentWeapon] || this.owner.weapons.weapon1),
         weapon = this.weapons.weapon1;
     let heroDps = 10;
@@ -93,7 +129,7 @@ Companion.prototype.recalc = function (owner) {
         heroDps = heroWeapon.hitPoints * (this.owner.damageMultiplier || 1) * heroWeapon.increment / 100;
     }
 
-    weapon.hitPoints = Math.max(1, Math.round(heroDps * cfg.damage * 100 / weapon.increment));
+    weapon.hitPoints = Math.max(1, Math.round(heroDps * cfg.damage * bond * 100 / weapon.increment));
     this.damageMultiplier = 1;
     this.changed = true;
 };
@@ -111,10 +147,45 @@ function isEnemy(npc, self) {
 }
 
 
+/**
+ * Сменить приказ: «Охраняй» запоминает точку, где спутник стоит сейчас
+ */
+Companion.prototype.setMode = function (mode) {
+    const next = companions.normalizeMode(mode);
+    if (next === this.orderMode) return;
+
+    this.orderMode = next;
+    this.guardPoint = next === 'guard' ? {x: this.x, y: this.y} : null;
+    this.volleyLeft = 0;
+    this.target = null;
+    this.path = [];
+    if (this.resetPath) this.resetPath();
+    this.changed = true;
+};
+
+
 Companion.prototype.enemyTarget = function () {
     const owner = this.owner,
         room = rooms.get(this.room_id);
     if (!owner || owner.die || owner.room_id !== this.room_id || !room) return null;
+    if (this.orderMode === 'passive') return null;
+
+    // «Охраняй»: враги в радиусе 250 от поста, не от героя
+    if (this.orderMode === 'guard' && this.guardPoint) {
+        let best = null,
+            bestDistance = GUARD_RADIUS;
+
+        room.npcs.each((id, npc) => {
+            if (!isEnemy(npc, this)) return;
+            const d = distance(npc, this.guardPoint);
+            if (d < bestDistance) {
+                best = npc;
+                bestDistance = d;
+            }
+        });
+
+        return best;
+    }
 
     const heroTarget = owner.targetOfAttack;
     if (isEnemy(heroTarget, this) && distance(heroTarget, owner) <= LEASH) return heroTarget;
@@ -138,8 +209,12 @@ Companion.prototype.enemyTarget = function () {
 Companion.prototype.healTarget = function () {
     const owner = this.owner;
 
-    if (owner && !owner.die && owner.room_id === this.room_id && owner.health < owner.maxHealth * HEAL_BELOW) return owner;
-    if (this.health < this.maxHealth * HEAL_BELOW) return this;
+    if (owner && !owner.die && owner.room_id === this.room_id &&
+        (this.orderMode !== 'guard' || distance(this, this.guardPoint) <= GUARD_RADIUS) &&
+        distance(this, owner) <= (this.orderMode === 'guard' ? GUARD_RADIUS : Infinity) &&
+        owner.health < owner.maxHealth * HEAL_BELOW) return owner;
+    if (this.health < this.maxHealth * HEAL_BELOW &&
+        (this.orderMode !== 'guard' || distance(this, this.guardPoint) <= GUARD_RADIUS)) return this;
     return null;
 };
 
@@ -152,9 +227,24 @@ Companion.prototype.update = function () {
         return;
     }
 
-    if (distance(this, owner) > TELEPORT_FAR) {
+    if (this.orderMode !== companions.normalizeMode(owner.companionMode)) this.setMode(owner.companionMode);
+
+    if (this.orderMode !== 'guard' && distance(this, owner) > TELEPORT_FAR) {
         this.teleportNearOwner(owner);
         return;
+    }
+
+    // Облачко реплики погасло
+    if (this.say && this.sayUntil && this.age >= this.sayUntil) {
+        this.say = null;
+        this.sayUntil = 0;
+        this.changed = true;
+    }
+
+    // Раз в минуту спутник может сказать что-то сам
+    if (this.age >= this.nextIdleSayAt) {
+        this.nextIdleSayAt = this.age + SAY_PERIOD;
+        this.maybeSay('idle', 1);
     }
 
     Npc.prototype.update.call(this);
@@ -185,10 +275,17 @@ Companion.prototype.calculateTarget = function () {
         return null;
     }
 
+    const guarding = this.orderMode === 'guard' && this.guardPoint;
+
     if (this.companionKind === 'healer') {
         const heal = this.healTarget();
 
         if (heal === owner) {
+            // На посту лекарь не бегает за героем, лечит только в пределах дистанции
+            if (guarding) {
+                this.freeze = true;
+                return null;
+            }
             if (distance(this, owner) > this.attackDistance - 10) {
                 this.speed = this.normalSpeed;
                 return {x: owner.x, y: owner.y};
@@ -198,6 +295,16 @@ Companion.prototype.calculateTarget = function () {
         }
 
         if (heal === this) {
+            if (guarding) {
+                const gd = distance(this, this.guardPoint);
+                if (gd > GUARD_RETURN) {
+                    this.speed = gd > FOLLOW_FAST ? this.normalSpeed * 1.5 : this.normalSpeed;
+                    return {x: this.guardPoint.x, y: this.guardPoint.y};
+                }
+                this.freeze = true;
+                return null;
+            }
+
             const d = distance(this, owner);
             if (d > FOLLOW_NEAR) {
                 this.speed = d > FOLLOW_FAST ? this.normalSpeed * 1.5 : this.normalSpeed;
@@ -208,14 +315,27 @@ Companion.prototype.calculateTarget = function () {
         }
     }
 
-    const enemy = this.enemyTarget();
-    if (enemy) {
-        if (distance(this, enemy) > this.attackDistance) {
-            this.speed = this.normalSpeed;
-            return {x: enemy.x, y: enemy.y};
+    if (this.orderMode !== 'passive') {
+        const enemy = this.enemyTarget();
+        if (enemy) {
+            if (distance(this, enemy) > this.attackDistance) {
+                this.speed = this.normalSpeed;
+                return {x: enemy.x, y: enemy.y};
+            }
+            this.freeze = true;
+            return null;
         }
-        this.freeze = true;
-        return null;
+
+        if (guarding) {
+            const gd = distance(this, this.guardPoint);
+            if (gd > GUARD_RETURN) {
+                this.speed = gd > FOLLOW_FAST ? this.normalSpeed * 1.5 : this.normalSpeed;
+                return {x: this.guardPoint.x, y: this.guardPoint.y};
+            }
+            this.speed = this.normalSpeed;
+            this.freeze = true;
+            return null;
+        }
     }
 
     const d = distance(this, owner);
@@ -230,11 +350,67 @@ Companion.prototype.calculateTarget = function () {
 };
 
 
+/**
+ * Страж: толчок по ближайшим врагам раз в 12 с
+ */
+Companion.prototype.guardPush = function () {
+    if (this.age < this.skillReadyAt) return;
+
+    const room = rooms.get(this.room_id);
+    if (!room) return;
+
+    let found = false;
+    room.npcs.each((id, npc) => {
+        if (!found && isEnemy(npc, this) && distance(npc, this) <= PUSH_RADIUS) found = true;
+    });
+    if (!found) return;
+
+    this.skillReadyAt = this.age + PUSH_COOLDOWN / recharge(this.owner);
+    const damage = Math.round(PUSH_DAMAGE * ((this.owner && this.owner.damageMultiplier) || 1));
+
+    effects.push('push', {
+        from: {room_id: this.room_id, x: this.x, y: this.y},
+        author: this,
+        damage,
+    });
+    events.room(this.room_id, 'entity', 'push-effect', {
+        room_id: this.room_id,
+        x: this.x,
+        y: this.y - 1,
+    });
+    sound_event.add('push-effect', this.room_id, this.x, this.y);
+    this.maybeSay('skill', 0.4);
+};
+
+
+/**
+ * Лекарь: срочное лечение героя при здоровье ниже 35%, раз в 20 с
+ */
+Companion.prototype.tryUrgentHeal = function () {
+    const owner = this.owner;
+
+    if (!owner || owner.die || owner.room_id !== this.room_id) return false;
+    if (this.companionKind !== 'healer' || this.age < this.skillReadyAt) return false;
+    if (owner.health >= owner.maxHealth * URGENT_BELOW) return false;
+    if (distance(this, owner) > URGENT_RADIUS) return false;
+
+    this.skillReadyAt = this.age + URGENT_COOLDOWN / recharge(owner);
+    const amount = Math.max(1, Math.round(owner.maxHealth * URGENT_SHARE));
+
+    sound_event.add('heal-up', owner.room_id, owner.x, owner.y);
+    owner.hit(-amount, this, 'companion-heal');
+    this.maybeSay('heal', 0.8);
+    return true;
+};
+
+
 Companion.prototype.calculateTargetOfAttack = function () {
     const owner = this.owner;
     if (!owner || owner.die || owner.room_id !== this.room_id) return null;
 
     if (this.companionKind === 'healer') {
+        if (this.tryUrgentHeal()) return owner;
+
         const heal = this.healTarget();
 
         if (heal === owner && distance(this, owner) <= this.attackDistance) {
@@ -242,9 +418,34 @@ Companion.prototype.calculateTargetOfAttack = function () {
             return owner;
         }
         if (heal === this) {
-            this.bah(this);
+            if (distance(this, this) <= this.attackDistance) this.bah(this);
             return null;
         }
+    }
+
+    if (this.orderMode === 'passive') {
+        this.volleyLeft = 0;
+        return null;
+    }
+
+    if (this.companionKind === 'guard') this.guardPush();
+
+    if (this.companionKind === 'shooter' && this.volleyLeft > 0) {
+        const enemy = this.enemyTarget();
+        if (!enemy) {
+            this.volleyLeft = 0;
+            return null;
+        }
+        if (distance(this, enemy) > this.attackDistance) {
+            this.volleyLeft = 0;
+            return null;
+        }
+        if (this.age >= this.volleyNextAt) {
+            this.volleyLeft--;
+            this.volleyNextAt = this.age + VOLLEY_GAP;
+            this.fireShot(enemy);
+        }
+        return enemy;
     }
 
     const enemy = this.enemyTarget();
@@ -257,6 +458,16 @@ Companion.prototype.calculateTargetOfAttack = function () {
 };
 
 
+Companion.prototype.fireShot = function (target) {
+    const weapon = this.weapons[this.currentWeapon];
+    if (!weapon || !target) return;
+
+    // Выстрел сразу, не дожидаясь зарядки оружия
+    weapon.value = 100;
+    weapon.bah(target, this);
+};
+
+
 Companion.prototype.bah = function (target) {
     if (!target) return;
 
@@ -266,6 +477,14 @@ Companion.prototype.bah = function (target) {
     const heal = this.companionKind === 'healer' && (target === this.owner || target === this);
 
     if (!heal) {
+        if (this.companionKind === 'shooter' && this.age >= this.skillReadyAt && isEnemy(target, this)) {
+            this.skillReadyAt = this.age + VOLLEY_COOLDOWN / recharge(this.owner);
+            this.volleyLeft = VOLLEY_SHOTS - 1;
+            this.volleyNextAt = this.age + VOLLEY_GAP;
+            this.fireShot(target);
+            this.maybeSay('attack', 0.2);
+            return;
+        }
         Npc.prototype.bah.call(this, target);
         return;
     }
@@ -279,6 +498,46 @@ Companion.prototype.bah = function (target) {
     const amount = Math.max(1, Math.round(target.maxHealth * HEAL_SHARE));
     sound_event.add('heal-up', target.room_id, target.x, target.y);
     target.hit(-amount, this, 'companion-heal');
+};
+
+
+Companion.prototype.inBossFight = function () {
+    const room = rooms.get(this.room_id);
+    if (!room) return false;
+
+    let boss = false;
+    room.npcs.each((id, npc) => {
+        if (npc.boss && !npc.die && npc.health > 0) boss = true;
+    });
+    return boss;
+};
+
+
+/**
+ * Реплика в облачке: не чаще раза в 20 с и не в бою с боссом
+ */
+Companion.prototype.maybeSay = function (event, chance) {
+    const owner = this.owner;
+    if (!owner || owner.die || owner.room_id !== this.room_id || this.die) return false;
+    if (event !== 'order' && Math.random() > (chance == null ? 1 : chance)) return false;
+    if (this.inBossFight()) return false;
+    if (this.age - this.sayAt < SAY_MIN_GAP) return false;
+
+    const lines = companions.speechFor(this.companionKind);
+    if (!lines.length) return false;
+
+    this.say = lines[Math.floor(Math.random() * lines.length)];
+    this.sayUntil = this.age + SAY_TIME;
+    this.sayAt = this.age;
+    this.changed = true;
+    return true;
+};
+
+
+Companion.prototype.info = function () {
+    const info = Npc.prototype.info.call(this);
+    info.say = this.say || null;
+    return info;
 };
 
 

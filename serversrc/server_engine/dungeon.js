@@ -205,13 +205,16 @@ function leave(player, teleport) {
  * Герой вышел через открытый выход: задание засчитывается
  */
 function exit(player, teleport) {
-    const room = rooms.get(teleport.room_id);
+    const room = rooms.get(teleport.room_id),
+        together = !!(room && room.instance && room.finalDone && player.companion && player.companionEntity &&
+            !player.companionEntity.die && player.companionEntity.room_id === room.ID);
 
     player.teleport(teleport);
 
     if (room && room.instance) room.resumable = false;
 
     if (room && room.instance && room.finalDone) {
+        if (together) require('./companions.js').onCave(player, room.depth);
         player.questProgress('dungeon', {room: room.origin});
         player.journal('cave-exit', {room: room.origin, depth: room.depth});
     }

@@ -183,6 +183,7 @@ export default class Unit{
         this.levelupCounter = data.levelupCounter;
         this.appearance = data.appearance || null;
         this.companion = data.companion || null;
+        this.say = data.say || null;
 
         this.maxHealth = data.maxHealth;
         this.health = data.health;
@@ -307,6 +308,7 @@ export default class Unit{
         this.levelupCounter = data.levelupCounter;
         this.appearance = data.appearance || null;
         this.companion = data.companion || null;
+        this.say = data.say || null;
 
         // Максимум меняется с выбором класса и с уровнем - иначе полоска считается от старого
         this.maxHealth = data.maxHealth;
@@ -456,14 +458,15 @@ export default class Unit{
 
         // Имя игрока с уровнем или уровень моба. Титул стоит между именем и полосой здоровья
         const nameY = this.name && this.title ? chy - TITLE_HEIGHT : chy;
-        if(this.level != undefined) {
+        if(this.level != undefined || this.companion) {
             if (this.name) {
                 if (this.title) this.drawTitle(camera.context, chx, chy);
                 this.drawName(camera.context, chx, nameY, this.name, this.level, this.isHero);
             }
-            else this.drawMobLevel(camera.context, chx, chy, this.level);
+            else if (this.level != undefined) this.drawMobLevel(camera.context, chx, chy, this.level);
         }
         if(this.talk === 1) this.drawTalkBubble(camera.context, chx, chy);
+        if(this.say) this.drawSpeechBubble(camera.context, chx, chy);
 
         if(this.boss) this.drawName(camera.context, chx, chy - 20, bossName(this.data.character_id, this.skill), null, false, BOSS_COLOR);
         else if(this.elite) this.drawName(camera.context, chx, chy - 20, eliteName(this.data.character_id, this.skill), null, false, ELITE_COLOR);
@@ -822,6 +825,87 @@ export default class Unit{
                 context.fill();
             }
         }
+
+        context.restore();
+    }
+
+
+    /**
+     * Реплика спутника в облачке над головой
+     */
+    drawSpeechBubble(context, sx, sy){
+        const text = this.say;
+        if (!text) return;
+
+        const maxWidth = 190,
+            padX = 9,
+            padY = 5,
+            lineHeight = 15,
+            font = 'bold 12px sans-serif',
+            words = String(text).split(/\s+/),
+            lines = [];
+
+        context.save();
+        context.font = font;
+
+        let line = '';
+        words.forEach((word) => {
+            const next = line ? line + ' ' + word : word;
+            if (line && context.measureText(next).width > maxWidth) {
+                lines.push(line);
+                line = word;
+            }
+            else line = next;
+        });
+        if (line) lines.push(line);
+        if (!lines.length) {
+            context.restore();
+            return;
+        }
+
+        const width = Math.min(maxWidth, Math.max(...lines.map((it) => context.measureText(it).width))) + padX * 2,
+            height = lines.length * lineHeight + padY * 2,
+            x = sx + this.width / 2,
+            bottom = sy - 26,
+            left = x - width / 2,
+            top = bottom - height;
+
+        context.fillStyle = 'rgba(255,255,255,0.95)';
+        context.strokeStyle = 'rgba(0,0,0,0.65)';
+        context.lineWidth = 1.5;
+        context.lineJoin = 'round';
+
+        context.beginPath();
+        if (context.roundRect) context.roundRect(left, top, width, height, 7);
+        else {
+            const r = 7;
+            context.moveTo(left + r, top);
+            context.arcTo(left + width, top, left + width, top + height, r);
+            context.arcTo(left + width, top + height, left, top + height, r);
+            context.arcTo(left, top + height, left, top, r);
+            context.arcTo(left, top, left + width, top, r);
+            context.closePath();
+        }
+        context.fill();
+        context.stroke();
+
+        // Хвостик облачка к голове
+        context.beginPath();
+        context.moveTo(x - 5, bottom - 0.5);
+        context.lineTo(x, bottom + 6);
+        context.lineTo(x + 5, bottom - 0.5);
+        context.closePath();
+        context.fill();
+        context.stroke();
+        context.fillStyle = 'rgba(255,255,255,0.95)';
+        context.fillRect(x - 4, bottom - 2, 8, 2);
+
+        context.fillStyle = '#222';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        lines.forEach((it, i) => {
+            context.fillText(it, x, top + padY + lineHeight * i + lineHeight / 2);
+        });
 
         context.restore();
     }
