@@ -176,6 +176,7 @@ function Player(id, name, socket, data) {
     // Особые механики пределов: тьма Тартара и бонус источника Рая
     this.darkTime = 0;
     this.springBuffUntil = 0;
+    this.howlUntil = 0;
 
     // Вещи: надетые и в инвентаре; отдельно - вещи из сундука (storage=1)
     const itemRows = data.items || [];
@@ -783,7 +784,8 @@ Player.prototype.recalcStats = function () {
 
     this.maxHealth = Math.round(heroClass.health * (1 + LEVEL_HEALTH_BONUS * bonusLevels) * (1 + gear.health / 100));
     this.damageMultiplier = (1 + LEVEL_DAMAGE_BONUS * bonusLevels) * (1 + gear.damage / 100) *
-        (this.springBuffUntil > Date.now() ? liveRooms.SPRING_DAMAGE : 1);
+        (this.springBuffUntil > Date.now() ? liveRooms.SPRING_DAMAGE : 1) *
+        (this.howlUntil > Date.now() ? companions.HOWL_DAMAGE : 1);
     this.armor = BASE_ARMOR + (heroClass.armorPerLevel || 0) * this.level + gear.armor;
     this.skillRecharge = 1 + gear.recharge / 100;
     this.expMultiplier = 1 + gear.exp / 100;

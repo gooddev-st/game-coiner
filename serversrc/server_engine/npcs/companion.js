@@ -10,10 +10,12 @@ const companions = require('../companions.js');
 const rooms = require('../rooms.js');
 const events = require('../events.js');
 const effects = require('../effects.js');
+const control = require('../lib/control.js');
+const Bite = require('../effects/bite.js');
 const sound_event = require('../sound_event.js');
 const items = require('../items.js');
 const balance = require('../balance.js');
-const {Claws, Pistol, Curezzler} = require('../weapons.js');
+const {Claws, Pistol, Curezzler, Chewing} = require('../weapons.js');
 require('../constants.js')();
 
 const
@@ -36,6 +38,11 @@ const
     URGENT_COOLDOWN = 20,
     URGENT_SHARE = 0.2,
     URGENT_RADIUS = 250,
+    BITE_SLOW = 2, // секунд
+    BITE_COOLDOWN = 5,
+    HOWL_COOLDOWN = 20,
+    HOWL_RADIUS = 300, // px: дальше герой воя не слышит
+    HOWL_POSE = 1, // секунд волк стоит и воет
     DUNGEON_BOSS_HEALTH = 1.5, // +50% здоровья спутнику в бою с боссом пещеры
     DUNGEON_BOSS_RADIUS = 350, // px: на таком расстоянии финальная группа уже считается боем
     SAY_MIN_GAP = 20, // секунд между репликами
@@ -71,6 +78,8 @@ function Companion(ID, x, y, room_id, owner, kind) {
     this.dungeonBoss = false;
     this.volleyLeft = 0;
     this.volleyNextAt = 0;
+    this.biteReadyAt = 0;
+    this.howlingUntil = 0;
 
     this.say = null;
     this.sayAt = -Infinity;
@@ -95,6 +104,7 @@ function makeWeapon(kind) {
         weapon.sound = ['weapon-bolt1', 'weapon-bolt2', 'weapon-bolt3'];
         return weapon;
     }
+    if (kind === 'bite') return new Chewing(1, 200);
     return new Claws(1, 200);
 }
 
@@ -136,7 +146,7 @@ Companion.prototype.recalc = function (owner) {
     this.health = Math.min(this.maxHealth, Math.max(1, Math.round(this.maxHealth * ratio)));
     this.armor = Math.max(0, Math.round(((this.owner.armor || 0) * bond + (gear.armor || 0)) * group));
 
-    this.normalSpeed = Math.max(90, (this.owner.normalSpeed || 190) + (gear.speed || 0));
+    this.normalSpeed = Math.max(90, ((this.owner.normalSpeed || 190) + (gear.speed || 0)) * (cfg.speed || 1));
     this.attackSpeed = this.normalSpeed;
     this.speed = this.normalSpeed;
     this.attackDistance = cfg.distance;
@@ -331,6 +341,11 @@ Companion.prototype.calculateTarget = function () {
         return null;
     }
 
+    if (this.isHowling()) {
+        this.freeze = true;
+        return null;
+    }
+
     const guarding = this.orderMode === 'guard' && this.guardPoint;
 
     if (this.companionKind === 'healer') {
@@ -440,6 +455,46 @@ Companion.prototype.guardPush = function () {
 
 
 /**
+ * Волк: вой поднимает урон героя, раз в 20 с в бою
+ */
+Companion.prototype.howl = function () {
+    const owner = this.owner;
+    if (this.age < this.skillReadyAt || distance(this, owner) > HOWL_RADIUS) return false;
+
+    this.skillReadyAt = this.age + HOWL_COOLDOWN / recharge(this);
+    this.howlingUntil = this.age + HOWL_POSE;
+    owner.howlUntil = Date.now() + companions.HOWL_TIME;
+    owner.recalcStats();
+
+    sound_event.add('wolf-howl', this.room_id, this.x, this.y);
+    return true;
+};
+
+
+Companion.prototype.isHowling = function () {
+    return this.age < this.howlingUntil;
+};
+
+
+/**
+ * Волк: укус замедляет цель
+ */
+Companion.prototype.biteSlow = function (target) {
+    if (this.age < this.biteReadyAt || !target.effects || 'bite' in target.effects || control.isImmune(target)) return;
+
+    this.biteReadyAt = this.age + BITE_COOLDOWN;
+    target.effects.bite = new Bite(BITE_SLOW);
+    target.changed = true;
+};
+
+
+Companion.prototype.setState = function () {
+    if (this.isHowling()) this.state = 'spellcast';
+    else Npc.prototype.setState.call(this);
+};
+
+
+/**
  * Лекарь: срочное лечение героя при здоровье ниже 35%, раз в 20 с
  */
 Companion.prototype.tryUrgentHeal = function () {
@@ -504,8 +559,11 @@ Companion.prototype.calculateTargetOfAttack = function () {
         return enemy;
     }
 
+    if (this.isHowling()) return null;
+
     const enemy = this.enemyTarget();
     if (enemy && distance(this, enemy) <= this.attackDistance) {
+        if (this.companionKind === 'wolf' && this.howl()) return null;
         this.bah(enemy);
         return enemy;
     }
@@ -541,7 +599,9 @@ Companion.prototype.bah = function (target) {
             this.maybeSay('attack', 0.2);
             return;
         }
+        const hits = weapon.value >= 100;
         Npc.prototype.bah.call(this, target);
+        if (hits && this.companionKind === 'wolf' && isEnemy(target, this)) this.biteSlow(target);
         return;
     }
 

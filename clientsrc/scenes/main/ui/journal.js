@@ -141,6 +141,9 @@ function describe(entry) {
             return {icon: '<img class="item-icon-inline" src="i/items/potion-heal.png" alt="">', color: COLORS.info, html: 'Куплено зелье лечения' + (d.count > 1 ? ' ×' + d.count : '') + ' −' + d.price + ' 🪙'};
         case 'sharpen':
             return {icon: '🗡', color: COLORS.info, html: 'Заточка: ' + item(d.item) + ' −' + d.price + ' 🪙'};
+        case 'companion':
+            return {icon: '🐾', color: COLORS.info, html: d.action === 'hire' ?
+                'Нанят спутник: ' + escape(d.name) + (d.price ? ' −' + d.price + ' 🪙' : '') : 'Спутник отпущен'};
         case 'sell':
             return {icon: '💰', color: COLORS.info, html: 'Продано: ' + item(d.item) + ' +' + d.price + ' 🪙'};
         case 'quests-new':

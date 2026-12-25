@@ -8,6 +8,9 @@ import gear from "../gear";
 
 const PREVIEW_ROW = 10, FRAME = 64;
 
+// Зверя узнают сбоку, а не спереди
+const ROWS = {comp_wolf: 11};
+
 const images = {};
 
 
@@ -54,5 +57,5 @@ export function drawPreview(canvas, characterId, onLoad, appearance) {
         return;
     }
 
-    context.drawImage(image, 0, PREVIEW_ROW * FRAME, FRAME, FRAME, 0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, (ROWS[characterId] || PREVIEW_ROW) * FRAME, FRAME, FRAME, 0, 0, canvas.width, canvas.height);
 }

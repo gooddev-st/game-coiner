@@ -44,6 +44,7 @@ const lpcs_src = {
     'comp_guard': 'i/lpc/comp_guard.png',
     'comp_shooter': 'i/lpc/comp_shooter.png',
     'comp_healer': 'i/lpc/comp_healer.png',
+    'comp_wolf': 'i/lpc/comp_wolf.png',
     'mag': 'i/lpc/mag.png',
     'doc': 'i/lpc/doc.png',
     'mentor': 'i/lpc/mentor.png',

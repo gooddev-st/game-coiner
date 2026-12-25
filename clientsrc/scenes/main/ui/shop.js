@@ -272,6 +272,7 @@ function renderCompanion() {
                 '<small>' + escape(kind.role) + '</small>' +
                 '<span>' + escape(kind.description) + '</span>' +
                 (isCurrent ? '<small>Ваш спутник</small>' : '') +
+                (!isCurrent && c.advice === kind.kind ? '<small class="companion-advice">👍 Подходит твоему классу</small>' : '') +
             '</div>' +
             '<button type="button" data-companion-action="' + action + '" data-kind="' + escape(kind.kind) + '"' +
                 (disabled ? ' disabled' : '') + '>' + escape(reason || label) + '</button>' +

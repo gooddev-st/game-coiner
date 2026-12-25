@@ -38,6 +38,7 @@ exports.CHARACTER_PIRAT = 'pirat';
 exports.CHARACTER_COMP_GUARD = 'comp_guard';
 exports.CHARACTER_COMP_SHOOTER = 'comp_shooter';
 exports.CHARACTER_COMP_HEALER = 'comp_healer';
+exports.CHARACTER_COMP_WOLF = 'comp_wolf';
 
 //Игроки
 exports.CHARACTER_BLOND = 'blond';

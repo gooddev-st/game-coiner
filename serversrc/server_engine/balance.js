@@ -241,7 +241,7 @@ function flushDay() {
 
 function report() {
     const online = {},
-        companionOnline = {guard: 0, shooter: 0, healer: 0};
+        companionOnline = {guard: 0, shooter: 0, healer: 0, wolf: 0};
     let onlineTotal = 0;
 
     players.each((id, player) => {

@@ -167,7 +167,8 @@ for (const name of names) {
 await browser.close();
 
 // Общий файл авторов рядом с листами: части LPC требуют указания авторства
-const all = Object.keys(recipes).filter((k) => fs.existsSync(path.join(CREDITS_DIR, k + '.txt')))
+// comp_wolf собирает render-wolf.mjs
+const all = [...Object.keys(recipes), 'comp_wolf'].filter((k) => fs.existsSync(path.join(CREDITS_DIR, k + '.txt')))
     .map((k) => '=== ' + k + '.png ===\n\n' + fs.readFileSync(path.join(CREDITS_DIR, k + '.txt'), 'utf8').trim())
     .join('\n\n');
 fs.writeFileSync(path.join(OUT_DIR, 'CREDITS-mobs.txt'),

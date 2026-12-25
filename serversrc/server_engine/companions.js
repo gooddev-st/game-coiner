@@ -13,6 +13,8 @@ const MIN_LEVEL = 5,
     BOND_PER_STAT = 0.03,
     BOND_KILLS_PER_LEVEL = 20,
     BOND_CAVE = 1,
+    HOWL_DAMAGE = 1.2,
+    HOWL_TIME = 5 * 1000,
     GROUP_PENALTY = 0.7; // спутник слабее на 30% в группе из 2+ игроков
 
 // Приказы по кругу: Рядом -> Охраняй -> Не трогай
@@ -55,7 +57,21 @@ const KINDS = {
         distance: 100,
         weapon: 'curezzler',
     },
+    wolf: {
+        name: 'Волк',
+        character_id: 'comp_wolf',
+        role: 'догоняет и замедляет',
+        description: 'Быстрый и хрупкий, кусает вблизи: укус вдвое замедляет врага на 2 с. Навык — вой: +20% к урону героя на 5 с, раз в 20 с.',
+        health: 0.7,
+        damage: 0.4,
+        distance: 50,
+        speed: 1.3,
+        weapon: 'bite',
+    },
 };
+
+// Кого советуем при найме: каждому классу то, чего ему не хватает
+const ADVICE = {warrior: 'healer', mage: 'guard', shooter: 'wolf'};
 
 // 5–6 реплик на вид в облачке над спутником
 const SPEECH = {
@@ -82,6 +98,14 @@ const SPEECH = {
         'Раны затянутся!',
         'Ещё чуть-чуть!',
         'Береги себя!',
+    ],
+    wolf: [
+        'Р-р-р!',
+        'Гр-р-р!',
+        'Ау-у-у!',
+        '*принюхивается*',
+        '*виляет хвостом*',
+        '*навострил уши*',
     ],
 };
 
@@ -162,6 +186,7 @@ function ui(player) {
         hired: !!player.companionHired,
         price: priceFor(level),
         free: !player.companionHired,
+        advice: ADVICE[player.className] || null,
         kinds: Object.keys(KINDS).map((kind) => {
             const cfg = KINDS[kind];
             return {
@@ -243,9 +268,14 @@ function remove(player, vanished) {
 
 
 /**
- * Встать после обморока: раз в тик у героя
+ * Раз в тик у героя: конец воя волка и подъём после обморока
  */
 function tick(player) {
+    if (player && player.howlUntil && Date.now() >= player.howlUntil) {
+        player.howlUntil = 0;
+        player.recalcStats();
+    }
+
     if (!player || player.die || !player.companion || player.companionEntity) return;
 
     if (player.companionDownUntil && Date.now() >= player.companionDownUntil) {
@@ -392,7 +422,7 @@ function dismiss(player) {
 
 
 module.exports = {
-    KINDS, MIN_LEVEL, DOWN_TIME, MODES, MODE_INFO, SPEECH,
+    KINDS, ADVICE, HOWL_DAMAGE, HOWL_TIME, MIN_LEVEL, DOWN_TIME, MODES, MODE_INFO, SPEECH,
     BOND_MAX, BOND_PER_STAT, BOND_KILLS_PER_LEVEL, BOND_CAVE, GROUP_PENALTY,
     get, normalizeMode, clampBond, clampBondKills, bondMultiplier, groupSize, groupMultiplier, speechFor,
     priceFor, ui, spawnPos, spawn, remove, tick, order, onKill, onCave, hire, dismiss,

@@ -38,6 +38,7 @@ const CLASSIC = [
     { id: "push-effect", src: "sound/hit/dropLeather.mp3", volume: 0.4, group: "Умения" },
     { id: "freeze-effect", src: "sound/hit/frost.mp3", volume: 0.4, group: "Умения" },
     { id: "holera-effect", src: "sound/hit/holera.mp3", volume: 0.4, group: "Умения" },
+    { id: "wolf-howl", src: "sound/hit/howl.mp3", volume: 0.4, group: "Умения" },
     { id: "shield-effect", src: "sound/shield.mp3", volume: 0.4, group: "Умения" },
     // Лечение тикает каждые ~0,5 с, а звук длиннее: каждый тик начинает его заново, без наслоения копий
     { id: "heal-up", src: "sound/hit/insect.mp3", volume: 1.0, group: "Умения", restart: true },

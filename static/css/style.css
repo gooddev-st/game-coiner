@@ -5837,6 +5837,9 @@ html:has(#news-panel[style*="display: block"], #today-panel[style*="display: blo
     color: #ffb800;
     font-size: 11px;
 }
+.companion-info small.companion-advice{
+    color: #8fd694;
+}
 .companion-info span{
     color: #c9b98a;
     font-size: 11px;

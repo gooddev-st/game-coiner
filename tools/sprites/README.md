@@ -21,4 +21,6 @@
 
 ## Слои экипировки героев
 
+`render-wolf.mjs` перекладывает кадры волка-спутника из `wolf/wolfsheet3.png` ([LPC Wolf Animation](https://opengameart.org/content/lpc-wolf-animation)) в `static/i/lpc/comp_wolf.png`. Генератор запускать не нужно.
+
 `equip.json` + `render-equip.mjs` собирают прозрачные листы в `static/i/lpc/equip/`: базовые головные уборы и оружие классов (без надетой вещи), броню (муж/жен × редкость × ступень уровня), шлемы и оружие по классам. Запуск тот же, что и для мобов: генератор на `:5179`, затем `node render-equip.mjs [имя ...]` (без аргументов — всё и общий `equip/CREDITS.txt`). Базовые листы классов (`warrior_*`, `mage_*`, `shooter_*`) в `recipes.json` теперь без встроенной экипировки.

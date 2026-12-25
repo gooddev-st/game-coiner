@@ -1,0 +1,13 @@
+comp_wolf.png (лист спутника «Волк»)
+	- Note: LPC Wolf Animation (wolfsheet3), frames rearranged and recolored to gray
+	- Licenses:
+		- CC-BY 4.0
+		- CC-BY 3.0
+		- OGA-BY 3.0
+		- GPL 3.0
+		- GPL 2.0
+	- Authors:
+		- Stephen "Redshrike" Challener (artist)
+		- William.Thompsonj (contributor)
+	- Links:
+		- https://opengameart.org/content/lpc-wolf-animation
