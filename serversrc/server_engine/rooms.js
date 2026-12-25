@@ -87,7 +87,10 @@ const roomsSettings = [
         cave: true,
         mob_level: 6,
         // Уровни мобов по типам (этап 21): уровень, элита, здоровье и число задаются здесь
-        mobs: {koil: {level: 18, variant: {skill: 'berserk', chance: 0.3}}, kroko: {level: 19}},
+        mobs: {
+            koil: {ranks: [{kind: 'koil_flame', weight: 1, level: 18}]},
+            kroko: {ranks: [{kind: 'kroko_devourer', weight: 1, level: 19}]},
+        },
         min_level: 18,
         type: 'random',
         width: 800,
@@ -203,7 +206,7 @@ const roomsSettings = [
                 {kind: 'skeleton_reaper', weight: 2, level: 17},
                 {kind: 'bone_guard', weight: 1, level: 18},
             ]},
-            mag: {level: 16},
+            mag: {ranks: [{kind: 'mag_archmage', weight: 1, level: 16}]},
             dead: {level: 19, elite: true, health: 1110, maxNum: 2},
         },
         min_level: 16,
@@ -244,9 +247,10 @@ const roomsSettings = [
         mob_level: 6,
         // Уровни мобов по типам (этап 21)
         mobs: {
-            darka: {level: 20}, ork: {level: 21, variant: {skill: 'charge', chance: 0.3}},
+            darka: {ranks: [{kind: 'darka_witch', weight: 1, level: 20}]},
+            ork: {ranks: [{kind: 'ork_warlord', weight: 1, level: 21}]},
             pirat: {ranks: [{kind: 'flibuster', weight: 2, level: 21}, {kind: 'corsair', weight: 1, level: 22}]},
-            elf: {level: 22},
+            elf: {ranks: [{kind: 'elf_ranger', weight: 1, level: 22}]},
         },
         min_level: 20,
         type: 'random',
@@ -345,9 +349,14 @@ const roomsSettings = [
         // Уровни мобов по типам (этап 21)
         mobs: {
             // Гоблины в Лабиринте - только ранг «Гоб-вожак»
-            gob: {ranks: [{kind: 'gob_leader', weight: 1, level: 11}]}, koil: {level: 10}, juk: {level: 10},
-            kroko: {level: 11}, skeleton: {level: 11}, ork: {level: 11, variant: {skill: 'charge', chance: 0.3}}, pirat: {level: 11},
-            elf: {level: 12}, darka: {level: 11},
+            gob: {ranks: [{kind: 'gob_leader', weight: 1, level: 11}]},
+            koil: {ranks: [{kind: 'koil', weight: 2, level: 10}, {kind: 'koil_flame', weight: 1, level: 10}]},
+            juk: {ranks: [{kind: 'juk', weight: 2, level: 10}, {kind: 'juk_knight', weight: 1, level: 10}]},
+            kroko: {level: 11}, skeleton: {level: 11},
+            ork: {ranks: [{kind: 'ork', weight: 2, level: 11}, {kind: 'ork_warlord', weight: 1, level: 11}], variant: {skill: 'charge', chance: 0.3}},
+            pirat: {level: 11},
+            elf: {ranks: [{kind: 'elf', weight: 2, level: 12}, {kind: 'elf_ranger', weight: 1, level: 12}]},
+            darka: {ranks: [{kind: 'darka', weight: 2, level: 11}, {kind: 'darka_witch', weight: 1, level: 11}]},
             // Рядовых мертвецов нет
             dead: {off: true},
         },
@@ -373,7 +382,10 @@ const roomsSettings = [
         camp: true,
         mob_level: 4,
         // Уровни мобов по типам (этап 21)
-        mobs: {koil: {level: 14}, kroko: {level: 15, variant: {skill: 'charge', chance: 0.3}}},
+        mobs: {
+            koil: {ranks: [{kind: 'koil', weight: 1, level: 14}, {kind: 'koil_flame', weight: 2, level: 14}]},
+            kroko: {ranks: [{kind: 'kroko', weight: 1, level: 15}, {kind: 'kroko_devourer', weight: 2, level: 15}], variant: {skill: 'charge', chance: 0.3}},
+        },
         min_level: 14,
         type: 'loaded',
 
@@ -393,10 +405,18 @@ const roomsSettings = [
         mob_level: 2,
         // Уровни мобов по типам (этап 21)
         mobs: {
-            // В Путанице гоблины и скелеты - только ранги
-            gob: {ranks: [{kind: 'gob_leader', weight: 1, level: 13}]}, koil: {level: 12}, juk: {level: 12},
-            gunner: {level: 13}, kroko: {level: 13}, skeleton: {ranks: [{kind: 'skeleton_reaper', weight: 1, level: 14}]}, mag: {level: 13, variant: {skill: 'shield', chance: 0.3}}, ork: {level: 13}, pirat: {ranks: [{kind: 'flibuster', weight: 1, level: 13}]},
-            elf: {level: 14}, darka: {level: 14},
+            // В Путанице базовые гоблины, скелеты, пираты и прочие - ранги
+            gob: {ranks: [{kind: 'gob_leader', weight: 1, level: 13}]},
+            koil: {ranks: [{kind: 'koil_flame', weight: 1, level: 12}]},
+            juk: {ranks: [{kind: 'juk_knight', weight: 1, level: 12}]},
+            gunner: {ranks: [{kind: 'gunner_sniper', weight: 1, level: 13}]},
+            kroko: {ranks: [{kind: 'kroko_devourer', weight: 1, level: 13}]},
+            skeleton: {ranks: [{kind: 'skeleton_reaper', weight: 1, level: 14}]},
+            mag: {ranks: [{kind: 'mag_archmage', weight: 1, level: 13}]},
+            ork: {ranks: [{kind: 'ork_warlord', weight: 1, level: 13}]},
+            pirat: {ranks: [{kind: 'flibuster', weight: 1, level: 13}]},
+            elf: {ranks: [{kind: 'elf_ranger', weight: 1, level: 14}]},
+            darka: {ranks: [{kind: 'darka_witch', weight: 1, level: 14}]},
             dead: {level: 15, elite: true, health: 930, maxNum: 1},
         },
         min_level: 12,

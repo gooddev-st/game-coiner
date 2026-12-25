@@ -225,5 +225,110 @@
         "shield_trim": "Heater Shield Trim steel",
         "shield_paint": "Heater Shield Paint maroon",
         "weapon": "Saber saber"
+    },
+    "koil_flame": {
+        "body": "Body Color amber",
+        "head": "Lizard male amber",
+        "wings": "Lizard Wings light",
+        "tail": "Lizard tail light",
+        "cape": "Solid red"
+    },
+    "kroko_devourer": {
+        "sex": "female",
+        "body": "Body Color dark_green",
+        "head": "Lizard female dark_green",
+        "tail": "Lizard tail light",
+        "horns": "Backwards Horns dark_green",
+        "clothes": "Longsleeve brown",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown"
+    },
+    "juk_knight": {
+        "body": "Body Color light",
+        "head": "Human Male light",
+        "expression": "Neutral light",
+        "hat": "Close helm steel",
+        "armour": "Plate gold",
+        "arms": "Armour gold",
+        "legs": "Armour gold",
+        "shoes": "Armour gold",
+        "shield": "Heater Shield Base oak",
+        "shield_trim": "Heater Shield Trim steel",
+        "shield_paint": "Heater Shield Paint maroon",
+        "weapon": "Longsword longsword"
+    },
+    "gunner_sniper": {
+        "body": "Body Color light",
+        "head": "Human Male light",
+        "expression": "Neutral light",
+        "hair": "Plain light_brown",
+        "hat": "Hood forest",
+        "cape": "Solid forest",
+        "clothes": "Longsleeve forest",
+        "armour": "Leather leather",
+        "legs": "Pants walnut",
+        "shoes": "Basic Boots brown",
+        "weapon": "Crossbow crossbow",
+        "quiver": "Quiver quiver"
+    },
+    "mag_archmage": {
+        "body": "Body Color light",
+        "head": "Human Male light",
+        "expression": "Neutral light",
+        "hair": "Long white",
+        "beard": "Basic Beard white",
+        "hat": "Wizard Hat Base base_black",
+        "cape": "Solid black",
+        "clothes": "Longsleeve navy",
+        "legs": "Plain skirt navy",
+        "shoes": "Slippers black",
+        "weapon": "Gnarled staff steel"
+    },
+    "ork_warlord": {
+        "body": "Body Color green",
+        "head": "Orc male green",
+        "expression": "Neutral green",
+        "hat": "Horned helmet steel",
+        "armour": "Plate steel",
+        "arms": "Armour steel",
+        "legs": "Armour steel",
+        "shoes": "Armour steel",
+        "weapon": "Waraxe waraxe"
+    },
+    "elf_ranger": {
+        "body": "Body Color light",
+        "head": "Human Male light",
+        "expression": "Neutral light",
+        "hair": "Long white",
+        "hat": "Leather Cap forest",
+        "cape": "Solid green",
+        "clothes": "Longsleeve forest",
+        "legs": "Pants walnut",
+        "shoes": "Basic Boots brown",
+        "weapon": "Saber saber"
+    },
+    "darka_witch": {
+        "sex": "female",
+        "body": "Body Color light",
+        "head": "Human Female light",
+        "expression": "Neutral light",
+        "hair": "Long black",
+        "hat": "Wizard Hat Base purple",
+        "cape": "Solid purple",
+        "clothes": "Longsleeve navy",
+        "dress": "Sash dress blue",
+        "shoes": "Slippers black",
+        "weapon": "Gnarled staff bronze"
+    },
+    "dead_knight": {
+        "body": "Body Color zombie",
+        "head": "Zombie zombie",
+        "hair": "Spiked blue",
+        "hat": "Close helm steel",
+        "armour": "Plate steel",
+        "arms": "Armour steel",
+        "legs": "Armour steel",
+        "shoes": "Armour steel",
+        "weapon": "Longsword longsword"
     }
 }

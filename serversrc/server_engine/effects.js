@@ -14,7 +14,7 @@ module.exports.push = function (name, properties) {
     }
     if(name==="freeze"){
         effects.push(
-            new Freeze(properties.from, properties.author)
+            new Freeze(properties.from, properties.author, properties)
         );
     }
     if(name==="holera"){

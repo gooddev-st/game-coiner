@@ -7,6 +7,9 @@ export const MOB_NAMES = {
     kroko: 'Кроко', koil: 'Коил', darka: 'Тёмный', ork: 'Орк', elf: 'Эльф', pirat: 'Пират',
     gob_leader: 'Гоб-вожак', skeleton_reaper: 'Адский косарь',
     flibuster: 'Флибустьер', corsair: 'Корсар', bone_guard: 'Костяной страж',
+    koil_flame: 'Пламенный коил', kroko_devourer: 'Кроко-пожиратель', juk_knight: 'Жук-рыцарь',
+    gunner_sniper: 'Снайпер', mag_archmage: 'Архимаг', ork_warlord: 'Орк-воевода',
+    elf_ranger: 'Эльф-следопыт', darka_witch: 'Тёмная ведьма', dead_knight: 'Мёртвый рыцарь',
     // Хранители пределов (этап 22)
     guardian_start: 'Хранитель Первых шагов', guardian_forest: 'Хранитель Леса',
     guardian_glade: 'Хранитель Грибного Предела', guardian_paradise: 'Хранитель Лазурного Предела',
@@ -21,7 +24,10 @@ export const COMMANDERS = {
     berserk: {icon: '👑', title: 'берсерк', hint: 'ниже 30% здоровья впадает в ярость'},
     charge: {icon: '🐗', title: 'рывок', hint: 'замахивается и бьёт с разгона'},
     leader_rage: {icon: '📣', title: 'ярость вожака', hint: 'ниже 60% здоровья усиливает себя и гоблинов рядом'},
+    warcry: {icon: '📣', title: 'боевой клич', hint: 'ниже 50% здоровья усиливает себя и орков рядом'},
     sweep: {icon: '⚔️', title: 'широкий замах', hint: 'замахивается и бьёт по дуге перед собой'},
+    volley: {icon: '🏹', title: 'залп', hint: 'несколько секунд стреляет вдвое чаще'},
+    frostbreath: {icon: '❄️', title: 'ледяное дыхание', hint: 'замораживает игроков рядом'},
 };
 
 // Прозвище элитного моба - по его свойству

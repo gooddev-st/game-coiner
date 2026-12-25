@@ -5,6 +5,7 @@
 const players = require('../players.js');
 const sound_event = require('../sound_event.js');
 const Shield = require('../effects/shield.js');
+const effects = require('../effects.js');
 require('../constants')();
 
 const
@@ -20,7 +21,13 @@ const
     // Широкий замах: дальность запуска, замах, радиус, половина угла (градусы), урон, отдых, откат
     SWEEP_TRIGGER = 110, SWEEP_WINDUP = 0.5, SWEEP_RADIUS = 120, SWEEP_HALF_ANGLE = 70,
     SWEEP_DAMAGE_X = 1.6, SWEEP_REST = 0.45, SWEEP_COOLDOWN = 6,
-    SWEEP_COS = Math.cos(SWEEP_HALF_ANGLE * Math.PI / 180);
+    SWEEP_COS = Math.cos(SWEEP_HALF_ANGLE * Math.PI / 180),
+    // Боевой клич орков: ниже доли здоровья, радиус по семье, длительность, откат
+    WARCRY_BELOW = 0.5, WARCRY_RADIUS = 250, WARCRY_TIME = 6, WARCRY_COOLDOWN = 25,
+    // Залп: длительность ускоренной стрельбы и откат (секунды)
+    VOLLEY_TIME = 4, VOLLEY_COOLDOWN = 15, VOLLEY_RATE_X = 2,
+    // Ледяное дыхание: радиус, длительность заморозки, откат (секунды)
+    FROST_RADIUS = 140, FROST_TIME = 1.5, FROST_COOLDOWN = 18;
 
 const SKILLS = {
     shield: {control: shield},
@@ -28,6 +35,9 @@ const SKILLS = {
     charge: {control: charge},
     leader_rage: {control: leaderRage},
     sweep: {control: sweep},
+    warcry: {control: warcry},
+    volley: {control: volley},
+    frostbreath: {control: frostbreath},
 };
 
 module.exports = {init, control, has, SKILLS};
@@ -99,11 +109,24 @@ function berserk(npc) {
  * Вожак: при здоровье ниже 60% на 6 с усиливает себя и гоблинов рядом (урон и скорость ×1.25)
  */
 function leaderRage(npc) {
+    return familyRage(npc, 'gob', RAGE_BELOW, RAGE_COOLDOWN);
+}
+
+
+/**
+ * Воевода: при здоровье ниже 50% на 6 с усиливает себя и орков рядом
+ */
+function warcry(npc) {
+    return familyRage(npc, 'ork', WARCRY_BELOW, WARCRY_COOLDOWN);
+}
+
+
+function familyRage(npc, family, below, cooldown) {
     const st = npc.skillState;
 
-    if (npc.age < st.readyAt || npc.health >= npc.maxHealth * RAGE_BELOW) return false;
+    if (npc.age < st.readyAt || npc.health >= npc.maxHealth * below) return false;
 
-    st.readyAt = npc.age + RAGE_COOLDOWN;
+    st.readyAt = npc.age + cooldown;
 
     const rooms = require('../rooms.js'),
         room = rooms.get(npc.room_id);
@@ -111,7 +134,7 @@ function leaderRage(npc) {
     if (room && room.npcs) {
         room.npcs.each((id, other) => {
             if (other === npc) return;
-            if (other.die || other.room_id !== npc.room_id || other.family !== 'gob') return;
+            if (other.die || other.room_id !== npc.room_id || other.family !== family) return;
             if (Math.hypot(other.x - npc.x, other.y - npc.y) > RAGE_RADIUS) return;
             applyRage(other, npc.age + RAGE_TIME);
         });
@@ -119,6 +142,61 @@ function leaderRage(npc) {
     applyRage(npc, npc.age + RAGE_TIME);
 
     sound_event.add('shield-effect', npc.room_id, npc.x, npc.y);
+    npc.changed = true;
+
+    return false;
+}
+
+
+/**
+ * Залп: пока цель атаки в зоне удара, заряд оружия идет вдвое быстрее
+ */
+function volley(npc) {
+    const st = npc.skillState;
+
+    if (!st.volleyUntil) {
+        if (npc.age < st.readyAt || !npc.targetOfAttack) return false;
+
+        st.volleyUntil = npc.age + VOLLEY_TIME;
+        st.readyAt = npc.age + VOLLEY_COOLDOWN;
+        npc.changed = true;
+    }
+
+    if (npc.age >= st.volleyUntil) {
+        st.volleyUntil = 0;
+        return false;
+    }
+
+    const weapon = npc.weapons[npc.currentWeapon] || npc.weapons.weapon1;
+    if (weapon && npc.targetOfAttack && weapon.value < 100) {
+        weapon.value = Math.min(100, weapon.value + weapon.increment * STEP * (VOLLEY_RATE_X - 1));
+    }
+
+    return false;
+}
+
+
+/**
+ * Ледяное дыхание: замораживает подошедших игроков на FROST_TIME секунд
+ */
+function frostbreath(npc) {
+    const st = npc.skillState;
+
+    if (npc.age < st.readyAt) return false;
+
+    const found = players.nearest(npc.room_id, npc.x, npc.y, npc.targetOfAttackPlayerCondition, npc);
+    if (!found || found.distance > FROST_RADIUS) return false;
+
+    st.readyAt = npc.age + FROST_COOLDOWN;
+
+    effects.push('freeze', {
+        from: {room_id: npc.room_id, x: npc.x, y: npc.y},
+        author: npc,
+        duration: FROST_TIME,
+        distance: FROST_RADIUS,
+        playersOnly: true,
+    });
+    sound_event.add('freeze-effect', npc.room_id, npc.x, npc.y);
     npc.changed = true;
 
     return false;

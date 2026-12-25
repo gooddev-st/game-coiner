@@ -103,7 +103,7 @@ function candidates(room) {
     const near = [];
     players.each((id, player) => player.room_id === room.ID && near.push(player));
 
-    return room.npcs.toArray().filter((npc) => npc.level != null && !npc.die && !npc.variant && !npc.guardian && !npc.enraged && !npc.rageBuff &&
+    return room.npcs.toArray().filter((npc) => npc.level != null && !npc.die && !npc.variant && !npc.rank && !npc.guardian && !npc.enraged && !npc.rageBuff &&
         !(room.mobs[npc.family] && room.mobs[npc.family].elite) &&
         npc.health >= npc.maxHealth && !npc.damageByPlayer.size &&
         !(room.ID === cemetery.ROOM && cemetery.inside(npc.x, npc.y)) &&

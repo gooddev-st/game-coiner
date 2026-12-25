@@ -8,13 +8,16 @@ module.exports = Freeze;
  * @param author
  * @constructor
  */
-function Freeze(from, author) {
+function Freeze(from, author, options) {
+    options = options || {};
+
     this.name = 'freeze';
 
     this.from = from;
     this.speed = 0;
-    this.duration = 2.5;
-    this.distance = 200;
+    this.duration = options.duration || 2.5;
+    this.distance = options.distance || 200;
+    this.playersOnly = !!options.playersOnly;
     this.entity = 'freeze-effect';
     this.sound = 'freeze-effect';
     this.author = author;
@@ -35,6 +38,9 @@ Freeze.prototype.attach = function(targets){
         if(targets[id].ID === this.author.ID) continue;
         if(control.isImmune(targets[id])) continue;
 
+        //Ледяное дыхание моба замораживает только игроков
+        if(this.playersOnly && targets[id].type !== 'player') continue;
+
         //Если этот эффект ещё не применен
         if (this.name in targets[id].effects===false) {
 
@@ -48,7 +54,7 @@ Freeze.prototype.attach = function(targets){
             if(distance <= this.distance) {
 
                 //Применим
-                targets[id].effects[this.name] = new Freeze(this.from, this.author);
+                targets[id].effects[this.name] = new Freeze(this.from, this.author, this);
                 targets[id].changed = true;
             }
         }

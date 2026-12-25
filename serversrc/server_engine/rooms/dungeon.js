@@ -34,10 +34,45 @@ const FINAL_MOBS = 4,
 
 // Темы: чем населена пещера (по глубине берется один из наборов)
 const THEMES = [
-    {name: 'crypt', mobs: ['skeleton', 'dead'], boss: 'dead'},
-    {name: 'lair', mobs: ['gob', 'ork'], boss: 'ork'},
-    {name: 'dark', mobs: ['darka', 'mag'], boss: 'darka'},
+    {name: 'crypt', mobs: ['skeleton', 'dead'], boss: 'dead', bossRank: 'dead_knight'},
+    {name: 'lair', mobs: ['gob', 'ork'], boss: 'ork', bossRank: 'ork_warlord'},
+    {name: 'dark', mobs: ['darka', 'mag'], boss: 'darka', bossRank: 'darka_witch'},
 ];
+
+// Ранги семейств в пещерах (этап 18): глубина 1 - база и редкий первый ранг,
+// глубина 2 - ранг и база, глубина 3 - ранги; в финальной группе - ранг темы
+const THEME_RANKS = {
+    skeleton: ['skeleton_reaper', 'bone_guard'],
+    dead: ['dead_knight'],
+    gob: ['gob_leader'],
+    ork: ['ork_warlord'],
+    darka: ['darka_witch'],
+    mag: ['mag_archmage'],
+};
+
+const RANK_WEIGHTS = {
+    1: {base: 8, first: 2, second: 0},
+    2: {base: 4, first: 4, second: 2},
+    3: {base: 1, first: 5, second: 4},
+};
+
+
+function themeMobs(theme, depth) {
+    const weights = RANK_WEIGHTS[Math.max(1, Math.min(3, depth))] || RANK_WEIGHTS[1],
+        mobs = {};
+
+    theme.mobs.forEach((family) => {
+        const chain = THEME_RANKS[family] || [],
+            ranks = [{kind: family, weight: weights.base}];
+
+        if (chain[0]) ranks.push({kind: chain[0], weight: weights.first});
+        if (chain[1]) ranks.push({kind: chain[1], weight: weights.second});
+
+        mobs[family] = {ranks};
+    });
+
+    return mobs;
+}
 
 
 /**
@@ -65,6 +100,8 @@ function DungeonRoom(settings) {
     this.mouth = settings.mouth;
     this.ownerId = settings.ownerId;
     this.theme = THEMES[Math.floor(Math.random() * THEMES.length)];
+    this.mobs = themeMobs(this.theme, this.depth);
+    if (this.npcs) this.npcs.mobs = this.mobs;
     this.createdAt = Date.now();
 
     this.width = this.template.width;
@@ -141,7 +178,7 @@ DungeonRoom.prototype.addPopulation = function (spawn) {
     let count, monster;
     if (kind === 'final') {
         count = FINAL_MOBS + this.depth - 1;
-        monster = this.theme.boss;
+        monster = this.theme.bossRank || this.theme.boss;
     } else if (kind === 'hall') {
         count = Math.max(HALL_MOBS_MIN, Math.min(HALL_MOBS_MAX, Math.round(tiles * HALL_MOBS_PER_TILE)));
     } else if (kind === 'branch') {
@@ -173,10 +210,8 @@ DungeonRoom.prototype.addPopulation = function (spawn) {
 
         this.correctPosition(pos, UNIT_WIDTH, UNIT_HEIGHT);
 
-        const npc = this.npcs.add(this.ID, index, pos.x, pos.y, type),
-            level = this.baseLevel + this.depth - 1 + (kind === 'final' ? 2 : 0);
-
-        npc.applyLevel(level);
+        const level = this.baseLevel + this.depth - 1 + (kind === 'final' ? 2 : 0),
+            npc = this.npcs.add(this.ID, index, pos.x, pos.y, type, {level});
 
         if (kind === 'final') {
             npc.maxHealth = Math.round(npc.maxHealth * FINAL_HEALTH_MULTIPLIER);
