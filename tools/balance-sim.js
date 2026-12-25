@@ -54,7 +54,7 @@ const rooms = require(SERVER + 'rooms.js'),
 
 const CLASSES = {warrior: 'Воин', mage: 'Маг', shooter: 'Стрелок'},
     // На каком расстоянии от моба умение достаёт
-    REACH = {push: 150, freeze: 200, holera: 200, shield: 150, charge: 250, whirl: 100};
+    REACH = {push: 150, freeze: 200, holera: 200, shield: 150, charge: 250, whirl: 100, blink: 90, lightning: 250, aimed: 260, volley: 260};
 
 // Уровень и навык - как в serversrc/server_engine/guardian.js (open)
 const GUARDS = {};

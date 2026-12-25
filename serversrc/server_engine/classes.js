@@ -13,6 +13,10 @@ const SKILLS = {
     shield: {title: 'Щит', icon: 'shield', cooldown: 14, value: 100.0},
     charge: {title: 'Рывок', icon: 'sword-fire', cooldown: 8, value: 100.0},
     whirl: {title: 'Вихрь', icon: 'wind-3', cooldown: 9, value: 100.0},
+    blink: {title: 'Скачок', icon: 'wings', cooldown: 10, value: 100.0},
+    lightning: {title: 'Цепная молния', icon: 'thunder-2', cooldown: 9, value: 100.0},
+    aimed: {title: 'Меткий выстрел', icon: 'beam-light', cooldown: 6, value: 100.0},
+    volley: {title: 'Залп', icon: 'needles', cooldown: 10, value: 100.0},
 };
 
 // skills - умение: уровень, с которого оно открыто
@@ -32,7 +36,7 @@ const CLASSES = {
         attackDistance: 120,
         health: 105,
         speed: 200,
-        skills: {holera: 1, freeze: 3, push: 6},
+        skills: {holera: 1, freeze: 3, blink: 6, lightning: 10},
         characters: {m: 'mage_m', f: 'mage_f'},
     },
     shooter: {
@@ -45,7 +49,10 @@ const CLASSES = {
         attackDistance: 200,
         health: 115,
         speed: 220,
-        skills: {push: 1, freeze: 3},
+        skills: {push: 1, aimed: 3, freeze: 6, volley: 10},
+        // Заморозка слабее, чем у мага
+        cooldowns: {freeze: 12},
+        freezeTime: 2,
         characters: {m: 'shooter_m', f: 'shooter_f'},
     },
 };
@@ -73,8 +80,11 @@ function exists(id) {
 function makeSkills(id, level) {
     const skills = {};
 
-    Object.entries(get(id).skills).forEach(([skillId, openAt], i) => {
-        const {icon, cooldown, value} = SKILLS[skillId],
+    const heroClass = get(id);
+
+    Object.entries(heroClass.skills).forEach(([skillId, openAt], i) => {
+        const {icon, value} = SKILLS[skillId],
+            cooldown = heroClass.cooldowns && heroClass.cooldowns[skillId] || SKILLS[skillId].cooldown,
             key = 'skill' + (i + 1);
 
         // increment - % в секунду

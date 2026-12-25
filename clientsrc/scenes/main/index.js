@@ -240,8 +240,8 @@ function start(callback) {
             entities.add(null, data.x, data.y, 'push1', 0.15);
         }
 
-        if((type==="charge" || type==="whirl") && data.room_id===room_id){
-            setTimeout(() => skillfx.add(findUnit(data.id), type), netclock.delay());
+        if((type==="charge" || type==="whirl" || type==="blink") && data.room_id===room_id){
+            setTimeout(() => skillfx.add(findUnit(data.id), type, data), netclock.delay());
         }
     });
 

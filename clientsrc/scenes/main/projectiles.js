@@ -8,6 +8,7 @@ export default {add, update, draw, drawGround, reset};
 const FLIGHT = 0.1; // секунд в полете
 const TAIL = 0.35; // длина хвоста - доля пути
 const CHEST = 30; // px над ногами юнита
+const CHAIN_LIFE = 0.35; // секунд горит звено цепной молнии
 const HEAD = 22; // px от верха кадра персонажа до середины головы
 const LEAF_TOP = 35; // px над головой цели, докуда взлетают листья
 const LIGHTNING_JITTER = 7; // px - наибольший излом молнии
@@ -42,6 +43,8 @@ const COLORS = {
     g: '#ffe25a',
     m: '#c77dff',
     h: '#6dea5c',
+    a: '#ff9a3c',
+    c: '#7fd4ff',
 };
 
 let items = [];
@@ -50,14 +53,14 @@ let items = [];
 /**
  * @param from - юнит-атакующий
  * @param to - юнит-цель
- * @param kind - 'g' оружие, 'm' магия, 'h' лечение
+ * @param kind - 'g' оружие, 'm' магия, 'h' лечение, 'a' меткий выстрел, 'c' звено цепной молнии
  */
 function add(from, to, kind) {
     if (!from || !to) return;
 
     if (kind === 'h') return addHeal(from, to);
 
-    items.push({from, to, kind, color: COLORS[kind] || COLORS.g, age: 0, life: FLIGHT, skew: (Math.random() * 2 - 1) * 40});
+    items.push({from, to, kind, color: COLORS[kind] || COLORS.g, age: 0, life: kind === 'c' ? CHAIN_LIFE : FLIGHT, skew: (Math.random() * 2 - 1) * 40});
 }
 
 
@@ -134,6 +137,7 @@ function draw(camera) {
 
     items.forEach((item) => {
         if (item.kind === 'm') return drawLightning(context, item, camera);
+        if (item.kind === 'c') return drawChain(context, item, camera);
         if (item.kind === 'path') return; // дорожка - на земле, drawGround
         if (item.kind === 'leaf') return drawLeaf(context, item, camera);
         if (item.kind === 'aura') return; // рисуется под юнитами, drawGround
@@ -143,13 +147,14 @@ function draw(camera) {
             progress = item.age / FLIGHT,
             tail = Math.max(0, progress - TAIL),
             x = from.x + (to.x - from.x) * progress,
-            y = from.y + (to.y - from.y) * progress;
+            y = from.y + (to.y - from.y) * progress,
+            scale = item.kind === 'a' ? 2.2 : 1;
 
         context.strokeStyle = item.color;
         context.shadowColor = item.color;
-        context.shadowBlur = 8;
+        context.shadowBlur = 8 * scale;
         context.globalAlpha = 0.6;
-        context.lineWidth = 3;
+        context.lineWidth = 3 * scale;
         context.beginPath();
         context.moveTo(from.x + (to.x - from.x) * tail, from.y + (to.y - from.y) * tail);
         context.lineTo(x, y);
@@ -158,11 +163,44 @@ function draw(camera) {
         context.globalAlpha = 1;
         context.fillStyle = '#fff';
         context.beginPath();
-        context.arc(x, y, 3, 0, 2 * Math.PI);
+        context.arc(x, y, 3 * scale, 0, 2 * Math.PI);
         context.fill();
     });
 
     context.restore();
+}
+
+
+/**
+ * Звено цепной молнии: ломаная от предыдущей цели к следующей, каждый кадр новая
+ */
+function drawChain(context, item, camera) {
+    const from = point(item.from, camera),
+        to = point(item.to, camera),
+        dx = to.x - from.x,
+        dy = to.y - from.y,
+        length = Math.hypot(dx, dy) || 1,
+        segments = Math.max(2, Math.round(length / 14));
+
+    context.beginPath();
+    context.moveTo(from.x, from.y);
+    for (let i = 1; i < segments; i++) {
+        const k = i / segments,
+            shift = (Math.random() * 2 - 1) * LIGHTNING_JITTER;
+        context.lineTo(from.x + dx * k - dy / length * shift, from.y + dy * k + dx / length * shift);
+    }
+    context.lineTo(to.x, to.y);
+
+    context.globalAlpha = 1 - item.age / item.life * 0.7;
+    context.lineJoin = 'round';
+
+    [[item.color, 12, 5], ['#fff', 0, 1.5]].forEach(([color, blur, width]) => {
+        context.strokeStyle = color;
+        context.shadowColor = color;
+        context.shadowBlur = blur;
+        context.lineWidth = width;
+        context.stroke();
+    });
 }
 
 

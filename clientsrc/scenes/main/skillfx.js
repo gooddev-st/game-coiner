@@ -1,20 +1,22 @@
 /**
- * Следы умений героев: полоса за рывком и круговой взмах вихря. Только картинка, урон считает сервер
+ * Следы умений героев: полоса за рывком, круговой взмах вихря, вспышки на концах скачка. Только картинка, урон считает сервер
  */
 
 export default {add, update, draw, reset};
 
-const LIFE = {charge: 0.45, whirl: 0.4}, // секунд
+const LIFE = {charge: 0.45, whirl: 0.4, blink: 0.5}, // секунд
     CHEST = 28, // px над ногами
     RADIUS = 105,
     SQUASH = 0.65,
     BLADES = 3;
 
+const DRAW = {charge: drawCharge, whirl: drawWhirl, blink: drawBlink};
+
 let items = [];
 
 
-function add(unit, kind) {
-    if (unit && LIFE[kind]) items.push({unit, kind, age: 0, x: unit.x, y: unit.y});
+function add(unit, kind, data) {
+    if (unit && LIFE[kind]) items.push(Object.assign({unit, kind, age: 0, x: unit.x, y: unit.y}, data));
 }
 
 
@@ -33,7 +35,7 @@ function draw(camera) {
         context.save();
         context.globalAlpha = left;
         context.lineCap = 'round';
-        item.kind === 'charge' ? drawCharge(context, camera, item, left) : drawWhirl(context, camera, item, left);
+        DRAW[item.kind](context, camera, item, left);
         context.restore();
     });
 }
@@ -79,6 +81,29 @@ function drawWhirl(context, camera, item, left) {
             context.stroke();
         });
     }
+}
+
+
+function drawBlink(context, camera, item, left) {
+    const from = point(camera, item.unit, item.x, item.y),
+        to = point(camera, item.unit, item.to_x, item.to_y),
+        spread = 1 - left;
+
+    context.strokeStyle = 'rgba(190,130,255,.6)';
+    context.lineWidth = 6 * left;
+    context.beginPath();
+    context.moveTo(from.x, from.y);
+    context.lineTo(to.x, to.y);
+    context.stroke();
+
+    // На старте кольцо расходится, на финише сходится
+    [[from, 10 + 35 * spread], [to, 10 + 35 * left]].forEach(([p, radius]) => {
+        context.strokeStyle = 'rgba(200,150,255,.95)';
+        context.lineWidth = 4;
+        context.beginPath();
+        context.ellipse(p.x, p.y, radius, radius * 1.3, 0, 0, 2 * Math.PI);
+        context.stroke();
+    });
 }
 
 
