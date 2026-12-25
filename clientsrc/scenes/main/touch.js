@@ -354,6 +354,7 @@ function setupToolbar() {
     on('fullscreen_button', toggleFullscreen);
     on('orientation_button', toggleOrientation);
     on('menu_button', toggleMenu);
+    on('menu_today', closeMenu);
     on('menu_top10', () => {
         closeMenu();
         events.add('keyup', 'statistic');

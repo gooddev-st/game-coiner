@@ -2,7 +2,7 @@
  * Лихорадка: плашка с таймером, вид и комната, где она идёт
  */
 
-export default {set, room, get, title, text};
+export default {set, room, get, title, text, icon, effect};
 
 const banner = document.getElementById('rush-banner');
 
@@ -54,6 +54,17 @@ function title(kind) {
 
 function text(kind) {
     return kindInfo(kind || (current && current.kind)).text;
+}
+
+
+// Значок и действие вида: «⚡» и «монеты ×2»
+function icon(kind) {
+    return kindInfo(kind).text.split(' ')[0];
+}
+
+
+function effect(kind) {
+    return kindInfo(kind).text.split(': ')[1];
 }
 
 

@@ -1,12 +1,14 @@
 /**
- * Карточка «Сегодня» при входе: подарок под ёлкой, дневные задания, лихорадка и элита.
+ * Карточка «Сегодня»: подарок под ёлкой, задания, лихорадка, элита и босс. Открывается при входе, кнопкой меню и клавишей Y.
  * Нажатие на строку закрывает карточку и ставит стрелку-подсказку к выбранной цели
  */
+import {isTouchDevice} from "../touch";
 import {register, opened, anyOpen} from "./modal";
 import guide from "../guide";
 import newYear from "../newyear";
 import rushUi from "./rush";
 import eliteUi from "./elite";
+import bossUi from "./boss";
 import quests from "./quests";
 import {roomName} from "./roomname";
 import {getCurrentRoom} from "./world";
@@ -24,12 +26,22 @@ let started = false,
     open = false,
     shownOnEntry = false,
     timer = null,
-    rows = [];
+    rows = [],
+    // Состав строк на экране: пока он тот же, меняем только тексты, чтобы не терять нажатие
+    shape = '';
 
 register('today', () => hide());
 
 closeButton && closeButton.addEventListener('click', hide, false);
 backdrop && backdrop.addEventListener('click', hide, false);
+
+['today_button', 'menu_today'].forEach((id) => {
+    const button = document.getElementById(id);
+    button && button.addEventListener('click', () => {
+        button.blur();
+        toggle();
+    }, false);
+});
 
 rowsElement && rowsElement.addEventListener('click', (e) => {
     const button = e.target.closest('.today-row');
@@ -47,7 +59,7 @@ rowsElement && rowsElement.addEventListener('click', (e) => {
 function start() {
     if (started) return;
     started = true;
-    document.addEventListener('keydown', onKeydown, false);
+    document.addEventListener('keydown', onKeydown, true);
 }
 
 
@@ -55,16 +67,23 @@ function stop() {
     if (!started) return;
     started = false;
     shownOnEntry = false;
-    document.removeEventListener('keydown', onKeydown, false);
+    document.removeEventListener('keydown', onKeydown, true);
     hide();
 }
 
 
 function onKeydown(e) {
+    // Закрывает только карточку, не панель героя под ней
     if (e.code === 'Escape' && open) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         hide();
+        return;
     }
+
+    if (isTouchDevice || e.code !== 'KeyY' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    toggle();
 }
 
 
@@ -77,6 +96,11 @@ function showOnEntry() {
 
     if (!guide.enabled() || anyOpen()) return;
     show();
+}
+
+
+function toggle() {
+    open ? hide() : started && show();
 }
 
 
@@ -118,9 +142,17 @@ function leftClock(ms) {
 }
 
 
-function eliteLeft(ms) {
-    const min = Math.max(0, Math.ceil(ms / 60000));
-    return min ? 'ещё ' + min + ' мин' : 'скоро скроется';
+function mobLeft(until) {
+    const ms = until - Date.now();
+    return ms > 0 ? 'ещё ' + leftClock(ms) : 'скоро скроется';
+}
+
+
+// Новый подарок - в полночь по Москве
+function giftLeft() {
+    const day = 24 * 3600 * 1000,
+        min = Math.ceil((day - (Date.now() + 3 * 3600 * 1000) % day) / 60000);
+    return min >= 60 ? Math.floor(min / 60) + ' ч ' + min % 60 + ' мин' : min + ' мин';
 }
 
 
@@ -132,7 +164,7 @@ function buildRows() {
         list.push({
             key: 'gift', icon: '🎁',
             title: ready ? 'Подарок под ёлкой' : 'Подарок под ёлкой уже взят',
-            note: ready ? 'в лагере' : 'следующий — завтра',
+            note: ready ? 'в лагере' : 'следующий через ' + giftLeft(),
             disabled: !ready,
             focus: {type: 'gift'},
         });
@@ -170,9 +202,9 @@ function buildRows() {
     const rush = rushUi.get();
     if (rush) {
         list.push({
-            key: 'rush', icon: '⚡',
+            key: 'rush:' + rush.room, icon: rushUi.icon(rush.kind),
             title: rushUi.title(rush.kind) + (rush.room === getCurrentRoom() ? ' здесь' : ' ' + rush.where),
-            note: leftClock(rush.until - Date.now()),
+            note: rushUi.effect(rush.kind) + ' · ещё ' + leftClock(rush.until - Date.now()),
             focus: {type: 'rush', room: rush.room},
         });
     }
@@ -180,17 +212,27 @@ function buildRows() {
         list.push({key: 'rush', icon: '⚡', title: 'Лихорадки сейчас нет', note: 'появится позже', disabled: true});
     }
 
-    const elites = eliteUi.list();
+    const boss = bossUi.get(),
+        elites = eliteUi.list();
+
+    if (boss) {
+        list.push({
+            key: 'boss:' + boss.room, icon: '👹',
+            title: 'Босс: ' + boss.name,
+            note: roomName(boss.room) + ' · ' + mobLeft(boss.until),
+            focus: {type: 'boss', room: boss.room},
+        });
+    }
     if (elites.length) {
         elites.forEach((elite) => list.push({
             key: 'elite:' + elite.room, icon: '⭐',
             title: elite.name,
-            note: roomName(elite.room) + ' · ' + eliteLeft(elite.until - Date.now()),
+            note: roomName(elite.room) + ' · ' + mobLeft(elite.until),
             focus: {type: 'elite', room: elite.room},
         }));
     }
-    else {
-        list.push({key: 'elite', icon: '⭐', title: 'Элиты сейчас нет', note: 'появится позже', disabled: true});
+    if (!boss && !elites.length) {
+        list.push({key: 'elite', icon: '⭐', title: 'Элиты и босса сейчас нет', note: 'появится позже', disabled: true});
     }
 
     return list;
@@ -206,6 +248,19 @@ function render() {
     if (!rowsElement) return;
 
     rows = buildRows();
+
+    const next = JSON.stringify(rows.map((row) => [row.key, row.icon, !!row.disabled]));
+    if (next === shape && rowsElement.children.length === rows.length) {
+        rows.forEach((row, index) => {
+            const body = rowsElement.children[index].querySelector('.today-body');
+            [[body.firstElementChild, row.title], [body.lastElementChild, row.note]].forEach(([element, text]) => {
+                if (element.textContent !== text) element.textContent = text;
+            });
+        });
+        return;
+    }
+    shape = next;
+
     rowsElement.innerHTML = rows.map((row, index) =>
         '<button type="button" class="today-row' + (row.disabled ? ' disabled' : '') + '" data-index="' + index + '"' +
             (row.disabled ? ' disabled' : '') + '>' +

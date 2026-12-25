@@ -1041,6 +1041,11 @@ html.touch,
     display: none;
 }
 .touch #hero-panel .hero-menu.open{
+    max-height: calc(100vh - 52px);
+    max-height: calc(100dvh - 52px);
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    overflow-y: auto;
     display: block;
     position: absolute;
     top: 100%;
@@ -4447,7 +4452,7 @@ html:not(.touch) #hero-panel{
 /* индикатор связи на ПК - левее меню */
 html:not(.touch) .net-status{
     top: 17px;
-    right: 250px;
+    right: 290px;
 }
 /* задания - под меню, а не под старой панелью героя */
 html:not(.touch) .quest-tracker{
@@ -4514,12 +4519,12 @@ html:not(.touch) .quest-tracker{
 }
 
 /* Окна лежат в .game-wrapper, то есть слоем ниже панели героя: пока окно открыто, язычок прячем, чтобы он не торчал поверх */
-html:has(#achievements-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .side-handle{
+html:has(#achievements-panel[style*="display: block"], #today-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .side-handle{
     visibility: hidden;
 }
 
 /* Телефон: индикатор связи не лезет поверх окон, пока связь в порядке; при обрыве он виден */
-html.touch:has(#achievements-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"], #tracker-panel[style*="display: block"]) .net-status:not(.bad){
+html.touch:has(#achievements-panel[style*="display: block"], #today-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"], #tracker-panel[style*="display: block"]) .net-status:not(.bad){
     visibility: hidden;
 }
 
@@ -4529,7 +4534,7 @@ html:has(.dialog-panel[style*="display: block"], .class-panel[style*="display: b
 }
 
 /* Джойстик на мобильном лежит поверх .game-wrapper, поэтому прячем его, пока открыто окно */
-html.touch:has(#achievements-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .joystick{
+html.touch:has(#achievements-panel[style*="display: block"], #today-panel[style*="display: block"], .dialog-panel[style*="display: block"], .class-panel[style*="display: block"], .inventory-panel[style*="display: block"], #top10-panel[style*="display: block"], #settings-panel[style*="display: block"], #chest-panel[style*="display: block"]) .joystick{
     visibility: hidden;
 }
 

@@ -11,6 +11,7 @@ import gatePlan from "./gate_plan";
 import newYear from "./newyear";
 import rushUi from "./ui/rush";
 import eliteUi from "./ui/elite";
+import bossUi from "./ui/boss";
 import {roomName} from "./ui/roomname";
 
 export default {draw, stop, enabled, setEnabled, setFocus, clearFocus};
@@ -201,7 +202,7 @@ function step({hero, units, teleports, lairs, roomId}) {
         lairPoints = () => (lairs || []).map((lair) => ({x: lair.x, y: lair.y})),
         caveTp = Object.values(teleports || {}).find((teleport) => teleport.kind === 'cave' && teleport.room_id === roomId);
 
-    if (roomId === 'finish') {
+    if (enabled() && roomId === 'finish') {
         if (level >= PAID_RETURN_FROM) {
             return {text: 'Наставник за монеты вернёт тебя туда, где ты погиб', target: nearest(from, live('mentor'))};
         }
@@ -210,7 +211,7 @@ function step({hero, units, teleports, lairs, roomId}) {
         return {text: 'Ты в Чистилище. Иди по стрелке к выходу', target: nearest(from, exits)};
     }
 
-    if (hero.data.health < hero.data.maxHealth * LOW_HEALTH) {
+    if (enabled() && hero.data.health < hero.data.maxHealth * LOW_HEALTH) {
         return {text: hero.data.potions ? 'Мало здоровья: выпей зелье (Q)' : 'Мало здоровья: отойди от врагов и отдышись', urgent: true};
     }
 
@@ -220,6 +221,8 @@ function step({hero, units, teleports, lairs, roomId}) {
         if (focused) return focused;
         focus = null;
     }
+
+    if (!enabled()) return null;
 
     // Арена хранителя: объясняем, что проход охраняется, и ведем к хранителю
     if (String(roomId).startsWith('arena:')) {
@@ -338,8 +341,8 @@ function focusStep(ctx, current) {
     if (current.type === 'rush') {
         const state = rushUi.get();
         if (!state || state.room !== current.room) return null;
-        if (state.room === roomId) return {text: 'Лихорадка уже здесь: монеты ×2', target: null};
-        return {text: 'Лихорадка ' + state.where + ' — иди к каменному кругу', target: toCircle};
+        if (state.room === roomId) return {text: rushUi.title(state.kind) + ' здесь: ' + rushUi.effect(state.kind), target: null};
+        return {text: rushUi.title(state.kind) + ' ' + state.where + ' — иди к каменному кругу', target: toCircle};
     }
 
     if (current.type === 'elite') {
@@ -350,6 +353,15 @@ function focusStep(ctx, current) {
             return {text: 'Элита: ' + elite.name, target: nearest(from, targets)};
         }
         return {text: elite.name + ' — ' + roomName(elite.room) + ', иди к каменному кругу', target: toCircle};
+    }
+
+    if (current.type === 'boss') {
+        const boss = bossUi.get();
+        if (!boss || boss.room !== current.room) return null;
+        if (boss.room === roomId) {
+            return {text: 'Босс: ' + boss.name, target: nearest(from, mobUnits.filter((unit) => unit.data.boss).map(center))};
+        }
+        return {text: boss.name + ' — ' + roomName(boss.room) + ', иди к каменному кругу', target: toCircle};
     }
 
     if (current.type === 'quest') {
@@ -503,7 +515,8 @@ function draw(scene) {
     const {camera, hero} = scene;
     if (!camera || !hero) return;
 
-    const current = enabled() && !anyOpen() ? step(scene) : null;
+    // Цель, выбранную в карточке «Сегодня», показываем и при выключенных подсказках
+    const current = (enabled() || focus) && !anyOpen() ? step(scene) : null;
 
     // Название комнаты появляется на том же месте
     if (current && !(roomBanner && roomBanner.classList.contains('shown'))) show(current, hero.data.level, scene.roomId);
