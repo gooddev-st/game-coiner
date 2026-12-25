@@ -832,7 +832,7 @@ function onHero(event, type, data) {
     }
 
     if(type=="notice") {
-        hero && hero.unit && floaters.addText(hero.unit, data.text, '#ffd54a');
+        hero && hero.unit && floaters.addText(hero.unit, data.text, '#ffd54a', data.life);
         return;
     }
 

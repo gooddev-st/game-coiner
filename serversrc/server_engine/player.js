@@ -294,6 +294,7 @@ Player.prototype.init = function () {
     //Отправим героя. Дальше hero-info шлет только изменения относительно него
     this.sentAllInfo = this.allInfo();
     events.one(this.socket, "hero", "hero-create", {info: this.sentAllInfo, message: "Выдан герой "+this.name});
+    events.one(this.socket, "skills", "update", this.skills);
     this.sendInventory();
     journal.sendHistory(this);
     quests.ensureDay(this);
@@ -494,7 +495,7 @@ Player.prototype.init = function () {
     this.on('target-unit', (id) => this.sendTargetInfo(id));
 
     this.on('skill-change',(skill_id)=>{
-        if(this.skills[skill_id]){
+        if(this.skills[skill_id] && !this.skills[skill_id].locked){
             this.currentSkill = skill_id;
         }
     });
@@ -520,6 +521,11 @@ Player.prototype.fire = function (skillID) {
         if(!this.skills[skillID]) return;
 
         skill = this.skills[skillID];
+    }
+
+    if (skill.locked) {
+        this.notice('«' + classes.skillTitle(skill.id) + '» откроется на ' + skill.locked + ' уровне');
+        return;
     }
 
     if(skill.value === 100.0) {
@@ -661,8 +667,15 @@ Player.prototype.addExp = function (value) {
         this.recalcStats();
         this.health = this.maxHealth;
 
+        const opened = classes.unlockSkills(this.skills, level);
+        if (opened.length) {
+            this.skillsDirty = true;
+            this.notice('Новое умение: ' + opened.map(classes.skillTitle).join(', '), 4);
+        }
+
         journal.add(this, 'level', {
             level,
+            skills: opened.length ? opened : undefined,
             health: Math.round(this.maxHealth),
             damage: Math.round(LEVEL_DAMAGE_BONUS * (level - 1) * 100),
         });
@@ -687,10 +700,8 @@ Player.prototype.setupClass = function () {
     this.currentWeapon = 'weapon1';
     this.attackDistance = heroClass.attackDistance;
 
-    this.skills = classes.makeSkills(this.className);
+    this.skills = classes.makeSkills(this.className, this.level);
     if (!this.skills[this.currentSkill]) this.currentSkill = 'skill1';
-    // Готовые умения не меняются, а клиенту нужен их состав сразу
-    this.skillsDirty = true;
 };
 
 
@@ -1354,8 +1365,8 @@ Player.prototype.journalVictory = function (npc) {
 
 
 // Сообщение над героем
-Player.prototype.notice = function (text) {
-    events.one(this.socket, "hero", "notice", {text: text});
+Player.prototype.notice = function (text, life) {
+    events.one(this.socket, "hero", "notice", {text, life});
 };
 
 

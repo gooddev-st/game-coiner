@@ -41,3 +41,7 @@ export const CLASS_NAMES = {warrior: 'Воин', mage: 'Маг', shooter: 'Ст�
 
 // NPC, с которыми говорят (как в serversrc/server_engine/shop.js)
 export const NPC_NAMES = {prof: 'Профессор', doc: 'Доктор', mentor: 'Наставник'};
+
+
+// Умения героя
+export const SKILL_NAMES = {push: 'Толчок', freeze: 'Заморозка', holera: 'Холера', shield: 'Щит'};

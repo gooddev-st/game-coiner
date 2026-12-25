@@ -87,7 +87,7 @@
         @keyframes loader-snow { from { background-position: 0 0, 45px 30px, 0 0; } to { background-position: 40px 260px, 20px 210px, 0 0; } }
         @media (prefers-reduced-motion: reduce) { .new-year #loading.loader { animation: none; } }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.35" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.36" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -161,19 +161,19 @@
             <div class="class-card" data-class="warrior">
                 <canvas width="96" height="96"></canvas>
                 <h3>Воин</h3>
-                <p>Бьет вблизи, крепкий, со щитом. Умения: щит, толчок, холера.</p>
+                <p>Бьет вблизи, крепкий, со щитом. Умения: щит, холера (с 3 уровня), толчок (с 6).</p>
                 <button type="button" class="class-select">Выбрать</button>
             </div>
             <div class="class-card" data-class="mage">
                 <canvas width="96" height="96"></canvas>
                 <h3>Маг</h3>
-                <p>Колдует со средней дистанции, хрупкий. Умения: заморозка, холера, толчок.</p>
+                <p>Колдует со средней дистанции, хрупкий. Умения: холера, заморозка (с 3 уровня), толчок (с 6).</p>
                 <button type="button" class="class-select">Выбрать</button>
             </div>
             <div class="class-card" data-class="shooter">
                 <canvas width="96" height="96"></canvas>
                 <h3>Стрелок</h3>
-                <p>Бьет издалека, быстрый. Умения: заморозка, толчок.</p>
+                <p>Бьет издалека, быстрый. Умения: толчок, заморозка (с 3 уровня).</p>
                 <button type="button" class="class-select">Выбрать</button>
             </div>
         </div>
@@ -602,17 +602,17 @@
                     <div class="class-card" role="button" tabindex="0" data-class="warrior">
                         <canvas width="96" height="96"></canvas>
                         <h3>Воин</h3>
-                        <p>Бьет вблизи, крепкий, со щитом. Умения: щит, толчок, холера.</p>
+                        <p>Бьет вблизи, крепкий, со щитом. Умения: щит, холера (с 3 уровня), толчок (с 6).</p>
                     </div>
                     <div class="class-card" role="button" tabindex="0" data-class="mage">
                         <canvas width="96" height="96"></canvas>
                         <h3>Маг</h3>
-                        <p>Колдует со средней дистанции, хрупкий. Умения: заморозка, холера, толчок.</p>
+                        <p>Колдует со средней дистанции, хрупкий. Умения: холера, заморозка (с 3 уровня), толчок (с 6).</p>
                     </div>
                     <div class="class-card" role="button" tabindex="0" data-class="shooter">
                         <canvas width="96" height="96"></canvas>
                         <h3>Стрелок</h3>
-                        <p>Бьет издалека, быстрый. Умения: заморозка, толчок.</p>
+                        <p>Бьет издалека, быстрый. Умения: толчок, заморозка (с 3 уровня).</p>
                     </div>
                 </div>
                 <div class="characters-class-note">Класс выбирается один раз</div>
@@ -672,7 +672,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.66';
+    window.CLIENT_VERSION = '2.67';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

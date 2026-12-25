@@ -4,7 +4,7 @@ import {addTab, isOpen as isSideOpen, setDot} from "./side";
 import {RARITY_COLORS, itemName} from './inventory';
 import {isTouchDevice} from '../touch';
 import {ROOM_NAMES} from './roomname';
-import {MOB_NAMES, CLASS_NAMES} from '../names';
+import {MOB_NAMES, CLASS_NAMES, SKILL_NAMES} from '../names';
 
 /**
  * Журнал героя: события с сервера (journal.js) - уровни, смерти, вещи, лавка, задания, комнаты.
@@ -124,7 +124,8 @@ function describe(entry) {
 
     switch (entry.type) {
         case 'level':
-            return {icon: '⭐', color: COLORS.gold, html: 'Уровень ' + d.level + ': здоровье ' + d.health + (d.damage ? ', урон +' + d.damage + '%' : '')};
+            return {icon: '⭐', color: COLORS.gold, html: 'Уровень ' + d.level + ': здоровье ' + d.health + (d.damage ? ', урон +' + d.damage + '%' : '') +
+                    (d.skills ? '. Новое умение: ' + d.skills.map((id) => SKILL_NAMES[id] || escape(id)).join(', ') : '')};
         case 'class':
             return {icon: '🛡', color: COLORS.gold, html: 'Новый класс: ' + (CLASS_NAMES[d.class] || d.class)};
         case 'death':

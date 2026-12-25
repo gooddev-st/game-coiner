@@ -7,12 +7,13 @@ const DEFAULT_CLASS = 'warrior';
 
 // Перезарядка в секундах и стартовая готовность в процентах. Меняя числа, прогнать tools/balance-sim.js
 const SKILLS = {
-    push: {icon: 'push', cooldown: 6, value: 100.0},
-    freeze: {icon: 'freeze', cooldown: 10, value: 100.0},
-    holera: {icon: 'holera', cooldown: 6, value: 100.0},
-    shield: {icon: 'shield', cooldown: 14, value: 100.0},
+    push: {title: 'Толчок', icon: 'push', cooldown: 6, value: 100.0},
+    freeze: {title: 'Заморозка', icon: 'freeze', cooldown: 10, value: 100.0},
+    holera: {title: 'Холера', icon: 'holera', cooldown: 6, value: 100.0},
+    shield: {title: 'Щит', icon: 'shield', cooldown: 14, value: 100.0},
 };
 
+// skills - умение: уровень, с которого оно открыто
 const CLASSES = {
     warrior: {
         weapon: () => new Sword(32, 350),
@@ -21,7 +22,7 @@ const CLASSES = {
         // Броня за уровень: бьётся вплотную и получает больше ударов
         armorPerLevel: 1.5,
         speed: 190,
-        skills: ['shield', 'push', 'holera'],
+        skills: {shield: 1, holera: 3, push: 6},
         characters: {m: 'warrior_m', f: 'warrior_f'},
     },
     mage: {
@@ -29,7 +30,7 @@ const CLASSES = {
         attackDistance: 120,
         health: 105,
         speed: 200,
-        skills: ['freeze', 'holera', 'push'],
+        skills: {holera: 1, freeze: 3, push: 6},
         characters: {m: 'mage_m', f: 'mage_f'},
     },
     shooter: {
@@ -42,7 +43,7 @@ const CLASSES = {
         attackDistance: 200,
         health: 115,
         speed: 220,
-        skills: ['freeze', 'push'],
+        skills: {push: 1, freeze: 3},
         characters: {m: 'shooter_m', f: 'shooter_f'},
     },
 };
@@ -63,21 +64,42 @@ function exists(id) {
 
 
 /**
- * Набор скиллов класса: skill1, skill2... по порядку
+ * Набор скиллов класса: skill1, skill2... по порядку. У закрытых locked - уровень, на котором откроются
  * @param id
+ * @param level
  */
-function makeSkills(id) {
+function makeSkills(id, level) {
     const skills = {};
 
-    get(id).skills.forEach((skillId, i) => {
-        const {icon, cooldown, value} = SKILLS[skillId];
+    Object.entries(get(id).skills).forEach(([skillId, openAt], i) => {
+        const {icon, cooldown, value} = SKILLS[skillId],
+            key = 'skill' + (i + 1);
 
         // increment - % в секунду
-        skills['skill' + (i + 1)] = {id: skillId, icon, increment: 100 / cooldown, value};
+        skills[key] = {id: skillId, icon, increment: 100 / cooldown, value};
+        if (level < openAt) skills[key].locked = openAt;
     });
 
     return skills;
 }
 
 
-module.exports = {get, exists, makeSkills};
+/**
+ * Открыть умения по уровню
+ * @returns {string[]} id открытых сейчас
+ */
+function unlockSkills(skills, level) {
+    const opened = Object.values(skills).filter((skill) => skill.locked && skill.locked <= level);
+
+    opened.forEach((skill) => delete skill.locked);
+
+    return opened.map((skill) => skill.id);
+}
+
+
+function skillTitle(id) {
+    return SKILLS[id].title;
+}
+
+
+module.exports = {get, exists, makeSkills, unlockSkills, skillTitle};

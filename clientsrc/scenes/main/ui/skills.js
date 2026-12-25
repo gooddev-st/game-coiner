@@ -1,5 +1,6 @@
 import events from "../../../events";
 import {register, opened} from "./modal";
+import {SKILL_NAMES} from "../names";
 
 
 /**
@@ -33,9 +34,6 @@ const setupButton = document.getElementById('skills-setup'),
 const layoutCloseX = document.getElementById('skills_layout_close_x'),
     layoutClose = document.getElementById('skills_layout_close');
 
-// Названия умений для окна раскладки
-const SKILL_NAMES = {push: 'Толчок', freeze: 'Заморозка', holera: 'Холера', shield: 'Щит'};
-
 // На телефоне вне боя кнопки бледнеют (.calm)
 const ENEMY_NEAR = 250,
     BRIGHT_MS = 3000,
@@ -45,7 +43,9 @@ let brightUntil = 0,
     lastHealth = null,
     // Какое умение нажали (серверный ключ skillN): keyup шлем именно его
     pressedSkill = null,
-    // Данные умений с сервера: {skill1: {id, icon, value, increment}, ...}
+    // Только что открытые умения: кнопка светится до первого нажатия
+    freshSkills = new Set(),
+    // Данные умений с сервера: {skill1: {id, icon, value, increment, locked}, ...}; locked - уровень, на котором откроется
     serverSkills = {},
     serverKeys = [],
     // Раскладка: индекс кнопки -> серверный ключ умения
@@ -98,6 +98,11 @@ function start() {
     events.on('skills', (eventName, type, data)=>{
         if(type!=='update' || !data) return;
 
+        Object.keys(data).forEach((key) => {
+            if (serverSkills[key] && serverSkills[key].locked && !data[key].locked) freshSkills.add(key);
+            else if (data[key].value < 100) freshSkills.delete(key);
+        });
+
         serverSkills = data;
         serverKeys = Object.keys(data).filter((id) => skillsElements[id]).sort((a, b) => skillNumber(a) - skillNumber(b));
         readLayout();
@@ -123,6 +128,7 @@ function stop() {
     lastHealth = null;
     brightUntil = 0;
     pressedSkill = null;
+    freshSkills.clear();
 }
 
 
@@ -132,6 +138,13 @@ function skillNumber(key) {
 
 function skillId(key) {
     return serverSkills[key] && serverSkills[key].id;
+}
+
+function skillTitle(key) {
+    const id = skillId(key),
+        {locked} = serverSkills[key];
+
+    return (SKILL_NAMES[id] || id) + (locked ? ' — с ' + locked + ' уровня' : '');
 }
 
 function layoutKey() {
@@ -182,6 +195,8 @@ function applyLayout() {
 
         skill.dataset.slot = String(i);
         skill.classList.toggle('active', i === 0 && !!data);
+        skill.classList.toggle('locked', !!(data && data.locked));
+        skill.classList.toggle('fresh', !!data && freshSkills.has(key));
 
         if (!data) {
             skill.style.display = 'none';
@@ -191,6 +206,8 @@ function applyLayout() {
 
         skill.style.display = '';
         skill.dataset.serverSkill = key;
+        skill.title = skillTitle(key);
+        if (data.locked) skill.dataset.level = data.locked + ' ур.';
 
         const iconElement = skill.querySelector('.skill-icon'),
             vekoElement = skill.querySelector('.veko');
@@ -255,7 +272,7 @@ function renderLayout() {
         serverKeys.forEach((key) => {
             const option = document.createElement('option');
             option.value = key;
-            option.textContent = SKILL_NAMES[skillId(key)] || skillId(key);
+            option.textContent = skillTitle(key);
             option.selected = key === assignedKey;
             select.appendChild(option);
         });
@@ -297,6 +314,7 @@ function onMouseDown(e){
     ){
         // Всегда сообщаем серверу выбранное умение: после переподключения currentSkill мог разойтись
         pressedSkill = target.dataset.serverSkill || target.id;
+        freshSkills.delete(pressedSkill);
         events.add('skill-change', pressedSkill);
         events.add("keydown", "fire");
     }
