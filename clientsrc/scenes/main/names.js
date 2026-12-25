@@ -44,4 +44,4 @@ export const NPC_NAMES = {prof: 'Профессор', doc: 'Доктор', mento
 
 
 // Умения героя
-export const SKILL_NAMES = {push: 'Толчок', freeze: 'Заморозка', holera: 'Холера', shield: 'Щит'};
+export const SKILL_NAMES = {push: 'Толчок', freeze: 'Заморозка', holera: 'Холера', shield: 'Щит', charge: 'Рывок', whirl: 'Вихрь'};

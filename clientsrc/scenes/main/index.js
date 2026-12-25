@@ -31,6 +31,7 @@ import SoundEngine from "../../engine/sound";
 import entities from "./entities";
 import floaters from "./floaters";
 import projectiles from "./projectiles";
+import skillfx from "./skillfx";
 import minimap from "./minimap";
 import roomLoading from "./roomloading";
 import preload from "./preload";
@@ -238,6 +239,10 @@ function start(callback) {
 
             entities.add(null, data.x, data.y, 'push1', 0.15);
         }
+
+        if((type==="charge" || type==="whirl") && data.room_id===room_id){
+            setTimeout(() => skillfx.add(findUnit(data.id), type), netclock.delay());
+        }
     });
 
     ui.skills.start();
@@ -380,6 +385,7 @@ function stop() {
 
     floaters.reset();
     projectiles.reset();
+    skillfx.reset();
     heroCoins = null;
     heroExp = null;
 
@@ -1053,13 +1059,16 @@ function onSound(event, type, data) {
     }
 }
 
+// ID с сервера может прийти без скобок
+function findUnit(ID) {
+    return units.item(ID) || units.item('[' + ID + ']');
+}
+
 /**
  * Снаряд дальнего удара: юниты на экране отстают от сервера на задержку отрисовки - запускаем, когда они дойдут
  * @param info - {a: атакующий, t: цель, k: вид}
  */
 function addShot(info) {
-    const findUnit = (ID) => units.item(ID) || units.item('[' + ID + ']');
-
     setTimeout(() => projectiles.add(findUnit(info.a), findUnit(info.t), info.k), netclock.delay());
 }
 
@@ -1148,6 +1157,7 @@ function animate(){
     campZones.update(hero.unit, constants.STEP);
     chestClick.update();
     projectiles.update(constants.STEP);
+    skillfx.update(constants.STEP);
 
     //Телепорты
     for (let i in teleports) {
@@ -1251,6 +1261,7 @@ function draw(camera){
     }
 
     projectiles.draw(camera);
+    skillfx.draw(camera);
 
     // Свет и частицы комнаты - поверх мира, под надписями
     atmosphere.draw(camera, {
@@ -1312,6 +1323,7 @@ function roomInit(settings, players, heroUnit){
     entities.reset();
     units.reset(true);
     projectiles.reset();
+    skillfx.reset();
 
 
     room_id = settings.ID;

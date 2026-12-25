@@ -11,6 +11,8 @@ const SKILLS = {
     freeze: {title: 'Заморозка', icon: 'freeze', cooldown: 10, value: 100.0},
     holera: {title: 'Холера', icon: 'holera', cooldown: 6, value: 100.0},
     shield: {title: 'Щит', icon: 'shield', cooldown: 14, value: 100.0},
+    charge: {title: 'Рывок', icon: 'sword-fire', cooldown: 8, value: 100.0},
+    whirl: {title: 'Вихрь', icon: 'wind-3', cooldown: 9, value: 100.0},
 };
 
 // skills - умение: уровень, с которого оно открыто
@@ -22,7 +24,7 @@ const CLASSES = {
         // Броня за уровень: бьётся вплотную и получает больше ударов
         armorPerLevel: 1.5,
         speed: 190,
-        skills: {shield: 1, holera: 3, push: 6},
+        skills: {shield: 1, charge: 3, push: 6, whirl: 10},
         characters: {m: 'warrior_m', f: 'warrior_f'},
     },
     mage: {

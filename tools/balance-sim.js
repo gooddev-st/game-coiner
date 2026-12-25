@@ -4,7 +4,8 @@
  * Запуск: node tools/balance-sim.js [--levels=2,5,10,15,20] [--runs=20] [--gear=none|rare] [--no-skills]
  *
  * Бои: один моб своего уровня, трое сразу, элита (моб своего уровня, ставший элитой), хранитель каждого предела
- * (герой - уровня, с которого пускают в следующий предел). --only=элита - только эти бои.
+ * (герой - уровня, с которого пускают в следующий предел), двое мобов каждого ранга против героя их уровня.
+ * --only=элита - только эти бои (так же: хранитель, ранг).
  * Игра: «стоит» - подошёл на удар и бьёт; «отходит» - держит дальность (для воина то же, что «стоит»).
  * Умения нажимаются, как только готовы. Зелий нет. Случайность одинакова при каждом запуске.
  */
@@ -47,12 +48,13 @@ const rooms = require(SERVER + 'rooms.js'),
     effects = require(SERVER + 'effects.js'),
     elite = require(SERVER + 'elite.js'),
     commander = require(SERVER + 'npcs/commander.js'),
+    ranks = require(SERVER + 'ranks.js'),
     items = require(SERVER + 'items.js'),
     balance = require(SERVER + 'balance.js');
 
 const CLASSES = {warrior: 'Воин', mage: 'Маг', shooter: 'Стрелок'},
     // На каком расстоянии от моба умение достаёт
-    REACH = {push: 150, freeze: 200, holera: 200, shield: 150};
+    REACH = {push: 150, freeze: 200, holera: 200, shield: 150, charge: 250, whirl: 100};
 
 // Уровень и навык - как в serversrc/server_engine/guardian.js (open)
 const GUARDS = {};
@@ -61,6 +63,15 @@ Object.entries(require(SERVER + 'guardian.js').GUARDIANS).forEach(([id, it]) => 
         next = rooms.toArray().map((other) => other.min_level).filter((other) => other > minLevel).sort((a, b) => a - b)[0];
     GUARDS[it.name] = {family: it.family, skill: it.skill, mobLevel: minLevel + 3, heroLevel: next || minLevel + 2};
 });
+
+// Ранги: самый низкий уровень, на котором встречаются в комнатах
+const RANKED = {};
+rooms.toArray().forEach((it) => Object.values(it.mobs || {}).forEach((mob) => (mob.ranks || []).forEach(({kind, level}) => {
+    const rank = ranks.get(kind);
+    if (!rank) return;
+    const name = 'Ранг ' + rank.name;
+    if (!RANKED[name] || level < RANKED[name].level) RANKED[name] = {kind, level};
+})));
 
 const realGet = rooms.get;
 let room = null,
@@ -112,14 +123,14 @@ function fight(className, level, kind, style, run) {
     stats = {dealt: {}, taken: 0};
 
     const guard = GUARDS[kind],
-        family = guard ? guard.family : MOBS[run % MOBS.length],
+        family = RANKED[kind] ? RANKED[kind].kind : guard ? guard.family : MOBS[run % MOBS.length],
         hero = makeHero(className, expFor(level), makeGear(level, className));
 
     room = new Room({ID: ROOM, width: 3000, height: 3000});
     room.awake = true;
     room.npcs = new NpcsList(0, {[family]: {level: guard ? guard.mobLevel : level}});
 
-    const count = kind === 'трое' ? 3 : 1;
+    const count = kind === 'трое' ? 3 : RANKED[kind] ? 2 : 1;
     for (let i = 0; i < count; i++) {
         const angle = Math.random() * 2 * Math.PI,
             npc = room.npcs.add(ROOM, 0, 1500 + Math.cos(angle) * (230 + 20 * i), 1500 + Math.sin(angle) * (230 + 20 * i), family);
@@ -173,7 +184,8 @@ function control(hero, style) {
 
     if (!USE_SKILLS) return;
     Object.keys(hero.skills).forEach((id) => {
-        if (nearest.distance <= REACH[hero.skills[id].id]) hero.fire(id);
+        // В рывке остальное не жмём: толчок отбросил бы цель
+        if (!hero.dash && nearest.distance <= REACH[hero.skills[id].id]) hero.fire(id);
     });
 }
 
@@ -186,9 +198,9 @@ function average(list, field) {
 print('Вещи: ' + (GEAR === 'none' ? 'нет' : 'редкие своего уровня') + ' · умения: ' + (USE_SKILLS ? 'по готовности' : 'нет') + ' · боёв в строке: ' + RUNS);
 print('побед | секунд до победы | здоровья осталось | урон героя в секунду (чем)');
 
-['один', 'трое', 'элита', ...Object.keys(GUARDS)].filter((kind) => !args.only || kind.toLowerCase().startsWith(args.only)).forEach((kind) => {
+['один', 'трое', 'элита', ...Object.keys(GUARDS), ...Object.keys(RANKED)].filter((kind) => !args.only || kind.toLowerCase().startsWith(args.only)).forEach((kind) => {
     print('\n== ' + kind);
-    (GUARDS[kind] ? [GUARDS[kind].heroLevel] : LEVELS).forEach((level) => Object.keys(CLASSES).forEach((className) => {
+    (GUARDS[kind] ? [GUARDS[kind].heroLevel] : RANKED[kind] ? [RANKED[kind].level] : LEVELS).forEach((level) => Object.keys(CLASSES).forEach((className) => {
         (className === 'warrior' ? ['стоит'] : ['стоит', 'отходит']).forEach((style) => {
             const results = Array.from({length: RUNS}, (_, run) => fight(className, level, kind, style, run)),
                 wins = results.filter((it) => it.win),

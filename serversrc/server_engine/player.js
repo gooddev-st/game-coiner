@@ -27,6 +27,7 @@ const journal = require('./journal.js');
 const cemetery = require('./cemetery.js');
 
 const classes = require('./classes.js');
+const heroSkills = require('./hero_skills.js');
 const items = require('./items.js');
 const shop = require('./shop.js');
 const balance = require('./balance.js');
@@ -529,6 +530,12 @@ Player.prototype.fire = function (skillID) {
     }
 
     if(skill.value === 100.0) {
+        const refusal = heroSkills.use(this, skill.id);
+        if (refusal) {
+            this.notice(refusal);
+            return;
+        }
+
         skill.value = 0.0;
         balance.addSkill(this, skill.id);
         events.one(this.socket, "skills", "update", this.skills);
@@ -1386,6 +1393,7 @@ Player.prototype.teleport = function (teleport) {
     this.target = null;
     this.path = [];
     this.targetOfAttack = null;
+    this.dash = null;
 
     const from = this.room_id,
         to = teleport.target.room_id;
@@ -1694,12 +1702,19 @@ Player.prototype.update = function () {
 
         this.target = false;
         this.path = [];
+        this.dash = null;
 
         this.freeze = false;
     }
 
 
     this.setDirection();
+
+    const dashing = heroSkills.dash(this);
+    if (dashing) {
+        this.target = false;
+        this.path = [];
+    }
 
     //Движемся
     this.move();
@@ -1715,6 +1730,7 @@ Player.prototype.update = function () {
 
     //Выставим состояние
     this.setState();
+    if (dashing) this.state = 'run';
 
     this.applyDamage();
 
