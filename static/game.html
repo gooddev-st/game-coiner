@@ -87,7 +87,7 @@
         @keyframes loader-snow { from { background-position: 0 0, 45px 30px, 0 0; } to { background-position: 40px 260px, 20px 210px, 0 0; } }
         @media (prefers-reduced-motion: reduce) { .new-year #loading.loader { animation: none; } }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.57" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.58" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -233,6 +233,7 @@
             <button type="button" data-mobile-tab="companion">Спутник</button>
         </div>
         <p id="shop-away" class="inventory-warning shop-away" style="display: none">Торговец далеко — подойди к Профессору или Доктору.</p>
+        <div class="shop-scroll">
         <div class="shop-body">
             <section class="shop-col shop-col-buy">
                 <h3>Товары и услуги</h3>
@@ -260,6 +261,7 @@
         <div id="shop-companion" class="shop-companion">
             <h3>Спутник</h3>
             <div id="shop-companion-content"></div>
+        </div>
         </div>
         <div class="panel-buttons">
             <button id="shop_back" type="button" class="panel-back">‹ Назад</button>
@@ -437,6 +439,7 @@
                 Настройки <button id="settings_close" type="button" class="side-close" title="Закрыть">✕</button>
                 <div class="hr"></div>
             </header>
+            <div class="settings-scroll">
             <div class="settings-group">
                 <div class="settings-title">Эффекты пределов</div>
                 <label><input type="radio" name="effects" value="full"> Полные <span class="small">свет и частицы</span></label>
@@ -468,6 +471,7 @@
             <div class="settings-group settings-touch-only">
                 <div class="settings-title">Управление</div>
                 <label><input type="checkbox" id="settings-joystick"> Джойстик <span class="small">слева внизу; без него - тап и удержание пальца</span></label>
+            </div>
             </div>
         </div>
     </div>
@@ -615,6 +619,7 @@
             <button id="characters_logout" type="button" class="characters-logout" title="Выйти и войти под другим логином">🚪 Другая учётка</button>
             <button id="characters_close" type="button" class="characters-close" title="Закрыть (Esc)">✕</button>
         </header>
+        <div class="characters-body">
         <div id="characters-error" class="characters-error"></div>
         <div id="characters-empty" class="characters-empty" style="display: none">Персонажей пока нет — создайте первого!</div>
         <div id="characters-list" class="characters-list"></div>
@@ -624,6 +629,7 @@
             <div id="characters-archive" class="characters-list"></div>
         </div>
         <button id="characters_cancel" type="button" class="characters-back">Отмена</button>
+        </div>
     </div>
     <div id="characters-modal" class="characters-modal" style="display: none">
         <form id="characters-create" class="characters-create">
@@ -709,7 +715,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '2.99';
+    window.CLIENT_VERSION = '3.00';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

@@ -296,21 +296,37 @@ h1{
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     max-height: calc(100dvh - 16px);
-    overflow-y: auto;
+    overflow: hidden;
     padding: 6px;
     background-color: rgba(12,10,4,0.92);
     color: #ffb800;
     border-radius: 10px;
     box-shadow: 0 4px 16px rgba(0,0,0,0.5);
 }
+#top10-panel[style*="display: block"]{
+    display: flex !important;
+    flex-direction: column;
+}
 
 #top10-panel>div{
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
     font: bold 14px sans-serif;
     border: 1px solid #ffb800;
     padding: 11px 18px 12px 18px;
     border-radius: 6px;
     text-align: left;
     overflow: hidden;
+}
+#top10-panel header{
+    flex: none;
+}
+#top10-panel-content{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
 }
 #top10-panel header .side-close{
     float: right;
@@ -600,6 +616,11 @@ html.touch,
 /* Окно раскладки умений */
 .skills-layout-panel{
     width: 340px;
+}
+.skills-layout-panel #skills-layout-rows{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
 }
 .skills-layout-row{
     display: flex;
@@ -939,7 +960,7 @@ html.touch,
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     max-height: calc(100dvh - 16px);
-    overflow-y: auto;
+    overflow: hidden;
     -webkit-box-sizing: border-box;
     box-sizing: border-box;
     padding: 12px 14px 14px;
@@ -950,6 +971,19 @@ html.touch,
     color: #f3ead2;
     font-family: sans-serif;
     text-align: center;
+}
+.class-panel[style*="display: block"]{
+    display: flex !important;
+    flex-direction: column;
+}
+.class-panel h2,
+.class-panel .class-gender{
+    flex: none;
+}
+.class-panel .class-cards{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
 }
 .class-panel h2{
     margin: 0 0 8px;
@@ -1169,7 +1203,7 @@ html.touch,
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     max-height: calc(100dvh - 16px);
-    overflow-y: auto;
+    overflow: hidden;
     -webkit-box-sizing: border-box;
     box-sizing: border-box;
     padding: 12px 14px 14px;
@@ -1179,6 +1213,30 @@ html.touch,
     box-shadow: 0 4px 16px rgba(0,0,0,0.5);
     color: #f3ead2;
     font-family: sans-serif;
+}
+/* Окна показываются через inline display:block, а прокручивается только середина */
+.inventory-panel[style*="display: block"]{
+    display: flex !important;
+    flex-direction: column;
+}
+.inventory-panel > h2{
+    flex: none;
+    padding: 0 40px;
+    box-sizing: border-box;
+}
+.inventory-panel > .inventory-hint,
+.inventory-panel > .panel-buttons{
+    flex: none;
+}
+#merge-content,
+#gate-body,
+#skills-layout-rows,
+.chest-columns,
+.shop-scroll,
+.circle-content{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
 }
 .inventory-panel h2{
     margin: 0 0 8px;
@@ -1257,7 +1315,6 @@ html.touch,
 }
 .shop-panel.merge-panel{
     box-sizing: border-box;
-    overflow-y: auto;
     text-align: center;
 }
 .merge-panel .inventory-cell{
@@ -1451,6 +1508,9 @@ html.touch,
     flex-wrap: wrap;
     gap: 12px;
     margin-top: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
 }
 .chest-column{
     flex: 1 1 230px;
@@ -1565,7 +1625,7 @@ html.touch,
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 120px);
     max-height: calc(100dvh - 120px);
-    overflow-y: auto;
+    overflow: hidden;
     -webkit-box-sizing: border-box;
     box-sizing: border-box;
     padding: 12px 14px 14px;
@@ -1576,12 +1636,21 @@ html.touch,
     color: #f3ead2;
     font-family: sans-serif;
 }
+#dialog-panel[style*="display: block"]{
+    display: flex !important;
+    flex-direction: column;
+}
 .dialog-body{
     display: -webkit-flex;
     display: flex;
     -webkit-flex-direction: column;
     flex-direction: column;
+    flex: 1 1 auto;
     min-height: 0;
+}
+.dialog-head,
+.dialog-tools{
+    flex: none;
 }
 .dialog-head{
     display: -webkit-box;
@@ -1626,6 +1695,8 @@ html.touch,
     white-space: nowrap;
 }
 .dialog-quests{
+    flex: 1 1 auto;
+    min-height: 0;
     margin-top: 10px;
     max-height: 40vh;
     overflow-y: auto;
@@ -1885,6 +1956,17 @@ html.touch,
     transform: translateX(-50%);
     max-height: calc(100vh - 120px);
     max-height: calc(100dvh - 120px);
+}
+.shop-panel > .shop-head,
+.shop-panel > .shop-mobile-tabs,
+.shop-panel > .shop-away,
+.shop-panel > .panel-buttons{
+    flex: none;
+}
+.shop-scroll{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
 }
 .shop-head{
     display: -webkit-flex;
@@ -3678,8 +3760,8 @@ span.quest-claimed{
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     gap: 6px;
     overflow-y: auto;
-    max-height: calc(100vh - 260px);
-    max-height: calc(100dvh - 260px);
+    flex: 1 1 auto;
+    min-height: 0;
 }
 .inventory-panel .circle-card{
     padding: 0;
@@ -4556,19 +4638,36 @@ html:not(.touch) .quest-tracker{
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     max-height: calc(100dvh - 16px);
-    overflow-y: auto;
+    overflow: hidden;
     padding: 6px;
     background-color: rgba(12,10,4,0.92);
     color: #ffb800;
     border-radius: 10px;
     box-shadow: 0 4px 16px rgba(0,0,0,0.5);
 }
+#settings-panel[style*="display: block"]{
+    display: flex !important;
+    flex-direction: column;
+}
 #settings-panel>div{
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
     font: bold 14px sans-serif;
     border: 1px solid #ffb800;
     padding: 11px 18px 14px 18px;
     border-radius: 6px;
     text-align: left;
+    overflow: hidden;
+}
+#settings-panel header{
+    flex: none;
+}
+.settings-scroll{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
 }
 #settings-panel header .side-close{
     float: right;
@@ -4633,6 +4732,9 @@ body.hover-unit canvas{
     width: 540px;
 }
 .gate-body{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     font-size: 14px;
     line-height: 1.45;
     color: #f3ead2;
@@ -4686,10 +4788,12 @@ body.hover-unit canvas{
     font-family: sans-serif;
 }
 .characters-box{
+    display: flex;
+    flex-direction: column;
     width: 620px;
     max-width: 100%;
     max-height: 100%;
-    overflow-y: auto;
+    overflow: hidden;
     box-sizing: border-box;
     padding: 14px 16px 16px;
     background: rgba(12,10,4,0.96);
@@ -4702,8 +4806,14 @@ body.hover-unit canvas{
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex: none;
     gap: 10px;
     margin-bottom: 8px;
+}
+.characters-body{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
 }
 .characters-head h2{
     margin: 0;
@@ -5578,7 +5688,7 @@ html:not(.touch) .tracker-button{
     width: min(420px, calc(100vw - 24px));
     max-height: calc(100vh - 32px);
     max-height: calc(100dvh - 32px);
-    overflow-y: auto;
+    overflow: hidden;
     -webkit-box-sizing: border-box;
     box-sizing: border-box;
     padding: 12px 14px 10px;
@@ -5589,11 +5699,28 @@ html:not(.touch) .tracker-button{
     color: #f3ead2;
     font-family: sans-serif;
 }
+.today-panel[style*="display: block"]{
+    display: flex !important;
+    flex-direction: column;
+}
 .today-head{
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex: none;
     margin-bottom: 8px;
+}
+#today-rows,
+#news-rows,
+#achievements-rows{
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+#achievements-summary,
+.today-news,
+.news-ok{
+    flex: none;
 }
 .today-head h2{
     margin: 0;
