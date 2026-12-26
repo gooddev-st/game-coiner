@@ -3731,6 +3731,31 @@ span.quest-claimed{
 .inventory-panel .circle-card.here{
     border-color: #ffb800;
 }
+/* Текст окна круга читаемее и не залезает под крестик */
+.circle-panel h2,
+.circle-panel .inventory-hint{
+    padding-left: 44px;
+    padding-right: 44px;
+    box-sizing: border-box;
+}
+.circle-panel .inventory-hint{
+    margin: 6px 0 10px;
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: center;
+}
+.circle-content > .inventory-hint{
+    max-width: 420px;
+    margin: 20px auto 12px;
+    padding: 0 8px;
+    font-size: 15px;
+    line-height: 1.45;
+    color: rgba(243,234,210,.85);
+    text-align: center;
+}
+.circle-content:has(> .inventory-hint:only-child){
+    padding: 20px 10px 8px;
+}
 /* Круг только что открыт: поздравление вместо списка */
 .circle-panel.circle-celebrate .inventory-hint,
 .circle-panel.circle-celebrate .panel-buttons{
@@ -5289,8 +5314,6 @@ body.hover-unit canvas{
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     max-height: calc(100dvh - 16px);
-    display: flex;
-    flex-direction: column;
     overflow: hidden;
     box-sizing: border-box;
     padding: 12px;
@@ -5300,6 +5323,11 @@ body.hover-unit canvas{
     color: #f0e2b8;
     font: 14px sans-serif;
     text-align: left;
+}
+/* Окно показывают через inline display:block, а раскладка нужна flex-колонкой */
+#tracker-panel[style*="display: block"]{
+    display: flex !important;
+    flex-direction: column;
 }
 .tracker-body{
     flex: 1;
