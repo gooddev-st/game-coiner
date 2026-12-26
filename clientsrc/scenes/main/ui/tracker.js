@@ -21,6 +21,7 @@ const KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
 
 let button = null,
     panel = null,
+    content = null,
     backdrop = null,
     swallowKeyup = false,
     owner = false,
@@ -351,6 +352,10 @@ function render() {
     head.appendChild(control('✕', requestClose, 'tracker-close'));
     panel.appendChild(head);
 
+    // Прокручивается только содержимое под шапкой: крестик и вкладки всегда видны
+    content = element('div', 'tracker-body');
+    panel.appendChild(content);
+
     tab === 'list' ? renderList() : renderForm();
 }
 
@@ -370,7 +375,7 @@ function renderForm() {
             for (const node of kinds.children) node.classList.toggle('active', node === e.currentTarget);
         }, name === kind ? 'active' : ''));
     });
-    panel.appendChild(kinds);
+    content.appendChild(kinds);
 
     const text = element('textarea', 'tracker-text');
     text.maxLength = TEXT_MAX;
@@ -378,9 +383,9 @@ function renderForm() {
     text.placeholder = 'Что случилось или что доработать';
     text.value = draft;
     text.addEventListener('input', () => draft = text.value, false);
-    panel.appendChild(text);
+    content.appendChild(text);
 
-    panel.appendChild(element('div', 'tracker-shots'));
+    content.appendChild(element('div', 'tracker-shots'));
 
     if (owner) {
         const add = element('label', 'tracker-file', '📎 Добавить картинку'),
@@ -390,16 +395,16 @@ function renderForm() {
         input.multiple = true;
         input.addEventListener('change', () => addFiles([...input.files]), false);
         add.appendChild(input);
-        panel.appendChild(add);
+        content.appendChild(add);
 
-        if (!isTouchDevice) panel.appendChild(element('div', 'tracker-note', 'Скриншот из буфера - Ctrl+V / Cmd+V'));
+        if (!isTouchDevice) content.appendChild(element('div', 'tracker-note', 'Скриншот из буфера - Ctrl+V / Cmd+V'));
     }
     renderShots();
 
     const send = element('div', 'tracker-row');
     send.appendChild(control('Отправить', submit, 'tracker-send'));
-    panel.appendChild(send);
-    panel.appendChild(element('div', 'tracker-status'));
+    content.appendChild(send);
+    content.appendChild(element('div', 'tracker-status'));
 
     if (!isTouchDevice) text.focus();
 }
@@ -528,13 +533,13 @@ function renderList() {
             render();
         }, name === filter ? 'active' : ''));
     });
-    panel.appendChild(filters);
+    content.appendChild(filters);
 
     const list = element('div', 'tracker-list');
     tasks.filter((task) => matches(task, filter)).forEach((task) => list.appendChild(taskNode(task)));
     if (!list.children.length) list.appendChild(element('div', 'tracker-note', 'Пусто'));
-    panel.appendChild(list);
-    panel.appendChild(element('div', 'tracker-status'));
+    content.appendChild(list);
+    content.appendChild(element('div', 'tracker-status'));
 }
 
 

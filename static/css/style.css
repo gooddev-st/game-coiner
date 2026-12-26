@@ -5289,7 +5289,9 @@ body.hover-unit canvas{
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     max-height: calc(100dvh - 16px);
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     box-sizing: border-box;
     padding: 12px;
     background: rgba(12,10,4,0.96);
@@ -5298,6 +5300,11 @@ body.hover-unit canvas{
     color: #f0e2b8;
     font: 14px sans-serif;
     text-align: left;
+}
+.tracker-body{
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
 }
 .tracker-panel *{
     box-sizing: border-box;

@@ -95,6 +95,7 @@
 | №63: повторяемые задания ниже особых | `task/quest-order` | A | в master | `serversrc/server_engine/quests.js`; `clientsrc/scenes/main/news.js`; `static/game.html`, `static/js/client.js`; `TODO.md`, `COORDINATION.md` | миграций нет |
 | №71: убрана лишняя кнопка «Назад к разговору» | `task/quests-back` | A | в master | `clientsrc/scenes/main/ui/quests.js`, `clientsrc/scenes/main/news.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md`, `COORDINATION.md` | миграций нет |
 | №72: окно «Персонажи» не подвисает | `task/characters-freeze` | A | в master | `clientsrc/scenes/main/ui/preview.js`, `engine/lpc.js`, `scenes/main/news.js`; `static/game.html`, `static/js/client.js`; `TODO.md` | миграций нет |
+| №73: шапка трекера не прокручивается | `task/tracker-head` | A | в работе | `clientsrc/scenes/main/ui/tracker.js`, `news.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.
