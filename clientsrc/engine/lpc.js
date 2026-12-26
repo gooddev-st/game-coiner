@@ -15,7 +15,7 @@ export default class {
     }
 
     load(){
-        if(this.loading || this.image) return;
+        if(this.loading || this.image || this.failed) return;
 
         let image = new Image();
 
@@ -32,6 +32,8 @@ export default class {
         };
 
         image.onerror = _ => {
+            // Картинки нет: больше не пробуем её грузить, иначе ожидающие перерисовки зациклятся
+            this.failed = true;
             done();
         };
 
@@ -47,6 +49,7 @@ export default class {
             fn();
             return;
         }
+        if(this.failed) return;
         (this.readyCallbacks = this.readyCallbacks || []).push(fn);
         this.load();
     }

@@ -17,13 +17,17 @@ const images = {};
 /**
  * @param canvas
  * @param characterId
- * @param onLoad - картинка еще грузится: позовем, когда загрузится, чтобы перерисовать
+ * @param onLoad - не используется: пока картинка грузится, перерисовывается только этот canvas,
+ *                 а не весь экран целиком (иначе общие слои перерисовывали окно лавиной)
  * @param appearance - вид надетого героя (для героев)
  */
 export function drawPreview(canvas, characterId, onLoad, appearance) {
     const context = canvas.getContext('2d');
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.imageSmoothingEnabled = false;
+
+    // Картинка догрузилась: перерисуем этот же canvas, когда уже все слои на месте
+    const redraw = () => drawPreview(canvas, characterId, null, appearance);
 
     if (gear.isHeroCharacter(characterId)) {
         const base = charactersLpc.get(characterId);
@@ -40,7 +44,7 @@ export function drawPreview(canvas, characterId, onLoad, appearance) {
             state: 'default',
             direction: 'south',
             frame: 0,
-            onReady: onLoad,
+            onReady: redraw,
         });
         return;
     }
@@ -53,7 +57,7 @@ export function drawPreview(canvas, characterId, onLoad, appearance) {
         image.src = lpc.filename;
     }
     if (!image.complete || !image.naturalWidth) {
-        onLoad && image.addEventListener('load', onLoad, {once: true});
+        image.addEventListener('load', redraw, {once: true});
         return;
     }
 
