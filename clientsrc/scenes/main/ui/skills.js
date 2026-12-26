@@ -150,10 +150,7 @@ function skillId(key) {
 }
 
 function skillTitle(key) {
-    const id = skillId(key),
-        {locked} = serverSkills[key];
-
-    return (SKILL_NAMES[id] || id) + (locked ? ' — с ' + locked + ' уровня' : '');
+    return SKILL_NAMES[skillId(key)] || skillId(key);
 }
 
 function layoutKey() {
@@ -203,11 +200,11 @@ function applyLayout() {
             data = key && serverSkills[key];
 
         skill.dataset.slot = String(i);
-        skill.classList.toggle('active', i === 0 && !!data);
-        skill.classList.toggle('locked', !!(data && data.locked));
-        skill.classList.toggle('fresh', !!data && freshSkills.has(key));
+        skill.classList.toggle('active', i === 0 && !!data && !data.locked);
+        skill.classList.toggle('fresh', !!data && !data.locked && freshSkills.has(key));
 
-        if (!data) {
+        // Заблокированные умения не показываем совсем: кнопка появляется, когда умение откроется
+        if (!data || data.locked) {
             skill.style.display = 'none';
             skill.dataset.serverSkill = '';
             continue;
@@ -216,7 +213,6 @@ function applyLayout() {
         skill.style.display = '';
         skill.dataset.serverSkill = key;
         skill.title = skillTitle(key);
-        if (data.locked) skill.dataset.level = data.locked + ' ур.';
 
         const iconElement = skill.querySelector('.skill-icon'),
             vekoElement = skill.querySelector('.veko');

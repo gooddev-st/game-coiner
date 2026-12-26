@@ -413,29 +413,6 @@ h1{
 .skills-panel .veko.value70{height: 30%;}
 .skills-panel .veko.value80{height: 20%;}
 .skills-panel .veko.value90{height: 10%;}
-/* Умение еще не открыто: замок и уровень */
-.skills-panel .skill.locked .skill-icon{ filter: grayscale(1) brightness(.35); }
-.skills-panel .skill.locked::before,
-.skills-panel .skill.locked::after{
-    position: absolute;
-    left: 0;
-    right: 0;
-    z-index: 1;
-    text-align: center;
-    color: #ffd54a;
-    pointer-events: none;
-}
-.skills-panel .skill.locked::before{
-    content: '🔒';
-    top: calc(50% - 17px);
-    font: 16px/18px sans-serif;
-}
-.skills-panel .skill.locked::after{
-    content: attr(data-level);
-    top: calc(50% + 1px);
-    font: bold 11px/14px sans-serif;
-    text-shadow: 0 1px 2px #000;
-}
 /* Только что открытое умение */
 .skills-panel .skill.fresh{
     animation: skill-fresh 1s ease-in-out infinite alternate;
