@@ -53,10 +53,10 @@ function start() {
     for (const type of ['mousedown', 'mouseup', 'touchstart', 'touchend', 'pointerdown', 'pointerup', 'wheel']) {
         backdrop.addEventListener(type, (e) => e.stopPropagation(), false);
     }
+    // Клик мимо окна ничего не закрывает: в трекере вводят текст, его нельзя терять
     backdrop.addEventListener('click', (e) => {
         e.stopPropagation();
         e.preventDefault();
-        close();
     }, false);
 
     panel = element('div', 'tracker-panel');
@@ -72,7 +72,7 @@ function start() {
     panel.addEventListener('keyup', (e) => {
         if (e.key !== 'Escape') return;
         e.stopPropagation();
-        close();
+        requestClose();
     }, false);
 
     document.body.appendChild(button);
@@ -120,7 +120,7 @@ function control(text, onClick, className) {
 
 const isOpen = () => panel.style.display !== 'none';
 
-register('tracker', () => close());
+register('tracker', () => requestClose());
 
 
 function isTypingInPanel(target) {
@@ -144,7 +144,7 @@ function onModalKeydown(e) {
         e.stopPropagation();
         e.stopImmediatePropagation();
         swallowKeyup = true;
-        close();
+        requestClose();
         return;
     }
     // В поле трекера печатаем как обычно, остальные клавиши игры и окон не пропускаем
@@ -235,6 +235,22 @@ function show() {
     panel.style.display = 'block';
     backdrop && (backdrop.style.display = 'block');
     render();
+}
+
+
+// Есть ли несохранённые данные: текст в новой задаче, картинки или комментарий в списке
+function hasUnsaved() {
+    if (!isOpen()) return false;
+    // Автоснимок экрана при открытии - не введённые данные: его удалить не жалко
+    if (tab === 'new' && (draft.trim() || shots.some((shot) => !shot.auto))) return true;
+    return [...panel.querySelectorAll('textarea')].some((node) => node.value.trim());
+}
+
+
+// Закрытие по действию игрока: с введёнными данными сначала спрашиваем
+function requestClose() {
+    if (hasUnsaved() && !window.confirm('Закрыть трекер? Введённые данные будут потеряны')) return;
+    close();
 }
 
 
@@ -332,7 +348,7 @@ function render() {
     else {
         head.appendChild(element('b', '', 'Сообщить об ошибке'));
     }
-    head.appendChild(control('✕', close, 'tracker-close'));
+    head.appendChild(control('✕', requestClose, 'tracker-close'));
     panel.appendChild(head);
 
     tab === 'list' ? renderList() : renderForm();
