@@ -264,13 +264,12 @@ function deathPhrase(back) {
 function returnTool(back) {
     const price = Number(back.price) || 0,
         enough = price <= coins,
-        balance = 'у тебя ' + coins + ' 🪙',
         cost = price ? price + ' 🪙' : 'бесплатно';
 
     let hint;
-    if (!back.open) hint = 'Круг там ещё спит — иди пешком · ' + balance;
-    else if (!enough) hint = roomName(back.room) + ', к кругу камней · ' + cost + ' · ' + balance + ' · не хватает ' + (price - coins) + ' 🪙';
-    else hint = roomName(back.room) + ', к кругу камней · ' + cost + ' · ' + balance;
+    if (!back.open) hint = 'Круг там ещё спит — иди пешком';
+    else if (!enough) hint = roomName(back.room) + ', к кругу камней · ' + cost + ' · не хватает ' + (price - coins) + ' 🪙';
+    else hint = roomName(back.room) + ', к кругу камней · ' + cost;
 
     return {
         icon: '🧭',
