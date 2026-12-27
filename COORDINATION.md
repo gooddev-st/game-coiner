@@ -99,6 +99,7 @@
 | №74: текст окна «Каменный круг» читаемее | `task/circle-readability` | A | в master | `static/css/style.css`, `static/game.html`, `static/js/client.js`; `clientsrc/scenes/main/news.js`; `TODO.md` | миграций нет |
 | Модалки: закреплённые шапки и крестики | `task/modal-sticky-heads` | A | в master | `static/game.html`, `static/css/style.css`, `static/js/client.js`; `clientsrc/scenes/main/news.js`; `TODO.md` | миграций нет |
 | №62: разговор с Наставником не закрывает полосу с монетами | `task/mentor-return-top` | A | в master | `clientsrc/scenes/main/ui/dialog.js`, `news.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | миграций нет |
+| №85: вход в пещеру в Аду перекрывался вратами | `task/hell-cave` | A | в работе | `serversrc/server_engine/rooms/random.js`; `clientsrc/scenes/main/news.js`; `static/game.html`, `static/js/client.js`; `TODO.md` | миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

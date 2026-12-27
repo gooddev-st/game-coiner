@@ -9,6 +9,8 @@ const ENVIRONMENTS = require("./environments");
 const camps = require("../camps");
 const characters = require("../characters");
 const gates = require("./gates");
+const findpath = require("../lib/findpath");
+const log = require('../log');
 
 // px: ближе этого к центру стойбища игрока по телепорту не сажаем
 const LANDING_CLEARANCE = 300;
@@ -98,7 +100,17 @@ RandomRoom.prototype.initialize = function () {
     // Круг появился после стартовой генерации NPC: выталкиваем квестодателей из его зоны
     this.npcs.each((id, npc) => npc.pushOutOfCircle(this));
 
-    if (this.cave) this.addCave();
+    // Вход в пещеру: место достижимо от лагеря, не у врат/круга/стойбищ, груда камней не перекрывает проход
+    if (this.cave) {
+        const spot = gates.findCaveSpot(this);
+        if (spot) {
+            this.addCave(spot);
+            findpath.invalidate(this);
+        }
+        else {
+            log('[cave] нет места для входа: ' + this.ID);
+        }
+    }
 
     // Деревья и кусты не должны закрывать лагерь, круг, врата и вход в пещеру
     this.clearEntranceCartoons();
