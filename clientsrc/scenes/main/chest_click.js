@@ -15,6 +15,8 @@ import {anyOpen} from './ui/modal.js'
 export default {start, hitAt, open, update, cancel};
 
 const WALK_TIME = 12000, // мс: не дошел - забываем
+    // Сундук героя открывается, когда герой подошел к нему, а не на входе в лагерь
+    CAMP_CHEST_DISTANCE = 120,
     // Сервер открывает сундук Лабиринта со 180 px
     LABIRINT_DISTANCE = 170,
     DIRECTIONS = ['left', 'up', 'right', 'down'];
@@ -39,7 +41,11 @@ function start() {
 function hitAt(x, y) {
     if (campChest.hit(x, y)) {
         const spot = campChest.pos();
-        return {event: 'chest-open', data: {}, x: spot.x, y: spot.y, near: (unit) => campZones.contains(unit)};
+        return {
+            event: 'chest-open', data: {}, x: spot.x, y: spot.y,
+            near: (unit) => campZones.contains(unit) &&
+                Math.hypot(unit.x + unit.width / 2 - spot.x, unit.y - unit.height / 2 - spot.y) <= CAMP_CHEST_DISTANCE,
+        };
     }
 
     const chest = roomFeatures.hitChest(x, y);
