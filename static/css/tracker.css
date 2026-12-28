@@ -63,7 +63,7 @@ small, .note { color: #a99c73; font-size: 13px; }
 .comment summary { cursor: pointer; }
 .comment summary .expand, .comment summary .collapse { color: #ffb800; }
 .comment summary .collapse { display: none; }
-.comment details[open] summary .preview,
+.comment details[open] summary .snippet,
 .comment details[open] summary .expand { display: none; }
 .comment details[open] summary .collapse { display: inline; }
 .comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
