@@ -158,7 +158,7 @@
         add(app, add(form, element('h2', '', 'Трекер'), login, password, send, status));
     }
 
-    async function enter(account) {
+    async function enter(account, reconnect) {
         const result = await request('tracker-login', account);
 
         if (!result.ok) {
@@ -168,8 +168,9 @@
         }
 
         write({login: result.login, token: result.token || account.token});
+        // При переподключении сохраняем набранное: не пересобираем страницу заново
+        if (!(reconnect && ready && nodes)) showLayout();
         ready = true;
-        showLayout();
         await load();
     }
 
@@ -971,7 +972,7 @@
 
         // Переподключение - новый сокет на сервере, входим заново
         socket.on('connect', () => {
-            if (session) enter(session);
+            if (session) enter(session, true);
             else showLogin();
         });
         // Нажали уведомление, а трекер уже открыт
