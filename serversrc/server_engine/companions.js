@@ -388,6 +388,7 @@ function hire(player, kind) {
     player.companionBond = 0;
     player.companionBondKills = 0;
     player.companionDownUntil = 0;
+    player.changed = true;
 
     spawn(player);
     player.notice('Спутник нанят: ' + cfg.name);
@@ -414,6 +415,7 @@ function dismiss(player) {
     remove(player, true);
     player.companion = null;
     player.companionDownUntil = 0;
+    player.changed = true;
     db.updateAvatar(player.info());
     player.journal('companion', {action: 'dismiss'});
     player.shopResult(true, {action: 'companion-dismiss'});
