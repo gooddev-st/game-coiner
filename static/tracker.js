@@ -14,7 +14,8 @@
         VIEW_KEY = 'coiner_tracker_view',
         MACHINES = {A: 'Машина A', B: 'Машина B'},
         RUN_STATES = {queued: '⏳ В очереди', running: '⚙️ Работает', stopping: '⏹ Останавливается', waiting: '❓ Ждёт ответа',
-            publishing: '🚀 Деплоит', published: '✅ Задеплоено', check: '🏁 Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
+            publishing: '🚀 Деплоит', deploy: '⏳ Ждёт деплоя', undeploy: '⏳ Ждёт отката', published: '✅ Задеплоено',
+            check: '🏁 Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
         PRIORITIES = {1: 'Срочно', 2: 'Обычный', 3: 'Потом'},
         SHOT_MAX = 500 * 1024,
         SHOT_SIDE = 1600,
@@ -235,7 +236,7 @@
 
     const closed = (task) => task.status === 'done' || task.status === 'declined',
         // Готовая правка исполнителя, которую можно выложить кнопкой «Деплой»
-        readyDeploy = (task) => task.status === 'check' && !!task.run && task.run.state === 'check' && !!task.run.branch,
+        readyDeploy = (task) => task.status === 'check' && !!task.run && ['check', 'deploy'].includes(task.run.state) && !!task.run.branch,
         statusKey = (task) => readyDeploy(task) ? DEPLOY : task.status,
         statusLabel = (task) => statusKey(task) === DEPLOY ? 'К деплою' : STATUSES[task.status];
 
@@ -361,31 +362,45 @@
     function renderQueue() {
         const box = nodes.queue,
             rows = tasks.filter((task) => task.run && task.run.state === 'queued' && !closed(task))
-                .sort((a, b) => a.priority - b.priority || (a.run.queuePos || 0) - (b.run.queuePos || 0) || a.id - b.id);
+                .sort((a, b) => a.priority - b.priority || (a.run.queuePos || 0) - (b.run.queuePos || 0) || a.id - b.id),
+            deploys = tasks.filter((task) => task.run && ['deploy', 'undeploy'].includes(task.run.state) && !closed(task))
+                .sort((a, b) => (a.run.updatedTs || 0) - (b.run.updatedTs || 0) || a.id - b.id);
         box.textContent = '';
-        box.hidden = !rows.length;
-        if (!rows.length) return;
+        box.hidden = !rows.length && !deploys.length;
+        if (box.hidden) return;
 
-        add(box, element('b', '', 'Очередь исполнителей'));
-        rows.forEach((task, index) => {
-            const same = (other) => other.priority === task.priority,
-                prev = rows.slice(0, index).reverse().find(same),
-                next = rows.slice(index + 1).find(same),
-                up = control('↑', () => action({action: 'queue-move', id: task.id, dir: -1})),
-                down = control('↓', () => action({action: 'queue-move', id: task.id, dir: 1}));
-            up.disabled = !prev;
-            down.disabled = !next;
-            add(box, add(element('div', 'queue-line' + (task.priority === 1 ? ' urgent' : '')),
+        const open = (task, list) => {
+            queue = list.map((row) => row.id);
+            openTask(task.id);
+        };
+        if (rows.length) {
+            add(box, element('b', '', 'Очередь исполнителей'));
+            rows.forEach((task, index) => {
+                const same = (other) => other.priority === task.priority,
+                    prev = rows.slice(0, index).reverse().find(same),
+                    next = rows.slice(index + 1).find(same),
+                    up = control('↑', () => action({action: 'queue-move', id: task.id, dir: -1})),
+                    down = control('↓', () => action({action: 'queue-move', id: task.id, dir: 1}));
+                up.disabled = !prev;
+                down.disabled = !next;
+                add(box, add(element('div', 'queue-line' + (task.priority === 1 ? ' urgent' : '')),
+                    element('small', '', (index + 1) + '.'),
+                    control('№' + task.id, () => open(task, rows), 'title'),
+                    element('span', 'queue-text', task.text),
+                    element('small', '', PRIORITIES[task.priority] + ' · ' + (task.run.machine ? MACHINES[task.run.machine] : 'любая машина')),
+                    up, down,
+                    control('✕', () => action({action: 'run-stop', id: task.id}))));
+            });
+        }
+        if (deploys.length) {
+            add(box, element('b', '', 'Очередь деплоев'));
+            deploys.forEach((task, index) => add(box, add(element('div', 'queue-line deploy'),
                 element('small', '', (index + 1) + '.'),
-                control('№' + task.id, () => {
-                    queue = rows.map((row) => row.id);
-                    openTask(task.id);
-                }, 'title'),
+                control('№' + task.id, () => open(task, deploys), 'title'),
                 element('span', 'queue-text', task.text),
-                element('small', '', PRIORITIES[task.priority] + ' · ' + (task.run.machine ? MACHINES[task.run.machine] : 'любая машина')),
-                up, down,
-                control('✕', () => action({action: 'run-stop', id: task.id}))));
-        });
+                element('small', '', (task.run.state === 'undeploy' ? 'откат' : 'деплой') + ' · ' + (task.run.machine ? MACHINES[task.run.machine] : '')),
+                control('✕', () => action({action: 'run-stop', id: task.id})))));
+        }
     }
 
     function startRun(task, machine) {
@@ -460,6 +475,9 @@
             }
             if (['queued', 'running', 'waiting'].includes(run.state)) {
                 return add(box, control(run.state === 'queued' ? '✕ Убрать из очереди' : '⏹ Стоп', () => action({action: 'run-stop', id: task.id})));
+            }
+            if (['deploy', 'undeploy'].includes(run.state)) {
+                return add(box, control('✕ Отменить деплой', () => action({action: 'run-stop', id: task.id})));
             }
         }
         if (run && run.branch && task.status === 'check' && ['check', 'published'].includes(run.state)) add(box, renderPublish(task));

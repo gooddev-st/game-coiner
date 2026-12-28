@@ -13,11 +13,11 @@ const push = require('./push.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, publish, view, isActive, author};
+module.exports = {OWNERS, connect, watch, start, stop, move, message, publish, view, isActive, author, recover};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
         .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[AB]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),
-    ACTIVE = ['queued', 'running', 'stopping', 'publishing'],
+    ACTIVE = ['queued', 'running', 'stopping', 'publishing', 'deploy', 'undeploy'],
     RESULTS = ['check', 'waiting', 'failed', 'stopped', 'published'],
     // Статус задачи после захода
     TASK_STATUS = {check: 'check', waiting: 'work', failed: 'new', stopped: 'new', published: 'check'},
@@ -26,6 +26,8 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
 
 // Машина -> {socket, since}
 const online = new Map(),
+    // Очередь деплоев: id запуска -> {pin, confirm, action, task}; PIN живёт только в памяти
+    pendingDeploys = new Map(),
     // Открытые страницы трекера
     pages = new Set();
 
@@ -98,10 +100,11 @@ async function isActive(taskId) {
 
 
 async function view() {
-    const runs = await db.query("SELECT r.*, DATE_FORMAT(r.updated_at, '%d.%m %H:%i') AS updated FROM tracker_run r"),
+    const runs = await db.query("SELECT r.*, DATE_FORMAT(r.updated_at, '%d.%m %H:%i') AS updated, UNIX_TIMESTAMP(r.updated_at) AS updated_ts FROM tracker_run r"),
         byTask = new Map(runs.map((run) => [run.task_id, {
             state: run.state, machine: run.machine, turn: run.turn, branch: run.branch, again: !!run.again,
             progress: run.progress || '', cost: Number(run.cost), queuePos: Number(run.queue_pos), updated: run.updated,
+            updatedTs: Number(run.updated_ts),
         }]));
 
     return {
@@ -181,6 +184,12 @@ function move(data) {
 function stop(data) {
     return serial(async () => {
         const run = await getRun(data.id);
+        if (run && ['deploy', 'undeploy'].includes(run.state)) {
+            pendingDeploys.delete(Number(run.id));
+            await db.query("UPDATE tracker_run SET state=? WHERE id=?", [run.state === 'undeploy' ? 'published' : 'check', run.id]);
+            changed();
+            return {};
+        }
         if (!run || !['queued', 'running', 'waiting'].includes(run.state)) throw fail('Останавливать нечего');
 
         if (run.state === 'running') {
@@ -210,7 +219,7 @@ function message(data) {
         const run = await getRun(data.id);
         if (!run) throw fail('Исполнитель эту задачу не брал');
         if (run.state === 'stopping') throw fail('Исполнитель останавливается, повторите через минуту');
-        if (run.state === 'publishing') throw fail('Идёт деплой, повторите, когда закончится');
+        if (['publishing', 'deploy', 'undeploy'].includes(run.state)) throw fail('Задача в деплое, повторите, когда закончится');
 
         if (run.state === 'running') {
             await db.query("UPDATE tracker_run SET again=1 WHERE id=?", [run.id]);
@@ -232,30 +241,135 @@ const ask = (worker, data) => new Promise((done) => worker.socket.timeout(20000)
     (err, answer) => done(err ? {ok: false, error: 'Машина не ответила'} : answer)));
 
 
+const deployState = (action) => action === 'rollback' ? 'undeploy' : 'deploy',
+    fromState = (action) => action === 'rollback' ? 'published' : 'check',
+    retryDeploys = (delay) => setTimeout(() => startNextDeploy().catch((err) => log('[worker] очередь деплоя: ' + (err.stack || err))), delay).unref();
+
+
+// Выполнить следующую задачу очереди деплоев: одновременно идёт только один деплой
+async function startNextDeploy() {
+    let next = null;
+
+    await serial(async () => {
+        const [active] = await db.query("SELECT id FROM tracker_run WHERE state='publishing' LIMIT 1");
+        if (active) return;
+
+        const runs = await db.query("SELECT r.* FROM tracker_run r JOIN tracker_task t ON t.id=r.task_id " +
+            "WHERE r.state IN ('deploy','undeploy') AND t.status='check' ORDER BY r.updated_at, r.id");
+        for (const run of runs) {
+            const entry = pendingDeploys.get(Number(run.id)),
+                worker = online.get(run.machine);
+            if (!entry || !worker) continue;
+
+            const busy = await db.query("SELECT id FROM tracker_run WHERE machine=? AND id<>? AND state IN ('running','stopping','publishing') LIMIT 1",
+                [run.machine, run.id]);
+            if (busy.length) continue;
+
+            await db.query("UPDATE tracker_run SET state='publishing', progress='', updated_at=NOW() WHERE id=? AND state IN ('deploy','undeploy')", [run.id]);
+            next = {run, entry, worker};
+            break;
+        }
+    });
+    if (!next) return;
+
+    const {run, entry, worker} = next,
+        answer = await ask(worker, {action: entry.action, run: run.id, turn: run.turn, pin: entry.pin, confirm: entry.confirm, task: entry.task});
+
+    if (!answer || !answer.ok) {
+        const busy = !!(answer && /занята/i.test(answer.error || '')),
+            error = text(answer && answer.error, 500) || 'Машина отказала';
+
+        await serial(async () => {
+            if (busy) {
+                await db.query("UPDATE tracker_run SET state=? WHERE id=? AND state='publishing'", [deployState(entry.action), run.id]);
+            }
+            else {
+                await db.query("UPDATE tracker_run SET state=? WHERE id=? AND state='publishing'", [fromState(entry.action), run.id]);
+                pendingDeploys.delete(Number(run.id));
+                await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, 'Трекер', ?, NOW())",
+                    [run.task_id, 'Деплой не запущен: ' + error]);
+            }
+        });
+        changed();
+        retryDeploys(busy ? 5000 : 100);
+        return;
+    }
+
+    pendingDeploys.delete(Number(run.id));
+    changed();
+}
+
+
+function recover() {
+    return serial(async () => {
+        const runs = await db.query("SELECT id, task_id, state FROM tracker_run WHERE state IN ('deploy','undeploy')");
+        for (const run of runs) {
+            await db.query("UPDATE tracker_run SET state=? WHERE id=?", [run.state === 'undeploy' ? 'published' : 'check', run.id]);
+            await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, 'Трекер', ?, NOW())",
+                [run.task_id, 'Очередь деплоя сброшена после перезапуска сервера: нажмите «Деплой» ещё раз.']);
+        }
+        if (runs.length) changed();
+    });
+}
+
+
 // action: review - что изменится, publish - в игру, rollback - вернуть как было
 async function publish(data, action) {
-    const from = action === 'rollback' ? 'published' : 'check',
-        {run, task, worker} = await serial(async () => {
+    if (action === 'review') {
+        const {run, task, worker} = await serial(async () => {
+            const run = await getRun(data.id);
+            if (!run || run.state !== 'check' || !run.branch) throw fail('Готовой правки нет');
+            const worker = online.get(run.machine);
+            if (!worker) throw fail('Машина ' + run.machine + ' не на связи');
+            const [task] = await db.query("SELECT id, text, is_owner, status FROM tracker_task WHERE id=?", [run.task_id]);
+            if (task.status !== 'check') throw fail('Задача не на проверке');
+            return {run, task, worker};
+        });
+        const answer = await ask(worker, {action: 'review', run: run.id, turn: run.turn,
+            task: {id: task.id, text: task.text, foreign: !task.is_owner}});
+        if (!answer || !answer.ok) throw fail(text(answer && answer.error, 500) || 'Машина отказала');
+        return {review: answer.review};
+    }
+
+    const from = fromState(action),
+        queuedState = deployState(action),
+        pin = text(data.pin, 12),
+        confirm = data.confirm === true,
+        info = await serial(async () => {
             const run = await getRun(data.id);
             if (!run || run.state !== from || !run.branch) throw fail(action === 'rollback' ? 'Откатывать нечего' : 'Готовой правки нет');
             const worker = online.get(run.machine);
             if (!worker) throw fail('Машина ' + run.machine + ' не на связи');
             const [task] = await db.query("SELECT id, text, is_owner, status FROM tracker_task WHERE id=?", [run.task_id]);
             if (task.status !== 'check') throw fail('Задача не на проверке');
-            if (action !== 'review') await db.query("UPDATE tracker_run SET state='publishing', progress='', updated_at=NOW() WHERE id=?", [run.id]);
-            return {run, task, worker};
-        }),
-        answer = await ask(worker, {action, run: run.id, turn: run.turn, pin: text(data.pin, 12), confirm: data.confirm === true,
-            task: {id: task.id, text: task.text, foreign: !task.is_owner}});
 
-    if (action !== 'review') {
-        if (!answer || !answer.ok) {
-            await serial(() => db.query("UPDATE tracker_run SET state=? WHERE id=? AND turn=? AND state='publishing'", [from, run.id, run.turn]));
-        }
+            const [active] = await db.query("SELECT id FROM tracker_run WHERE state='publishing' LIMIT 1"),
+                waiting = active ? [active] : await db.query("SELECT id FROM tracker_run WHERE state IN ('deploy','undeploy') LIMIT 1");
+            if (waiting.length) {
+                await db.query("UPDATE tracker_run SET state=?, updated_at=NOW() WHERE id=?", [queuedState, run.id]);
+                return {queued: true, run, task, worker};
+            }
+            await db.query("UPDATE tracker_run SET state='publishing', progress='', updated_at=NOW() WHERE id=?", [run.id]);
+            return {queued: false, run, task, worker};
+        });
+
+    const taskPayload = {id: info.task.id, text: info.task.text, foreign: !info.task.is_owner};
+    if (info.queued) {
+        pendingDeploys.set(Number(info.run.id), {pin, confirm, action, task: taskPayload});
         changed();
+        retryDeploys(0);
+        return {queued: true};
     }
-    if (!answer || !answer.ok) throw fail(text(answer && answer.error, 500) || 'Машина отказала');
-    return action === 'review' ? {review: answer.review} : {};
+
+    const answer = await ask(info.worker, {action, run: info.run.id, turn: info.run.turn, pin, confirm, task: taskPayload});
+    if (!answer || !answer.ok) {
+        await serial(() => db.query("UPDATE tracker_run SET state=? WHERE id=? AND turn=? AND state='publishing'",
+            [from, info.run.id, info.run.turn]));
+        changed();
+        throw fail(text(answer && answer.error, 500) || 'Машина отказала');
+    }
+    changed();
+    return {};
 }
 
 
@@ -304,6 +418,13 @@ function connect(socket) {
         let [run] = await db.query("SELECT * FROM tracker_run WHERE machine=? AND state='running' ORDER BY id LIMIT 1", [machine]);
 
         if (!run) {
+            const pending = await db.query("SELECT id FROM tracker_run WHERE machine=? AND state IN ('deploy','undeploy') ORDER BY updated_at, id", [machine]),
+                [activeDeploy] = await db.query("SELECT id FROM tracker_run WHERE state='publishing' LIMIT 1");
+            if (!activeDeploy && pending.some((row) => pendingDeploys.has(Number(row.id)))) {
+                retryDeploys(100);
+                return {run: null};
+            }
+
             [run] = await db.query("SELECT r.* FROM tracker_run r JOIN tracker_task t ON t.id=r.task_id " +
                 "WHERE r.state='queued' AND r.machine IN ('', ?) ORDER BY t.priority, r.queue_pos, r.id LIMIT 1", [machine]);
             if (!run) return {run: null};
@@ -339,7 +460,8 @@ function connect(socket) {
             [Number(data.run) || 0, machine, Number(data.turn) || 0]);
         if (!run) return {};
 
-        const again = (run.again || data.requeue === true) && ['check', 'waiting'].includes(data.state),
+        const wasPublishing = run.state === 'publishing',
+            again = (run.again || data.requeue === true) && ['check', 'waiting'].includes(data.state),
             comment = text(data.text, RESULT_MAX).trim(),
             pos = again ? await nextQueuePos() : 0;
 
@@ -355,6 +477,7 @@ function connect(socket) {
 
         if (!again) notify(run, data.state, comment);
         changed();
+        if (wasPublishing) retryDeploys(100);
         return {};
     })));
 

@@ -51,6 +51,7 @@ function start() {
     if (!ENABLED) return;
 
     cleanup();
+    worker.recover().catch((err) => log('[tracker] очередь деплоя: ' + (err.message || err)));
     setInterval(cleanup, 24 * HOUR).unref();
 }
 
