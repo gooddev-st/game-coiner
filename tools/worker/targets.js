@@ -47,8 +47,11 @@ function production(repo, source) {
                     // Дважды с паузой: сервер, который падает вскоре после старта, systemd перезапускает
                     for (const pause of [3000, 6000]) {
                         await new Promise((done) => setTimeout(done, pause));
-                        ssh('systemctl is-active -q game-coiner && test "$(git --git-dir=/opt/game-coiner.git rev-parse master)" = ' + sha +
-                            ' && curl -sf -m 5 --retry 5 --retry-connrefused --retry-delay 2 -o /dev/null http://127.0.0.1:3000/socket.io/socket.io.js || { echo "игра не отвечает" >&2; exit 1; }');
+                        // Второй сервер иногда стартует дольше 40 секунд
+                        ssh('test "$(git --git-dir=/opt/game-coiner.git rev-parse master)" = ' + sha + ' || { echo "на сервере другая версия" >&2; exit 1; }; ' +
+                            'end=$(($(date +%s) + 120)); until systemctl is-active -q game-coiner && ' +
+                            'curl -sf -m 5 -o /dev/null http://127.0.0.1:3000/socket.io/socket.io.js; do ' +
+                            '[ $(date +%s) -lt $end ] || { echo "игра не отвечает" >&2; exit 1; }; sleep 2; done');
                     }
                 },
             };
