@@ -193,7 +193,7 @@ function renderCelebrate() {
         '<h3>Каменный круг открыт!</h3>' +
         '<p class="circle-joy-room">' + escape(roomName(celebrate)) + '</p>' +
         '<p>Теперь сюда можно вернуться из любого открытого круга.</p>' +
-        '<div class="circle-joy-buttons"><button type="button" data-joy-go>Выбрать, куда отправиться</button>' +
+        '<div class="circle-joy-buttons"><button type="button" data-joy-go>Выбрать, куда желаете отправиться</button>' +
         '<button type="button" data-joy-stay class="circle-joy-stay">Остаться тут</button></div></div>';
 }
 
