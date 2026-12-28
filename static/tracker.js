@@ -13,7 +13,7 @@
         VIEW_KEY = 'coiner_tracker_view',
         MACHINES = {A: 'Машина A', B: 'Машина B'},
         RUN_STATES = {queued: '⏳ В очереди', running: '⚙️ Работает', stopping: '⏹ Останавливается', waiting: '❓ Ждёт ответа',
-            publishing: '🚀 Выкладывает', published: '🎮 В игре', check: '✅ Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
+            publishing: '🚀 Деплоит', published: '✅ Задеплоено', check: '🏁 Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
         PRIORITIES = {1: 'Срочно', 2: 'Обычный', 3: 'Потом'},
         SHOT_MAX = 500 * 1024,
         SHOT_SIDE = 1600,
@@ -354,7 +354,7 @@
         action({action: 'run-start', id: task.id, machine, foreign: task.foreign});
     }
 
-    // «В игру» и «Откатить»: сначала что изменится, потом PIN этой машины
+    // «Деплой» и «Откатить»: сначала что изменится, потом PIN этой машины
     function renderPublish(task) {
         const draft = drafts.get(task.id),
             back = task.run.state === 'published',
@@ -365,12 +365,12 @@
                 document.activeElement?.blur();
                 renderModal();
             };
-        if (!draft.publish || draft.publish.back !== back) return control(back ? '↩ Откатить' : '🚀 В игру', open, back ? '' : 'primary');
+        if (!draft.publish || draft.publish.back !== back) return control(back ? '↩ Откатить' : '🚀 Деплой', open, back ? '' : 'primary');
 
         const {review} = draft.publish,
             form = element('form', 'publish'),
             pin = element('input'),
-            send = element('button', 'primary', back ? 'Откатить' : review.warnings.length ? 'Проверил, в игру' : 'В игру'),
+            send = element('button', 'primary', back ? 'Откатить' : review.warnings.length ? 'Проверил, деплой' : 'Деплой'),
             diff = element('details');
         pin.type = 'password';
         pin.inputMode = 'numeric';

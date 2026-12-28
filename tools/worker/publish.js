@@ -232,7 +232,7 @@ async function release(env, {master, tree, message, title, migrate, ready}) {
             }
         }
         for (const server of targets.servers) {
-            step('выкладываю: ' + server.name);
+            step('деплой: ' + server.name);
             done.push(server);
             server.push(head);
             await server.healthy(head);
@@ -285,7 +285,7 @@ function fresh(env) {
             throw new Error('на ' + server.name + ' версия, которой нет в master');
         }
         const missed = migrations(env.repo, now, master).map(({name}) => name);
-        if (missed.length) throw new Error('в master есть невыложенные миграции (' + missed.join(', ') + '), сначала нужен обычный деплой');
+        if (missed.length) throw new Error('в master есть незадеплоенные миграции (' + missed.join(', ') + '), сначала нужен обычный деплой');
     });
     return master;
 }

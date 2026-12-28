@@ -158,7 +158,7 @@ function message(data) {
         const run = await getRun(data.id);
         if (!run) throw fail('Исполнитель эту задачу не брал');
         if (run.state === 'stopping') throw fail('Исполнитель останавливается, повторите через минуту');
-        if (run.state === 'publishing') throw fail('Идёт выкладка, повторите, когда закончится');
+        if (run.state === 'publishing') throw fail('Идёт деплой, повторите, когда закончится');
 
         if (run.state === 'running') {
             await db.query("UPDATE tracker_run SET again=1 WHERE id=?", [run.id]);

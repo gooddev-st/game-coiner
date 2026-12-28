@@ -335,7 +335,7 @@ async function execute(run) {
         fs.writeFileSync(place.baseFile, git(REPO, ['rev-parse', 'refs/heads/' + branch]).toString().trim());
         out.branch = branch;
         notes.push('Ветка ' + branch + ', файлов: ' + saved.changes.length + '\n' + saved.changes.slice(0, 30).join('\n') +
-            (saved.changes.length > 30 ? '\n…' : '') + '\nВ игре правки ещё нет: кнопка «В игру».');
+            (saved.changes.length > 30 ? '\n…' : '') + '\nПравка ещё не в игре, нужен «Деплой».');
         try {
             git(REPO, ['push', '-q', SOURCE, '+refs/heads/' + branch + ':refs/heads/' + branch], {timeout: 60000});
         }
@@ -434,7 +434,7 @@ async function onPublish(data, ack) {
             if (data.action === 'review') return ack({ok: true, review: info});
             if (info.warnings.length && data.confirm !== true) throw new Error('Нужно подтвердить: ' + info.warnings.join('. '));
         }
-        else if (!released()[data.task.id]) throw new Error('Эту выкладку делала не эта машина или её уже откатили');
+        else if (!released()[data.task.id]) throw new Error('Этот деплой делала не эта машина или его уже откатили');
 
         const refusal = pins.check(PIN_FILE, data.pin);
         if (refusal) throw new Error(refusal);
@@ -445,7 +445,7 @@ async function onPublish(data, ack) {
 
     current = {id: data.run, turn: data.turn, task: data.task.id, publishing: true};
     ack({ok: true});
-    say('№' + data.task.id + ': ' + (data.action === 'rollback' ? 'откат' : 'выкладка'));
+    say('№' + data.task.id + ': ' + (data.action === 'rollback' ? 'откат' : 'деплой'));
 
     const report = (result) => fs.writeFileSync(OUTBOX, JSON.stringify(Object.assign({run: data.run, turn: data.turn, task: data.task.id}, result)));
     const result = await release(data, report);
@@ -469,7 +469,7 @@ async function release(data, report) {
     const step = (name) => {
         steps.push(name);
         // Если worker упадёт, этот отчёт уйдёт после запуска
-        report({state: before, text: '⚠️ Выкладка прервана на шаге «' + name + '». Проверьте игру и строку «Идущий деплой» в COORDINATION.md.'});
+        report({state: before, text: '⚠️ Деплой прерван на шаге «' + name + '». Проверьте игру и строку «Идущий деплой» в COORDINATION.md.'});
         if (socket.connected) socket.emit('worker-progress', {run: data.run, turn: data.turn, task: id, progress: steps.join('\n')});
     };
     // Дальше агент начинает с нового master
@@ -510,12 +510,12 @@ async function release(data, report) {
             lay(id, tree, master);
             fs.writeFileSync(path.join(folder(id), 'note'), 'Пока ты работал, проект изменился. Твоя правка уже перенесена на новую версию, но в этих файлах остались метки конфликта ' +
                 '(<<<<<<<, =======, >>>>>>>): ' + files.join(', ') + '. Разреши их, сохранив и чужие изменения, и свои, и проверь ещё раз.');
-            return {state: 'check', requeue: true, text: 'Пока шла работа, в игре поменяли те же места: ' + files.join(', ') + '. Отдал агенту, чтобы совместил. Потом нажмите «В игру» ещё раз.'};
+            return {state: 'check', requeue: true, text: 'Пока шла работа, в игре поменяли те же места: ' + files.join(', ') + '. Отдал агенту, чтобы совместил. Потом нажмите «Деплой» ещё раз.'};
         }
 
         remember(result.released);
         move(result.released.head);
-        return {state: 'published', branch, text: ['В игре: ' + names + ', версия ' + result.released.head.slice(0, 7) + '. Обновите страницу игры и проверьте.', targets.note].filter(Boolean).join('\n')};
+        return {state: 'published', branch, text: ['Задеплоено: ' + names + ', версия ' + result.released.head.slice(0, 7) + '. Обновите страницу игры и проверьте.', targets.note].filter(Boolean).join('\n')};
     }
     catch (e) {
         await cleanup(id);
@@ -527,7 +527,7 @@ async function release(data, report) {
                 e.message += '\n' + error.message;
             }
         }
-        return {state: before, text: (rollback ? 'Не откатил: ' : 'Не выложил: ') + e.message.slice(0, 3000)};
+        return {state: before, text: (rollback ? 'Не откатил: ' : 'Не задеплоил: ') + e.message.slice(0, 3000)};
     }
     finally {
         fs.rmSync(place, {recursive: true, force: true});
@@ -657,7 +657,7 @@ async function quit() {
     if (current && current.publishing) {
         // Посреди деплоя не бросаем
         leaving = true;
-        return say('Идёт выкладка, выйду, когда закончится');
+        return say('Идёт деплой, выйду, когда закончится');
     }
     quitting = true;
     if (current) await cleanup(current.task);
