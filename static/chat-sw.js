@@ -26,6 +26,8 @@ self.addEventListener('push', (event) => {
         // Одно уведомление на чат и на задачу: новое заменяет старое, но снова звенит
         tag: data.tag || 'chat',
         renotify: true,
+        silent: false,
+        vibrate: [250, 120, 250],
         data: {url: data.url || '/chat.html'},
     });
 
