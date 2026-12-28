@@ -190,6 +190,7 @@ CREATE TABLE IF NOT EXISTS `tracker_run` (
     `task_id` INT UNSIGNED NOT NULL,
     `machine` VARCHAR(1) NOT NULL DEFAULT '',
     `state` VARCHAR(12) NOT NULL DEFAULT 'queued',
+    `queue_pos` INT UNSIGNED NOT NULL DEFAULT 0,
     `turn` INT UNSIGNED NOT NULL DEFAULT 0,
     `again` TINYINT(1) NOT NULL DEFAULT 0,
     `comment_id` INT UNSIGNED NOT NULL DEFAULT 0,

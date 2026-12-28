@@ -13,7 +13,7 @@ const push = require('./push.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, message, publish, view, isActive, author};
+module.exports = {OWNERS, connect, watch, start, stop, move, message, publish, view, isActive, author};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
         .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[AB]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),
@@ -101,7 +101,7 @@ async function view() {
     const runs = await db.query("SELECT r.*, DATE_FORMAT(r.updated_at, '%d.%m %H:%i') AS updated FROM tracker_run r"),
         byTask = new Map(runs.map((run) => [run.task_id, {
             state: run.state, machine: run.machine, turn: run.turn, branch: run.branch, again: !!run.again,
-            progress: run.progress || '', cost: Number(run.cost), updated: run.updated,
+            progress: run.progress || '', cost: Number(run.cost), queuePos: Number(run.queue_pos), updated: run.updated,
         }]));
 
     return {
@@ -111,6 +111,12 @@ async function view() {
             return {machine, online: online.has(machine), task: busy ? busy.task_id : null};
         }),
     };
+}
+
+
+async function nextQueuePos() {
+    const [row] = await db.query("SELECT COALESCE(MAX(queue_pos), 0) + 1 AS pos FROM tracker_run WHERE state='queued'");
+    return Number(row.pos);
 }
 
 
@@ -131,12 +137,41 @@ function start(data) {
         // Сессия и файлы захода лежат на той машине, где он был
         if (run && run.turn && machine && machine !== run.machine) throw fail('Эту задачу продолжает только машина ' + run.machine);
 
-        const target = run && run.turn ? run.machine : machine;
-        if (run) await db.query("UPDATE tracker_run SET state='queued', machine=?, updated_at=NOW() WHERE id=?", [target, run.id]);
-        else await db.query("INSERT INTO tracker_run (task_id, machine, created_at, updated_at) VALUES (?, ?, NOW(), NOW())", [id, machine]);
-        await db.query("UPDATE tracker_task SET status='work', machine=?, updated_at=NOW() WHERE id=?", [target, id]);
+        const target = run && run.turn ? run.machine : machine,
+            pos = await nextQueuePos();
+        if (run) await db.query("UPDATE tracker_run SET state='queued', machine=?, queue_pos=?, updated_at=NOW() WHERE id=?", [target, pos, run.id]);
+        else await db.query("INSERT INTO tracker_run (task_id, machine, queue_pos, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())", [id, target, pos]);
+        await db.query("UPDATE tracker_task SET status='queued', machine=?, updated_at=NOW() WHERE id=?", [target, id]);
 
         wake();
+        changed();
+        return {};
+    });
+}
+
+
+// Переставить задачу в очереди в пределах её приоритета
+function move(data) {
+    return serial(async () => {
+        const run = await getRun(data.id),
+            direction = Number(data.dir) === -1 ? -1 : 1;
+        if (!run || run.state !== 'queued') throw fail('Задачи нет в очереди');
+
+        const [task] = await db.query("SELECT priority FROM tracker_task WHERE id=?", [run.task_id]);
+        if (!task) throw fail('Задача не найдена');
+
+        const rows = await db.query("SELECT r.id FROM tracker_run r JOIN tracker_task t ON t.id=r.task_id " +
+                "WHERE r.state='queued' AND t.priority=? ORDER BY r.queue_pos, r.id", [task.priority]),
+            list = rows.map((row) => Number(row.id)),
+            index = list.indexOf(Number(run.id)),
+            swap = index + direction;
+        if (index < 0 || swap < 0 || swap >= list.length) return {};
+
+        [list[index], list[swap]] = [list[swap], list[index]];
+        for (let i = 0; i < list.length; i++) {
+            await db.query("UPDATE tracker_run SET queue_pos=? WHERE id=?", [i + 1, list[i]]);
+        }
+
         changed();
         return {};
     });
@@ -181,8 +216,9 @@ function message(data) {
             await db.query("UPDATE tracker_run SET again=1 WHERE id=?", [run.id]);
         }
         else if (run.state !== 'queued') {
-            await db.query("UPDATE tracker_run SET state='queued', updated_at=NOW() WHERE id=?", [run.id]);
-            await db.query("UPDATE tracker_task SET status='work', updated_at=NOW() WHERE id=?", [run.task_id]);
+            const pos = await nextQueuePos();
+            await db.query("UPDATE tracker_run SET state='queued', queue_pos=?, updated_at=NOW() WHERE id=?", [pos, run.id]);
+            await db.query("UPDATE tracker_task SET status='queued', updated_at=NOW() WHERE id=?", [run.task_id]);
         }
 
         wake();
@@ -269,13 +305,13 @@ function connect(socket) {
 
         if (!run) {
             [run] = await db.query("SELECT r.* FROM tracker_run r JOIN tracker_task t ON t.id=r.task_id " +
-                "WHERE r.state='queued' AND r.machine IN ('', ?) ORDER BY t.priority, r.updated_at, r.id LIMIT 1", [machine]);
+                "WHERE r.state='queued' AND r.machine IN ('', ?) ORDER BY t.priority, r.queue_pos, r.id LIMIT 1", [machine]);
             if (!run) return {run: null};
 
             run.turn++;
             await db.query("UPDATE tracker_run SET state='running', machine=?, turn=?, progress='', updated_at=NOW() WHERE id=?",
                 [machine, run.turn, run.id]);
-            await db.query("UPDATE tracker_task SET machine=? WHERE id=?", [machine, run.task_id]);
+            await db.query("UPDATE tracker_task SET machine=?, status='work' WHERE id=?", [machine, run.task_id]);
         }
 
         changed();
@@ -304,13 +340,14 @@ function connect(socket) {
         if (!run) return {};
 
         const again = (run.again || data.requeue === true) && ['check', 'waiting'].includes(data.state),
-            comment = text(data.text, RESULT_MAX).trim();
+            comment = text(data.text, RESULT_MAX).trim(),
+            pos = again ? await nextQueuePos() : 0;
 
         await finish(run, data.state);
-        await db.query("UPDATE tracker_run SET session_id=?, branch=?, cost=cost+?, comment_id=GREATEST(comment_id, ?), state=? WHERE id=?",
+        await db.query("UPDATE tracker_run SET session_id=?, branch=?, cost=cost+?, comment_id=GREATEST(comment_id, ?), state=?, queue_pos=IF(?, ?, queue_pos) WHERE id=?",
             [text(data.session, 64) || run.session_id, text(data.branch, 80) || run.branch, Math.min(Math.max(Number(data.cost) || 0, 0), 1000),
-                Number(data.commentId) || 0, again ? 'queued' : data.state, run.id]);
-        if (again) await db.query("UPDATE tracker_task SET status='work' WHERE id=?", [run.task_id]);
+                Number(data.commentId) || 0, again ? 'queued' : data.state, again ? 1 : 0, pos, run.id]);
+        if (again) await db.query("UPDATE tracker_task SET status='queued' WHERE id=?", [run.task_id]);
         if (comment) {
             await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",
                 [run.task_id, author(machine), comment]);

@@ -19,7 +19,7 @@ const path = require('path');
 const backup = require('./backup.js');
 
 const HOST = 'root@a.good-dev.tech',
-    STATUSES = ['new', 'work', 'check', 'done', 'declined'],
+    STATUSES = ['new', 'queued', 'work', 'check', 'done', 'declined'],
     args = process.argv.slice(2).filter((arg) => !arg.startsWith('--')),
     local = process.argv.includes('--local'),
     CACHE = path.join(__dirname, '../.git/coiner-tracker-queue' + (local ? '-local' : '') + '.json');
@@ -101,7 +101,7 @@ function next() {
     let found, stale;
 
     try {
-        found = tasks("t.status IN ('new','work','check')");
+        found = tasks("t.status IN ('new','queued','work','check')");
         fs.writeFileSync(CACHE, JSON.stringify({saved: new Date().toISOString(), tasks: found}));
     }
     catch (e) {
@@ -125,8 +125,9 @@ function next() {
 
     if (stale) console.log('БЕЗ СВЯЗИ: список от ' + stale + ', задачи не брать');
     console.log('Машина ' + mine);
+    section('В очереди:', free.filter((task) => task.status === 'queued'));
     section('В работе:', free.filter((task) => task.status === 'work'));
-    section('Чужие, предложить владельцу (без его согласия не брать):', found.filter((task) => !task.owner && ['new', 'work'].includes(task.status)));
+    section('Чужие, предложить владельцу (без его согласия не брать):', found.filter((task) => !task.owner && ['new', 'queued', 'work'].includes(task.status)));
     section('Дальше:', free.filter((task) => task.status === 'new'));
     section('Ждут проверки владельцем:', own.filter((task) => task.status === 'check'));
 
@@ -207,6 +208,7 @@ function main() {
     else if (command === 'status') {
         const id = number(first),
             comment = rest.join(' ');
+        if (status(second) === 'queued') throw new Error('В очередь ставят кнопкой у задачи в трекере');
 
         const [changed] = sql("UPDATE tracker_task SET status='" + status(second) + "', updated_at=NOW() WHERE id=" + id +
             '; SELECT ROW_COUNT();' + (comment ? addComment(id, comment) : ''));

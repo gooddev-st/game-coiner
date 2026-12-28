@@ -52,6 +52,11 @@ small, .note { color: #a99c73; font-size: 13px; }
 .comment { border-left: 3px solid #6b5a22; padding: 2px 10px; margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .machines { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 10px; border-bottom: 1px solid #3d3620; font-size: 13px; }
 .machines button { padding: 3px 8px; }
+.queue { display: grid; gap: 4px; margin: 10px; padding: 8px 12px; border: 1px solid #6b5a22; border-radius: 8px; background: #1d1c14; }
+.queue-line { display: grid; grid-template-columns: 20px auto minmax(0, 1fr) auto auto auto auto; gap: 6px; align-items: center; }
+.queue-line button { padding: 3px 8px; }
+.queue-line .queue-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.queue-line.urgent .title, .queue-line.urgent .queue-text { color: #ff6b5a; }
 .run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: start; padding: 10px 12px; border: 1px solid #6b5a22; border-radius: 8px; }
 form.publish { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; }
 .publish .files { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, monospace; }
@@ -89,4 +94,7 @@ form.publish { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; w
     .modal footer textarea { flex: 1 1 100%; }
     .modal footer button { flex: 1; }
     .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .queue { margin: 10px; }
+    .queue-line { display: flex; flex-wrap: wrap; align-items: center; }
+    .queue-line .queue-text { flex: 1 1 100%; order: 5; white-space: normal; }
 }

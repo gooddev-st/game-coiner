@@ -14,7 +14,7 @@ module.exports = {handle, login, start};
 
 const ENABLED = process.env.TRACKER !== 'off',
     KINDS = ['bug', 'idea'],
-    STATUSES = ['new', 'work', 'check', 'done', 'declined'],
+    STATUSES = ['new', 'queued', 'work', 'check', 'done', 'declined'],
     TEXT_MAX = 2000,
     SHOT_MAX = 500 * 1024,
     SHOT_SIDE_MAX = 2000,
@@ -112,6 +112,7 @@ function handle(user, socket, data, ack) {
             if (data.action === 'list') return list();
             if (data.action === 'run-start') return worker.start(data);
             if (data.action === 'run-stop') return worker.stop(data);
+            if (data.action === 'queue-move') return worker.move(data);
             if (data.action === 'run-review') return worker.publish(data, 'review');
             if (data.action === 'run-publish') return worker.publish(data, 'publish');
             if (data.action === 'run-rollback') return worker.publish(data, 'rollback');
@@ -293,7 +294,7 @@ function list() {
             "t.group_name, t.duplicate_of, t.machine, DATE_FORMAT(t.created_at, '%d.%m %H:%i') AS created, " +
             "(SELECT GROUP_CONCAT(s.id ORDER BY s.id) FROM tracker_shot s WHERE s.task_id=t.id) AS shots " +
             "FROM tracker_task t LEFT JOIN user u ON u.id=t.user_id " +
-            "ORDER BY t.status IN ('done','declined'), FIELD(t.status, 'check', 'new', 'work', 'done', 'declined'), " +
+            "ORDER BY t.status IN ('done','declined'), FIELD(t.status, 'check', 'work', 'queued', 'new', 'done', 'declined'), " +
             "t.id DESC LIMIT ?", [LIST_MAX]),
         db.query("SELECT task_id, author, text, DATE_FORMAT(created_at, '%d.%m %H:%i') AS created " +
             "FROM tracker_comment ORDER BY id"),
@@ -394,6 +395,7 @@ function insertComment(user, id, text) {
 
 async function setStatus(user, data) {
     if (!STATUSES.includes(data.status)) throw fail('Неизвестный статус');
+    if (data.status === 'queued') throw fail('В очередь ставят кнопкой у задачи');
     if (await worker.isActive(data.id)) throw fail('Сначала остановите исполнителя');
 
     const comment = trimmed(data.comment, TEXT_MAX);

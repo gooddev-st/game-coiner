@@ -5,10 +5,10 @@
     'use strict';
 
     const KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
-        STATUSES = {new: 'Новая', work: 'В работе', check: 'На проверку', done: 'Готово', declined: 'Отклонена'},
+        STATUSES = {new: 'Новая', queued: 'В очереди', work: 'В работе', check: 'На проверку', done: 'Готово', declined: 'Отклонена'},
         SORTS = {priority: 'По приоритету', status: 'По статусу', id: 'По номеру (дате)',
             comments: 'По комментариям', group: 'По пакету'},
-        STATUS_ORDER = {check: 0, work: 1, new: 2, done: 3, declined: 4},
+        STATUS_ORDER = {check: 0, work: 1, queued: 2, new: 3, done: 4, declined: 5},
         NO_FILTER = {status: 'open', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
         VIEW_KEY = 'coiner_tracker_view',
         MACHINES = {A: 'Машина A', B: 'Машина B'},
@@ -183,7 +183,7 @@
             search = element('input'),
             add_ = element('button', 'primary', 'Добавить');
 
-        nodes = {page: element('div', 'page'), machines: element('div', 'machines'), menu, count, search, chips: element('div', 'row'), filters: element('div', 'row'),
+        nodes = {page: element('div', 'page'), machines: element('div', 'machines'), queue: element('div', 'queue'), menu, count, search, chips: element('div', 'row'), filters: element('div', 'row'),
             order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'), shade: element('div', 'shade')};
         nodes.shade.hidden = true;
 
@@ -216,7 +216,7 @@
         add(quick, text, kind, add_);
         add(app, add(nodes.page,
             add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
-            nodes.machines, quick,
+            nodes.machines, nodes.queue, quick,
             add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.filters), nodes.order),
             nodes.storage, nodes.list), nodes.shade);
     }
@@ -291,6 +291,7 @@
         const rows = sorted().filter(passes);
         renderTools(rows.length);
         renderMachines();
+        renderQueue();
         renderStorage();
         renderList(rows);
         // Пока в окне печатают, его не перерисовываем
@@ -306,7 +307,7 @@
         nodes.count.textContent = count + ' из ' + tasks.length;
 
         nodes.chips.textContent = '';
-        [['open', 'Открытые'], ['new', 'Новая'], ['work', 'В работе'], ['check', 'На проверку'], ['done', 'Готовые'],
+        [['open', 'Открытые'], ['new', 'Новая'], ['queued', 'В очереди'], ['work', 'В работе'], ['check', 'На проверку'], ['done', 'Готовые'],
             ['declined', 'Отклонена'], ['all', 'Все']].forEach(([key, title]) => {
             add(nodes.chips, control(title + ' ' + tasks.filter((task) => hasStatus(task, key)).length,
                 () => change({status: key}), filter.status === key ? 'active' : ''));
@@ -346,6 +347,37 @@
             const title = (online ? (task ? '🟡 ' : '🟢 ') : '⚫ ') + MACHINES[machine] + ' · DeepSeek: ' +
                 (task ? '№' + task + (online ? '' : ', нет связи') : online ? 'свободен' : 'не подключен');
             add(box, task ? control(title, () => openTask(task)) : element('span', '', title));
+        });
+    }
+
+    // Очередь общая: машины берут задачи по приоритету и ручному порядку по мере освобождения
+    function renderQueue() {
+        const box = nodes.queue,
+            rows = tasks.filter((task) => task.run && task.run.state === 'queued' && !closed(task))
+                .sort((a, b) => a.priority - b.priority || (a.run.queuePos || 0) - (b.run.queuePos || 0) || a.id - b.id);
+        box.textContent = '';
+        box.hidden = !rows.length;
+        if (!rows.length) return;
+
+        add(box, element('b', '', 'Очередь исполнителей'));
+        rows.forEach((task, index) => {
+            const same = (other) => other.priority === task.priority,
+                prev = rows.slice(0, index).reverse().find(same),
+                next = rows.slice(index + 1).find(same),
+                up = control('↑', () => action({action: 'queue-move', id: task.id, dir: -1})),
+                down = control('↓', () => action({action: 'queue-move', id: task.id, dir: 1}));
+            up.disabled = !prev;
+            down.disabled = !next;
+            add(box, add(element('div', 'queue-line' + (task.priority === 1 ? ' urgent' : '')),
+                element('small', '', (index + 1) + '.'),
+                control('№' + task.id, () => {
+                    queue = rows.map((row) => row.id);
+                    openTask(task.id);
+                }, 'title'),
+                element('span', 'queue-text', task.text),
+                element('small', '', PRIORITIES[task.priority] + ' · ' + (task.run.machine ? MACHINES[task.run.machine] : 'любая машина')),
+                up, down,
+                control('✕', () => action({action: 'run-stop', id: task.id}))));
         });
     }
 
@@ -420,7 +452,7 @@
                 add(box, progress);
             }
             if (['queued', 'running', 'waiting'].includes(run.state)) {
-                return add(box, control('⏹ Стоп', () => action({action: 'run-stop', id: task.id})));
+                return add(box, control(run.state === 'queued' ? '✕ Убрать из очереди' : '⏹ Стоп', () => action({action: 'run-stop', id: task.id})));
             }
         }
         if (run && run.branch && task.status === 'check' && ['check', 'published'].includes(run.state)) add(box, renderPublish(task));
@@ -428,8 +460,14 @@
 
         const fixed = run && run.turn ? run.machine : '',
             target = select(fixed ? [[fixed, MACHINES[fixed]]] :
-                [['', 'Любой свободный']].concat(machines.map(({machine, online}) => [machine, MACHINES[machine] + (online ? '' : ' (нет связи)')])), fixed, () => {});
-        return add(box, add(element('div', 'row'), control(run ? '▶ Запустить ещё раз' : '▶ Запустить DeepSeek', () => startRun(task, target.value), run ? '' : 'primary'), target));
+                [['', 'Любой свободный']].concat(machines.map(({machine, online}) => [machine, MACHINES[machine] + (online ? '' : ' (нет связи)')])), fixed, () => {}),
+            start = control('', () => startRun(task, target.value), run ? '' : 'primary'),
+            label = () => {
+                start.textContent = target.value ? (run ? '▶ Запустить ещё раз' : '▶ Запустить сейчас') : (run ? '⏳ В очередь ещё раз' : '⏳ В очередь');
+            };
+        target.addEventListener('change', label);
+        label();
+        return add(box, add(element('div', 'row'), start, target));
     }
 
     const megabytes = (bytes) => (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' МБ';
@@ -593,7 +631,8 @@
         const context = task.context;
         const body = add(element('div', 'body'),
             add(element('div', 'fields'),
-                field('Статус', select(Object.entries(STATUSES), task.status, (value) => action({action: 'status', id: task.id, status: value}))),
+                field('Статус', select(Object.entries(STATUSES).filter(([key]) => key !== 'queued' || task.status === 'queued'),
+                    task.status, (value) => action({action: 'status', id: task.id, status: value}))),
                 field('Приоритет', select(Object.entries(PRIORITIES), task.priority, (value) => edit({priority: Number(value)}))),
                 field('Тип', select(Object.entries(KINDS), task.kind, (value) => edit({kind: value}))),
                 field('Пакет', group), known,
