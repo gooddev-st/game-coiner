@@ -425,7 +425,7 @@ async function checkGame(task, place, migrations, schema) {
 // Быстрый ответ на кнопку: можно ли начинать. Сама выкладка идёт дальше и кончается worker-done
 async function onPublish(data, ack) {
     try {
-        if (current || asking || quitting) throw new Error('Машина занята' + (current ? ' задачей №' + current.task : '') + ', повторите позже');
+        if (quitting || (data.action !== 'review' && (current || asking))) throw new Error('Машина занята' + (current ? ' задачей №' + current.task : '') + ', повторите позже');
 
         const branch = 'refs/heads/task/bot-' + Number(data.task.id);
         if (data.action !== 'rollback') {
