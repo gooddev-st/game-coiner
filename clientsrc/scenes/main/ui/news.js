@@ -80,6 +80,7 @@ function show(lastSeen) {
     panel.style.display = 'block';
     backdrop.style.display = 'block';
     panel.scrollTop = 0;
+    rowsElement.scrollTop = 0;
     document.addEventListener('keydown', onKeydown, true);
 }
 
