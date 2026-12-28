@@ -350,8 +350,10 @@ async function publish(data, action) {
             if (task.status !== 'check') throw fail('Задача не на проверке');
 
             const [active] = await db.query("SELECT id FROM tracker_run WHERE state='publishing' LIMIT 1"),
-                waiting = active ? [active] : await db.query("SELECT id FROM tracker_run WHERE state IN ('deploy','undeploy') LIMIT 1");
-            if (waiting.length) {
+                waiting = active ? [active] : await db.query("SELECT id FROM tracker_run WHERE state IN ('deploy','undeploy') LIMIT 1"),
+                busy = !waiting.length && (await db.query("SELECT id FROM tracker_run WHERE machine=? AND id<>? AND state IN ('running','stopping','publishing') LIMIT 1",
+                    [run.machine, run.id])).length;
+            if (waiting.length || busy) {
                 await db.query("UPDATE tracker_run SET state=?, updated_at=NOW() WHERE id=?", [queuedState, run.id]);
                 return {queued: true, run, task, worker};
             }
@@ -369,6 +371,17 @@ async function publish(data, action) {
 
     const answer = await ask(info.worker, {action, run: info.run.id, turn: info.run.turn, pin, confirm, task: taskPayload});
     if (!answer || !answer.ok) {
+        const busy = !!(answer && /занята/i.test(answer.error || ''));
+        if (busy) {
+            const saved = await serial(() => db.query("UPDATE tracker_run SET state=?, updated_at=NOW() WHERE id=? AND turn=? AND state='publishing'",
+                [queuedState, info.run.id, info.run.turn]));
+            if (saved.affectedRows) {
+                pendingDeploys.set(Number(info.run.id), {pin, confirm, action, task: taskPayload});
+                changed();
+                retryDeploys(5000);
+                return {queued: true};
+            }
+        }
         await serial(() => db.query("UPDATE tracker_run SET state=? WHERE id=? AND turn=? AND state='publishing'",
             [from, info.run.id, info.run.turn]));
         changed();
