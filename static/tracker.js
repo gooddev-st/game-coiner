@@ -7,7 +7,7 @@
     const KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
         DEPLOY = 'deploy',
         STATUSES = {new: 'Новая', queued: 'В очереди', work: 'В работе', check: 'На проверку', done: 'Готово', declined: 'Отклонена'},
-        SORTS = {priority: 'По приоритету', status: 'По статусу', id: 'По номеру (дате)',
+        SORTS = {priority: 'По приоритету', updated: 'По обновлению', status: 'По статусу', id: 'По номеру (дате)',
             comments: 'По комментариям', group: 'По пакету'},
         STATUS_ORDER = {deploy: 0, check: 1, work: 2, queued: 3, new: 4, done: 5, declined: 6},
         NO_FILTER = {status: 'todo', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
@@ -186,6 +186,8 @@
         const quick = element('form', 'quick'),
             text = element('input'),
             kind = select(Object.entries(KINDS), 'bug', () => {}),
+            priority = select(Object.entries(PRIORITIES), '2', () => {}),
+            group = element('input'),
             menu = control('☰', () => {
                 nodes.page.classList.toggle('menu-open');
                 render();
@@ -201,6 +203,9 @@
 
         text.placeholder = 'Новая задача';
         text.maxLength = TEXT_MAX;
+        group.placeholder = 'Пакет';
+        group.maxLength = 40;
+        group.className = 'group';
         search.type = 'search';
         search.placeholder = 'Поиск по тексту и номеру';
         search.value = view.filter.search;
@@ -211,11 +216,14 @@
             if (!value) return;
 
             add_.disabled = true;
-            const result = await request('tracker', {action: 'create', kind: kind.value, text: value});
+            const result = await request('tracker', {action: 'create', kind: kind.value, text: value,
+                priority: Number(priority.value), group: group.value});
             add_.disabled = false;
             if (!result.ok) return toast(result.error);
 
             text.value = '';
+            group.value = '';
+            priority.value = '2';
             toast('Добавлена №' + result.id);
             await load();
         });
@@ -225,7 +233,7 @@
         nodes.shade.addEventListener('mousedown', (e) => pressed = e.target === nodes.shade);
         nodes.shade.addEventListener('click', (e) => pressed && e.target === nodes.shade && openTask(null));
 
-        add(quick, text, kind, add_);
+        add(quick, text, kind, priority, group, add_);
         add(app, add(nodes.page,
             add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
             nodes.machines, nodes.summary, nodes.queue, quick,
@@ -253,6 +261,7 @@
 
     const SORT_KEYS = {
         priority: (task) => task.priority,
+        updated: (task) => -(task.updatedTs || 0),
         status: (task) => STATUS_ORDER[statusKey(task)],
         id: (task) => task.id,
         comments: (task) => -task.comments.length,
@@ -730,6 +739,24 @@
         return index === -1 ? null : queue[index + step] || null;
     }
 
+    function commentBlock(item) {
+        const system = item.author === 'Трекер',
+            box = element('div', 'comment' + (system ? ' system' : ''));
+        add(box, element('small', '', item.author + ' · ' + item.created));
+        if (system) add(box, element('div', 'comment-body', item.text));
+        else if (item.text.length > 500) {
+            const details = element('details');
+            add(details, element('summary', '', item.text.slice(0, 350).trimEnd() + '…'), element('div', 'comment-body', item.text));
+            add(box, details);
+        }
+        else add(box, element('div', 'comment-body', item.text));
+        return box;
+    }
+
+    function block(title, ...children) {
+        return add(element('section', 'block'), element('h3', '', title), ...children);
+    }
+
     function renderModal() {
         const task = tasks.find((item) => item.id === selected),
             shade = nodes.shade,
@@ -790,28 +817,31 @@
         const context = task.context,
             currentStatus = statusKey(task),
             statuses = (currentStatus === DEPLOY ? [[DEPLOY, 'К деплою']] : [])
-                .concat(Object.entries(STATUSES).filter(([key]) => key !== 'queued' || task.status === 'queued'));
-        const body = add(element('div', 'body'),
-            add(element('div', 'fields'),
-                field('Статус', select(statuses, currentStatus,
-                    (value) => value !== DEPLOY && action({action: 'status', id: task.id, status: value}))),
-                field('Приоритет', select(Object.entries(PRIORITIES), task.priority, (value) => edit({priority: Number(value)}))),
-                field('Тип', select(Object.entries(KINDS), task.kind, (value) => edit({kind: value}))),
-                field('Пакет', group), known,
-                field('Машина', select([['', 'Любая']].concat(Object.entries(MACHINES)), task.machine, (value) => edit({machine: value})))),
-            field('Описание', text), save,
-            renderRun(task),
-            renderShots(task),
-            field('Дубль задачи', duplicate),
-            ...task.comments.map((item) => add(element('div', 'comment'),
-                element('small', '', item.author + ' · ' + item.created), element('div', '', item.text))),
-            element('small', '', [
-                task.created + ' · ' + (task.foreign ? 'чужая: ' : '') + task.author,
-                context.hero && context.hero + ' (' + (context.class || 'без класса') + ', ур. ' + context.level + ')',
-                context.room && context.room + ' ' + context.x + ':' + context.y,
-                context.version && 'клиент ' + context.version,
-                context.device, context.screen, context.browser,
-            ].filter(Boolean).join(' · ')));
+                .concat(Object.entries(STATUSES).filter(([key]) => key !== 'queued' || task.status === 'queued')),
+            runBox = renderRun(task),
+            body = add(element('div', 'body'),
+                block('Задача',
+                    add(element('div', 'fields'),
+                        field('Статус', select(statuses, currentStatus,
+                            (value) => value !== DEPLOY && action({action: 'status', id: task.id, status: value}))),
+                        field('Приоритет', select(Object.entries(PRIORITIES), task.priority, (value) => edit({priority: Number(value)}))),
+                        field('Тип', select(Object.entries(KINDS), task.kind, (value) => edit({kind: value}))),
+                        field('Пакет', group), known,
+                        field('Машина', select([['', 'Любая']].concat(Object.entries(MACHINES)), task.machine, (value) => edit({machine: value})))),
+                    field('Описание', text), save,
+                    field('Дубль задачи', duplicate),
+                    element('small', '', [
+                        task.created + ' · ' + (task.foreign ? 'чужая: ' : '') + task.author,
+                        task.updated && 'обновлена ' + task.updated,
+                        context.hero && context.hero + ' (' + (context.class || 'без класса') + ', ур. ' + context.level + ')',
+                        context.room && context.room + ' ' + context.x + ':' + context.y,
+                        context.version && 'клиент ' + context.version,
+                        context.device, context.screen, context.browser,
+                    ].filter(Boolean).join(' · '))),
+                runBox && block('Исполнитель и деплой', runBox),
+                block('Картинки', renderShots(task)),
+                block('Комментарии', ...task.comments.map(commentBlock),
+                    !task.comments.length && element('small', '', 'Комментариев пока нет')));
 
         const comment = element('textarea');
         comment.rows = 1;
@@ -835,6 +865,8 @@
 
         add(shade, add(element('div', 'modal'), header, body, footer));
         body.scrollTop = scroll;
+        const progress = body.querySelector('.progress');
+        if (progress) progress.scrollTop = progress.scrollHeight;
         if (focusComment) {
             focusComment = false;
             comment.focus();
@@ -956,7 +988,10 @@
             const task = tasks.find((item) => item.id === id),
                 node = document.querySelector('.progress');
             if (task && task.run) task.run.progress = progress;
-            if (node && node.dataset.task === String(id)) node.textContent = progress;
+            if (node && node.dataset.task === String(id)) {
+                node.textContent = progress;
+                node.scrollTop = node.scrollHeight;
+            }
         });
         socket.on('disconnect', () => toast('Связь потеряна, переподключаемся'));
     }
@@ -978,7 +1013,18 @@
             return;
         }
         if (!ready || !selected) return;
-        if (e.key === 'Escape') return openTask(null);
+        if (e.key === 'Escape') {
+            if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return e.target.blur();
+            return openTask(null);
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            const button = nodes?.shade.querySelector('footer button.primary');
+            if (button && !button.disabled) {
+                e.preventDefault();
+                button.click();
+            }
+            return;
+        }
         if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
 
         const id = e.key === 'ArrowLeft' ? neighbour(-1) : e.key === 'ArrowRight' ? neighbour(1) : null;

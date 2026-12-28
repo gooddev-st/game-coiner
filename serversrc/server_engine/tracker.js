@@ -176,15 +176,17 @@ function contextOf(user, client) {
 
 
 function create(user, socket, isOwner, data) {
-    const text = typeof data.text === 'string' ? data.text.trim() : '';
+    const text = typeof data.text === 'string' ? data.text.trim() : '',
+        priority = PRIORITIES.includes(Number(data.priority)) ? Number(data.priority) : 2,
+        group = isOwner ? trimmed(data.group, GROUP_MAX) : '';
 
     if (!KINDS.includes(data.kind)) throw fail('Выберите тип');
     if (!text) throw fail('Напишите, что случилось');
     if (text.length > TEXT_MAX) throw fail('Не длиннее ' + TEXT_MAX + ' символов');
     if (!isOwner) reserve(user, socket);
 
-    return db.query("INSERT INTO tracker_task (user_id, is_owner, kind, text, context, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())",
-        [user.id, isOwner ? 1 : 0, data.kind, text, contextOf(user, data.client)])
+    return db.query("INSERT INTO tracker_task (user_id, is_owner, kind, text, context, priority, group_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())",
+        [user.id, isOwner ? 1 : 0, data.kind, text, contextOf(user, data.client), priority, group])
         .then((result) => {
             if (!isOwner) permitShot(user, result.insertId);
             worker.changed();
@@ -298,6 +300,7 @@ function list() {
     return Promise.all([
         db.query("SELECT t.id, t.kind, t.status, t.text, t.context, t.is_owner, u.login, t.priority, " +
             "t.group_name, t.duplicate_of, t.machine, DATE_FORMAT(t.created_at, '%d.%m %H:%i') AS created, " +
+            "DATE_FORMAT(t.updated_at, '%d.%m %H:%i') AS updated, UNIX_TIMESTAMP(t.updated_at) AS updated_ts, " +
             "(SELECT GROUP_CONCAT(s.id ORDER BY s.id) FROM tracker_shot s WHERE s.task_id=t.id) AS shots " +
             "FROM tracker_task t LEFT JOIN user u ON u.id=t.user_id " +
             "ORDER BY t.status IN ('done','declined'), FIELD(t.status, 'check', 'work', 'queued', 'new', 'done', 'declined'), " +
@@ -324,6 +327,8 @@ function list() {
                 author: row.login || '?',
                 foreign: !row.is_owner,
                 created: row.created,
+                updated: row.updated,
+                updatedTs: Number(row.updated_ts),
                 priority: row.priority,
                 group: row.group_name,
                 machine: row.machine,
