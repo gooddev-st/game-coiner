@@ -3174,8 +3174,8 @@ span.quest-claimed{
 .side-head{
     display: -webkit-flex;
     display: flex;
-    -webkit-align-items: center;
-    align-items: center;
+    -webkit-align-items: flex-start;
+    align-items: flex-start;
     -webkit-flex: none;
     flex: none;
     padding: 8px 10px 6px;
@@ -3187,10 +3187,13 @@ span.quest-claimed{
     display: flex;
     -webkit-flex: 1;
     flex: 1;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    gap: 4px;
     min-width: 0;
+    margin-right: 4px;
 }
 .side-panel .side-tabs button{
-    margin-right: 4px;
     padding: 6px 8px;
     background: none;
     border: 1px solid rgba(255,184,0,.5);
@@ -3675,7 +3678,8 @@ span.quest-claimed{
         display: none;
     }
     .side-panel .side-tabs button{
-        min-width: 44px;
+        min-width: 40px;
+        padding: 6px 6px;
         font-size: 18px;
     }
 }
