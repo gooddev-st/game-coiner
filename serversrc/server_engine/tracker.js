@@ -110,7 +110,10 @@ function handle(user, socket, data, ack) {
 
             if (!isOwner) throw fail('Нет доступа');
             if (data.action === 'shot') return addShot(data);
-            if (data.action === 'list') return list();
+            if (data.action === 'list') {
+                worker.watch(socket);
+                return list();
+            }
             if (data.action === 'run-start') return worker.start(data);
             if (data.action === 'run-stop') return worker.stop(data);
             if (data.action === 'queue-move') return worker.move(data);

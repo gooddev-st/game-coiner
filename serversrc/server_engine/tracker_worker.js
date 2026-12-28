@@ -60,8 +60,8 @@ function author(machine) {
 
 
 function watch(socket) {
+    if (!pages.has(socket)) socket.on('disconnect', () => pages.delete(socket));
     pages.add(socket);
-    socket.on('disconnect', () => pages.delete(socket));
 }
 
 
