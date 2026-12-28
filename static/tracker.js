@@ -5,10 +5,11 @@
     'use strict';
 
     const KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
+        DEPLOY = 'deploy',
         STATUSES = {new: 'Новая', queued: 'В очереди', work: 'В работе', check: 'На проверку', done: 'Готово', declined: 'Отклонена'},
         SORTS = {priority: 'По приоритету', status: 'По статусу', id: 'По номеру (дате)',
             comments: 'По комментариям', group: 'По пакету'},
-        STATUS_ORDER = {check: 0, work: 1, queued: 2, new: 3, done: 4, declined: 5},
+        STATUS_ORDER = {deploy: 0, check: 1, work: 2, queued: 3, new: 4, done: 5, declined: 6},
         NO_FILTER = {status: 'open', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
         VIEW_KEY = 'coiner_tracker_view',
         MACHINES = {A: 'Машина A', B: 'Машина B'},
@@ -232,11 +233,15 @@
         render();
     }
 
-    const closed = (task) => task.status === 'done' || task.status === 'declined';
+    const closed = (task) => task.status === 'done' || task.status === 'declined',
+        // Готовая правка исполнителя, которую можно выложить кнопкой «Деплой»
+        readyDeploy = (task) => task.status === 'check' && !!task.run && task.run.state === 'check' && !!task.run.branch,
+        statusKey = (task) => readyDeploy(task) ? DEPLOY : task.status,
+        statusLabel = (task) => statusKey(task) === DEPLOY ? 'К деплою' : STATUSES[task.status];
 
     const SORT_KEYS = {
         priority: (task) => task.priority,
-        status: (task) => STATUS_ORDER[task.status],
+        status: (task) => STATUS_ORDER[statusKey(task)],
         id: (task) => task.id,
         comments: (task) => -task.comments.length,
         group: (task) => task.group || '\uffff',
@@ -253,7 +258,9 @@
         });
     }
 
-    const hasStatus = (task, status) => status === 'all' || (status === 'open' ? !closed(task) : task.status === status);
+    const hasStatus = (task, status) => status === 'all' ||
+        (status === 'open' ? !closed(task) : status === DEPLOY ? readyDeploy(task) :
+            status === 'check' ? !readyDeploy(task) && task.status === 'check' : task.status === status);
 
     function passes(task) {
         const filter = view.filter;
@@ -307,7 +314,7 @@
         nodes.count.textContent = count + ' из ' + tasks.length;
 
         nodes.chips.textContent = '';
-        [['open', 'Открытые'], ['new', 'Новая'], ['queued', 'В очереди'], ['work', 'В работе'], ['check', 'На проверку'], ['done', 'Готовые'],
+        [['open', 'Открытые'], ['new', 'Новая'], ['queued', 'В очереди'], ['work', 'В работе'], [DEPLOY, 'К деплою'], ['check', 'На проверку'], ['done', 'Готовые'],
             ['declined', 'Отклонена'], ['all', 'Все']].forEach(([key, title]) => {
             add(nodes.chips, control(title + ' ' + tasks.filter((task) => hasStatus(task, key)).length,
                 () => change({status: key}), filter.status === key ? 'active' : ''));
@@ -541,7 +548,7 @@
 
             add(list, add(element('div', 'line' + (task.priority === 1 ? ' urgent' : '')),
                 element('small', '', task.id), title,
-                element('span', 'status', STATUSES[task.status]),
+                element('span', 'status', statusLabel(task)),
                 select(Object.entries(PRIORITIES), task.priority, (value) => action({action: 'edit', id: task.id, priority: Number(value)}))));
         });
 
@@ -628,11 +635,14 @@
         duplicate.value = task.duplicateOf || '';
         duplicate.addEventListener('change', () => edit({duplicateOf: Number(duplicate.value.replace(/\D/g, '')) || null}));
 
-        const context = task.context;
+        const context = task.context,
+            currentStatus = statusKey(task),
+            statuses = (currentStatus === DEPLOY ? [[DEPLOY, 'К деплою']] : [])
+                .concat(Object.entries(STATUSES).filter(([key]) => key !== 'queued' || task.status === 'queued'));
         const body = add(element('div', 'body'),
             add(element('div', 'fields'),
-                field('Статус', select(Object.entries(STATUSES).filter(([key]) => key !== 'queued' || task.status === 'queued'),
-                    task.status, (value) => action({action: 'status', id: task.id, status: value}))),
+                field('Статус', select(statuses, currentStatus,
+                    (value) => value !== DEPLOY && action({action: 'status', id: task.id, status: value}))),
                 field('Приоритет', select(Object.entries(PRIORITIES), task.priority, (value) => edit({priority: Number(value)}))),
                 field('Тип', select(Object.entries(KINDS), task.kind, (value) => edit({kind: value}))),
                 field('Пакет', group), known,
