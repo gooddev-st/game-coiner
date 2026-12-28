@@ -331,11 +331,19 @@ DungeonRoom.prototype.miniChest = function (population) {
 };
 
 
-// Куда выходит герой: случайная безопасная точка в комнате, где вошел
+// Куда выходит герой: рядом со входом в комнату, где вошел (точка входа подбиралась достижимой,
+// а случайная могла оказаться в замкнутой чаще, например между стволами Грибного Предела)
 DungeonRoom.prototype.exitTarget = function () {
     const rooms = require('../rooms.js'),
-        origin = rooms.get(this.origin) || rooms.get('start'),
-        pos = origin.randomPos(EXIT_WIDTH, EXIT_HEIGHT);
+        origin = rooms.get(this.origin) || rooms.get('start');
+
+    if (origin.ID === this.origin && this.mouth) {
+        const target = this.backTarget();
+        if (origin.correctPosition) origin.correctPosition(target, EXIT_WIDTH, EXIT_HEIGHT);
+        return target;
+    }
+
+    const pos = origin.randomPos(EXIT_WIDTH, EXIT_HEIGHT);
 
     if (origin.avoidLairs) origin.avoidLairs(pos);
     if (origin.correctPosition) origin.correctPosition(pos, EXIT_WIDTH, EXIT_HEIGHT);
