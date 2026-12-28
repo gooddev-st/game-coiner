@@ -747,7 +747,9 @@
         if (system) add(box, element('div', 'comment-body', item.text));
         else if (item.text.length > 500) {
             const details = element('details');
-            add(details, element('summary', '', item.text.slice(0, 350).trimEnd() + '…'), element('div', 'comment-body', item.text));
+            add(details, add(element('summary'),
+                element('span', 'preview', item.text.slice(0, 350).trimEnd() + '…'),
+                element('span', 'collapse', 'Свернуть')), element('div', 'comment-body', item.text));
             add(box, details);
         }
         else add(box, element('div', 'comment-body', item.text));

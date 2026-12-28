@@ -61,6 +61,9 @@ small, .note { color: #a99c73; font-size: 13px; }
 .comment { border-left: 3px solid #6b5a22; padding: 2px 10px; margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment.system { border-left-color: #3d3620; color: #a99c73; font-size: 13px; }
 .comment summary { cursor: pointer; }
+.comment summary .collapse { display: none; }
+.comment details[open] summary .preview { display: none; }
+.comment details[open] summary .collapse { display: inline; }
 .comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .block { display: grid; gap: 8px; }
 .block h3 { margin: 0; color: #ffb800; font-size: 14px; }
