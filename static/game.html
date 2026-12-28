@@ -87,7 +87,7 @@
         @keyframes loader-snow { from { background-position: 0 0, 45px 30px, 0 0; } to { background-position: 40px 260px, 20px 210px, 0 0; } }
         @media (prefers-reduced-motion: reduce) { .new-year #loading.loader { animation: none; } }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.63" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.64" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -138,7 +138,7 @@
                 <span id="companion-order-icon" class="companion-order-icon"></span>
                 <span id="companion-order-label" class="companion-order-label"></span>
             </button>
-            <button id="skills-setup" type="button" class="skills-setup" title="Настроить умения">⚙</button>
+            <button id="skills-setup" type="button" class="skills-setup" title="Умения и раскладка">⚙</button>
         </div>
     </div>
     <div class="new-year-garland" aria-hidden="true"><i></i><i></i></div>
@@ -291,10 +291,10 @@
             <button id="gate_close" type="button" class="inventory-close">Понятно</button>
         </div>
     </div>
-    <div id="skills-layout-panel" class="inventory-panel skills-layout-panel" style="display: none">
+    <div id="skills-layout-panel" class="inventory-panel skills-layout-panel" style="display: none" role="dialog" aria-label="Умения">
         <button id="skills_layout_close_x" type="button" class="dialog-close" title="Закрыть (Esc)">✕</button>
-        <h2>Раскладка умений</h2>
-        <p class="inventory-hint">Выбери, какое умение будет на каждой кнопке. Раскладка сохраняется в браузере.</p>
+        <h2>Умения</h2>
+        <p class="inventory-hint">Что делают умения твоего класса. У открытых умений выбери кнопку — раскладка сохраняется в браузере.</p>
         <div id="skills-layout-rows"></div>
         <div class="panel-buttons">
             <button id="skills_layout_close" type="button" class="inventory-close">Готово</button>
@@ -344,6 +344,7 @@
                     <button id="menu_today" type="button">Сегодня</button>
                     <button id="menu_news" type="button">Что нового</button>
                     <button id="menu_inventory" type="button">Вещи</button>
+                    <button id="menu_skills" type="button">Умения</button>
                     <button id="menu_top10" type="button">Топ-10</button>
                     <button id="menu_characters" type="button">Персонажи</button>
                     <button id="menu_settings" type="button">Настройки</button>
@@ -558,6 +559,7 @@
                             <h3><span id="hero-tab-name"></span> <small id="hero-tab-class"></small></h3>
                             <p id="hero-tab-room" class="hero-tab-room"></p>
                             <button type="button" id="hero-achievements" class="hero-achievements" style="display: none"></button>
+                            <button type="button" id="hero-skills" class="hero-skills">✨ Умения <small>описание и кнопки ›</small></button>
                             <div class="hero-tab-level"><span id="hero-tab-level"></span><div class="quest-bar"><div id="hero-tab-exp-bar"></div></div><span id="hero-tab-exp"></span></div>
                         </div>
                         <div id="hero-tab-stats" class="hero-tab-stats"></div>
@@ -715,7 +717,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '3.06';
+    window.CLIENT_VERSION = '3.07';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

@@ -1,11 +1,11 @@
 import events from "../../../events";
 import {register, opened} from "./modal";
-import {SKILL_NAMES} from "../names";
+import {SKILL_NAMES, SKILL_DESCRIPTIONS} from "../names";
 
 
 /**
- * Умения / эффекты. Кнопки имеют постоянные места; раскладку умений по кнопкам
- * можно менять в отдельном окне (кнопка ⚙ рядом с умениями).
+ * Умения / эффекты. Кнопки имеют постоянные места; описание умений и раскладку по кнопкам
+ * показывает окно «Умения» (кнопка ⚙ рядом с умениями, меню и вкладка «Герой»).
  */
 export default {start, stop, update, ready}
 
@@ -32,7 +32,10 @@ const setupButton = document.getElementById('skills-setup'),
     layoutPanel = document.getElementById('skills-layout-panel'),
     layoutRows = document.getElementById('skills-layout-rows');
 const layoutCloseX = document.getElementById('skills_layout_close_x'),
-    layoutClose = document.getElementById('skills_layout_close');
+    layoutClose = document.getElementById('skills_layout_close'),
+    menuSkills = document.getElementById('menu_skills'),
+    heroSkills = document.getElementById('hero-skills'),
+    heroMenu = document.getElementById('hero-menu');
 
 // На телефоне вне боя кнопки бледнеют (.calm)
 const ENEMY_NEAR = 250,
@@ -83,6 +86,8 @@ function start() {
     skillsPanel.addEventListener('touchstart', onMouseDown, false);
 
     setupButton && setupButton.addEventListener('click', onSetupClick, false);
+    menuSkills && menuSkills.addEventListener('click', onMenuSkillsClick, false);
+    heroSkills && heroSkills.addEventListener('click', onHeroSkillsClick, false);
     layoutCloseX && layoutCloseX.addEventListener('click', hideLayout, false);
     layoutClose && layoutClose.addEventListener('click', hideLayout, false);
 
@@ -119,6 +124,8 @@ function stop() {
     skillsPanel.removeEventListener('touchstart', onMouseDown, false);
     skillsPanel.removeEventListener('touchend', onMouseUp, false);
     setupButton && setupButton.removeEventListener('click', onSetupClick, false);
+    menuSkills && menuSkills.removeEventListener('click', onMenuSkillsClick, false);
+    heroSkills && heroSkills.removeEventListener('click', onHeroSkillsClick, false);
     document.removeEventListener('keydown', onKeydown, false);
     hideLayout();
     skillsPanel.style.display = 'none';
@@ -233,6 +240,17 @@ function onSetupClick(e) {
     isLayoutOpen() ? hideLayout() : openLayout();
 }
 
+function onMenuSkillsClick(e) {
+    e.stopPropagation();
+    heroMenu && heroMenu.classList.remove('open');
+    openLayout();
+}
+
+function onHeroSkillsClick(e) {
+    e.stopPropagation();
+    openLayout();
+}
+
 function onKeydown(e) {
     if (e.key === 'Escape' && isLayoutOpen()) hideLayout();
 }
@@ -252,54 +270,90 @@ function hideLayout() {
     if (layoutPanel) layoutPanel.style.display = 'none';
 }
 
+function skillMeta(data) {
+    const parts = [],
+        cooldown = data.increment ? Math.round(100 / data.increment) : null;
+
+    if (cooldown) parts.push('Перезарядка ' + cooldown + ' с');
+    parts.push(data.locked ? 'Откроется на ' + data.locked + ' уровне' : 'Открыто');
+
+    return parts.join(' · ');
+}
+
 function renderLayout() {
     if (!layoutRows) return;
 
     layoutRows.innerHTML = '';
 
-    // В выборе участвуют только открытые умения; заблокированные слоты не показываем
-    const unlocked = serverKeys.filter((key) => !serverSkills[key].locked);
+    // На кнопки можно назначить только открытые умения
+    const slots = layout
+        .map((key, i) => ({key, i}))
+        .filter(({key}) => serverSkills[key] && !serverSkills[key].locked);
 
-    layout.forEach((assignedKey, i) => {
-        const data = serverSkills[assignedKey];
-        if (!data || data.locked) return;
+    serverKeys.forEach((key) => {
+        const data = serverSkills[key];
+        if (!data) return;
 
         const row = document.createElement('div');
-        row.className = 'skills-layout-row';
+        row.className = 'skill-info-row' + (data.locked ? ' locked' : '');
 
-        const label = document.createElement('span');
-        label.className = 'skills-layout-slot';
-        label.textContent = 'Кнопка ' + (i + 1);
+        const head = document.createElement('div');
+        head.className = 'skill-info-head';
 
         const preview = document.createElement('div');
         preview.className = 'skill skills-layout-preview';
         preview.innerHTML = '<div class="skill-icon"></div><div class="veko value0"></div>';
-        const icon = preview.querySelector('.skill-icon');
-        icon.className = 'skill-icon ' + data.icon;
+        preview.querySelector('.skill-icon').className = 'skill-icon ' + data.icon;
 
-        const select = document.createElement('select');
-        select.setAttribute('aria-label', 'Умение для кнопки ' + (i + 1));
-        unlocked.forEach((key) => {
-            const option = document.createElement('option');
-            option.value = key;
-            option.textContent = skillTitle(key);
-            option.selected = key === assignedKey;
-            select.appendChild(option);
-        });
-        select.addEventListener('change', () => {
-            const chosen = select.value,
-                other = layout.indexOf(chosen);
+        const titleBox = document.createElement('div');
+        titleBox.className = 'skill-info-title';
+        const title = document.createElement('b');
+        title.textContent = skillTitle(key);
+        const meta = document.createElement('small');
+        meta.textContent = skillMeta(data);
+        titleBox.appendChild(title);
+        titleBox.appendChild(meta);
 
-            if (other >= 0 && other !== i) layout[other] = layout[i];
-            layout[i] = chosen;
-            saveLayout();
-            applyLayout();
-            renderLayout();
-        }, false);
+        head.appendChild(preview);
+        head.appendChild(titleBox);
 
-        row.appendChild(label);
-        row.appendChild(preview);
-        row.appendChild(select);
+        if (!data.locked) {
+            const current = layout.indexOf(key),
+                select = document.createElement('select');
+
+            select.setAttribute('aria-label', 'Кнопка для умения ' + skillTitle(key));
+            slots.forEach(({i}) => {
+                const option = document.createElement('option');
+                option.value = String(i);
+                option.textContent = 'Кнопка ' + (i + 1);
+                option.selected = i === current;
+                select.appendChild(option);
+            });
+            select.addEventListener('change', () => {
+                const from = layout.indexOf(key),
+                    to = Number(select.value),
+                    other = layout[to];
+
+                if (from < 0 || to < 0 || from === to || !other || serverSkills[other].locked) {
+                    renderLayout();
+                    return;
+                }
+
+                layout[to] = key;
+                layout[from] = other;
+                saveLayout();
+                applyLayout();
+                renderLayout();
+            }, false);
+            head.appendChild(select);
+        }
+
+        const desc = document.createElement('p');
+        desc.className = 'skill-info-desc';
+        desc.textContent = SKILL_DESCRIPTIONS[data.id] || '';
+
+        row.appendChild(head);
+        row.appendChild(desc);
         layoutRows.appendChild(row);
     });
 }

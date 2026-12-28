@@ -613,29 +613,59 @@ html.touch,
     font: 18px/1 sans-serif;
     cursor: pointer;
 }
-/* Окно раскладки умений */
+/* Окно умений: описание и раскладка по кнопкам */
 .skills-layout-panel{
-    width: 340px;
+    width: 460px;
 }
 .skills-layout-panel #skills-layout-rows{
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    padding-right: 2px;
 }
-.skills-layout-row{
+.skill-info-row{
+    padding: 8px 2px;
+    border-bottom: 1px solid rgba(255,184,0,0.2);
+}
+.skill-info-row:last-child{
+    border-bottom: none;
+}
+.skill-info-head{
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 6px 2px;
-    border-bottom: 1px solid rgba(255,184,0,0.2);
 }
-.skills-layout-row:last-child{
-    border-bottom: none;
+.skill-info-title{
+    flex: 1 1 auto;
+    min-width: 0;
 }
-.skills-layout-slot{
-    flex: 1 1 80px;
+.skill-info-title b{
+    display: block;
     color: #f3ead2;
-    font-size: 13px;
+    font-size: 14px;
+}
+.skill-info-title small{
+    display: block;
+    margin-top: 2px;
+    color: #c9b36d;
+    font-size: 11px;
+}
+.skill-info-row.locked .skill-info-title b{
+    color: #b8a978;
+}
+.skill-info-row.locked .skills-layout-preview .skill-icon{
+    -webkit-filter: grayscale(1);
+    filter: grayscale(1);
+    opacity: .55;
+}
+.skill-info-desc{
+    margin: 6px 0 0;
+    color: #d8cba8;
+    font-size: 12px;
+    line-height: 1.4;
+}
+.skill-info-row.locked .skill-info-desc{
+    color: #9a917a;
 }
 .skills-layout-preview{
     position: relative;
@@ -657,14 +687,15 @@ html.touch,
 .skills-layout-preview .veko{
     display: none;
 }
-.skills-layout-row select{
-    flex: 1 1 130px;
+.skill-info-row select{
+    flex: none;
+    width: 112px;
     padding: 6px;
     background: rgba(20,18,10,0.95);
     color: #f3ead2;
     border: 1px solid rgba(255,184,0,0.6);
     border-radius: 4px;
-    font: 13px sans-serif;
+    font: 12px sans-serif;
 }
 
 /* Умения: круглые кнопки под большой палец. Постоянные места кнопок, расстановка по ориентации ниже */
@@ -6116,7 +6147,8 @@ html:not(.touch) .tracker-button{
 .touch .achievement-title{
     min-height: 40px;
 }
-.side-panel button.hero-achievements{
+.side-panel button.hero-achievements,
+.side-panel button.hero-skills{
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -6135,7 +6167,8 @@ html:not(.touch) .tracker-button{
     text-align: left;
     cursor: pointer;
 }
-.side-panel .hero-achievements small{
+.side-panel .hero-achievements small,
+.side-panel .hero-skills small{
     color: #c9b98a;
 }
 
