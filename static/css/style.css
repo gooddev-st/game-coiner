@@ -3816,28 +3816,43 @@ span.quest-claimed{
 }
 /* Текст окна круга читаемее и не залезает под крестик */
 .circle-panel h2,
-.circle-panel .inventory-hint{
-    padding-left: 44px;
-    padding-right: 44px;
+.circle-panel > .inventory-hint{
+    padding-left: 48px;
+    padding-right: 48px;
     box-sizing: border-box;
 }
-.circle-panel .inventory-hint{
+.circle-panel > .inventory-hint{
     margin: 6px 0 10px;
     font-size: 14px;
     line-height: 1.4;
     text-align: center;
 }
 .circle-content > .inventory-hint{
-    max-width: 420px;
-    margin: 20px auto 12px;
-    padding: 0 8px;
-    font-size: 15px;
-    line-height: 1.45;
-    color: rgba(243,234,210,.85);
+    grid-column: 1 / -1;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 0 16px;
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    font-size: 16px;
+    line-height: 1.5;
+    color: rgba(243,234,210,.92);
     text-align: center;
 }
 .circle-content:has(> .inventory-hint:only-child){
-    padding: 20px 10px 8px;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-align-items: center;
+    align-items: center;
+    -webkit-justify-content: center;
+    justify-content: center;
+    padding: 16px 0 24px;
+}
+/* Новогодний снег на краю окна не залезает на заголовок */
+.new-year .circle-panel{
+    padding-top: 20px;
 }
 /* Круг только что открыт: поздравление вместо списка */
 .circle-panel.circle-celebrate .inventory-hint,
