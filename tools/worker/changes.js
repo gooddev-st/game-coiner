@@ -7,14 +7,15 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-module.exports = {git, commit};
-
 const SKIP = new Set(['node_modules', '.git', '.env', '.idea', '.gigacode', '.balance', '.vapid.json', '.coiner-machine', 'CLAUDE.local.md', '.DS_Store']),
     FILE_MAX = 20 * 1024 * 1024,
     TOTAL_MAX = 60 * 1024 * 1024,
     COUNT_MAX = 20000,
     // Сработают не в игре, а при запуске или открытии проекта на машине
     RISKY = /^(\.[^/]+|tools|deploy|nginx)(\/|$)|(^|\/)(AGENTS\.md|CLAUDE[^/]*\.md|Makefile|Dockerfile[^/]*|docker-compose[^/]*|package(-lock)?\.json|webpack\.config\.js|opencode\.jsonc?|\.[^/]+|[^/]+\.sh)$/i;
+
+
+module.exports = {git, commit, RISKY};
 
 
 function git(repo, args, options) {

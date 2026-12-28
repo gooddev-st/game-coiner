@@ -13,7 +13,7 @@
         VIEW_KEY = 'coiner_tracker_view',
         MACHINES = {A: 'Машина A', B: 'Машина B'},
         RUN_STATES = {queued: '⏳ В очереди', running: '⚙️ Работает', stopping: '⏹ Останавливается', waiting: '❓ Ждёт ответа',
-            check: '✅ Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
+            publishing: '🚀 Выкладывает', published: '🎮 В игре', check: '✅ Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
         PRIORITIES = {1: 'Срочно', 2: 'Обычный', 3: 'Потом'},
         SHOT_MAX = 500 * 1024,
         SHOT_SIDE = 1600,
@@ -354,6 +354,56 @@
         action({action: 'run-start', id: task.id, machine, foreign: task.foreign});
     }
 
+    // «В игру» и «Откатить»: сначала что изменится, потом PIN этой машины
+    function renderPublish(task) {
+        const draft = drafts.get(task.id),
+            back = task.run.state === 'published',
+            open = async () => {
+                const result = back ? {ok: true, review: {files: [], warnings: [], diff: ''}} : await request('tracker', {action: 'run-review', id: task.id});
+                if (!result.ok) return toast(result.error);
+                draft.publish = {review: result.review, back};
+                document.activeElement?.blur();
+                renderModal();
+            };
+        if (!draft.publish || draft.publish.back !== back) return control(back ? '↩ Откатить' : '🚀 В игру', open, back ? '' : 'primary');
+
+        const {review} = draft.publish,
+            form = element('form', 'publish'),
+            pin = element('input'),
+            send = element('button', 'primary', back ? 'Откатить' : review.warnings.length ? 'Проверил, в игру' : 'В игру'),
+            diff = element('details');
+        pin.type = 'password';
+        pin.inputMode = 'numeric';
+        pin.maxLength = 12;
+        pin.placeholder = 'PIN машины';
+        pin.autocomplete = 'off';
+
+        review.warnings.forEach((line) => add(form, element('div', 'warning', '⚠️ ' + line)));
+        if (review.files.length) {
+            const code = element('pre');
+            review.diff.split('\n').forEach((line) => add(code, element('span', /^\+(?!\+\+)/.test(line) ? 'plus' : /^-(?!--)/.test(line) ? 'minus' : '', line + '\n')));
+            diff.open = review.warnings.length > 0;
+            add(form, element('div', 'files', review.files.join('\n')), add(diff, element('summary', '', 'Изменения'), code));
+        }
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!pin.value) return toast('Введите PIN');
+            send.disabled = true;
+            const result = await request('tracker', {action: back ? 'run-rollback' : 'run-publish', id: task.id, pin: pin.value, confirm: true});
+            pin.value = '';
+            pin.blur();
+            send.disabled = false;
+            if (!result.ok) return toast(result.error);
+            delete draft.publish;
+            await load();
+        });
+        return add(form, pin, add(element('div', 'row'), send, control('Отмена', () => {
+            delete draft.publish;
+            pin.blur();
+            renderModal();
+        })));
+    }
+
     function renderRun(task) {
         const run = task.run,
             box = element('section', 'run');
@@ -363,7 +413,7 @@
             add(box, element('b', '', RUN_STATES[run.state] + (run.machine ? ' · ' + MACHINES[run.machine] : '')),
                 element('small', '', [run.updated, run.turn && 'заход ' + run.turn, run.branch, run.cost && '$' + run.cost.toFixed(3),
                     run.again && 'после захода прочтёт ваше сообщение'].filter(Boolean).join(' · ')));
-            if (['running', 'stopping'].includes(run.state)) {
+            if (['running', 'stopping', 'publishing'].includes(run.state)) {
                 const progress = element('div', 'progress', run.progress || 'Готовит рабочее место…');
                 progress.dataset.task = task.id;
                 add(box, progress);
@@ -372,12 +422,13 @@
                 return add(box, control('⏹ Стоп', () => action({action: 'run-stop', id: task.id})));
             }
         }
-        if (!machines.length || !['new', 'check'].includes(task.status) || run && run.state === 'stopping') return run ? box : null;
+        if (run && run.branch && task.status === 'check' && ['check', 'published'].includes(run.state)) add(box, renderPublish(task));
+        if (!machines.length || !['new', 'check'].includes(task.status) || run && run.state === 'publishing' || run && run.state === 'stopping') return run ? box : null;
 
         const fixed = run && run.turn ? run.machine : '',
             target = select(fixed ? [[fixed, MACHINES[fixed]]] :
                 [['', 'Любой свободный']].concat(machines.map(({machine, online}) => [machine, MACHINES[machine] + (online ? '' : ' (нет связи)')])), fixed, () => {});
-        return add(box, add(element('div', 'row'), control('▶ Запустить DeepSeek', () => startRun(task, target.value), 'primary'), target));
+        return add(box, add(element('div', 'row'), control(run ? '▶ Запустить ещё раз' : '▶ Запустить DeepSeek', () => startRun(task, target.value), run ? '' : 'primary'), target));
     }
 
     const megabytes = (bytes) => (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' МБ';

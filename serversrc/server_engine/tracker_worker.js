@@ -2,20 +2,21 @@
  * Исполнители задач трекера: worker'ы на машинах (tools/worker) сами подключаются к серверу и забирают запуски.
  * TRACKER_WORKERS - машина:sha256 токена через запятую; пусто - исполнителей нет.
  * У задачи одна запись tracker_run, каждый заход агента - новый turn:
- * queued -> running -> check | waiting | failed | stopped, снова в очередь - сообщением исполнителю
+ * queued -> running -> check | waiting | failed | stopped, снова в очередь - сообщением исполнителю.
+ * Готовую правку выкладывает та же машина: check -> publishing -> published, откат возвращает в check. PIN проверяет она же
  */
 const crypto = require('crypto');
 const db = require('./db.js');
 const log = require('./log.js');
 
-module.exports = {connect, watch, start, stop, message, view, isActive, author};
+module.exports = {connect, watch, start, stop, message, publish, view, isActive, author};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
         .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[AB]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),
-    ACTIVE = ['queued', 'running', 'stopping'],
-    RESULTS = ['check', 'waiting', 'failed', 'stopped'],
+    ACTIVE = ['queued', 'running', 'stopping', 'publishing'],
+    RESULTS = ['check', 'waiting', 'failed', 'stopped', 'published'],
     // Статус задачи после захода
-    TASK_STATUS = {check: 'check', waiting: 'work', failed: 'new', stopped: 'new'},
+    TASK_STATUS = {check: 'check', waiting: 'work', failed: 'new', stopped: 'new', published: 'check'},
     PROGRESS_MAX = 2000,
     RESULT_MAX = 8000;
 
@@ -89,7 +90,7 @@ async function view() {
     return {
         byTask,
         machines: [...WORKERS.keys()].sort().map((machine) => {
-            const busy = runs.find((run) => run.machine === machine && ['running', 'stopping'].includes(run.state));
+            const busy = runs.find((run) => run.machine === machine && ['running', 'stopping', 'publishing'].includes(run.state));
             return {machine, online: online.has(machine), task: busy ? busy.task_id : null};
         }),
     };
@@ -157,6 +158,7 @@ function message(data) {
         const run = await getRun(data.id);
         if (!run) throw fail('Исполнитель эту задачу не брал');
         if (run.state === 'stopping') throw fail('Исполнитель останавливается, повторите через минуту');
+        if (run.state === 'publishing') throw fail('Идёт выкладка, повторите, когда закончится');
 
         if (run.state === 'running') {
             await db.query("UPDATE tracker_run SET again=1 WHERE id=?", [run.id]);
@@ -170,6 +172,37 @@ function message(data) {
         changed();
         return {};
     });
+}
+
+
+const ask = (worker, data) => new Promise((done) => worker.socket.timeout(20000).emit('worker-publish', data,
+    (err, answer) => done(err ? {ok: false, error: 'Машина не ответила'} : answer)));
+
+
+// action: review - что изменится, publish - в игру, rollback - вернуть как было
+async function publish(data, action) {
+    const from = action === 'rollback' ? 'published' : 'check',
+        {run, task, worker} = await serial(async () => {
+            const run = await getRun(data.id);
+            if (!run || run.state !== from || !run.branch) throw fail(action === 'rollback' ? 'Откатывать нечего' : 'Готовой правки нет');
+            const worker = online.get(run.machine);
+            if (!worker) throw fail('Машина ' + run.machine + ' не на связи');
+            const [task] = await db.query("SELECT id, text, is_owner, status FROM tracker_task WHERE id=?", [run.task_id]);
+            if (task.status !== 'check') throw fail('Задача не на проверке');
+            if (action !== 'review') await db.query("UPDATE tracker_run SET state='publishing', progress='', updated_at=NOW() WHERE id=?", [run.id]);
+            return {run, task, worker};
+        }),
+        answer = await ask(worker, {action, run: run.id, turn: run.turn, pin: text(data.pin, 12), confirm: data.confirm === true,
+            task: {id: task.id, text: task.text, foreign: !task.is_owner}});
+
+    if (action !== 'review') {
+        if (!answer || !answer.ok) {
+            await serial(() => db.query("UPDATE tracker_run SET state=? WHERE id=? AND turn=? AND state='publishing'", [from, run.id, run.turn]));
+        }
+        changed();
+    }
+    if (!answer || !answer.ok) throw fail(text(answer && answer.error, 500) || 'Машина отказала');
+    return action === 'review' ? {review: answer.review} : {};
 }
 
 
@@ -206,13 +239,14 @@ function connect(socket) {
                 "WHERE r.machine=? AND t.status NOT IN ('done','declined')", [name]);
         changed();
         // Захода, который сервер не считает идущим, быть не должно
-        return {stop: !!current && (!run || run.state !== 'running'), keep: open.map((row) => row.task_id)};
+        return {stop: !!current && (!run || !['running', 'publishing'].includes(run.state)), keep: open.map((row) => row.task_id)};
     }));
 
     // Worker свободен и всё досдал: его незавершённый заход был потерян, выдаём заново, иначе - следующий
     socket.on('worker-next', (data, ack) => answer(ack, () => serial(async () => {
         mine();
         for (const run of await db.query("SELECT * FROM tracker_run WHERE machine=? AND state='stopping'", [machine])) await finish(run, 'stopped');
+        await db.query("UPDATE tracker_run SET state='check' WHERE machine=? AND state='publishing'", [machine]);
 
         let [run] = await db.query("SELECT * FROM tracker_run WHERE machine=? AND state='running' ORDER BY id LIMIT 1", [machine]);
 
@@ -237,7 +271,7 @@ function connect(socket) {
             mine();
             const progress = text(data.progress, PROGRESS_MAX),
                 result = await db.query("UPDATE tracker_run SET progress=?, session_id=IF(?='', session_id, ?) " +
-                    "WHERE id=? AND machine=? AND turn=? AND state='running'",
+                    "WHERE id=? AND machine=? AND turn=? AND state IN ('running','publishing')",
                     [progress, text(data.session, 64), text(data.session, 64), Number(data.run) || 0, machine, Number(data.turn) || 0]);
             if (result.affectedRows) pages.forEach((page) => page.emit('tracker-progress', {task: Number(data.task) || 0, progress}));
         }).catch((err) => err.friendly || log('[worker] ' + err));
@@ -248,11 +282,11 @@ function connect(socket) {
         mine();
         if (!data || !RESULTS.includes(data.state)) throw fail('Неизвестный итог');
 
-        const [run] = await db.query("SELECT * FROM tracker_run WHERE id=? AND machine=? AND turn=? AND state IN ('running','stopping')",
+        const [run] = await db.query("SELECT * FROM tracker_run WHERE id=? AND machine=? AND turn=? AND state IN ('running','stopping','publishing')",
             [Number(data.run) || 0, machine, Number(data.turn) || 0]);
         if (!run) return {};
 
-        const again = run.again && ['check', 'waiting'].includes(data.state),
+        const again = (run.again || data.requeue === true) && ['check', 'waiting'].includes(data.state),
             comment = text(data.text, RESULT_MAX).trim();
 
         await finish(run, data.state);

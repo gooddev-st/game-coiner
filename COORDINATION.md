@@ -100,7 +100,7 @@
 | Модалки: закреплённые шапки и крестики | `task/modal-sticky-heads` | A | в master | `static/game.html`, `static/css/style.css`, `static/js/client.js`; `clientsrc/scenes/main/news.js`; `TODO.md` | миграций нет |
 | №62: разговор с Наставником не закрывает полосу с монетами | `task/mentor-return-top` | A | в master | `clientsrc/scenes/main/ui/dialog.js`, `news.js`; `static/css/style.css`, `static/game.html`, `static/js/client.js`; `TODO.md` | миграций нет |
 | №85: вход в пещеру в Аду перекрывался вратами | `task/hell-cave` | A | в master | `serversrc/server_engine/rooms/random.js`; `clientsrc/scenes/main/news.js`; `static/game.html`, `static/js/client.js`; `TODO.md` | миграций нет |
-| Трекер: исполнители DeepSeek, этап 1 | `task/tracker-worker` | B | в работе | `worker.sh`, `preview.sh`, `run.sh`, `tools/worker/`, `tools/tracker.js`; `serversrc/server_engine/{tracker_worker,tracker,game}.js`; `static/tracker.{html,js}`, `static/css/tracker.css`; `docker-compose.local.yml`; `deploy/game-coiner.env.example`; `local/init.sql`; `readme.MD`, `AGENTS.md`, `TODO.md` | миграция `048` (`tracker_run`); `TRACKER_WORKERS`; события `worker-*`, `tracker-changed`, `tracker-progress`, действия трекера `run-start`, `run-stop`, `run-message` |
+| Трекер: исполнители DeepSeek, этапы 1 и 2 | `task/tracker-worker` | B | в работе | `worker.sh`, `preview.sh`, `run.sh`, `tools/worker/`, `tools/tracker.js`; `serversrc/server_engine/{tracker_worker,tracker,game}.js`; `static/tracker.{html,js}`, `static/css/tracker.css`; `docker-compose.local.yml`; `deploy/game-coiner.env.example`; `local/init.sql`; `readme.MD`, `AGENTS.md`, `TODO.md` | миграция `048` (`tracker_run`); `TRACKER_WORKERS`; события `worker-*`, `tracker-changed`, `tracker-progress`, действия трекера `run-start`, `run-stop`, `run-message`, `run-review`, `run-publish`, `run-rollback` |
 
 Поля для заполнения:
 - **Задача** — короткое название.
@@ -158,6 +158,7 @@
 2. Перед деплоем указать себя в строке «Идущий деплой», после — вернуть `нет`.
 3. Порядок: новые миграции применить на обоих прод-серверах **до** пуша серверного кода,
    затем `git push prod master` и `git push prod2 master`.
+   Worker (`tools/worker`) деплоит по тем же правилам и сам ставит и снимает отметку.
 4. Не деплоить, если в `master` попала недоделанная задача: в `master` попадает только
    целая и проверенная работа.
 

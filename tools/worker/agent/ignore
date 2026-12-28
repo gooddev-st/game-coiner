@@ -1,0 +1,9 @@
+# Поиск агента: в копии нет .git, поэтому .gitignore не действует
+node_modules/
+/work/static/js/client.js
+/work/static/js/chat.js
+/work/static/js/minimap-render.js
+/work/static/js/sound-engine.js
+/work/static/maps/
+/work/static/data/
+*.map

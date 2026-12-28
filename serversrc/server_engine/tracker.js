@@ -112,6 +112,9 @@ function handle(user, socket, data, ack) {
             if (data.action === 'list') return list();
             if (data.action === 'run-start') return worker.start(data);
             if (data.action === 'run-stop') return worker.stop(data);
+            if (data.action === 'run-review') return worker.publish(data, 'review');
+            if (data.action === 'run-publish') return worker.publish(data, 'publish');
+            if (data.action === 'run-rollback') return worker.publish(data, 'rollback');
             if (data.action === 'run-message') return addComment(user, data).then(() => worker.message(data));
             if (data.action === 'shot-get') return getShot(data);
             if (data.action === 'status') return setStatus(user, data);

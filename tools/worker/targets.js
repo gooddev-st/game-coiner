@@ -1,0 +1,94 @@
+/**
+ * Куда выкладывать: origin и игровые серверы. У локальной игры - песочница из копий, прод из неё недоступен
+ */
+const {execFileSync} = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const {git} = require('./changes.js');
+
+module.exports = {production, sandbox};
+
+const run = (command, args, options) => {
+    try {
+        return execFileSync(command, args, Object.assign({stdio: ['pipe', 'pipe', 'pipe'], timeout: 180000, maxBuffer: 64 * 1024 * 1024}, options)).toString().trim();
+    }
+    catch (e) {
+        throw new Error((command === 'ssh' ? 'сервер' : 'git') + ': ' + String(e.stderr || e.message).trim().slice(-400));
+    }
+};
+
+const push = (repo, url, sha, extra) => run('git', [...(extra || []), '-c', 'core.hooksPath=/dev/null', '--git-dir=' + repo, 'push', '-q', url, sha + ':refs/heads/master']);
+
+
+function production(repo, source) {
+    const url = (name) => run('git', ['-C', source, 'remote', 'get-url', name]),
+        origin = url('origin'),
+        // Аккаунт GitHub подставляем на одну команду, как в readme
+        login = ['-c', 'credential.helper=', '-c', 'credential.helper=!f() { echo username=gooddev-st; echo "password=$(gh auth token -u gooddev-st)"; }; f'];
+
+    return {
+        note: '',
+        origin: {
+            fetch: () => run('git', ['-c', 'core.hooksPath=/dev/null', '--git-dir=' + repo, 'fetch', '-q', origin, '+refs/heads/master:refs/heads/master']),
+            push: (sha) => push(repo, origin, sha, login),
+        },
+        servers: ['prod', 'prod2'].map((name) => {
+            const address = url(name),
+                host = address.split(':')[0],
+                ssh = (command, input) => run('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', host, command], {input: input || ''});
+
+            return {
+                name: host.split('@').pop(),
+                version: () => run('git', ['ls-remote', address, 'refs/heads/master'], {}).split(/\s/)[0],
+                backup: () => ssh('systemctl start coiner-backup'),
+                sql: (data) => ssh('mariadb games', data),
+                push: (sha) => push(repo, address, sha),
+                healthy: async (sha) => {
+                    // Дважды с паузой: сервер, который падает вскоре после старта, systemd перезапускает
+                    for (const pause of [3000, 6000]) {
+                        await new Promise((done) => setTimeout(done, pause));
+                        ssh('systemctl is-active -q game-coiner && test "$(git --git-dir=/opt/game-coiner.git rev-parse master)" = ' + sha +
+                            ' && curl -sf -m 5 --retry 5 --retry-connrefused --retry-delay 2 -o /dev/null http://127.0.0.1:3000/socket.io/socket.io.js || { echo "игра не отвечает" >&2; exit 1; }');
+                    }
+                },
+            };
+        }),
+    };
+}
+
+
+function sandbox(repo, source, folder) {
+    const place = (name) => path.join(folder, name + '.git');
+
+    if (!fs.existsSync(folder)) {
+        const origin = run('git', ['-C', source, 'remote', 'get-url', 'origin']);
+        fs.mkdirSync(folder, {recursive: true});
+        run('git', ['--git-dir=' + repo, 'fetch', '-q', origin, '+refs/heads/master:refs/heads/master']);
+        ['origin', 'server-1', 'server-2'].forEach((name) => {
+            run('git', ['init', '-q', '--bare', place(name)]);
+            push(repo, place(name), 'refs/heads/master');
+        });
+    }
+
+    return {
+        note: 'Это песочница локальной игры: на прод ничего не ушло.',
+        origin: {
+            fetch: () => run('git', ['--git-dir=' + repo, 'fetch', '-q', place('origin'), '+refs/heads/master:refs/heads/master']),
+            push: (sha) => push(repo, place('origin'), sha),
+        },
+        servers: ['server-1', 'server-2'].map((name) => ({
+            name,
+            version: () => git(place(name), ['rev-parse', 'refs/heads/master']).toString().trim(),
+            backup: () => {},
+            sql: (data) => fs.appendFileSync(path.join(folder, name + '.sql'), data),
+            push: (sha) => push(repo, place(name), sha),
+            healthy: async () => {
+                // Файл fail-<имя> изображает сервер, который не поднялся один раз
+                const broken = path.join(folder, 'fail-' + name);
+                if (!fs.existsSync(broken)) return;
+                fs.unlinkSync(broken);
+                throw new Error('игра не отвечает');
+            },
+        })),
+    };
+}

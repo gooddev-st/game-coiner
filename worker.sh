@@ -2,6 +2,8 @@
 # Подключить эту машину к трекеру: DeepSeek ждёт задач, пока окно открыто. Ctrl+C - остановить
 # ./worker.sh                - к игре на проде
 # ./worker.sh local [логин]  - к локальной игре (сама запустится), логин - владелец трекера, запоминается
+# ./worker.sh autostart      - подключаться к проду самому при входе в Mac; autostart off - выключить
+# ./worker.sh pin            - задать PIN для кнопок «В игру» и «Откатить»
 set -e
 cd "$(dirname "$0")"
 
@@ -15,9 +17,51 @@ case "$(git branch --show-current)" in
     task/bot-*) fail "Открыта ветка агента: перейдите в master, иначе запустится его код" ;;
 esac
 command -v node >/dev/null || fail "Нужен Node.js"
+
+if [ "$1" = "pin" ]; then
+    mkdir -p "$CONFIG"
+    printf 'Новый PIN, от 4 до 12 цифр: '
+    trap 'stty echo' EXIT
+    stty -echo; read -r PIN; stty echo
+    echo
+    printf %s "$PIN" | node tools/worker/worker.js --set-pin
+    echo "PIN сохранён"
+    exit 0
+fi
+
 docker info >/dev/null 2>&1 || fail "Запустите Docker"
 [ -s "$CONFIG/deepseek.key" ] || fail "Впишите ключ DeepSeek в $CONFIG/deepseek.key"
 [ -d tools/worker/node_modules ] || (cd tools/worker && npm ci --no-audit --no-fund)
+
+PLIST="$HOME/Library/LaunchAgents/tech.good-dev.coiner-worker.plist"
+if [ "$1" = "autostart" ]; then
+    [ "$(uname)" = "Darwin" ] || fail "Автозапуск сделан только для Mac"
+    launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
+    if [ "$2" = "off" ]; then
+        rm -f "$PLIST"
+        echo "Автозапуск выключен"
+        exit 0
+    fi
+    mkdir -p "$(dirname "$PLIST")" "$HOME/Library/Logs"
+    cat > "$PLIST" <<PLIST_END
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>Label</key><string>tech.good-dev.coiner-worker</string>
+    <key>ProgramArguments</key><array><string>$PWD/worker.sh</string></array>
+    <key>EnvironmentVariables</key><dict><key>PATH</key><string>$PATH</string></dict>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>ThrottleInterval</key><integer>60</integer>
+    <key>ExitTimeOut</key><integer>600</integer>
+    <key>StandardOutPath</key><string>$HOME/Library/Logs/coiner-worker.log</string>
+    <key>StandardErrorPath</key><string>$HOME/Library/Logs/coiner-worker.log</string>
+</dict></plist>
+PLIST_END
+    launchctl bootstrap "gui/$(id -u)" "$PLIST"
+    echo "Автозапуск включён, журнал: $HOME/Library/Logs/coiner-worker.log"
+    exit 0
+fi
 
 if [ "$1" = "local" ]; then
     SERVER=http://localhost:3000
@@ -38,7 +82,7 @@ if [ "$1" = "local" ]; then
 
     echo "Трекер: http://localhost:8090/tracker.html (логин $LOGIN)"
 elif [ -n "$1" ]; then
-    fail "./worker.sh или ./worker.sh local [логин]"
+    fail "./worker.sh, ./worker.sh local [логин], ./worker.sh autostart или ./worker.sh pin"
 else
     echo "Трекер: $SERVER/tracker.html"
 fi
