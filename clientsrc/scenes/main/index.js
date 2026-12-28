@@ -210,6 +210,9 @@ function start(callback) {
                 events.add('selectUnit', unit.ID);
             }
 
+            // Спутник: только выделяем, герой к нему не идет
+            if(unit.companion) return;
+
             if(selectOnly) return;
 
             //событие "цельмышью" для сервера
