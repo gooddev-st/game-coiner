@@ -13,7 +13,7 @@ const push = require('./push.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, publish, view, isActive, author, recover};
+module.exports = {OWNERS, connect, watch, start, stop, move, message, publish, view, isActive, author, recover, changed};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
         .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[AB]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),

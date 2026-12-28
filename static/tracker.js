@@ -10,7 +10,7 @@
         SORTS = {priority: 'По приоритету', status: 'По статусу', id: 'По номеру (дате)',
             comments: 'По комментариям', group: 'По пакету'},
         STATUS_ORDER = {deploy: 0, check: 1, work: 2, queued: 3, new: 4, done: 5, declined: 6},
-        NO_FILTER = {status: 'open', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
+        NO_FILTER = {status: 'todo', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
         VIEW_KEY = 'coiner_tracker_view',
         MACHINES = {A: 'Машина A', B: 'Машина B'},
         RUN_STATES = {queued: '⏳ В очереди', running: '⚙️ Работает', stopping: '⏹ Останавливается', waiting: '❓ Ждёт ответа',
@@ -33,7 +33,13 @@
         drafts = new Map(),
         saved = stored(VIEW_KEY) || {},
         // Сортировка и фильтры запоминаются в браузере
-        view = {sort: SORTS[saved.sort] ? saved.sort : 'priority', desc: !!saved.desc, filter: Object.assign({}, NO_FILTER, saved.filter)};
+        view = {sort: SORTS[saved.sort] ? saved.sort : 'priority', desc: !!saved.desc, filter: (() => {
+            const filter = Object.assign({}, NO_FILTER, saved.filter),
+                alias = {open: 'todo', new: 'todo', queued: 'todo', done: 'archive', declined: 'archive'};
+            if (alias[filter.status]) filter.status = alias[filter.status];
+            if (!['todo', 'work', DEPLOY, 'check', 'archive', 'all', 'waiting', 'failed'].includes(filter.status)) filter.status = NO_FILTER.status;
+            return filter;
+        })()};
 
     let socket = null,
         machines = [],
@@ -46,7 +52,9 @@
         nodes = null,
         // Порядок листания в окне задачи: фиксируется при открытии
         queue = [],
-        shown = null;
+        shown = null,
+        picked = new Set(),
+        focusComment = false;
 
     function stored(key) {
         try {
@@ -186,7 +194,8 @@
             search = element('input'),
             add_ = element('button', 'primary', 'Добавить');
 
-        nodes = {page: element('div', 'page'), machines: element('div', 'machines'), queue: element('div', 'queue'), menu, count, search, chips: element('div', 'row'), filters: element('div', 'row'),
+        nodes = {page: element('div', 'page'), machines: element('div', 'machines'), summary: element('div', 'summary'), queue: element('div', 'queue'),
+            menu, count, search, chips: element('div', 'row chips'), filters: element('div', 'row'),
             order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'), shade: element('div', 'shade')};
         nodes.shade.hidden = true;
 
@@ -219,7 +228,7 @@
         add(quick, text, kind, add_);
         add(app, add(nodes.page,
             add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
-            nodes.machines, nodes.queue, quick,
+            nodes.machines, nodes.summary, nodes.queue, quick,
             add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.filters), nodes.order),
             nodes.storage, nodes.list), nodes.shade);
     }
@@ -232,6 +241,7 @@
         tasks = result.tasks;
         storage = result.storage;
         machines = result.machines || [];
+        for (const id of [...picked]) if (!tasks.some((task) => task.id === id)) picked.delete(id);
         render();
     }
 
@@ -260,12 +270,25 @@
         });
     }
 
-    const hasStatus = (task, status) => status === 'all' ||
-        (status === 'open' ? !closed(task) : status === DEPLOY ? readyDeploy(task) :
-            status === 'check' ? !readyDeploy(task) && task.status === 'check' : task.status === status);
+    const hasStatus = (task, status) => {
+        if (status === 'all') return true;
+        if (status === 'todo') return task.status === 'new' || task.status === 'queued';
+        if (status === 'work') return task.status === 'work';
+        if (status === 'archive') return closed(task);
+        if (status === DEPLOY) return readyDeploy(task);
+        if (status === 'check') return !readyDeploy(task) && task.status === 'check';
+        if (status === 'waiting') return !!task.run && task.run.state === 'waiting' && !closed(task);
+        if (status === 'failed') return !!task.run && task.run.state === 'failed' && !closed(task);
+        if (status === 'open') return !closed(task);
+        return task.status === status;
+    },
+        // Задачу можно поставить в очередь выбранными
+        canQueue = (task) => !closed(task) && (task.status === 'new' || task.status === 'check') &&
+            (!task.run || ['failed', 'stopped'].includes(task.run.state));
 
     function passes(task) {
-        const filter = view.filter;
+        const filter = view.filter,
+            haystack = ['№' + task.id, task.text, task.group].concat(task.comments.map((item) => item.text)).join(' ').toLowerCase();
 
         return hasStatus(task, filter.status) &&
             (!filter.priority || task.priority === Number(filter.priority)) &&
@@ -273,7 +296,7 @@
             (!filter.group || task.group === filter.group) &&
             (!filter.machine || (task.machine || 'none') === filter.machine) &&
             (!filter.comments || task.comments.length > 0) &&
-            ('№' + task.id + ' ' + task.text + ' ' + task.group).toLowerCase().includes(filter.search.trim().toLowerCase());
+            haystack.includes(filter.search.trim().toLowerCase());
     }
 
     const groups = () => [...new Set(tasks.map((task) => task.group).filter(Boolean))].sort();
@@ -300,6 +323,7 @@
         const rows = sorted().filter(passes);
         renderTools(rows.length);
         renderMachines();
+        renderSummary();
         renderQueue();
         renderStorage();
         renderList(rows);
@@ -316,11 +340,14 @@
         nodes.count.textContent = count + ' из ' + tasks.length;
 
         nodes.chips.textContent = '';
-        [['open', 'Открытые'], ['new', 'Новая'], ['queued', 'В очереди'], ['work', 'В работе'], [DEPLOY, 'К деплою'], ['check', 'На проверку'], ['done', 'Готовые'],
-            ['declined', 'Отклонена'], ['all', 'Все']].forEach(([key, title]) => {
+        [['todo', 'Очередь'], ['work', 'В работе'], [DEPLOY, 'К деплою'], ['check', 'Проверить'], ['archive', 'Архив'], ['all', 'Все']].forEach(([key, title]) => {
             add(nodes.chips, control(title + ' ' + tasks.filter((task) => hasStatus(task, key)).length,
                 () => change({status: key}), filter.status === key ? 'active' : ''));
         });
+        if (['waiting', 'failed'].includes(filter.status)) {
+            add(nodes.chips, control((filter.status === 'waiting' ? 'Ждут ответа' : 'Ошибки') + ' ' + tasks.filter((task) => hasStatus(task, filter.status)).length,
+                () => change({status: NO_FILTER.status}), 'active'));
+        }
 
         // Сохраненного пакета может уже не быть - держим его в списке, чтобы фильтр было видно
         const names = [...new Set(groups().concat(filter.group || []))];
@@ -343,7 +370,42 @@
             element('small', '', 'Сортировка'),
             select(Object.entries(SORTS), view.sort, (value) => sortBy(value)),
             control(view.desc ? '↓ Обратный' : '↑ Прямой', () => sortBy(view.sort, !view.desc)),
-            element('small', '', 'Показано ' + count + ' из ' + tasks.length));
+            element('small', '', 'Показано ' + count + ' из ' + tasks.length),
+            picked.size && control('⏳ В очередь выбранные: ' + picked.size, enqueuePicked, 'primary'),
+            picked.size && control('Снять выделение', () => {
+                picked.clear();
+                render();
+            }));
+    }
+
+    // Сводка того, что ждёт действия владельца
+    function renderSummary() {
+        const box = nodes.summary,
+            items = [
+                [DEPLOY, 'Ждут деплоя', tasks.filter(readyDeploy).length],
+                ['waiting', 'Ждут ответа', tasks.filter((task) => hasStatus(task, 'waiting')).length],
+                ['failed', 'Ошибки', tasks.filter((task) => hasStatus(task, 'failed')).length],
+            ].filter(([, , count]) => count > 0);
+        box.textContent = '';
+        box.hidden = !items.length;
+        if (!items.length) return;
+
+        add(box, element('small', '', 'Требуют внимания:'));
+        items.forEach(([key, title, count]) => add(box, control(title + ': ' + count,
+            () => change({status: key}), view.filter.status === key ? 'active' : '')));
+    }
+
+    async function enqueuePicked() {
+        const list = tasks.filter((task) => picked.has(task.id) && canQueue(task));
+        if (!list.length) return toast('Нет задач, которые можно поставить в очередь');
+
+        for (const task of list) {
+            if (task.foreign && !confirm('Задачу №' + task.id + ' написал посторонний (' + task.author + '). Агент выполнит её текст как указания. Прочитали и ставите в очередь?')) continue;
+            const result = await request('tracker', {action: 'run-start', id: task.id, machine: '', foreign: task.foreign});
+            if (!result.ok) toast('№' + task.id + ': ' + result.error);
+        }
+        picked.clear();
+        await load();
     }
 
     // Исполнители на связи; без настроенных машин строки нет
@@ -371,12 +433,24 @@
         if (box.hidden) return;
 
         const open = (task, list) => {
-            queue = list.map((row) => row.id);
-            openTask(task.id);
-        };
+                queue = list.map((row) => row.id);
+                openTask(task.id);
+            },
+            clear = async (list, title) => {
+                if (!list.length || !confirm(title + ' (' + list.length + ')?')) return;
+                for (const task of list) await request('tracker', {action: 'run-stop', id: task.id});
+                await load();
+            };
         if (rows.length) {
-            add(box, element('b', '', 'Очередь исполнителей'));
+            add(box, add(element('div', 'queue-head'),
+                element('b', '', 'Очередь исполнителей'),
+                control('Очистить очередь', () => clear(rows, 'Убрать из очереди все задачи'))));
+            let lastPriority = null;
             rows.forEach((task, index) => {
+                if (task.priority !== lastPriority) {
+                    lastPriority = task.priority;
+                    add(box, element('div', 'queue-group', PRIORITIES[task.priority]));
+                }
                 const same = (other) => other.priority === task.priority,
                     prev = rows.slice(0, index).reverse().find(same),
                     next = rows.slice(index + 1).find(same),
@@ -388,13 +462,15 @@
                     element('small', '', (index + 1) + '.'),
                     control('№' + task.id, () => open(task, rows), 'title'),
                     element('span', 'queue-text', task.text),
-                    element('small', '', PRIORITIES[task.priority] + ' · ' + (task.run.machine ? MACHINES[task.run.machine] : 'любая машина')),
+                    element('small', '', task.run.machine ? MACHINES[task.run.machine] : 'любая машина'),
                     up, down,
                     control('✕', () => action({action: 'run-stop', id: task.id}))));
             });
         }
         if (deploys.length) {
-            add(box, element('b', '', 'Очередь деплоев'));
+            add(box, add(element('div', 'queue-head'),
+                element('b', '', 'Очередь деплоев'),
+                control('Очистить', () => clear(deploys, 'Отменить все деплои в очереди'))));
             deploys.forEach((task, index) => add(box, add(element('div', 'queue-line deploy'),
                 element('small', '', (index + 1) + '.'),
                 control('№' + task.id, () => open(task, deploys), 'title'),
@@ -409,16 +485,28 @@
         action({action: 'run-start', id: task.id, machine, foreign: task.foreign});
     }
 
+    async function prepareDeploy(task) {
+        if (!drafts.has(task.id)) drafts.set(task.id, {});
+        const draft = drafts.get(task.id),
+            back = task.run && task.run.state === 'published',
+            result = back ? {ok: true, review: {files: [], warnings: [], diff: ''}} : await request('tracker', {action: 'run-review', id: task.id});
+        if (!result.ok) {
+            toast(result.error);
+            return false;
+        }
+        draft.publish = {review: result.review, back};
+        return true;
+    }
+
     // «Деплой» и «Откатить»: сначала что изменится, потом PIN этой машины
     function renderPublish(task) {
         const draft = drafts.get(task.id),
             back = task.run.state === 'published',
             open = async () => {
-                const result = back ? {ok: true, review: {files: [], warnings: [], diff: ''}} : await request('tracker', {action: 'run-review', id: task.id});
-                if (!result.ok) return toast(result.error);
-                draft.publish = {review: result.review, back};
-                document.activeElement?.blur();
-                renderModal();
+                if (await prepareDeploy(task)) {
+                    document.activeElement?.blur();
+                    renderModal();
+                }
             };
         if (!draft.publish || draft.publish.back !== back) return control(back ? '↩ Откатить' : '🚀 Деплой', open, back ? '' : 'primary');
 
@@ -542,6 +630,38 @@
         if (result.ok) await load();
     }
 
+    // Быстрые действия владельца прямо в строке задачи
+    function rowActions(task) {
+        const list = [],
+            run = task.run;
+        if (readyDeploy(task)) {
+            list.push(control('🚀 Деплой', async () => {
+                if (await prepareDeploy(task)) openTask(task.id);
+            }, 'primary'));
+        }
+        else if (task.status === 'check' && run && run.state === 'published') {
+            list.push(control('↩ Откатить', async () => {
+                if (await prepareDeploy(task)) openTask(task.id);
+            }));
+        }
+        if (run && run.state === 'waiting') {
+            list.push(control('Ответить', () => {
+                focusComment = true;
+                openTask(task.id);
+            }, 'primary'));
+        }
+        if (run && ['failed', 'stopped'].includes(run.state) && ['new', 'check'].includes(task.status)) {
+            list.push(control('Повторить', () => startRun(task, run.machine || '')));
+        }
+        if (run && ['queued', 'deploy', 'undeploy'].includes(run.state)) {
+            list.push(control(run.state === 'queued' ? '✕ Убрать' : '✕ Отменить', () => action({action: 'run-stop', id: task.id})));
+        }
+        else if (run && ['running', 'stopping', 'publishing'].includes(run.state)) {
+            list.push(control('Ход', () => openTask(task.id)));
+        }
+        return add(element('div', 'actions'), ...list);
+    }
+
     function renderList(rows) {
         const list = nodes.list,
             scroll = [list.scrollTop, nodes.page.scrollTop];
@@ -549,7 +669,7 @@
         list.textContent = '';
 
         const head = element('div', 'line head');
-        [['id', '№'], [null, 'Задача'], ['status', 'Статус'], ['priority', 'Приоритет']].forEach(([key, title]) => {
+        [['id', '№'], [null, 'Задача'], ['status', 'Статус'], ['priority', 'Приоритет'], [null, '']].forEach(([key, title]) => {
             const on = key === view.sort;
             add(head, control(title + (on ? (view.desc ? ' ↓' : ' ↑') : ''),
                 () => key && sortBy(key, on && !view.desc), on ? 'active' : ''));
@@ -562,14 +682,26 @@
                     openTask(task.id);
                 }, 'title'),
                 marks = [task.run && !closed(task) && (task.run.state === 'publishing' && task.run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[task.run.state]), task.machine && MACHINES[task.machine], task.group, task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
-                    task.comments.length && '💬 ' + task.comments.length, task.foreign && 'чужая: ' + task.author].filter(Boolean);
+                    task.comments.length && '💬 ' + task.comments.length, task.foreign && 'чужая: ' + task.author].filter(Boolean),
+                pick = element('input'),
+                num = add(element('label', 'num'), pick, element('span', '', task.id));
+            pick.type = 'checkbox';
+            pick.checked = picked.has(task.id);
+            pick.disabled = !canQueue(task);
+            pick.title = pick.disabled ? 'Нельзя поставить в очередь' : 'Выбрать для очереди';
+            pick.addEventListener('change', () => {
+                if (pick.checked) picked.add(task.id);
+                else picked.delete(task.id);
+                renderTools(sorted().filter(passes).length);
+            });
             add(title, element('span', '', (task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text),
                 marks.length && element('small', '', ' · ' + marks.join(' · ')));
 
             add(list, add(element('div', 'line' + (task.priority === 1 ? ' urgent' : '')),
-                element('small', '', task.id), title,
+                num, title,
                 element('span', 'status', statusLabel(task)),
-                select(Object.entries(PRIORITIES), task.priority, (value) => action({action: 'edit', id: task.id, priority: Number(value)}))));
+                select(Object.entries(PRIORITIES), task.priority, (value) => action({action: 'edit', id: task.id, priority: Number(value)})),
+                rowActions(task)));
         });
 
         if (!rows.length) add(list, element('div', 'empty', 'Под фильтры ничего не подходит'));
@@ -703,6 +835,10 @@
 
         add(shade, add(element('div', 'modal'), header, body, footer));
         body.scrollTop = scroll;
+        if (focusComment) {
+            focusComment = false;
+            comment.focus();
+        }
     }
 
     function renderShots(task) {

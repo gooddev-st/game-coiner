@@ -187,6 +187,7 @@ function create(user, socket, isOwner, data) {
         [user.id, isOwner ? 1 : 0, data.kind, text, contextOf(user, data.client)])
         .then((result) => {
             if (!isOwner) permitShot(user, result.insertId);
+            worker.changed();
             return {id: result.insertId};
         });
 }
@@ -264,6 +265,7 @@ async function savePublicShot(user, id, buffer) {
     }
 
     await db.query("INSERT INTO tracker_shot (task_id, size, data) VALUES (?, ?, ?)", [id, buffer.length, buffer]);
+    worker.changed();
     return {};
 }
 
@@ -285,7 +287,10 @@ function addShot(data) {
 
             return db.query("INSERT INTO tracker_shot (task_id, size, data) VALUES (?, ?, ?)", [id, buffer.length, buffer]);
         })
-        .then(() => ({}));
+        .then(() => {
+            worker.changed();
+            return {};
+        });
 }
 
 
@@ -350,6 +355,7 @@ async function clearShots() {
     const result = await db.query("DELETE s FROM tracker_shot s JOIN tracker_task t ON t.id=s.task_id WHERE " + CLEARABLE);
 
     refused = {user: 0, common: 0, last: null};
+    worker.changed();
     return {removed: result.affectedRows};
 }
 
@@ -403,6 +409,7 @@ async function setStatus(user, data) {
 
     await update(data.id, {status: data.status});
     if (comment) await insertComment(user, data.id, comment);
+    worker.changed();
 
     return {};
 }
@@ -414,6 +421,7 @@ async function addComment(user, data) {
 
     await update(data.id, {});
     await insertComment(user, data.id, comment);
+    worker.changed();
 
     return {};
 }
@@ -456,11 +464,15 @@ async function edit(data) {
     }
 
     await update(id, fields);
+    worker.changed();
 
     return {};
 }
 
 
 function removeShot(data) {
-    return db.query("DELETE FROM tracker_shot WHERE id=?", [Number(data.id) || 0]).then(() => ({}));
+    return db.query("DELETE FROM tracker_shot WHERE id=?", [Number(data.id) || 0]).then(() => {
+        worker.changed();
+        return {};
+    });
 }
