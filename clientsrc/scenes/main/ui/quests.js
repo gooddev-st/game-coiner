@@ -3,7 +3,7 @@ import {addTab, open as openSide, isOpen as isSideOpen, setBadges} from "./side"
 import {setQuestsReady, setCaveQuests} from "../unit";
 import {drawPreview} from "./preview";
 import {getCurrentRoom} from "./world";
-import {roomName} from "./roomname";
+import {roomName, ROOM_NAMES} from "./roomname";
 import gatePlan from "../gate_plan";
 
 /**
@@ -18,6 +18,10 @@ const panel = document.getElementById('side-tab-quests'),
 
 const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', commander: '👑', rank: '⭐', gate: '🚪', merge: '✨', elite: '★', claims: '📜', caves: '🕳️', sharpen: '🗡️'};
 
+// Задания без предела (старые, объединение вещей) собираются в отдельную группу
+const GROUP_OTHER = '__other',
+    ROOM_ORDER = Object.keys(ROOM_NAMES);
+
 // Вкладки: текущие (сверху выполненные, ждущие сдачи; затем взятые; затем то, что можно взять) и завершенные (сданные и проваленные)
 const TABS = [
     {id: 'current', label: 'Текущие'},
@@ -26,6 +30,10 @@ const TABS = [
 
 let started = false,
     tab = 'current',
+    // Фильтр по пределу: 'all', id комнаты или GROUP_OTHER
+    regionFilter = 'all',
+    // Раскрытые группы пределов: id -> true/false; по умолчанию раскрыт текущий предел
+    groupOpen = {},
     loaded = false,
     list = [],
     offers = [],
@@ -85,6 +93,26 @@ content && content.addEventListener('click', (e) => {
     const tabButton = e.target.closest('button[data-tab]');
     if (tabButton) {
         tab = tabButton.dataset.tab;
+        render();
+        return;
+    }
+
+    const regionButton = e.target.closest('button[data-quest-region]');
+    if (regionButton) {
+        const region = regionButton.dataset.questRegion;
+        if (region === 'all') regionFilter = 'all';
+        else if (regionFilter === region) regionFilter = 'all';
+        else {
+            regionFilter = region;
+            groupOpen[region] = true;
+        }
+        render();
+        return;
+    }
+
+    const groupButton = e.target.closest('button[data-quest-group]');
+    if (groupButton) {
+        groupOpen[groupButton.dataset.questGroup] = !groupButton.classList.contains('open');
         render();
         return;
     }
@@ -179,6 +207,8 @@ function stop() {
     offers = [];
     canClaim = false;
     limit = {claims: 0, nextAt: 0};
+    regionFilter = 'all';
+    groupOpen = {};
     sleepingCircle = null;
     if (limitTimer) {
         clearInterval(limitTimer);
@@ -428,7 +458,14 @@ function gateCard(quest) {
 }
 
 
+function circleCard(quest) {
+    return '<div class="quest-card quest-active"><span class="quest-icon">⭕</span><div class="quest-body">' +
+        '<b>Пробуди круг</b><div class="quest-giver">Встань на круг камней у костра (' + escape(roomName(quest.room)) + ')</div></div></div>';
+}
+
+
 function card(quest, action) {
+    if (quest.kind === 'circle') return circleCard(quest);
     if (quest.kind === 'gate' && quest.state === 'active') return gateCard(quest);
 
     const percent = Math.round(100 * quest.progress / quest.need);
@@ -479,6 +516,87 @@ function weekHtml() {
 }
 
 
+function questRegion(quest) {
+    return quest.room || GROUP_OTHER;
+}
+
+
+function regionLabel(region) {
+    return region === GROUP_OTHER ? 'Общие' : roomName(region);
+}
+
+
+// Порядок групп: текущий предел первым, остальные - по цепочке пределов, общие - в конце
+function regionRank(region, currentRoom) {
+    if (region === currentRoom) return -1;
+    if (region === GROUP_OTHER) return 9999;
+
+    const index = ROOM_ORDER.indexOf(region);
+    return index >= 0 ? index : 1000;
+}
+
+
+function questOrder(a, b) {
+    return (b.state === 'done') - (a.state === 'done') || b.progress / b.need - a.progress / a.need || a.id - b.id;
+}
+
+
+function groupQuests(quests, currentRoom) {
+    const map = new Map();
+
+    quests.forEach((quest) => {
+        const region = questRegion(quest);
+        if (!map.has(region)) map.set(region, []);
+        map.get(region).push(quest);
+    });
+
+    return [...map.entries()]
+        .sort((a, b) => regionRank(a[0], currentRoom) - regionRank(b[0], currentRoom))
+        .map(([region, items]) => ({region, items: items.slice().sort(questOrder)}));
+}
+
+
+function regionChips(groups, currentRoom) {
+    const total = groups.reduce((sum, group) => sum + group.items.length, 0),
+        chip = (region, label, count, here) =>
+            '<button type="button" class="quest-region-chip' + (here ? ' here' : '') + (regionFilter === region ? ' active' : '') +
+                '" data-quest-region="' + escape(region) + '">' + escape(label) + '<b>' + count + '</b></button>';
+
+    return '<div class="quest-regions">' + chip('all', 'Все', total, false) +
+        groups.map((group) => chip(group.region, (group.region === currentRoom ? '📍 ' : '') + regionLabel(group.region),
+            group.items.length, group.region === currentRoom)).join('') +
+    '</div>';
+}
+
+
+function groupIsOpen(region, isCurrent, hasCurrent, first) {
+    if (groupOpen[region] !== undefined) return groupOpen[region];
+    return regionFilter !== 'all' || isCurrent || (!hasCurrent && first);
+}
+
+
+function groupHeader(group, currentRoom, hasCurrent, first) {
+    const isCurrent = group.region === currentRoom,
+        open = groupIsOpen(group.region, isCurrent, hasCurrent, first),
+        ready = group.items.filter((quest) => quest.state === 'done').length;
+
+    return '<button type="button" class="quest-group-head' + (open ? ' open' : '') + (isCurrent ? ' here' : '') +
+        '" data-quest-group="' + escape(group.region) + '">' +
+        '<span class="quest-group-arrow">' + (open ? '▾' : '▸') + '</span>' +
+        '<span class="quest-group-name">' + (isCurrent ? '📍 ' : '') + escape(regionLabel(group.region)) + '</span>' +
+        (isCurrent ? '<span class="quest-group-here">здесь</span>' : '') +
+        '<span class="quest-group-meta">' + (ready ? '<b class="quest-group-ready">✔' + ready + '</b>' : '') +
+            '<span class="quest-group-count">' + group.items.length + '</span></span>' +
+    '</button>';
+}
+
+
+function questCardHtml(quest) {
+    if (quest.kind === 'circle') return circleCard(quest);
+    return card(quest, quest.state === 'done' ? claimButton(quest, canClaim && !!quest.id && claimableHere(quest)) : '');
+}
+
+
 function render() {
     if (!isOpen()) return;
 
@@ -487,12 +605,23 @@ function render() {
         return;
     }
 
-    const ready = list.filter((quest) => quest.state === 'done' && !quest.week).sort((a, b) => a.id - b.id),
+    const currentRoom = getCurrentRoom(),
+        ready = list.filter((quest) => quest.state === 'done' && !quest.week).sort((a, b) => a.id - b.id),
         taken = list.filter((quest) => quest.state === 'active' && !quest.week)
             .sort((a, b) => b.progress / b.need - a.progress / a.need || a.id - b.id),
         // Новые сверху: по времени закрытия, у старых записей - по порядку взятия
         closed = list.filter((quest) => quest.state === 'claimed' || quest.state === 'failed')
-            .sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0) || b.id - a.id);
+            .sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0) || b.id - a.id),
+        items = ready.concat(taken);
+
+    if (sleepingCircle) {
+        items.push({id: -1, kind: 'circle', room: sleepingCircle, state: 'active', progress: 0, need: 1});
+    }
+
+    const groups = groupQuests(items, currentRoom),
+        hasCurrent = groups.some((group) => group.region === currentRoom);
+
+    if (regionFilter !== 'all' && !groups.some((group) => group.region === regionFilter)) regionFilter = 'all';
 
     let html = '<div class="quest-tabs">' + TABS.map((it) => {
         const badge = it.id === 'current' ? (readyCount() ? '✔' + readyCount() : (taken.length || '')) : '';
@@ -504,15 +633,22 @@ function render() {
             html += '<p class="inventory-warning shop-away">Чтобы сдать, подойди к тому, кто дал задание.</p>';
         }
 
-        if (sleepingCircle) {
-            html += '<div class="quest-card quest-active"><span class="quest-icon">⭕</span><div class="quest-body">' +
-                '<b>Пробуди круг</b><div class="quest-giver">Встань на круг камней у костра (' + escape(roomName(sleepingCircle)) + ')</div></div></div>';
+        if (groups.length > 1) {
+            const shown = groups.filter((group) => regionFilter === 'all' || group.region === regionFilter);
+
+            html += regionChips(groups, currentRoom);
+            shown.forEach((group, index) => {
+                const open = groupIsOpen(group.region, group.region === currentRoom, hasCurrent, index === 0);
+
+                html += groupHeader(group, currentRoom, hasCurrent, index === 0);
+                if (open) html += group.items.map(questCardHtml).join('');
+            });
+        }
+        else if (groups.length === 1) {
+            html += groups[0].items.map(questCardHtml).join('');
         }
 
-        html += ready.concat(taken).map((quest) => card(quest, quest.state === 'done' ?
-            claimButton(quest, canClaim && !!quest.id && claimableHere(quest)) : '')).join('');
-
-        if (!ready.length && !taken.length && !sleepingCircle) {
+        if (!groups.length) {
             html += '<p class="inventory-hint">Взятых заданий нет.</p>';
         }
 
