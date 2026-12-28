@@ -5330,6 +5330,102 @@ body.hover-unit canvas{
     height: 30px;
     padding: 0;
 }
+@media (max-height: 520px){
+    .newyear-gift-modal{
+        align-items: flex-start;
+        overflow-y: auto;
+    }
+}
+
+/* Окно новогоднего подарка: что досталось из-под ёлки */
+.newyear-gift-box{
+    width: 360px;
+    padding-bottom: 16px;
+    text-align: left;
+}
+.newyear-gift-title{
+    margin: 0 28px 8px;
+    color: #ffb800;
+    font-size: 18px;
+    text-align: center;
+}
+.newyear-gift-lead{
+    margin: 0 0 10px;
+    color: #c9b98a;
+    font-size: 13px;
+    text-align: center;
+}
+.newyear-gift-list{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+}
+.newyear-gift-row{
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+    padding: 6px 10px;
+    box-sizing: border-box;
+    background: rgba(255,184,0,0.08);
+    border: 1px solid rgba(255,184,0,0.35);
+    border-radius: 8px;
+    font-size: 14px;
+}
+.newyear-gift-icon{
+    flex: none;
+    width: 24px;
+    font-size: 18px;
+    text-align: center;
+}
+.newyear-gift-potion{
+    width: 24px;
+    height: 24px;
+    vertical-align: -6px;
+    image-rendering: pixelated;
+}
+.newyear-gift-item{
+    padding: 8px 10px;
+    background: rgba(255,184,0,0.08);
+    border: 1px solid rgba(255,184,0,0.35);
+    border-radius: 8px;
+    font-size: 13px;
+}
+.newyear-gift-item h3{
+    margin: 0 0 2px;
+    font-size: 15px;
+}
+.newyear-gift-rarity{
+    margin: 0;
+    font-size: 12px;
+    color: rgba(243,234,210,.7);
+}
+.newyear-gift-item .item-stats{
+    margin: 6px 0 0;
+    padding-left: 18px;
+    line-height: 1.45;
+}
+.newyear-gift-warn{
+    margin: 6px 0 0;
+    color: #ff9a2e;
+    font-size: 12px;
+}
+.newyear-gift-note{
+    margin: 0 0 12px;
+    color: #c9b98a;
+    font-size: 12px;
+    text-align: center;
+}
+.newyear-gift-ok{
+    width: 100%;
+    min-height: 44px;
+    background: #ffb800;
+    color: #000;
+    border: none;
+}
 
 /* Подсказка новичку */
 .guide{

@@ -45,6 +45,7 @@ import predict from './predict.js'
 import rushUi from './ui/rush.js'
 import eliteUi from './ui/elite.js'
 import bossUi from './ui/boss.js'
+import newYearGift from './ui/newyeargift.js'
 
 /**
  * Основная сцена - собственно игра
@@ -388,6 +389,7 @@ function stop() {
     ui.treasures.stop();
     ui.today.stop();
     ui.news.hide(true);
+    newYearGift.close();
     ui.achievements.stop();
     minimap.reset();
     ui.potion.stop();
@@ -886,6 +888,11 @@ function onHero(event, type, data) {
 
     if(type=="newyear") {
         newYear.setGiftDay(data.day);
+        return;
+    }
+
+    if(type=="newyear-gift") {
+        newYearGift.show(data);
         return;
     }
 

@@ -65,20 +65,30 @@ function open(player) {
         .catch((err) => log('Ошибка записи подарка героя ' + player.name + ': ' + err));
 
     let coins = COINS_PER_LEVEL * player.level,
-        extra = '';
+        extra = '',
+        gift = null,
+        ground = false,
+        potion = false,
+        potionFull = false;
 
     if (RARE_DAYS.includes(day % 10000)) {
         const item = items.generate(player.level, player.className, 1);
         if (player.freeCell() !== null) player.pickItem(item);
-        else room.addItem(player.x, player.y + 20, item);
+        else {
+            ground = true;
+            room.addItem(player.x, player.y + 20, item);
+        }
+        gift = items.info(item);
         extra = ' и вещь';
     }
     else if (player.potions < shop.POTION.max) {
         player.potions++;
+        potion = true;
         extra = ' и зелье';
     }
     else {
         coins += shop.POTION.price;
+        potionFull = true;
     }
 
     player.coins_count += coins;
@@ -87,6 +97,8 @@ function open(player) {
     sound_event.add('eat_coin1', player.room_id, player.x, player.y);
     player.notice('🎁 С Новым годом! Монеты +' + coins + extra);
     send(player);
+    // Окно на клиенте: что именно лежало в подарке
+    events.one(player.socket, "hero", "newyear-gift", {coins, potion, potionFull, item: gift, ground, day});
 }
 
 
