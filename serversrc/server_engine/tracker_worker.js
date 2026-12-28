@@ -333,7 +333,11 @@ async function publish(data, action) {
         });
         const answer = await ask(worker, {action: 'review', run: run.id, turn: run.turn,
             task: {id: task.id, text: task.text, foreign: !task.is_owner}});
-        if (!answer || !answer.ok) throw fail(text(answer && answer.error, 500) || 'Машина отказала');
+        if (!answer || !answer.ok) {
+            const busy = !!(answer && /занята/i.test(answer.error || ''));
+            if (!busy) throw fail(text(answer && answer.error, 500) || 'Машина отказала');
+            return {review: {files: [], warnings: [text(answer.error, 300) + '. Деплой встанет в очередь и начнётся после освобождения машины'], diff: ''}};
+        }
         return {review: answer.review};
     }
 
