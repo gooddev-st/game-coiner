@@ -748,7 +748,9 @@
         else if (item.text.length > 500) {
             const details = element('details');
             add(details, add(element('summary'),
-                element('span', 'expand', 'Показать комментарий полностью'),
+                element('span', 'preview', item.text.slice(0, 200).trimEnd() + '…'),
+                document.createTextNode(' '),
+                element('span', 'expand', 'Показать полностью'),
                 element('span', 'collapse', 'Свернуть')), element('div', 'comment-body', item.text));
             add(box, details);
         }
