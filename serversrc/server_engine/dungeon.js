@@ -128,13 +128,9 @@ function enter(player, mouth) {
         return false;
     }
 
-    const origin = rooms.get(mouth.room_id),
-        depth = Math.max(1, Math.min(3, quest.params.depth || depthOf(origin))),
-        existing = byOwner.get(player.ID);
-
-    // Вернулся в пещеру, из которой выходил: все как было (убитые мобы, открытые ворота).
-    // Пещера другого предела (например, оставленная в Пустыне) не переиспользуется - иначе выход вел бы не туда
-    if (existing && rooms.get(existing.ID) === existing && existing.origin === mouth.room_id && existing.depth === depth) {
+    // Вернулся в пещеру, из которой выходил: все как было (убитые мобы, открытые ворота)
+    const existing = byOwner.get(player.ID);
+    if (existing && rooms.get(existing.ID) === existing) {
         existing.resumable = false;
         existing.enteredAt = Date.now();
         existing.emptySince = null;
@@ -142,9 +138,9 @@ function enter(player, mouth) {
         return true;
     }
 
-    if (existing && rooms.get(existing.ID) === existing) existing.resumable = false;
-
-    const pool = templates[depth];
+    const origin = rooms.get(mouth.room_id),
+        depth = Math.max(1, Math.min(3, quest.params.depth || depthOf(origin))),
+        pool = templates[depth];
 
     if (!pool.length) {
         player.notice('Пещера закрыта');
