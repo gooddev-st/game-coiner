@@ -378,6 +378,7 @@
         pin.placeholder = 'PIN машины';
         pin.autocomplete = 'off';
 
+        if (back) add(form, element('div', '', 'Уберёт из игры правку №' + task.id + '. Оба сервера перезапустятся, миграции базы не откатятся.'));
         review.warnings.forEach((line) => add(form, element('div', 'warning', '⚠️ ' + line)));
         if (review.files.length) {
             const code = element('pre');
