@@ -737,6 +737,12 @@
             if (session) enter(session);
             else showLogin();
         });
+        // Нажали уведомление, а трекер уже открыт
+        navigator.serviceWorker?.addEventListener('message', ({data}) => {
+            if (!ready || !data || !data.task) return;
+            openTask(data.task);
+            load();
+        });
         socket.on('tracker-changed', () => {
             clearTimeout(refresh);
             refresh = setTimeout(() => ready && !document.hidden && load(), 300);

@@ -639,3 +639,8 @@ module.exports.pushSubscriptions = function (exceptLogins) {
         WHERE 1 ${except}`, exceptLogins.length ? [exceptLogins] : []);
 };
 
+
+module.exports.pushSubscriptionsOf = function (userIds) {
+    return query("SELECT s.login, s.endpoint, s.p256dh, s.auth FROM chat_push_subscription s JOIN user u ON u.login = s.login WHERE u.id IN (?)", [userIds]);
+};
+

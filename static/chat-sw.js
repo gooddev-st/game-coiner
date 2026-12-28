@@ -1,9 +1,12 @@
 /**
- * Service worker пушей чата: показывает уведомление о новом сообщении, по клику открывает чат
+ * Service worker пушей чата и трекера: показывает уведомление, по клику открывает чат или задачу
  */
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
+
+const isTracker = (url) => /\/tracker\.html/.test(url || '');
 
 
 self.addEventListener('push', (event) => {
@@ -16,15 +19,19 @@ self.addEventListener('push', (event) => {
         data = {body: event.data ? event.data.text() : ''};
     }
 
-    event.waitUntil(self.registration.showNotification(data.title || 'Чат', {
+    const show = () => self.registration.showNotification(data.title || 'Чат', {
         body: data.body || 'Новое сообщение',
         icon: 'i/chat-icon-192.png',
         badge: 'i/chat-badge-72.png',
-        // Одно уведомление на чат: новое заменяет старое, но снова звенит
-        tag: 'chat',
+        // Одно уведомление на чат и на задачу: новое заменяет старое, но снова звенит
+        tag: data.tag || 'chat',
         renotify: true,
         data: {url: data.url || '/chat.html'},
-    }));
+    });
+
+    // Трекер на экране этого устройства обновляется сам
+    event.waitUntil(!isTracker(data.url) ? show() : self.clients.matchAll({type: 'window', includeUncontrolled: true}).then((windows) =>
+        windows.some((client) => isTracker(client.url) && client.visibilityState === 'visible') || show()));
 });
 
 
@@ -35,6 +42,13 @@ self.addEventListener('notificationclick', (event) => {
 
     // Уже открытая вкладка с чатом или игрой - на передний план, иначе открываем чат
     event.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then((windows) => {
+        if (isTracker(url)) {
+            const page = windows.find((client) => isTracker(client.url));
+            if (!page) return self.clients.openWindow(url);
+            page.postMessage({task: Number(url.split('#')[1])});
+            return page.focus();
+        }
+
         const open = windows.find((client) => /\/(chat|game)\.html/.test(client.url));
         return open ? open.focus() : self.clients.openWindow(url);
     }));

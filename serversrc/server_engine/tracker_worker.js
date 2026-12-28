@@ -8,8 +8,12 @@
 const crypto = require('crypto');
 const db = require('./db.js');
 const log = require('./log.js');
+const push = require('./push.js');
 
-module.exports = {connect, watch, start, stop, message, publish, view, isActive, author};
+// Владельцы трекера, им же уходят пуши об итогах
+const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
+
+module.exports = {OWNERS, connect, watch, start, stop, message, publish, view, isActive, author};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
         .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[AB]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),
@@ -65,6 +69,19 @@ function changed() {
 
 function wake() {
     online.forEach(({socket}) => socket.emit('worker-wake'));
+}
+
+
+const NEWS = {check: 'закончил 🏁', waiting: 'вопрос ❓', failed: 'ошибка ⚠️'};
+
+// «Стоп» нажимает сам владелец, о нём не пишем. Итог деплоя и отката - в тексте
+function notify(run, state, comment) {
+    const title = run.state === 'publishing' ? '🚀' : NEWS[state];
+    if (!title) return;
+
+    push.notify([...OWNERS], {title: '№' + run.task_id + ' ' + title, body: comment.replace(/\s+/g, ' ') || 'Подробности в трекере',
+        url: '/tracker.html#' + run.task_id, tag: 'tracker-' + run.task_id})
+        .catch((err) => log('[worker] пуш: ' + err.message));
 }
 
 
@@ -299,6 +316,7 @@ function connect(socket) {
                 [run.task_id, author(machine), comment]);
         }
 
+        if (!again) notify(run, data.state, comment);
         changed();
         return {};
     })));

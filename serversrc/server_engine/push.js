@@ -1,7 +1,7 @@
 /**
- * Пуши чата (Web Push). Ключи VAPID - из окружения (прод) или из serversrc/.vapid.json (создается при первом локальном запуске)
+ * Пуши чата и трекера (Web Push). Ключи VAPID - из окружения (прод) или из serversrc/.vapid.json (создается при первом локальном запуске)
  */
-module.exports = {publicKey, send};
+module.exports = {publicKey, send, notify};
 
 const fs = require('fs');
 const path = require('path');
@@ -62,14 +62,26 @@ function publicKey() {
 async function send(item, exceptLogins) {
     if (!keys) return;
 
-    const text = [...item.text];
-    const payload = JSON.stringify({
-        title: item.login,
-        body: text.length > BODY_LENGTH ? text.slice(0, BODY_LENGTH).join('') + '…' : item.text,
-        url: '/chat.html',
-    });
+    await deliver(await db.pushSubscriptions(exceptLogins), {title: item.login, body: item.text, url: '/chat.html'});
+}
 
-    const subscriptions = await db.pushSubscriptions(exceptLogins);
+
+/**
+ * Пуш на все устройства учёток, где включены уведомления чата
+ * @param message - {title, body, url, tag}
+ */
+async function notify(userIds, message) {
+    if (!keys || !userIds.length) return;
+
+    await deliver(await db.pushSubscriptionsOf(userIds), message);
+}
+
+
+async function deliver(subscriptions, message) {
+    const text = [...message.body];
+    const payload = JSON.stringify(Object.assign({}, message, {
+        body: text.length > BODY_LENGTH ? text.slice(0, BODY_LENGTH).join('') + '…' : message.body,
+    }));
 
     await Promise.all(subscriptions.map((row) => {
         const subscription = {endpoint: row.endpoint, keys: {p256dh: row.p256dh, auth: row.auth}};

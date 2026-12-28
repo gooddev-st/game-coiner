@@ -8,11 +8,11 @@ const db = require('./db.js');
 const auth = require('./auth.js');
 const log = require('./log.js');
 const worker = require('./tracker_worker.js');
+const {OWNERS} = worker;
 
 module.exports = {handle, login, start};
 
 const ENABLED = process.env.TRACKER !== 'off',
-    OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean)),
     KINDS = ['bug', 'idea'],
     STATUSES = ['new', 'work', 'check', 'done', 'declined'],
     TEXT_MAX = 2000,
