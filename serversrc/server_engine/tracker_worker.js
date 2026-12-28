@@ -28,6 +28,8 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
 const online = new Map(),
     // Очередь деплоев: id запуска -> {pin, confirm, action, task}; PIN живёт только в памяти
     pendingDeploys = new Map(),
+    // Что сейчас выкладывает машина: id запуска -> publish | rollback
+    deployActions = new Map(),
     // Открытые страницы трекера
     pages = new Set();
 
@@ -104,14 +106,17 @@ async function view() {
         byTask = new Map(runs.map((run) => [run.task_id, {
             state: run.state, machine: run.machine, turn: run.turn, branch: run.branch, again: !!run.again,
             progress: run.progress || '', cost: Number(run.cost), queuePos: Number(run.queue_pos), updated: run.updated,
-            updatedTs: Number(run.updated_ts),
+            updatedTs: Number(run.updated_ts), deployAction: deployActions.get(Number(run.id)) || '',
         }]));
 
     return {
         byTask,
         machines: [...WORKERS.keys()].sort().map((machine) => {
-            const busy = runs.find((run) => run.machine === machine && ['running', 'stopping', 'publishing'].includes(run.state));
-            return {machine, online: online.has(machine), task: busy ? busy.task_id : null};
+            const busy = runs.find((run) => run.machine === machine && ['running', 'stopping', 'publishing'].includes(run.state)),
+                doing = !busy ? null : busy.state === 'publishing' ?
+                    (deployActions.get(Number(busy.id)) === 'rollback' ? 'rollback' : 'publish') :
+                    busy.state === 'stopping' ? 'stopping' : 'task';
+            return {machine, online: online.has(machine), task: busy ? busy.task_id : null, doing};
         }),
     };
 }
@@ -295,6 +300,7 @@ async function startNextDeploy() {
         return;
     }
 
+    deployActions.set(Number(run.id), entry.action);
     pendingDeploys.delete(Number(run.id));
     changed();
 }
@@ -368,6 +374,7 @@ async function publish(data, action) {
         changed();
         throw fail(text(answer && answer.error, 500) || 'Машина отказала');
     }
+    deployActions.set(Number(info.run.id), action);
     changed();
     return {};
 }
@@ -413,6 +420,7 @@ function connect(socket) {
     socket.on('worker-next', (data, ack) => answer(ack, () => serial(async () => {
         mine();
         for (const run of await db.query("SELECT * FROM tracker_run WHERE machine=? AND state='stopping'", [machine])) await finish(run, 'stopped');
+        for (const row of await db.query("SELECT id FROM tracker_run WHERE machine=? AND state='publishing'", [machine])) deployActions.delete(Number(row.id));
         await db.query("UPDATE tracker_run SET state='check' WHERE machine=? AND state='publishing'", [machine]);
 
         let [run] = await db.query("SELECT * FROM tracker_run WHERE machine=? AND state='running' ORDER BY id LIMIT 1", [machine]);
@@ -475,6 +483,7 @@ function connect(socket) {
                 [run.task_id, author(machine), comment]);
         }
 
+        if (wasPublishing) deployActions.delete(Number(run.id));
         if (!again) notify(run, data.state, comment);
         changed();
         if (wasPublishing) retryDeploys(100);

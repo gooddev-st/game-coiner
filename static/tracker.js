@@ -16,6 +16,7 @@
         RUN_STATES = {queued: '⏳ В очереди', running: '⚙️ Работает', stopping: '⏹ Останавливается', waiting: '❓ Ждёт ответа',
             publishing: '🚀 Деплоит', deploy: '⏳ Ждёт деплоя', undeploy: '⏳ Ждёт отката', published: '✅ Задеплоено',
             check: '🏁 Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
+        DOING = {task: 'работает над', stopping: 'останавливает', publish: 'деплоит', rollback: 'откатывает'},
         PRIORITIES = {1: 'Срочно', 2: 'Обычный', 3: 'Потом'},
         SHOT_MAX = 500 * 1024,
         SHOT_SIDE = 1600,
@@ -351,9 +352,9 @@
         box.textContent = '';
         box.hidden = !machines.length;
 
-        machines.forEach(({machine, online, task}) => {
+        machines.forEach(({machine, online, task, doing}) => {
             const title = (online ? (task ? '🟡 ' : '🟢 ') : '⚫ ') + MACHINES[machine] + ' · DeepSeek: ' +
-                (task ? '№' + task + (online ? '' : ', нет связи') : online ? 'свободен' : 'не подключен');
+                (task ? (doing ? DOING[doing] + ' ' : '') + '№' + task + (online ? '' : ', нет связи') : online ? 'свободен' : 'не подключен');
             add(box, task ? control(title, () => openTask(task)) : element('span', '', title));
         });
     }
@@ -465,7 +466,8 @@
         if (!run && !machines.length) return null;
 
         if (run) {
-            add(box, element('b', '', RUN_STATES[run.state] + (run.machine ? ' · ' + MACHINES[run.machine] : '')),
+            const title = run.state === 'publishing' && run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[run.state];
+            add(box, element('b', '', title + (run.machine ? ' · ' + MACHINES[run.machine] : '')),
                 element('small', '', [run.updated, run.turn && 'заход ' + run.turn, run.branch, run.cost && '$' + run.cost.toFixed(3),
                     run.again && 'после захода прочтёт ваше сообщение'].filter(Boolean).join(' · ')));
             if (['running', 'stopping', 'publishing'].includes(run.state)) {
@@ -559,7 +561,7 @@
                     queue = rows.map((row) => row.id);
                     openTask(task.id);
                 }, 'title'),
-                marks = [task.run && !closed(task) && RUN_STATES[task.run.state], task.machine && MACHINES[task.machine], task.group, task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
+                marks = [task.run && !closed(task) && (task.run.state === 'publishing' && task.run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[task.run.state]), task.machine && MACHINES[task.machine], task.group, task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
                     task.comments.length && '💬 ' + task.comments.length, task.foreign && 'чужая: ' + task.author].filter(Boolean);
             add(title, element('span', '', (task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text),
                 marks.length && element('small', '', ' · ' + marks.join(' · ')));
