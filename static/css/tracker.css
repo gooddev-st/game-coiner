@@ -50,6 +50,10 @@ label select { width: 100%; }
 .file span { color: inherit; }
 small, .note { color: #a99c73; font-size: 13px; }
 .comment { border-left: 3px solid #6b5a22; padding: 2px 10px; margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.machines { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 10px; border-bottom: 1px solid #3d3620; font-size: 13px; }
+.machines button { padding: 3px 8px; }
+.run { display: grid; gap: 6px; justify-items: start; padding: 10px 12px; border: 1px solid #6b5a22; border-radius: 8px; }
+.progress { width: 100%; max-height: 220px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, monospace; color: #cfc296; }
 .shots { display: flex; flex-wrap: wrap; gap: 10px; }
 .shot { display: grid; gap: 4px; justify-items: center; }
 .shot img { width: 130px; height: 130px; object-fit: contain; background: #000; border: 1px solid #6b5a22; cursor: zoom-in; }
@@ -74,5 +78,8 @@ small, .note { color: #a99c73; font-size: 13px; }
     .status { grid-column: 2; }
     .shade { padding: 0; }
     .modal { width: 100%; height: 100%; border: 0; border-radius: 0; }
+    .modal footer { flex-wrap: wrap; }
+    .modal footer textarea { flex: 1 1 100%; }
+    .modal footer button { flex: 1; }
     .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

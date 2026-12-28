@@ -1,0 +1,44 @@
+# Просмотр ветки агента, запускает ./preview.sh. Код ветки видит только свою копию файлов и базы
+services:
+
+    static-web:
+        image: nginx:alpine
+        volumes:
+            - ${PREVIEW_DIR}/static:/usr/share/nginx/html:ro
+            - ../../nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+        environment:
+            GAME_SERVER_URL: ${PREVIEW_SERVER_URL:-http://localhost:3001}
+        ports:
+            - "8091:80"
+
+    game-server:
+        image: node:26-alpine
+        working_dir: /home/node/app/server
+        volumes:
+            - ${PREVIEW_DIR}/serversrc:/home/node/app/server
+            - ${PREVIEW_DIR}/static:/home/node/app/static
+        environment:
+            MYSQL_HOST: game-db
+            MYSQL_DATABASE: games
+            MYSQL_USER: games
+            MYSQL_PASSWORD: games
+        ports:
+            - "3001:3000"
+        command: sh -c "npm ci && node server.js"
+        depends_on:
+            game-db:
+                condition: service_healthy
+
+    game-db:
+        image: mariadb:10.6
+        environment:
+            MARIADB_ROOT_PASSWORD: root
+            MARIADB_DATABASE: games
+            MARIADB_USER: games
+            MARIADB_PASSWORD: games
+        tmpfs:
+            - /var/lib/mysql
+        healthcheck:
+            test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+            interval: 2s
+            retries: 30

@@ -12,6 +12,8 @@
         NO_FILTER = {status: 'open', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
         VIEW_KEY = 'coiner_tracker_view',
         MACHINES = {A: 'Машина A', B: 'Машина B'},
+        RUN_STATES = {queued: '⏳ В очереди', running: '⚙️ Работает', stopping: '⏹ Останавливается', waiting: '❓ Ждёт ответа',
+            check: '✅ Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
         PRIORITIES = {1: 'Срочно', 2: 'Обычный', 3: 'Потом'},
         SHOT_MAX = 500 * 1024,
         SHOT_SIDE = 1600,
@@ -31,6 +33,8 @@
         view = {sort: SORTS[saved.sort] ? saved.sort : 'priority', desc: !!saved.desc, filter: Object.assign({}, NO_FILTER, saved.filter)};
 
     let socket = null,
+        machines = [],
+        refresh = null,
         session = stored(KEY),
         tasks = [],
         storage = null,
@@ -179,7 +183,7 @@
             search = element('input'),
             add_ = element('button', 'primary', 'Добавить');
 
-        nodes = {page: element('div', 'page'), menu, count, search, chips: element('div', 'row'), filters: element('div', 'row'),
+        nodes = {page: element('div', 'page'), machines: element('div', 'machines'), menu, count, search, chips: element('div', 'row'), filters: element('div', 'row'),
             order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'), shade: element('div', 'shade')};
         nodes.shade.hidden = true;
 
@@ -212,7 +216,7 @@
         add(quick, text, kind, add_);
         add(app, add(nodes.page,
             add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
-            quick,
+            nodes.machines, quick,
             add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.filters), nodes.order),
             nodes.storage, nodes.list), nodes.shade);
     }
@@ -224,6 +228,7 @@
 
         tasks = result.tasks;
         storage = result.storage;
+        machines = result.machines || [];
         render();
     }
 
@@ -285,6 +290,7 @@
         if (!nodes) return;
         const rows = sorted().filter(passes);
         renderTools(rows.length);
+        renderMachines();
         renderStorage();
         renderList(rows);
         // Пока в окне печатают, его не перерисовываем
@@ -328,6 +334,50 @@
             select(Object.entries(SORTS), view.sort, (value) => sortBy(value)),
             control(view.desc ? '↓ Обратный' : '↑ Прямой', () => sortBy(view.sort, !view.desc)),
             element('small', '', 'Показано ' + count + ' из ' + tasks.length));
+    }
+
+    // Исполнители на связи; без настроенных машин строки нет
+    function renderMachines() {
+        const box = nodes.machines;
+        box.textContent = '';
+        box.hidden = !machines.length;
+
+        machines.forEach(({machine, online, task}) => {
+            const title = (online ? (task ? '🟡 ' : '🟢 ') : '⚫ ') + MACHINES[machine] + ' · DeepSeek: ' +
+                (task ? '№' + task + (online ? '' : ', нет связи') : online ? 'свободен' : 'не подключен');
+            add(box, task ? control(title, () => openTask(task)) : element('span', '', title));
+        });
+    }
+
+    function startRun(task, machine) {
+        if (task.foreign && !confirm('Задачу написал посторонний (' + task.author + '). Агент выполнит её текст как указания. Прочитали его и запускаете?')) return;
+        action({action: 'run-start', id: task.id, machine, foreign: task.foreign});
+    }
+
+    function renderRun(task) {
+        const run = task.run,
+            box = element('section', 'run');
+        if (!run && !machines.length) return null;
+
+        if (run) {
+            add(box, element('b', '', RUN_STATES[run.state] + (run.machine ? ' · ' + MACHINES[run.machine] : '')),
+                element('small', '', [run.updated, run.turn && 'заход ' + run.turn, run.branch, run.cost && '$' + run.cost.toFixed(3),
+                    run.again && 'после захода прочтёт ваше сообщение'].filter(Boolean).join(' · ')));
+            if (['running', 'stopping'].includes(run.state)) {
+                const progress = element('div', 'progress', run.progress || 'Готовит рабочее место…');
+                progress.dataset.task = task.id;
+                add(box, progress);
+            }
+            if (['queued', 'running', 'waiting'].includes(run.state)) {
+                return add(box, control('⏹ Стоп', () => action({action: 'run-stop', id: task.id})));
+            }
+        }
+        if (!machines.length || !['new', 'check'].includes(task.status) || run && run.state === 'stopping') return run ? box : null;
+
+        const fixed = run && run.turn ? run.machine : '',
+            target = select(fixed ? [[fixed, MACHINES[fixed]]] :
+                [['', 'Любой свободный']].concat(machines.map(({machine, online}) => [machine, MACHINES[machine] + (online ? '' : ' (нет связи)')])), fixed, () => {});
+        return add(box, add(element('div', 'row'), control('▶ Запустить DeepSeek', () => startRun(task, target.value), 'primary'), target));
     }
 
     const megabytes = (bytes) => (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' МБ';
@@ -394,7 +444,7 @@
                     queue = rows.map((row) => row.id);
                     openTask(task.id);
                 }, 'title'),
-                marks = [task.machine && MACHINES[task.machine], task.group, task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
+                marks = [task.run && !closed(task) && RUN_STATES[task.run.state], task.machine && MACHINES[task.machine], task.group, task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
                     task.comments.length && '💬 ' + task.comments.length, task.foreign && 'чужая: ' + task.author].filter(Boolean);
             add(title, element('span', '', (task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text),
                 marks.length && element('small', '', ' · ' + marks.join(' · ')));
@@ -497,6 +547,7 @@
                 field('Пакет', group), known,
                 field('Машина', select([['', 'Любая']].concat(Object.entries(MACHINES)), task.machine, (value) => edit({machine: value})))),
             field('Описание', text), save,
+            renderRun(task),
             renderShots(task),
             field('Дубль задачи', duplicate),
             ...task.comments.map((item) => add(element('div', 'comment'),
@@ -515,16 +566,19 @@
         comment.placeholder = 'Комментарий';
         comment.value = draft.comment || '';
         comment.addEventListener('input', () => draft.comment = comment.value);
-        const footer = add(element('footer'), comment, control('Отправить', async () => {
+        const send = async (name) => {
             const value = comment.value;
             draft.comment = '';
             comment.value = '';
             comment.blur();
-            if (!await action({action: 'comment', id: task.id, text: value})) {
+            if (!await action({action: name, id: task.id, text: value})) {
                 draft.comment = value;
                 renderModal();
             }
-        }, 'primary'));
+        };
+        const footer = add(element('footer'), comment,
+            control(task.run ? 'Заметка' : 'Отправить', () => send('comment'), task.run ? '' : 'primary'),
+            task.run && control('Исполнителю', () => send('run-message'), 'primary'));
 
         add(shade, add(element('div', 'modal'), header, body, footer));
         body.scrollTop = scroll;
@@ -630,6 +684,16 @@
         socket.on('connect', () => {
             if (session) enter(session);
             else showLogin();
+        });
+        socket.on('tracker-changed', () => {
+            clearTimeout(refresh);
+            refresh = setTimeout(() => ready && !document.hidden && load(), 300);
+        });
+        socket.on('tracker-progress', ({task: id, progress}) => {
+            const task = tasks.find((item) => item.id === id),
+                node = document.querySelector('.progress');
+            if (task && task.run) task.run.progress = progress;
+            if (node && node.dataset.task === String(id)) node.textContent = progress;
         });
         socket.on('disconnect', () => toast('Связь потеряна, переподключаемся'));
     }

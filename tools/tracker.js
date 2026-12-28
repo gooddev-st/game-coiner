@@ -138,7 +138,8 @@ function next() {
 function take(id) {
     const mine = machine(),
         [changed] = sql("UPDATE tracker_task SET machine='" + mine + "', status='work', updated_at=NOW() WHERE id=" + id +
-            " AND is_owner=1 AND status IN ('new','work') AND machine IN ('', '" + mine + "'); SELECT ROW_COUNT();");
+            " AND is_owner=1 AND status IN ('new','work') AND machine IN ('', '" + mine + "') " +
+            "AND NOT EXISTS (SELECT 1 FROM tracker_run r WHERE r.task_id=tracker_task.id AND r.state IN ('queued','running','stopping','waiting')); SELECT ROW_COUNT();");
 
     if (Number(changed) > 0) {
         sql(addComment(id, 'Взял в работу (машина ' + mine + ')'));
@@ -147,6 +148,8 @@ function take(id) {
     }
 
     const [task] = tasks('t.id=' + id);
+    const runs = sql('SELECT 1 FROM tracker_run WHERE task_id=' + id + " AND state IN ('queued','running','stopping','waiting');");
+    if (runs.length) throw new Error('Не взята: над задачей работает DeepSeek');
     if (task && task.owner && task.status === 'work' && task.machine === mine) return console.log('Уже взята этой машиной');
     throw new Error(!task ? 'Задача не найдена' : !task.owner ? 'Чужая задача' :
         'Не взята: статус ' + task.status + (task.machine ? ', машина ' + task.machine : ''));

@@ -7,6 +7,10 @@ cd "$(dirname "$0")"
 
 COMPOSE="docker compose -f docker-compose.local.yml"
 
+# Доступ к локальному трекеру, записывает ./worker.sh local
+TRACKER_ENV="$HOME/.config/coiner-worker/local.env"
+[ ! -f "$TRACKER_ENV" ] || . "$TRACKER_ENV"
+
 if [ "$1" = "restart" ]; then
     $COMPOSE restart game-server
 else

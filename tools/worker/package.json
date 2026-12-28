@@ -1,0 +1,8 @@
+{
+  "name": "coiner-worker",
+  "private": true,
+  "description": "Исполнитель задач трекера: opencode + DeepSeek в контейнере",
+  "dependencies": {
+    "socket.io-client": "^4.7.5"
+  }
+}

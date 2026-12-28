@@ -7,6 +7,7 @@
 const db = require('./db.js');
 const auth = require('./auth.js');
 const log = require('./log.js');
+const worker = require('./tracker_worker.js');
 
 module.exports = {handle, login, start};
 
@@ -109,6 +110,9 @@ function handle(user, socket, data, ack) {
             if (!isOwner) throw fail('Нет доступа');
             if (data.action === 'shot') return addShot(data);
             if (data.action === 'list') return list();
+            if (data.action === 'run-start') return worker.start(data);
+            if (data.action === 'run-stop') return worker.stop(data);
+            if (data.action === 'run-message') return addComment(user, data).then(() => worker.message(data));
             if (data.action === 'shot-get') return getShot(data);
             if (data.action === 'status') return setStatus(user, data);
             if (data.action === 'comment') return addComment(user, data);
@@ -291,8 +295,10 @@ function list() {
         db.query("SELECT task_id, author, text, DATE_FORMAT(created_at, '%d.%m %H:%i') AS created " +
             "FROM tracker_comment ORDER BY id"),
         storage(),
-    ]).then(([rows, comments, storage]) => ({
+        worker.view(),
+    ]).then(([rows, comments, storage, workers]) => ({
         storage,
+        machines: workers.machines,
         tasks: rows.map((row) => {
             const thread = comments.filter((item) => item.task_id === row.id)
                 .map(({author, text, created}) => ({author, text, created}));
@@ -311,6 +317,7 @@ function list() {
                 priority: row.priority,
                 group: row.group_name,
                 machine: row.machine,
+                run: workers.byTask.get(row.id) || null,
                 duplicateOf: row.duplicate_of,
                 shots: row.shots ? String(row.shots).split(',').map(Number) : [],
             };
@@ -384,6 +391,7 @@ function insertComment(user, id, text) {
 
 async function setStatus(user, data) {
     if (!STATUSES.includes(data.status)) throw fail('Неизвестный статус');
+    if (await worker.isActive(data.id)) throw fail('Сначала остановите исполнителя');
 
     const comment = trimmed(data.comment, TEXT_MAX);
 
@@ -425,11 +433,13 @@ async function edit(data) {
     }
     if (data.machine !== undefined) {
         if (!MACHINES.includes(data.machine)) throw fail('Неизвестная машина');
+        if (await worker.isActive(id)) throw fail('Сначала остановите исполнителя');
         fields.machine = data.machine;
     }
     if (data.group !== undefined) fields.group_name = trimmed(data.group, GROUP_MAX);
     if (data.duplicateOf !== undefined) {
         const other = Number(data.duplicateOf) || null;
+        if (other && await worker.isActive(id)) throw fail('Сначала остановите исполнителя');
 
         if (other) {
             const [row] = await db.query("SELECT duplicate_of FROM tracker_task WHERE id=?", [other]);

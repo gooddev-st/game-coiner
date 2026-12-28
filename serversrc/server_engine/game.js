@@ -33,6 +33,7 @@ const chat = require('./chat.js');
 
 const log = require("./log.js");
 const tracker = require('./tracker.js');
+const trackerWorker = require('./tracker_worker.js');
 const quests = require('./quests.js');
 const {round1, delta} = require('./lib/delta');
 
@@ -168,6 +169,8 @@ function run(io) {
 
         socket.on('tracker', (data, ack) => tracker.handle(user || trackerUser, socket, data, ack));
 
+        trackerWorker.connect(socket);
+
         // Вход со страницы tracker.html: без персонажа в мире и без отключения игры
         socket.on('tracker-login', (account, ack) => {
             if (user || chatLogin || loggingIn || typeof ack !== 'function') return;
@@ -176,6 +179,7 @@ function run(io) {
             tracker.login(socket, account).then(({id, login, token}) => {
                 loggingIn = false;
                 trackerUser = {id, login};
+                trackerWorker.watch(socket);
                 ack({ok: true, login, token});
             }).catch((err) => {
                 loggingIn = false;

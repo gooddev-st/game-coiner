@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false,
+  "share": "disabled",
+  "enabled_providers": ["deepseek"],
+  "provider": {
+    "deepseek": {
+      "options": {"baseURL": "http://proxy:8080/deepseek", "apiKey": "set-by-proxy"}
+    }
+  },
+  "permission": {"*": "allow", "webfetch": "deny", "websearch": "deny", "question": "deny"}
+}
