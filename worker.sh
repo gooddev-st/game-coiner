@@ -3,6 +3,7 @@
 # ./worker.sh                - к игре на проде
 # ./worker.sh local [логин]  - к локальной игре (сама запустится), логин - владелец трекера, запоминается
 # ./worker.sh autostart      - подключаться к проду самому при входе в Mac; autostart off - выключить
+# ./worker.sh --memory=4     - поднять лимит памяти агента (в ГБ, обычно 2); можно и с local
 # ./worker.sh pin            - задать PIN для кнопок «В игру» и «Откатить»
 set -e
 cd "$(dirname "$0")"
@@ -12,6 +13,18 @@ fail() { echo "$1" >&2; exit 1; }
 SERVER=https://game.good-dev.tech
 CONFIG="$HOME/.config/coiner-worker"
 COMPOSE="docker compose -f docker-compose.local.yml"
+
+MEMORY=
+for ARG in "$@"; do
+    shift
+    case "$ARG" in
+        --memory=*) MEMORY=$ARG ;;
+        *) set -- "$@" "$ARG" ;;
+    esac
+done
+case "$MEMORY:$1" in
+    ?*:pin|?*:autostart) fail "--memory работает только при обычном запуске" ;;
+esac
 
 case "$(git branch --show-current)" in
     task/bot-*) fail "Открыта ветка агента: перейдите в master, иначе запустится его код" ;;
@@ -88,5 +101,5 @@ else
 fi
 
 # Пока worker работает, Mac не засыпает сам
-if command -v caffeinate >/dev/null; then exec caffeinate -i node tools/worker/worker.js --server=$SERVER; fi
-exec node tools/worker/worker.js --server=$SERVER
+if command -v caffeinate >/dev/null; then exec caffeinate -i node tools/worker/worker.js --server=$SERVER $MEMORY; fi
+exec node tools/worker/worker.js --server=$SERVER $MEMORY
