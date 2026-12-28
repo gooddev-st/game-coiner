@@ -423,7 +423,7 @@
             }
         }
         if (run && run.branch && task.status === 'check' && ['check', 'published'].includes(run.state)) add(box, renderPublish(task));
-        if (!machines.length || !['new', 'check'].includes(task.status) || run && run.state === 'publishing' || run && run.state === 'stopping') return run ? box : null;
+        if (!machines.length || !['new', 'check'].includes(task.status) || run && !['failed', 'stopped'].includes(run.state)) return run ? box : null;
 
         const fixed = run && run.turn ? run.machine : '',
             target = select(fixed ? [[fixed, MACHINES[fixed]]] :
