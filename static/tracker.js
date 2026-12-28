@@ -522,14 +522,22 @@
 
         const {review} = draft.publish,
             form = element('form', 'publish'),
-            pin = element('input'),
+            pin = element('input', 'pin'),
             send = element('button', 'primary', back ? 'Откатить' : review.warnings.length ? 'Проверил, деплой' : 'Деплой'),
             diff = element('details');
-        pin.type = 'password';
+        pin.type = 'text';
+        pin.name = 'deploy-code';
         pin.inputMode = 'numeric';
         pin.maxLength = 12;
         pin.placeholder = 'PIN машины';
         pin.autocomplete = 'off';
+        pin.autocapitalize = 'off';
+        pin.autocorrect = 'off';
+        pin.spellcheck = false;
+        pin.dataset.lpignore = 'true';
+        pin.setAttribute('data-1p-ignore', 'true');
+        pin.dataset.bwignore = 'true';
+        pin.dataset.formType = 'other';
 
         if (back) add(form, element('div', '', 'Уберёт из игры правку №' + task.id + '. Оба сервера перезапустятся, миграции базы не откатятся.'));
         review.warnings.forEach((line) => add(form, element('div', 'warning', '⚠️ ' + line)));
