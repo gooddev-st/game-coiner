@@ -24,6 +24,9 @@
         // Доли занятого места: предупредить, считать заполненным
         STORAGE_WARN = 0.8,
         STORAGE_FULL = 0.99,
+        // Часы двойного тарифа DeepSeek, UTC, пн-пт; повторены в tools/worker/proxy/proxy.js
+        PEAK_HOURS = [[1, 4], [6, 10]],
+        HOUR = 3600 * 1000,
         TEXT_MAX = 2000,
         KEY = 'coiner_tracker';
 
@@ -202,7 +205,7 @@
         nodes = {page: element('div', 'page'), machines: element('div', 'machines'), summary: element('div', 'summary'), queue: element('div', 'queue'),
             menu, count, search, chips: element('div', 'row chips'), filters: element('div', 'row'),
             order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'),
-            balance: element('small', 'balance'), shade: element('div', 'shade')};
+            peak: element('div', 'peak'), deepseek: element('div', 'deepseek'), shade: element('div', 'shade')};
         nodes.shade.hidden = true;
 
         text.placeholder = 'Новая задача';
@@ -238,7 +241,7 @@
         nodes.shade.addEventListener('click', (e) => pressed && e.target === nodes.shade && openTask(null));
 
         add(quick, text, kind, priority, group, add_);
-        add(app, add(nodes.page,
+        add(app, add(nodes.page, nodes.peak, nodes.deepseek,
             add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
             nodes.machines, nodes.summary, nodes.queue, quick,
             add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.filters), nodes.order),
@@ -337,6 +340,7 @@
         const rows = sorted().filter(passes);
         renderTools(rows.length);
         renderMachines();
+        renderDeepseek();
         renderSummary();
         renderQueue();
         renderStorage();
@@ -727,8 +731,6 @@
         });
 
         if (!rows.length) add(list, element('div', 'empty', 'Под фильтры ничего не подходит'));
-        add(list, nodes.balance);
-        renderBalance();
         if (storage) {
             add(list, element('small', 'usage', 'Снимки игроков: ' + megabytes(storage.public) + ' из ' + megabytes(storage.publicMax) +
                 ' · все картинки: ' + megabytes(storage.total) + ' из ' + megabytes(storage.totalMax)));
@@ -739,22 +741,51 @@
         nodes.page.scrollTop = scroll[1];
     }
 
-    function renderBalance() {
-        const node = nodes && nodes.balance;
-        if (!node) return;
-        node.classList.remove('low');
-        if (!balance) {
-            node.textContent = 'Баланс DeepSeek: нет данных';
-            return;
-        }
-        const amount = Number(balance.amount),
-            low = balance.currency === 'CNY' && amount < 10,
-            stamp = balance.updatedTs ? new Date(balance.updatedTs * 1000).toLocaleString('ru',
-                {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '';
-        node.textContent = 'Баланс DeepSeek: ' + (low ? '⚠️ ' : '') + amount.toFixed(2).replace('.', ',') + ' ' +
-            (balance.currency === 'CNY' ? '¥' : balance.currency) + (stamp ? ' · обновлён ' + stamp : '') +
-            (low ? ' · ниже 10 ¥' : '');
-        node.classList.toggle('low', low);
+    function isPeak(time) {
+        const date = new Date(time),
+            day = date.getUTCDay(),
+            hour = date.getUTCHours();
+        return day > 0 && day < 6 && PEAK_HOURS.some(([from, to]) => hour >= from && hour < to);
+    }
+
+    // Когда сменится тариф, по часам смотрящего
+    function tariffChange(now) {
+        const peak = isPeak(now);
+        let time = Math.floor(now / HOUR) * HOUR + HOUR;
+        while (isPeak(time) === peak) time += HOUR;
+
+        const date = new Date(time),
+            today = date.toDateString() === new Date(now).toDateString();
+        return date.toLocaleString('ru', Object.assign({hour: '2-digit', minute: '2-digit'}, today ? {} : {weekday: 'short'}));
+    }
+
+    // Баланс и тариф DeepSeek над всем остальным; в пик - ещё и баннер
+    function renderDeepseek() {
+        if (!nodes) return;
+        const {peak, deepseek} = nodes,
+            now = Date.now(),
+            expensive = isPeak(now),
+            until = tariffChange(now),
+            working = machines.filter(({online, task, doing}) => online && task && !['publish', 'rollback'].includes(doing));
+
+        deepseek.hidden = !machines.length;
+        peak.hidden = !machines.length || !expensive;
+        peak.textContent = '⚠️ Пиковый тариф DeepSeek: всё вдвое дороже до ' + until + '. ' +
+            (working.length ? 'Сейчас по двойной цене в работе ' + working.map(({task}) => '№' + task).join(', ') : 'Несрочные задачи лучше запустить позже');
+
+        const amount = balance && Number(balance.amount),
+            low = !!balance && balance.currency === 'CNY' && amount < 10,
+            stamp = balance && balance.updatedTs ? new Date(balance.updatedTs * 1000).toLocaleString('ru',
+                {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '',
+            symbol = balance && ({CNY: '¥', USD: '$'}[balance.currency] || balance.currency);
+        deepseek.textContent = '';
+        add(deepseek,
+            add(element('span', low ? 'low' : '', 'Баланс DeepSeek: '),
+                element('b', '', balance ? (low ? '⚠️ ' : '') + amount.toFixed(2).replace('.', ',') + ' ' + symbol : 'нет данных'),
+                element('small', '', (low ? ' ниже 10 ¥ ·' : '') + (stamp ? ' обновлён ' + stamp : ''))),
+            add(element('span', expensive ? 'expensive' : 'cheap', 'Тариф: '),
+                element('b', '', expensive ? 'пик, ×2' : 'обычный'),
+                element('small', '', expensive ? ' до ' + until : ' пик начнётся: ' + until)));
     }
 
     function openTask(id) {
@@ -1070,8 +1101,9 @@
         });
         socket.on('tracker-balance', (value) => {
             balance = value || null;
-            renderBalance();
+            renderDeepseek();
         });
+        setInterval(renderDeepseek, 30 * 1000);
         socket.on('tracker-progress', ({task: id, progress}) => {
             const task = tasks.find((item) => item.id === id),
                 node = document.querySelector('.progress');

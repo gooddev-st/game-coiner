@@ -110,6 +110,7 @@
 | Вкладка «К деплою» в трекере | `task/tracker-deploy-tab` | A | в master | `static/tracker.js`, `static/tracker.html`; `TODO.md` | миграций нет; вкладка `deploy` (готовая правка исполнителя к выкладке) |
 | Очередь задач для исполнителей в трекере | `task/tracker-queue` | A | в master | `serversrc/server_engine/{tracker,tracker_worker}.js`; `static/tracker.js`, `static/css/tracker.css`; `tools/tracker.js`; `deploy/migrations/035-tracker-queue.sql`; `local/init.sql`; `readme.MD`, `TODO.md` | миграция `035` (`tracker_run.queue_pos`); статус задачи `queued`; действие трекера `queue-move` |
 | Воркер: меньше расход токенов DeepSeek | `task/worker-tokens` | B | в master | `tools/worker/worker.js`, `tools/worker/agent/`; `AGENTS.md`, `readme.MD`, `COORDINATION.md` | миграций нет |
+| Воркер: лимит денег на заход, пиковый тариф и баланс вверху трекера, номера миграций | `task/worker-budget` | B | в master | `tools/worker/`, `worker.sh`; `static/tracker.{html,js}`, `static/css/tracker.css`; `readme.MD`, `COORDINATION.md` | миграций нет; диапазоны A `050–059`, B `060–069` |
 | Автозапуск воркера на Linux (systemd --user) | `task/worker-autostart-linux` | A | в master | `worker.sh`; `readme.MD`, `TODO.md`, `COORDINATION.md` | нет |
 
 Поля для заполнения:
@@ -123,8 +124,10 @@
 
 ## Зарезервированные номера миграций
 
-- Машина A (основной ноутбук): `030–039` (последняя применённая в master — `035-tracker-queue.sql`)
-- Машина B (второй компьютер): `040–049` (последняя применённая в master — `048-tracker-run.sql`)
+- Машина A (основной ноутбук): `030–039`, затем `050–059` (последняя применённая в master — `035-tracker-queue.sql`)
+- Машина B (второй компьютер): `060–069` (`040–049` закончились, последняя — `049-tracker-question.sql`)
+
+Worker берёт диапазоны своей машины из этих строк и сообщает агенту свободные номера: формат `NNN–NNN` в обратных кавычках не менять.
 
 Номер миграции резервировать в таблице активных задач до создания файла.
 Диапазоны можно расширить, если закончатся, — дописать сюда.

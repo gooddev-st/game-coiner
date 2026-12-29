@@ -4,6 +4,7 @@
 # ./worker.sh local [логин]  - к локальной игре (сама запустится), логин - владелец трекера, запоминается
 # ./worker.sh autostart      - подключаться к проду самому при входе (Mac: launchd, Linux: systemd --user); autostart off - выключить
 # ./worker.sh --memory=4     - поднять лимит памяти агента (в ГБ, обычно 2); можно и с local
+# ./worker.sh --budget=0.5   - сколько долларов можно потратить за один заход (обычно 0.3); можно и с local
 # ./worker.sh pin            - задать PIN для кнопок «Деплой» и «Откатить»
 set -e
 cd "$(dirname "$0")"
@@ -15,15 +16,17 @@ CONFIG="$HOME/.config/coiner-worker"
 COMPOSE="docker compose -f docker-compose.local.yml"
 
 MEMORY=
+BUDGET=
 for ARG in "$@"; do
     shift
     case "$ARG" in
         --memory=*) MEMORY=$ARG ;;
+        --budget=*) BUDGET=$ARG ;;
         *) set -- "$@" "$ARG" ;;
     esac
 done
-case "$MEMORY:$1" in
-    ?*:pin|?*:autostart) fail "--memory работает только при обычном запуске" ;;
+case "$MEMORY$BUDGET:$1" in
+    ?*:pin|?*:autostart) fail "--memory и --budget работают только при обычном запуске" ;;
 esac
 
 case "$(git branch --show-current)" in
@@ -147,5 +150,5 @@ else
 fi
 
 # Пока worker работает, Mac не засыпает сам
-if command -v caffeinate >/dev/null; then exec caffeinate -i node tools/worker/worker.js --server=$SERVER $MEMORY; fi
-exec node tools/worker/worker.js --server=$SERVER $MEMORY
+if command -v caffeinate >/dev/null; then exec caffeinate -i node tools/worker/worker.js --server=$SERVER $MEMORY $BUDGET; fi
+exec node tools/worker/worker.js --server=$SERVER $MEMORY $BUDGET
