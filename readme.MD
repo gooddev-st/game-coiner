@@ -38,7 +38,7 @@
 ./worker.sh local <логин>   # к локальной игре, логин нужен только в первый раз
 ./worker.sh --memory=4      # лимит памяти агента в ГБ, обычно 2; не запустится, если в Docker столько не свободно
 ./worker.sh pin             # задать PIN для «Деплой» и «Откатить»
-./worker.sh autostart       # подключаться к проду при входе в Mac (выключить - autostart off)
+./worker.sh autostart       # подключаться к проду при входе (Mac - launchd, Linux - systemd --user); выключить - autostart off
 ```
 
 Нужны Docker, Node 14+ и ключ DeepSeek в `~/.config/coiner-worker/deepseek.key` (права 600). При первом запуске на проде worker напечатает строку машины: её добавить в `TRACKER_WORKERS` в `/etc/game-coiner.env` и перезапустить сервер. Отозвать машину - убрать её строку. Запускать из `master`, а не из ветки агента.

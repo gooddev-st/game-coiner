@@ -60,7 +60,7 @@
 2. `npm ci` в `tools/worker`. Ключ DeepSeek в `~/.config/coiner-worker/deepseek.key` (права 600) владелец впишет сам: не читать и не печатать.
 3. Получить строку `A:...`: `node tools/worker/worker.js --token-line --server=https://game.good-dev.tech`. Добавить её через запятую к `TRACKER_WORKERS` в `/etc/game-coiner.env` на `a.good-dev.tech`, строку `B:...` не трогать. Сначала копия файла, затем перезапуск `game-coiner`. Перед этим спросить владельца.
 4. PIN владелец задаст сам: `./worker.sh pin`. Затем `./worker.sh` и пробная задача, в ней выбрать машину A.
-5. Если на ноутбуке Linux, проверить то, что проверено только на Mac: контейнер агента не достаёт до портов самого ноутбука, у файлов задач правильный владелец. `./worker.sh autostart` сделан только для Mac.
+5. Если на ноутбуке Linux, проверить то, что проверено только на Mac: контейнер агента не достаёт до портов самого ноутбука, у файлов задач правильный владелец. `./worker.sh autostart` на Linux ставит systemd --user сервис `coiner-worker` (журнал `~/.local/state/coiner-worker/worker.log`); для запуска без входа в систему нужно `sudo loginctl enable-linger $USER`.
 
 Задачу продолжает, деплоит и откатывает та машина, которая её начала.
 

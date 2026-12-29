@@ -2,7 +2,7 @@
 # Подключить эту машину к трекеру: DeepSeek ждёт задач, пока окно открыто. Ctrl+C - остановить
 # ./worker.sh                - к игре на проде
 # ./worker.sh local [логин]  - к локальной игре (сама запустится), логин - владелец трекера, запоминается
-# ./worker.sh autostart      - подключаться к проду самому при входе в Mac; autostart off - выключить
+# ./worker.sh autostart      - подключаться к проду самому при входе (Mac: launchd, Linux: systemd --user); autostart off - выключить
 # ./worker.sh --memory=4     - поднять лимит памяти агента (в ГБ, обычно 2); можно и с local
 # ./worker.sh pin            - задать PIN для кнопок «Деплой» и «Откатить»
 set -e
@@ -48,15 +48,16 @@ docker info >/dev/null 2>&1 || fail "Запустите Docker"
 
 PLIST="$HOME/Library/LaunchAgents/tech.good-dev.coiner-worker.plist"
 if [ "$1" = "autostart" ]; then
-    [ "$(uname)" = "Darwin" ] || fail "Автозапуск сделан только для Mac"
-    launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
-    if [ "$2" = "off" ]; then
-        rm -f "$PLIST"
-        echo "Автозапуск выключен"
-        exit 0
-    fi
-    mkdir -p "$(dirname "$PLIST")" "$HOME/Library/Logs"
-    cat > "$PLIST" <<PLIST_END
+    case "$(uname)" in
+        Darwin)
+            launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
+            if [ "$2" = "off" ]; then
+                rm -f "$PLIST"
+                echo "Автозапуск выключен"
+                exit 0
+            fi
+            mkdir -p "$(dirname "$PLIST")" "$HOME/Library/Logs"
+            cat > "$PLIST" <<PLIST_END
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -71,9 +72,54 @@ if [ "$1" = "autostart" ]; then
     <key>StandardErrorPath</key><string>$HOME/Library/Logs/coiner-worker.log</string>
 </dict></plist>
 PLIST_END
-    launchctl bootstrap "gui/$(id -u)" "$PLIST"
-    echo "Автозапуск включён, журнал: $HOME/Library/Logs/coiner-worker.log"
-    exit 0
+            launchctl bootstrap "gui/$(id -u)" "$PLIST"
+            echo "Автозапуск включён, журнал: $HOME/Library/Logs/coiner-worker.log"
+            exit 0
+            ;;
+        Linux)
+            command -v systemctl >/dev/null || fail "Нужен systemd (systemctl)"
+            UNIT_DIR="$HOME/.config/systemd/user"
+            UNIT="$UNIT_DIR/coiner-worker.service"
+            LOG="$HOME/.local/state/coiner-worker/worker.log"
+            if [ "$2" = "off" ]; then
+                systemctl --user disable --now coiner-worker.service 2>/dev/null || true
+                rm -f "$UNIT"
+                systemctl --user daemon-reload
+                echo "Автозапуск выключен"
+                exit 0
+            fi
+            mkdir -p "$UNIT_DIR" "$(dirname "$LOG")"
+            cat > "$UNIT" <<UNIT_END
+[Unit]
+Description=Coiner task worker
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=$PWD
+ExecStart=$PWD/worker.sh
+Environment="PATH=$PATH"
+Restart=always
+RestartSec=60
+TimeoutStopSec=600
+StandardOutput=append:$LOG
+StandardError=append:$LOG
+
+[Install]
+WantedBy=default.target
+UNIT_END
+            systemctl --user daemon-reload
+            systemctl --user enable coiner-worker.service
+            systemctl --user restart coiner-worker.service
+            echo "Автозапуск включён, журнал: $LOG"
+            if [ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" != "yes" ]; then
+                echo "Чтобы worker запускался без входа в систему: sudo loginctl enable-linger $USER"
+            fi
+            exit 0
+            ;;
+        *) fail "Автозапуск поддерживается только для Mac и Linux (systemd)" ;;
+    esac
 fi
 
 if [ "$1" = "local" ]; then
