@@ -109,7 +109,7 @@
 | Очередь деплоев исполнителей в трекере | `task/deploy-queue` | A | в master | `serversrc/server_engine/{tracker,tracker_worker}.js`; `static/tracker.js`, `static/css/tracker.css`, `static/tracker.html`; `readme.MD`, `TODO.md` | миграций нет; состояния `deploy`/`undeploy`; PIN очереди деплоя только в памяти сервера |
 | Вкладка «К деплою» в трекере | `task/tracker-deploy-tab` | A | в master | `static/tracker.js`, `static/tracker.html`; `TODO.md` | миграций нет; вкладка `deploy` (готовая правка исполнителя к выкладке) |
 | Очередь задач для исполнителей в трекере | `task/tracker-queue` | A | в master | `serversrc/server_engine/{tracker,tracker_worker}.js`; `static/tracker.js`, `static/css/tracker.css`; `tools/tracker.js`; `deploy/migrations/035-tracker-queue.sql`; `local/init.sql`; `readme.MD`, `TODO.md` | миграция `035` (`tracker_run.queue_pos`); статус задачи `queued`; действие трекера `queue-move` |
-| Автозапуск воркера на Linux (systemd --user) | `task/worker-autostart-linux` | A | в работе | `worker.sh`; `readme.MD`, `TODO.md`, `COORDINATION.md` | нет |
+| Автозапуск воркера на Linux (systemd --user) | `task/worker-autostart-linux` | A | в master | `worker.sh`; `readme.MD`, `TODO.md`, `COORDINATION.md` | нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.
