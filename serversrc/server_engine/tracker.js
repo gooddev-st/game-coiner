@@ -124,6 +124,7 @@ function handle(user, socket, data, ack) {
             if (data.action === 'shot-get') return getShot(data);
             if (data.action === 'status') return setStatus(user, data);
             if (data.action === 'comment') return addComment(user, data);
+            if (data.action === 'answer') return worker.answer(user, data);
             if (data.action === 'edit') return edit(data);
             if (data.action === 'shot-remove') return removeShot(data);
             if (data.action === 'shots-clear') return clearShots();
@@ -310,15 +311,28 @@ function list() {
             "t.id DESC LIMIT ?", [LIST_MAX]),
         db.query("SELECT task_id, author, text, DATE_FORMAT(created_at, '%d.%m %H:%i') AS created " +
             "FROM tracker_comment ORDER BY id"),
+        db.query("SELECT id, task_id, text, options, answer, answer_text, answered_by, " +
+            "DATE_FORMAT(created_at, '%d.%m %H:%i') AS created, DATE_FORMAT(answered_at, '%d.%m %H:%i') AS answered " +
+            "FROM tracker_question ORDER BY id"),
         storage(),
         worker.view(),
-    ]).then(([rows, comments, storage, workers]) => ({
+    ]).then(([rows, comments, questions, storage, workers]) => ({
         storage,
         machines: workers.machines,
         balance: workers.balance,
         tasks: rows.map((row) => {
             const thread = comments.filter((item) => item.task_id === row.id)
-                .map(({author, text, created}) => ({author, text, created}));
+                .map(({author, text, created}) => ({author, text, created})),
+                asked = questions.filter((item) => item.task_id === row.id).map((item) => ({
+                    id: item.id,
+                    text: item.text,
+                    options: questionOptions(item.options),
+                    answer: item.answer === null || item.answer === undefined ? null : Number(item.answer),
+                    answerText: item.answer_text || '',
+                    answeredBy: item.answered_by || '',
+                    created: item.created,
+                    answered: item.answered || null,
+                }));
 
             return {
                 id: row.id,
@@ -327,6 +341,7 @@ function list() {
                 text: row.text,
                 context: parse(row.context),
                 comments: thread,
+                questions: asked,
                 comment: thread.length ? thread[thread.length - 1].text : '',
                 author: row.login || '?',
                 foreign: !row.is_owner,
@@ -375,6 +390,17 @@ function parse(json) {
     }
     catch (e) {
         return {};
+    }
+}
+
+
+function questionOptions(json) {
+    try {
+        const value = JSON.parse(json);
+        return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
+    }
+    catch (e) {
+        return [];
     }
 }
 

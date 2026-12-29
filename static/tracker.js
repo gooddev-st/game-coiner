@@ -173,6 +173,7 @@
         if (!(reconnect && ready && nodes)) showLayout();
         ready = true;
         await load();
+        await processPendingAnswer();
     }
 
     function logout() {
@@ -771,6 +772,48 @@
         return index === -1 ? null : queue[index + step] || null;
     }
 
+    async function answerQuestion(taskId, question, option) {
+        const result = await request('tracker', {action: 'answer', id: taskId, question: Number(question), option: Number(option)});
+        if (!result.ok) toast(result.error);
+        if (!queue.includes(taskId)) queue = [];
+        openTask(taskId);
+        await load();
+    }
+
+    // Ответ из уведомления: tracker.html?answer=<вопрос>:<вариант>#<задача>
+    async function processPendingAnswer() {
+        const params = new URLSearchParams(location.search),
+            raw = params.get('answer');
+        if (!raw) return;
+
+        const taskId = selected || Number(location.hash.slice(1)) || 0,
+            [question, option] = raw.split(':').map(Number);
+        params.delete('answer');
+        const query = params.toString();
+        history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + (taskId ? '#' + taskId : ''));
+        if (taskId && Number.isInteger(question) && Number.isInteger(option)) await answerQuestion(taskId, question, option);
+    }
+
+    function questionBlock(task, item) {
+        const pending = item.answer === null && task.run && task.run.state === 'waiting',
+            box = element('div', 'question' + (pending ? ' open' : ''));
+        add(box, element('small', '', 'Вопрос · ' + item.created), element('div', 'question-text', item.text));
+        const options = element('div', 'question-options');
+        item.options.forEach((option, index) => {
+            const chosen = item.answer === index,
+                button = control(option, () => pending && answerQuestion(task.id, item.id, index),
+                    chosen ? 'active' : pending ? 'primary' : '');
+            button.disabled = !pending;
+            add(options, button);
+        });
+        add(box, options);
+        if (item.answer !== null && item.answerText) {
+            add(box, element('small', '', 'Ответ: ' + item.answerText + (item.answeredBy ? ' · ' + item.answeredBy : '') +
+                (item.answered ? ' · ' + item.answered : '')));
+        }
+        return box;
+    }
+
     function commentBlock(item) {
         const system = item.author === 'Трекер',
             box = element('div', 'comment' + (system ? ' system' : ''));
@@ -875,6 +918,7 @@
                         context.device, context.screen, context.browser,
                     ].filter(Boolean).join(' · '))),
                 runBox && block('Исполнитель и деплой', runBox),
+                task.questions && task.questions.length && block('Вопросы', ...task.questions.map((item) => questionBlock(task, item))),
                 block('Картинки', renderShots(task)),
                 block('Комментарии', ...task.comments.map(commentBlock),
                     !task.comments.length && element('small', '', 'Комментариев пока нет')));
@@ -1013,6 +1057,10 @@
         // Нажали уведомление, а трекер уже открыт
         navigator.serviceWorker?.addEventListener('message', ({data}) => {
             if (!ready || !data || !data.task) return;
+            if (data.answer) {
+                answerQuestion(Number(data.task), data.answer.question, data.answer.option);
+                return;
+            }
             openTask(data.task);
             load();
         });

@@ -13,7 +13,7 @@ const push = require('./push.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, publish, view, balanceView, isActive, author, recover, changed};
+module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, publish, view, balanceView, isActive, author, recover, changed};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
         .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[AB]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),
@@ -24,7 +24,11 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
     PROGRESS_MAX = 2000,
     RESULT_MAX = 8000,
     // Ниже этого остатка DeepSeek (в юанях) предупреждаем владельцев
-    BALANCE_LOW = 10;
+    BALANCE_LOW = 10,
+    QUESTION_MAX = 2000,
+    OPTION_MAX = 200,
+    OPTIONS_MIN = 2,
+    OPTIONS_MAX = 5;
 
 // Машина -> {socket, since}
 const online = new Map(),
@@ -93,13 +97,51 @@ function wake() {
 
 const NEWS = {check: 'закончил 🏁', waiting: 'вопрос ❓', failed: 'ошибка ⚠️'};
 
+// Вопрос исполнителя: строка «ВОПРОС: текст» и 2-5 вариантов списком ниже
+function parseQuestion(text) {
+    const lines = String(text || '').split(/\r?\n/),
+        start = lines.findIndex((line) => /^\W*ВОПРОС:/.test(line.trim()));
+    if (start < 0) return null;
+
+    const question = lines[start].trim().replace(/^\W*ВОПРОС:\s*/, '').trim(),
+        options = [];
+    if (!question) return null;
+
+    for (let i = start + 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        const match = /^(?:[-*•—–]|\d+\s*[.)])\s+(.+)$/.exec(line);
+        if (!match) break;
+
+        const option = match[1].trim();
+        if (option) options.push(option.slice(0, OPTION_MAX));
+        if (options.length >= OPTIONS_MAX) break;
+    }
+    if (options.length < OPTIONS_MIN) return null;
+
+    return {text: question.slice(0, QUESTION_MAX), options};
+}
+
+
 // «Стоп» нажимает сам владелец, о нём не пишем. Итог деплоя и отката - в тексте
-function notify(run, state, comment) {
+function notify(run, state, comment, question) {
     const title = run.state === 'publishing' ? '🚀' : NEWS[state];
     if (!title) return;
 
-    push.notify([...OWNERS], {title: '№' + run.task_id + ' ' + title, body: comment.replace(/\s+/g, ' ') || 'Подробности в трекере',
-        url: '/tracker.html#' + run.task_id, tag: 'tracker-' + run.task_id})
+    const message = {title: '№' + run.task_id + ' ' + title,
+        body: (question ? question.text : comment).replace(/\s+/g, ' ') || 'Подробности в трекере',
+        url: '/tracker.html#' + run.task_id, tag: 'tracker-' + run.task_id};
+
+    if (question) {
+        message.task = run.task_id;
+        message.actions = question.options.map((option, index) => ({
+            action: 'answer:' + question.id + ':' + index,
+            title: [...option].length > 40 ? [...option].slice(0, 39).join('') + '…' : option,
+        }));
+    }
+
+    push.notify([...OWNERS], message)
         .catch((err) => log('[worker] пуш: ' + err.message));
 }
 
@@ -251,6 +293,45 @@ function message(data) {
             await db.query("UPDATE tracker_task SET status='queued', updated_at=NOW() WHERE id=?", [run.task_id]);
         }
 
+        wake();
+        changed();
+        return {};
+    });
+}
+
+
+// Ответ владельца на вопрос с вариантами: запись в переписку и продолжение задачи
+function answer(user, data) {
+    return serial(async () => {
+        const id = Number(data.id) || 0,
+            qid = Number(data.question) || 0,
+            [question] = await db.query("SELECT id, task_id, text, options, answer FROM tracker_question WHERE id=? AND task_id=?", [qid, id]);
+        if (!question) throw fail('Вопрос не найден');
+        if (question.answer !== null) throw fail('На этот вопрос уже ответили');
+
+        let options = [];
+        try {
+            options = JSON.parse(question.options);
+        }
+        catch (e) {
+            options = [];
+        }
+        const option = Number(data.option);
+        if (!Array.isArray(options) || !Number.isInteger(option) || option < 0 || option >= options.length) throw fail('Нет такого варианта');
+
+        const run = await getRun(id);
+        if (!run || run.state !== 'waiting') throw fail('Исполнитель уже не ждёт ответа');
+
+        const updated = await db.query("UPDATE tracker_question SET answer=?, answer_text=?, answered_by=?, answered_at=NOW() " +
+            "WHERE id=? AND task_id=? AND answer IS NULL", [option, options[option], user.login, qid, id]);
+        if (!updated.affectedRows) throw fail('На этот вопрос уже ответили');
+
+        await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",
+            [id, user.login, 'Ответ: ' + options[option]]);
+
+        const pos = await nextQueuePos();
+        await db.query("UPDATE tracker_run SET state='queued', queue_pos=?, updated_at=NOW() WHERE id=?", [pos, run.id]);
+        await db.query("UPDATE tracker_task SET status='queued', updated_at=NOW() WHERE id=?", [id]);
         wake();
         changed();
         return {};
@@ -527,6 +608,7 @@ function connect(socket) {
         const wasPublishing = run.state === 'publishing',
             again = (run.again || data.requeue === true) && ['check', 'waiting'].includes(data.state),
             comment = text(data.text, RESULT_MAX).trim(),
+            question = !again && data.state === 'waiting' ? parseQuestion(comment) : null,
             pos = again ? await nextQueuePos() : 0;
 
         await finish(run, data.state);
@@ -538,9 +620,14 @@ function connect(socket) {
             await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",
                 [run.task_id, author(machine), comment]);
         }
+        if (question) {
+            const inserted = await db.query("INSERT INTO tracker_question (task_id, run_id, text, options, created_at) VALUES (?, ?, ?, ?, NOW())",
+                [run.task_id, run.id, question.text, JSON.stringify(question.options)]);
+            question.id = inserted.insertId;
+        }
 
         if (wasPublishing) deployActions.delete(Number(run.id));
-        if (!again) notify(run, data.state, comment);
+        if (!again) notify(run, data.state, comment, question);
         changed();
         if (wasPublishing) retryDeploys(100);
         return {};

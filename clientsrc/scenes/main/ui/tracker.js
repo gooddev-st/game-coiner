@@ -784,6 +784,39 @@ function renderRun(task) {
 }
 
 
+function renderQuestions(task) {
+    if (!task.questions || !task.questions.length) return null;
+
+    const box = element('div', 'tracker-questions');
+    task.questions.forEach((item) => {
+        const pending = item.answer === null && task.run && task.run.state === 'waiting',
+            card = element('div', 'tracker-question' + (pending ? ' open' : ''));
+        card.appendChild(element('div', 'tracker-question-text', item.text));
+
+        const options = element('div', 'tracker-row tracker-options');
+        item.options.forEach((option, index) => {
+            const chosen = item.answer === index,
+                button = control(option, async () => {
+                    if (!pending) return;
+                    const result = await events.request('tracker', {action: 'answer', id: task.id, question: item.id, option: index});
+                    if (!result.ok) return status(result.error, true);
+                    await load();
+                }, chosen ? 'active' : pending ? 'tracker-question-answer' : '');
+            button.disabled = !pending;
+            options.appendChild(button);
+        });
+        card.appendChild(options);
+
+        if (item.answer !== null && item.answerText) {
+            card.appendChild(element('div', 'tracker-note', 'Ответ: ' + item.answerText +
+                (item.answeredBy ? ' · ' + item.answeredBy : '') + (item.answered ? ' · ' + item.answered : '')));
+        }
+        box.appendChild(card);
+    });
+    return box;
+}
+
+
 function taskNode(task) {
     const node = element('div', 'tracker-task'),
         title = control('', () => {
@@ -809,6 +842,9 @@ function taskNode(task) {
 
     const runBox = renderRun(task);
     if (runBox) node.appendChild(runBox);
+
+    const questionBox = renderQuestions(task);
+    if (questionBox) node.appendChild(questionBox);
 
     if (task.comments && task.comments.length) {
         const box = element('div', 'tracker-comments');

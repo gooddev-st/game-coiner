@@ -211,7 +211,7 @@ const RULES = `Ты дорабатываешь браузерную игру, п
 - Сборка клиента и браузер — через помощника на машине-воркере (вне контейнера), сам webpack и Chrome в контейнере не запускай: node tools/host.js build — сборка из твоих правок clientsrc в /work/static/js (доверенными package.json/webpack из master, правки package.json/webpack.config.js в предпросмотре не участвуют). Браузер: подними сервер в контейнере (cd serversrc && npm ci && node server.js, порт 3000), затем node tools/host.js browser start [--device=iphone|android|small|desktop] [--landscape] [--url=/game.html], дальше node tools/host.js browser wait 4 / login / shot /tmp/1.png / tap 195 300 / eval ... / errors / stop. Снимки сохраняй в /tmp, а не в /work. Синтаксис правок в clientsrc проверяй node --input-type=module --check < файл. Номера версий ?v= и CLIENT_VERSION не меняй, их ставит выкладка. Если помощник хоста или Chrome недоступен, скажи об этом в конце.
 - Меняй только нужное для задачи. Номера миграций бери следующие свободные.
 - В конце ответь по-русски коротко: что сделано и как проверено. Если что-то не проверил, так и скажи.
-- Если без решения владельца продолжать нельзя, закончи ответ строкой, которая начинается с «ВОПРОС:», и остановись.`;
+- Если без решения владельца продолжать нельзя, закончи ответ строкой «ВОПРОС: текст вопроса», а под ней перечисли 2–5 вариантов ответа, каждый с новой строки в виде «- вариант». После вариантов ничего не пиши и остановись.`;
 
 function prompt(run, resumed) {
     const comments = run.comments.map(({author, text}) => author + ': ' + text).join('\n\n');

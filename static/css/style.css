@@ -5897,6 +5897,31 @@ body.hover-unit canvas{
     border: 1px solid rgba(255,184,0,.25);
     border-radius: 5px;
 }
+.tracker-questions{
+    display: grid;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.tracker-question{
+    padding: 6px 8px;
+    border: 1px solid rgba(255,184,0,.25);
+    border-radius: 5px;
+}
+.tracker-question.open{
+    border-color: rgba(255,184,0,.7);
+}
+.tracker-question-text{
+    margin-bottom: 6px;
+    overflow-wrap: anywhere;
+}
+.tracker-options button{
+    text-align: left;
+    white-space: normal;
+}
+.tracker-panel button.tracker-question-answer{
+    border-color: rgba(255,184,0,.85);
+    background: rgba(255,184,0,.12);
+}
 .tracker-run .tracker-row{
     margin-bottom: 0;
 }

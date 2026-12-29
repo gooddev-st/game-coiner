@@ -60,6 +60,11 @@ label > span { color: #a99c73; font-size: 13px; }
 label select { width: 100%; }
 .file span { color: inherit; }
 small, .note { color: #a99c73; font-size: 13px; }
+.question { display: grid; gap: 6px; padding: 8px 10px; margin-bottom: 8px; border: 1px solid #6b5a22; border-radius: 6px; }
+.question.open { border-color: #ffb800; }
+.question-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.question-options button { text-align: left; white-space: normal; }
 .comment { border-left: 3px solid #6b5a22; padding: 2px 10px; margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment.system { border-left-color: #3d3620; color: #a99c73; font-size: 13px; }
 .comment summary { cursor: pointer; }
