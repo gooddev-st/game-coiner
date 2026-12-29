@@ -173,4 +173,4 @@
 
 ## Идущий деплой
 
-- нет
+- A: №116 Сеть: разовые события (loot-create/remove, npc-remove, entit (worker), 2026-12-29 07:18 UTC
