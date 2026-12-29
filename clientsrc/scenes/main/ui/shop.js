@@ -248,7 +248,9 @@ function renderCompanion() {
     let html = '';
     if (c.current) html += '<p class="companion-current">Сейчас с тобой: <b>' + escape(c.currentName) + '</b>' +
         (c.bond != null ? ' · верность ' + c.bond + '/' + (c.maxBond || 10) : '') +
-        ' · приказ «' + escape(MODE_NAMES[c.mode] || MODE_NAMES.near) + '»</p>';
+        ' · приказ «' + escape(MODE_NAMES[c.mode] || MODE_NAMES.near) + '»</p>' +
+        '<p class="companion-current-note">Наём другого заменит <b>' + escape(c.currentName) +
+        '</b>: прежний спутник уйдёт, верность сбросится.</p>';
     if (!c.canHire) html += '<p class="inventory-hint">Спутник станет доступен с ' + c.minLevel + ' уровня.</p>';
 
     html += '<div class="companion-cards">' + c.kinds.map((kind) => {
@@ -263,8 +265,10 @@ function renderCompanion() {
         else if (pending) reason = '…';
         else if (notEnough) reason = 'Не хватает ' + (c.price - coins) + ' 🪙';
 
-        const disabled = !c.canHire || !canShop || pending || notEnough,
-            label = isCurrent ? 'Отпустить' : (free ? 'Нанять бесплатно' : 'Нанять · ' + c.price + ' 🪙');
+        const replacing = !isCurrent && !!c.current,
+            disabled = !c.canHire || !canShop || pending || notEnough,
+            label = isCurrent ? 'Отпустить' :
+                (free ? 'Нанять бесплатно' : (replacing ? 'Заменить · ' : 'Нанять · ') + c.price + ' 🪙');
 
         return '<div class="companion-card' + (isCurrent ? ' current' : '') + '">' +
             '<canvas width="64" height="64" data-companion="' + escape(kind.character_id) + '"></canvas>' +
@@ -272,6 +276,7 @@ function renderCompanion() {
                 '<small>' + escape(kind.role) + '</small>' +
                 '<span>' + escape(kind.description) + '</span>' +
                 (isCurrent ? '<small>Ваш спутник</small>' : '') +
+                (replacing ? '<small class="companion-replace">Заменит ' + escape(c.currentName) + ', верность сбросится</small>' : '') +
                 (!isCurrent && c.advice === kind.kind ? '<small class="companion-advice">👍 Подходит твоему классу</small>' : '') +
             '</div>' +
             '<button type="button" data-companion-action="' + action + '" data-kind="' + escape(kind.kind) + '"' +
@@ -675,7 +680,9 @@ function onShopResult(eventName, type, result) {
             message = 'Заточено до +' + result.sharpen + ' · −' + result.price + ' 🪙';
         }
         else if (result.action === 'companion-hire') {
-            message = 'Нанят спутник: ' + (result.name || '') + (result.price ? ' · −' + result.price + ' 🪙' : ' · бесплатно');
+            message = result.replaced
+                ? 'Спутник заменён: ' + result.replaced + ' → ' + (result.name || '') + (result.price ? ' · −' + result.price + ' 🪙' : '')
+                : 'Нанят спутник: ' + (result.name || '') + (result.price ? ' · −' + result.price + ' 🪙' : ' · бесплатно');
         }
         else if (result.action === 'companion-dismiss') {
             message = 'Спутник отпущен';

@@ -379,6 +379,9 @@ function hire(player, kind) {
         return;
     }
 
+    const replaced = player.companion && get(player.companion),
+        replacedName = replaced ? replaced.name : null;
+
     if (player.companion) remove(player, true);
 
     // Смена вида (в том числе после увольнения) начинает верность заново
@@ -394,7 +397,7 @@ function hire(player, kind) {
     player.notice('Спутник нанят: ' + cfg.name);
     player.journal('companion', {action: 'hire', kind, name: cfg.name, price});
     db.updateAvatar(player.info());
-    player.shopResult(true, {action: 'companion-hire', kind, name: cfg.name, price});
+    player.shopResult(true, {action: 'companion-hire', kind, name: cfg.name, price, replaced: replacedName});
     player.sendInventory();
 }
 

@@ -6425,7 +6425,19 @@ html:has(#news-panel[style*="display: block"], #today-panel[style*="display: blo
     width: 100%;
 }
 @media (max-width: 700px){
-    .companion-cards{
+.companion-current-note{
+    margin: -4px 0 10px;
+    padding: 6px 8px;
+    border: 1px solid rgba(255,120,80,.45);
+    border-radius: 6px;
+    background: rgba(255,120,80,.12);
+    color: #ffcaa8;
+    font-size: 12px;
+}
+.companion-info small.companion-replace{
+    color: #ff9d7a;
+}
+.companion-cards{
         grid-template-columns: 1fr;
     }
     .companion-card{
