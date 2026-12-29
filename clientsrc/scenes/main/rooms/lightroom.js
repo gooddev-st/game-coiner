@@ -159,6 +159,9 @@ export default class {
             w = Math.ceil(dw/this.tileWidth)+2, //+2 - Чтоб наверняка
             h = Math.ceil(dh/this.tileHeight)+2; //+2 - Чтоб наверняка
 
+        const context = camera.context,
+            pixelScale = context.getTransform ? context.getTransform().a : 1;
+
         /**
          * Отрисуем плитки, обрезая если надо
          */
@@ -203,7 +206,14 @@ export default class {
                 }
 
                 if(this.backTile && tw>0 && th>0) {
-                    camera.context.drawImage(this.backTile, tx, ty, tw, th, tdx, tdy, tw, th);
+                    // Края - по физическим пикселям экрана: у соседних плиток общая граница, без щелей и наложений
+                    const left = Math.round(tdx * pixelScale) / pixelScale,
+                        top = Math.round(tdy * pixelScale) / pixelScale,
+                        right = Math.round((tdx + tw) * pixelScale) / pixelScale,
+                        bottom = Math.round((tdy + th) * pixelScale) / pixelScale;
+                    if (right > left && bottom > top) {
+                        context.drawImage(this.backTile, tx, ty, tw, th, left, top, right - left, bottom - top);
+                    }
                 }
 
             }

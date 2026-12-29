@@ -59,6 +59,7 @@ export default class {
 
         // Смена размера холста сбрасывает масштаб контекста
         const scale = this.canvas.width / width;
+        this.scale = scale;
         this.context.setTransform(scale, 0, 0, scale, 0, 0);
 
         // Видимая область в пикселях мира - по ней отсекаем невидимое при отрисовке
@@ -73,6 +74,10 @@ export default class {
         this.y = y;
         this.width = width;
         this.height = height;
+
+        // Позиция камеры - по физическим пикселям экрана
+        this.x = Math.floor(this.x * this.scale) / this.scale;
+        this.y = Math.floor(this.y * this.scale) / this.scale;
 
     }
 
@@ -162,8 +167,10 @@ export default class {
         if(this.height > room.height)
             this.y += (this.height - room.height)/2;
 
-        //Округлим (чтоб избежать щелей между плитками)
-        this.x = Math.floor(this.x);
-        this.y = Math.floor(this.y);
+        // Округлим до физического пикселя экрана: на экранах с высокой плотностью камера двигается плавнее,
+        // а плитки рисуются с привязкой к тем же физическим пикселям (чтоб избежать щелей между плитками)
+        const scale = this.scale || 1;
+        this.x = Math.floor(this.x * scale) / scale;
+        this.y = Math.floor(this.y * scale) / scale;
     }
 }
