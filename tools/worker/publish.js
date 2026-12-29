@@ -168,6 +168,100 @@ function lockLine(repo, commit) {
 }
 
 
+// Свой замок от прерванного деплоя: та же машина и та же задача
+function ownLock(line, machine, task) {
+    const found = /^-\s*([AB]):\s*(?:откат\s+)?№(\d+)\b/.exec(line);
+    return !!found && found[1] === machine && Number(found[2]) === Number(task);
+}
+
+
+// Довести до конца деплой, у которого после обрыва уже перенесены изменения и стоит замок в master
+async function resume(env, {master, message, title, behind}) {
+    const {repo, targets, step} = env,
+        head = master,
+        subject = text(repo, ['log', '-1', '--format=%s', head]);
+
+    if (subject !== 'docs: deploy lock') throw new Error('в master уже есть эти изменения, но замок деплоя не от последнего переноса: нужна ручная проверка');
+
+    let change, before;
+    try {
+        change = text(repo, ['rev-parse', head + '^']);
+        before = text(repo, ['rev-parse', change + '^']);
+    }
+    catch (e) {
+        throw new Error('не удалось разобрать прерванный деплой в master');
+    }
+
+    if (migrations(repo, before, change).some(({status}) => status !== 'A')) throw new Error('прерванный деплой менял уже существующую миграцию');
+
+    const perServer = Array.isArray(behind) ? behind :
+            targets.servers.map(() => migrations(repo, before, change).map(({name}) => name)),
+        hasMigrations = perServer.some((list) => list.length);
+
+    step('продолжаю прерванный деплой');
+    let current = head;
+    const done = [],
+        unlock = () => {
+            current = commitTree(repo, locked(repo, current, '- нет'), current, 'docs: release deploy lock');
+            targets.origin.push(current);
+            git(repo, ['update-ref', 'refs/heads/master', current]);
+        };
+
+    try {
+        for (let i = 0; i < targets.servers.length; i++) {
+            const server = targets.servers[i],
+                names = perServer[i] || [];
+            if (!names.length) continue;
+            step('резервная копия и миграции: ' + server.name);
+            server.backup();
+            names.forEach((name) => server.sql(git(repo, ['show', head + ':' + name])));
+        }
+        for (const server of targets.servers) {
+            step('деплой: ' + server.name);
+            done.push(server);
+            server.push(head);
+            await server.healthy(head);
+        }
+    }
+    catch (e) {
+        step('возвращаю прежний код');
+        const reverted = merge(repo, change, before, head),
+            old = replaced(repo, reverted.tree, BUILT.map((name) => ({path: name, data: show(repo, before, name)}))),
+            failed = [];
+        current = commitTree(repo, bump(repo, head, old), head, 'Revert "' + message.split('\n')[0] + '"');
+        try {
+            targets.origin.push(current);
+        }
+        catch (error) {
+            failed.push('origin: ' + error.message);
+        }
+        for (const server of done) {
+            try {
+                server.push(current);
+                await server.healthy(current);
+            }
+            catch (error) {
+                failed.push(server.name + ': ' + error.message);
+            }
+        }
+        try {
+            unlock();
+        }
+        catch (error) {
+            failed.push('origin: ' + error.message);
+        }
+        const err = new Error(e.message + (failed.length ? '\n\n⚠️ ВЕРНУТЬ ПРЕЖНИЙ КОД НЕ УДАЛОСЬ, нужна помощь руками: ' + failed.join('; ') :
+            done.length ? '\n\nПрежний код возвращён, игра работает.' : '\n\nНа серверах код не менялся.') +
+            (hasMigrations ? '\nМиграции могли примениться и остались в базе.' : ''));
+        err.reverted = {before, change, head: current};
+        throw err;
+    }
+
+    unlock();
+    return {before, change, head: current};
+}
+
+
 function extract(repo, tree, folder) {
     fs.rmSync(folder, {recursive: true, force: true});
     fs.mkdirSync(folder, {recursive: true});
@@ -192,9 +286,11 @@ function built(repo, tree, folder) {
  * Собрать, проверить и выложить дерево поверх master.
  * env: {repo, folder, targets, machine, step, build(folder), check(folder, миграции)}
  */
-async function release(env, {master, tree, message, title, migrate, ready}) {
+async function release(env, {master, tree, message, title, migrate, ready, serverMigrations}) {
     const {repo, targets, step} = env,
-        needBuild = !ready && changed(repo, master, tree).some(({name}) => BUILT_FROM.test(name));
+        needBuild = !ready && changed(repo, master, tree).some(({name}) => BUILT_FROM.test(name)),
+        perServer = serverMigrations || targets.servers.map(() => migrate.map(({name}) => name)),
+        hasMigrations = perServer.some((list) => list.length);
 
     if (needBuild) {
         step('собираю клиент');
@@ -224,12 +320,13 @@ async function release(env, {master, tree, message, title, migrate, ready}) {
         };
 
     try {
-        if (migrate.length) {
-            for (const server of targets.servers) {
-                step('резервная копия и миграции: ' + server.name);
-                server.backup();
-                migrate.forEach(({name}) => server.sql(git(repo, ['show', head + ':' + name])));
-            }
+        for (let i = 0; i < targets.servers.length; i++) {
+            const server = targets.servers[i],
+                names = perServer[i] || [];
+            if (!names.length) continue;
+            step('резервная копия и миграции: ' + server.name);
+            server.backup();
+            names.forEach((name) => server.sql(git(repo, ['show', head + ':' + name])));
         }
         for (const server of targets.servers) {
             step('деплой: ' + server.name);
@@ -245,7 +342,12 @@ async function release(env, {master, tree, message, title, migrate, ready}) {
         const old = replaced(repo, reverted.tree, BUILT.map((name) => ({path: name, data: show(repo, master, name)}))),
             failed = [];
         current = commitTree(repo, bump(repo, head, old), head, 'Revert "' + message.split('\n')[0] + '"');
-        targets.origin.push(current);
+        try {
+            targets.origin.push(current);
+        }
+        catch (error) {
+            failed.push('origin: ' + error.message);
+        }
         for (const server of done) {
             try {
                 server.push(current);
@@ -255,10 +357,15 @@ async function release(env, {master, tree, message, title, migrate, ready}) {
                 failed.push(server.name + ': ' + error.message);
             }
         }
-        release();
+        try {
+            release();
+        }
+        catch (error) {
+            failed.push('origin: ' + error.message);
+        }
         const err = new Error(e.message + (failed.length ? '\n\n⚠️ ВЕРНУТЬ ПРЕЖНИЙ КОД НЕ УДАЛОСЬ, нужна помощь руками: ' + failed.join('; ') :
             done.length ? '\n\nПрежний код возвращён, игра работает.' : '\n\nНа серверах код не менялся.') +
-            (migrate.length ? '\nМиграции могли примениться и остались в базе.' : ''));
+            (hasMigrations ? '\nМиграции могли примениться и остались в базе.' : ''));
         err.reverted = {before: master, change, head: current};
         throw err;
     }
@@ -268,15 +375,20 @@ async function release(env, {master, tree, message, title, migrate, ready}) {
 }
 
 
-function fresh(env) {
+function fresh(env, task) {
     env.step('обновляю master');
     env.targets.origin.fetch();
     const master = text(env.repo, ['rev-parse', 'refs/heads/master']),
         line = lockLine(env.repo, master);
+    let stale = false;
 
-    if (line !== '- нет') throw new Error('сейчас идёт другой деплой: ' + line.replace(/^- /, ''));
+    if (line !== '- нет') {
+        if (!ownLock(line, env.machine, task)) throw new Error('сейчас идёт другой деплой: ' + line.replace(/^- /, ''));
+        stale = true;
+        env.step('снимаю старый замок деплоя: ' + line.replace(/^- /, ''));
+    }
 
-    env.targets.servers.forEach((server) => {
+    const behind = env.targets.servers.map((server) => {
         const now = server.version();
         try {
             git(env.repo, ['merge-base', '--is-ancestor', now, master]);
@@ -284,18 +396,23 @@ function fresh(env) {
         catch (e) {
             throw new Error('на ' + server.name + ' версия, которой нет в master');
         }
-        const missed = migrations(env.repo, now, master).map(({name}) => name);
-        if (missed.length) throw new Error('в master есть незадеплоенные миграции (' + missed.join(', ') + '), сначала нужен обычный деплой');
+        const missed = migrations(env.repo, now, master);
+        if (missed.length && !stale) {
+            throw new Error('в master есть незадеплоенные миграции (' + missed.map(({name}) => name).join(', ') + '), сначала нужен обычный деплой');
+        }
+        const bad = missed.filter(({status}) => status !== 'A');
+        if (bad.length) throw new Error('нельзя применить миграции с ' + server.name + ' до master: ' + bad.map(({status, name}) => status + ' ' + name).join(', '));
+        return missed.map(({name}) => name);
     });
-    return master;
+    return {master, stale, behind};
 }
 
 
 /**
  * @returns {{conflict, released}} conflict - дерево с метками для агента
  */
-async function publish(env, {branch, title, message}) {
-    const master = fresh(env),
+async function publish(env, {branch, title, message, task}) {
+    const {master, stale, behind} = fresh(env, task),
         base = text(env.repo, ['merge-base', master, branch]),
         {tree, conflicts} = merge(env.repo, base, branch, master);
 
@@ -303,9 +420,14 @@ async function publish(env, {branch, title, message}) {
 
     const migrate = migrations(env.repo, master, tree);
     if (migrate.some(({status}) => status !== 'A')) throw new Error('правка меняет уже существующую миграцию');
-    if (!changed(env.repo, master, tree).length) throw new Error('в master эти изменения уже есть');
+    if (!changed(env.repo, master, tree).length) {
+        if (stale) return {released: await resume(env, {master, message, title, behind})};
+        throw new Error('в master эти изменения уже есть');
+    }
 
-    return {released: await release(env, {master, tree, message, title, migrate})};
+    const branchMigrations = migrate.map(({name}) => name),
+        serverMigrations = env.targets.servers.map((server, i) => behind[i].concat(branchMigrations));
+    return {released: await release(env, {master, tree, message, title, migrate, serverMigrations})};
 }
 
 
@@ -317,8 +439,8 @@ function reapply(repo, released, message) {
 }
 
 
-async function rollback(env, {released, title}) {
-    const master = fresh(env),
+async function rollback(env, {released, title, task}) {
+    const {master} = fresh(env, task),
         {tree, conflicts} = merge(env.repo, released.change, released.before, master);
 
     if (conflicts.length) throw new Error('после правки эти же места уже меняли (' + conflicts.join(', ') + '), откатить можно только вручную');

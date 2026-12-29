@@ -481,7 +481,14 @@ async function onPublish(data, ack) {
     say('№' + data.task.id + ': ' + (data.action === 'rollback' ? 'откат' : 'деплой'));
 
     const report = (result) => fs.writeFileSync(OUTBOX, JSON.stringify(Object.assign({run: data.run, turn: data.turn, task: data.task.id}, result)));
-    const result = await release(data, report);
+    let result;
+    try {
+        result = await release(data, report);
+    }
+    catch (e) {
+        result = {state: data.action === 'rollback' ? 'published' : 'check',
+            text: (data.action === 'rollback' ? 'Не откатил: ' : 'Не задеплоил: ') + String(e && e.message || e).slice(0, 3000)};
+    }
     report(result);
     say('№' + data.task.id + ': ' + result.state);
     current = null;
@@ -530,13 +537,13 @@ async function release(data, report) {
 
         if (rollback) {
             const old = released()[id],
-                done = await publisher.rollback(env, {released: old, title});
+                done = await publisher.rollback(env, {released: old, title, task: id});
             remember(undefined);
             move(publisher.reapply(REPO, Object.assign({}, old, {head: done.head}), 'bot: ' + title));
             return {state: 'check', branch, text: ['Откачено: ' + names + ', версия ' + done.head.slice(0, 7) + '. Правка осталась в ветке, её можно доделать.', targets.note].filter(Boolean).join('\n')};
         }
 
-        const result = await publisher.publish(env, {branch: 'refs/heads/' + branch, title, message: 'bot: ' + title});
+        const result = await publisher.publish(env, {branch: 'refs/heads/' + branch, title, message: 'bot: ' + title, task: id});
 
         if (result.conflict) {
             const {master, tree, files} = result.conflict;
