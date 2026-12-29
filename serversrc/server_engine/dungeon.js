@@ -1,7 +1,7 @@
 /**
  * Пещеры-подземелья для заданий «Пройди пещеру» (TODO.md, этап 11): шаблоны карт, вход, выход, уборка комнат-экземпляров.
  * Вход - телепорт типа 'cave' в комнате (rooms/room.js addCave), работает только с активным заданием kind 'dungeon'.
- * Выход - телепорт 'cave-exit' в пещере, появляется после победы над финальной группой.
+ * Выход - проём 'cave-exit' в стене пещеры, появляется после победы над финальной группой.
  */
 const fs = require('fs');
 const path = require('path');
@@ -52,6 +52,7 @@ function parse(file, map) {
         bariers: layer('bariers').objects.map((o) => ({left: o.x, top: o.y, right: o.x + o.width, bottom: o.y + o.height})),
         markers: {
             entry: of('entry')[0],
+            back: of('back')[0],
             exit: of('exit')[0],
             chests: of('chest'),
             spawns: of('spawn'),

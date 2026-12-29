@@ -7,7 +7,7 @@ export default {setProvider, pickAt, circleAt, entrancePoint};
 
 // Размер кадра листа врат (128x184) и хитбокс камней пещеры
 const GATE_W = 128, GATE_H = 184;
-const CAVE_HALF = 84, CAVE_TOP = 132;
+const CAVE_HALF = 84, CAVE_TOP = 124;
 
 
 function setProvider(fn) {

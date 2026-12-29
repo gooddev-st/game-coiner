@@ -31,6 +31,13 @@ export const CAVE_KINDS = ['cave', 'cave-exit', 'cave-back'];
 const GATE_W = 128,
     GATE_H = 184;
 
+// Спрайты пещер (этап 11д): вход 168x124 (полуширина 84, как стены rooms/room.js caveRockWalls),
+// проёмы внутри пещеры 144x116
+const CAVE_W = 168,
+    CAVE_H = 124,
+    HOLE_W = 144,
+    HOLE_H = 116;
+
 // Герой (для подсказки у входа в пещеру); задает index.js каждый кадр
 let heroUnit = null;
 
@@ -93,10 +100,20 @@ export default class {
 
         if (this.kind === 'cave') {
             return {
-                left: cx - 145,
-                right: cx + 145,
-                top: this.y - 185,
-                bottom: this.y + 100,
+                left: cx - CAVE_W / 2 - 55,
+                right: cx + CAVE_W / 2 + 55,
+                top: this.y + 4 - CAVE_H - 60,
+                bottom: this.y + 70,
+            };
+        }
+
+        if (this.kind === 'cave-back' || this.kind === 'cave-exit') {
+            const base = this.y + 4;
+            return {
+                left: cx - HOLE_W / 2 - 30,
+                right: cx + HOLE_W / 2 + 30,
+                top: base - HOLE_H - 70,
+                bottom: base + 30,
             };
         }
 
@@ -177,6 +194,13 @@ export default class {
             return true;
         }
 
+        // Выходы из пещеры: проёмы в стене вместо светящихся телепортов
+        if (this.kind === 'cave-back' || this.kind === 'cave-exit') {
+            this.drawCaveHole(camera, x, y);
+            if (camera.isShowCollision) this.drawBox(camera, x, y);
+            return true;
+        }
+
         // Мерцающие врата: отдельный лист, огоньки печатей и замок при блокировке
         if (this.kind === 'gate') {
             this.drawGate(camera, x, y);
@@ -188,8 +212,6 @@ export default class {
 
         this.drawSpot(camera, x, y);
 
-        // У выходов из пещеры/арены - табличка, куда они ведут
-        if (this.kind === 'cave-back' || this.kind === 'cave-exit') this.drawExitSign(camera, x, y);
 
         if(camera.isShowCollision) {
             // Рисуем пятно коллизий
@@ -200,10 +222,10 @@ export default class {
     // Табличка на столбе над выходом: «Наружу: …» или «Выход: …»
     drawExitSign(camera, x, y){
         const ctx = camera.context,
-            cx = x - (this.character.width - this.width) / 2 + this.width / 2 + 10,
+            cx = x + this.width / 2,
             text = (this.kind === 'cave-back' ? 'Наружу: ' : 'Выход: ') + roomName(this.target.room_id),
             boardH = 20,
-            top = y - 98;
+            top = y + 4 - HOLE_H - 22;
 
         ctx.save();
         ctx.font = 'bold 11px sans-serif';
@@ -351,6 +373,7 @@ export default class {
     glowPoint(){
         if (this.kind === 'circle') return {x: this.x + this.width / 2, y: this.y - this.height / 2};
         if (this.kind === 'cave') return {x: this.x + this.width / 2, y: this.y - 20};
+        if (this.kind === 'cave-back' || this.kind === 'cave-exit') return {x: this.x + this.width / 2, y: this.y + 4 - HOLE_H / 2};
         if (this.kind === 'gate') return {x: this.x + this.width / 2, y: this.y - 72};
 
         return {
@@ -485,21 +508,17 @@ export default class {
         context.restore();
     }
 
-    /**
-     * Вход в пещеру, нарисованный на canvas: каменная арка с темным провалом, холодный туман и затемнение вокруг.
-     * Закрыт (нет задания) - решетка и тусклый, открыт - фиолетовое мерцание изнутри, с заданием вход пульсирует золотом
-     */
+    // Спрайт входа в пещеру: кадры closed/open/pulse (clientsrc/sprites.js), туман и затемнение - кодом поверх
     drawCave(camera, x, y){
         const ctx = camera.context,
             open = this.caveOpen(),
             time = performance.now() / 1000,
-            pulse = 0.5 + 0.5 * Math.sin(time * 3),
             cx = x + this.width / 2,
             base = y + 4,
-            outerRadius = this.width / 2 + 6,
-            innerRadius = this.width / 2 - 8,
-            // Общий центр дуг: верхняя точка арки на 14 px выше рамки телепорта
-            arcY = y - this.height - 14 + outerRadius;
+            state = open ? 'pulse' : 'closed',
+            art = characters.get('cave_arch'),
+            frames = art.sprite.states[state].length,
+            frame = Math.floor(time * 6) % frames;
 
         ctx.save();
 
@@ -515,74 +534,11 @@ export default class {
         // Тень у основания
         ctx.fillStyle = 'rgba(0,0,0,0.4)';
         ctx.beginPath();
-        ctx.ellipse(cx, base + 1, outerRadius + 8, 8, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, base + 1, CAVE_W / 2 + 8, 8, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Нагромождение камней за входом
-        this.drawRocks(ctx, cx, base);
-
-        // Каменная арка
-        const rock = ctx.createLinearGradient(0, arcY - outerRadius, 0, base);
-        rock.addColorStop(0, '#8a8070');
-        rock.addColorStop(1, '#4d463b');
-        archPath(ctx, cx - outerRadius, cx + outerRadius, base, arcY, outerRadius);
-        ctx.fillStyle = rock;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#2c2822';
-        ctx.stroke();
-
-        // Камни кладки: по дуге и на опорах
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(30,26,20,0.65)';
-        ctx.beginPath();
-        for (let i = 1; i < 7; i++) {
-            const angle = Math.PI + i * Math.PI / 7;
-            ctx.moveTo(cx + Math.cos(angle) * innerRadius, arcY + Math.sin(angle) * innerRadius);
-            ctx.lineTo(cx + Math.cos(angle) * outerRadius, arcY + Math.sin(angle) * outerRadius);
-        }
-        for (let yy = arcY + 6; yy < base - 4; yy += 11) {
-            ctx.moveTo(cx - outerRadius, yy);
-            ctx.lineTo(cx - innerRadius, yy);
-            ctx.moveTo(cx + innerRadius, yy);
-            ctx.lineTo(cx + outerRadius, yy);
-        }
-        ctx.stroke();
-
-        // Темный провал
-        archPath(ctx, cx - innerRadius, cx + innerRadius, base, arcY, innerRadius);
-        const hole = ctx.createRadialGradient(cx, base - 16, 4, cx, base - 16, innerRadius + 18);
-        hole.addColorStop(0, '#010003');
-        hole.addColorStop(1, '#151020');
-        ctx.fillStyle = hole;
-        ctx.fill();
-
-        ctx.save();
-        archPath(ctx, cx - innerRadius, cx + innerRadius, base, arcY, innerRadius);
-        ctx.clip();
-
-        if (open) {
-            // Изнутри мерцает фиолетовым
-            const glow = ctx.createRadialGradient(cx, base - 10, 2, cx, base - 10, innerRadius + 14);
-            glow.addColorStop(0, 'rgba(160,100,230,' + (0.5 + 0.2 * pulse) + ')');
-            glow.addColorStop(1, 'rgba(160,100,230,0)');
-            ctx.fillStyle = glow;
-            ctx.fillRect(cx - innerRadius, arcY - innerRadius, innerRadius * 2, base - arcY + innerRadius);
-        }
-        else {
-            // Решетка: закрыто
-            ctx.strokeStyle = 'rgba(150,150,150,0.9)';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            for (let xx = cx - innerRadius + 5; xx < cx + innerRadius; xx += 9) {
-                ctx.moveTo(xx, arcY - innerRadius);
-                ctx.lineTo(xx, base);
-            }
-            ctx.moveTo(cx - innerRadius, base - 18);
-            ctx.lineTo(cx + innerRadius, base - 18);
-            ctx.stroke();
-        }
-        ctx.restore();
+        // Груда камней, арка, решётка или мерцание - спрайт
+        art.draw(ctx, cx - CAVE_W / 2, base - CAVE_H, state, null, frame, CAVE_W, CAVE_H);
 
         // Холодный туман поднимается из провала
         const wisps = open ? 5 : 3;
@@ -597,119 +553,37 @@ export default class {
             ctx.fill();
         }
 
-        // Закрытый вход чуть темнее
-        if (!open) {
-            archPath(ctx, cx - outerRadius, cx + outerRadius, base, arcY, outerRadius);
-            ctx.fillStyle = 'rgba(0,0,0,0.22)';
-            ctx.fill();
-        }
-
-        // Есть задание: вход пульсирует золотом
-        if (open) {
-            ctx.save();
-            archPath(ctx, cx - outerRadius - 2, cx + outerRadius + 2, base + 2, arcY, outerRadius + 2);
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = 'rgba(255,184,0,' + (0.35 + 0.45 * pulse) + ')';
-            ctx.shadowColor = 'rgba(255,184,0,0.9)';
-            ctx.shadowBlur = 8 + 8 * pulse;
-            ctx.stroke();
-            ctx.restore();
-        }
-
         ctx.restore();
 
         this.drawCaveLabel(camera, cx, base - 128, open);
     }
 
-    // Предсказуемый «случайный» ряд чисел от положения входа: форма завала не меняется между кадрами
-    caveRandom(salt){
-        let seed = Math.floor(this.x * 7 + this.y * 13 + salt * 101) % 2147483647 || 1;
-
-        return () => {
-            seed = (seed * 16807) % 2147483647;
-            return seed / 2147483647;
-        };
-    }
-
-    /**
-     * Груда валунов, в которую ведет вход: от вершины шесть рядов вниз, нижние перекрывают верхние. Нижний ряд стоит
-     * на линии основания арки, поэтому низ груды и низ входа совпадают. Сервер делает эту область преградой (rooms/room.js)
-     */
-    drawRocks(ctx, cx, base){
-        const random = this.caveRandom(1);
-
-        // ряд: высота центра над основанием, полуширина ряда, шаг, радиус валуна
-        const rows = [
-            {y: 112, half: 12, step: 18, radius: 12},
-            {y: 94, half: 34, step: 22, radius: 15},
-            {y: 76, half: 50, step: 24, radius: 18},
-            {y: 58, half: 58, step: 26, radius: 20},
-            {y: 40, half: 62, step: 26, radius: 20},
-            {y: 22, half: 64, step: 26, radius: 20},
-        ];
+    // Проём в стене пещеры: выход наружу и победный выход (спрайт cave_hole), подпись сверху
+    drawCaveHole(camera, x, y){
+        const ctx = camera.context,
+            back = this.kind === 'cave-back',
+            state = back ? 'back' : 'exit',
+            art = characters.get('cave_hole'),
+            frames = art.sprite.states[state].length,
+            frame = Math.floor(performance.now() / 160) % frames,
+            cx = x + this.width / 2,
+            base = y + 4;
 
         ctx.save();
 
-        // Темная земля под грудой
-        ctx.fillStyle = 'rgba(15,12,10,0.5)';
+        // Лёгкое затемнение вокруг проёма, как у входа снаружи
+        const aura = ctx.createRadialGradient(cx, base - 30, 6, cx, base - 30, 100);
+        aura.addColorStop(0, 'rgba(8,6,10,0.45)');
+        aura.addColorStop(1, 'rgba(8,6,10,0)');
+        ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.ellipse(cx, base - 40, 92, 62, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, base - 30, 100, 70, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        rows.forEach((row) => {
-            const count = Math.max(1, Math.round(2 * row.half / row.step)),
-                step = count > 1 ? 2 * row.half / count : 0;
-
-            for (let i = 0; i <= count; i++) {
-                const radius = row.radius * (0.85 + random() * 0.4),
-                    x = cx - row.half + i * step + (random() - 0.5) * 8,
-                    y = base - row.y + (random() - 0.5) * 6;
-
-                this.drawBoulder(ctx, x, y, radius, random);
-            }
-        });
-
-        // Мелкие камни у подножия
-        for (let i = 0; i < 6; i++) {
-            const side = i % 2 ? 1 : -1;
-
-            this.drawBoulder(ctx, cx + side * (72 + random() * 20), base - 4 + random() * 10, 3 + random() * 4, random);
-        }
-
+        art.draw(ctx, cx - HOLE_W / 2, base - HOLE_H, state, null, frame, HOLE_W, HOLE_H);
         ctx.restore();
-    }
 
-    // Один валун: неровный многоугольник с освещением сверху слева
-    drawBoulder(ctx, x, y, radius, random){
-        const points = 8,
-            shades = ['#8d8576', '#7a7264', '#6c6558'],
-            shade = shades[Math.floor(random() * shades.length)];
-
-        ctx.beginPath();
-        for (let i = 0; i < points; i++) {
-            const angle = i * Math.PI * 2 / points + random() * 0.3,
-                r = radius * (0.8 + random() * 0.3);
-            const px = x + Math.cos(angle) * r,
-                py = y + Math.sin(angle) * r * 0.85;
-            i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-        }
-        ctx.closePath();
-
-        const light = ctx.createLinearGradient(x - radius, y - radius, x + radius, y + radius);
-        light.addColorStop(0, '#b0a898');
-        light.addColorStop(0.45, shade);
-        light.addColorStop(1, '#3d372e');
-        ctx.fillStyle = light;
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = 'rgba(25,21,16,0.85)';
-        ctx.stroke();
-
-        // Блик
-        ctx.fillStyle = 'rgba(255,255,255,0.14)';
-        ctx.beginPath();
-        ctx.ellipse(x - radius * 0.3, y - radius * 0.35, radius * 0.32, radius * 0.18, -0.5, 0, Math.PI * 2);
-        ctx.fill();
+        this.drawExitSign(camera, x, y);
     }
 
     // Подпись над входом, а вблизи - подробная подсказка

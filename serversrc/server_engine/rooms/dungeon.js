@@ -163,15 +163,22 @@ DungeonRoom.prototype.initialize = function () {
 
     findpath.invalidate(this);
 
-    // Телепорт наружу - в центре метки входа
-    const entry = this.entrySpot();
-    this.addTeleport(entry.x - TELEPORT_WIDTH / 2, entry.y + TELEPORT_HEIGHT / 2, null, this.backTarget(), 'cave-back');
+    // Проём наружу - в нише стены у входа (метка back), иначе по центру входа
+    const back = this.backSpot();
+    this.addTeleport(back.x - TELEPORT_WIDTH / 2, back.y + TELEPORT_HEIGHT / 2, null, this.backTarget(), 'cave-back');
 };
 
 
 DungeonRoom.prototype.entrySpot = function () {
     const entry = this.template.markers.entry;
     return {x: (entry.left + entry.right) / 2, y: (entry.top + entry.bottom) / 2};
+};
+
+
+// Где в стене ниша-проём «Наружу» (метка back); у старых карт без нее - центр входа
+DungeonRoom.prototype.backSpot = function () {
+    const back = this.template.markers.back || this.template.markers.entry;
+    return {x: (back.left + back.right) / 2, y: (back.top + back.bottom) / 2};
 };
 
 

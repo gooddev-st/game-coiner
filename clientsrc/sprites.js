@@ -22,7 +22,9 @@ let s_teleport = document.getElementById('s_teleport'),
     s_freeze = document.getElementById('s_freeze'),
     s_gad = document.getElementById('s_gad'),
     t_coral = document.getElementById('t_coral'),
-    s_sack = document.getElementById('s_sack');
+    s_sack = document.getElementById('s_sack'),
+    s_cave_arch = document.getElementById('s_cave_arch'),
+    s_cave_hole = document.getElementById('s_cave_hole');
 
 
 /**
@@ -285,6 +287,71 @@ exports.belwood = {
             {"name": "sprite19", "x": 0, "y": 330, "width": 95, "height": 117},
             {"name": "sprite20", "x": 244, "y": 0, "width": 126, "height": 116}
         ]
+    }
+};
+
+
+
+/**
+ * Вход в пещеру (этап 11д): груда камней с аркой, кадры 168x124.
+ * closed - решётка, open - мерцание изнутри, pulse - пульсация задания.
+ */
+exports.cave_arch = {
+    "image": s_cave_arch,
+    "width": 168,
+    "height": 124,
+
+    "states": {
+        "default": [
+            {"name": "closed1", "x": 0, "y": 0, "width": 168, "height": 124},
+            {"name": "closed2", "x": 168, "y": 0, "width": 168, "height": 124},
+        ],
+        "closed": [
+            {"name": "closed1", "x": 0, "y": 0, "width": 168, "height": 124},
+            {"name": "closed2", "x": 168, "y": 0, "width": 168, "height": 124},
+        ],
+        "open": [
+            {"name": "open1", "x": 0, "y": 124, "width": 168, "height": 124},
+            {"name": "open2", "x": 168, "y": 124, "width": 168, "height": 124},
+            {"name": "open3", "x": 336, "y": 124, "width": 168, "height": 124},
+            {"name": "open4", "x": 504, "y": 124, "width": 168, "height": 124},
+        ],
+        "pulse": [
+            {"name": "pulse1", "x": 0, "y": 248, "width": 168, "height": 124},
+            {"name": "pulse2", "x": 168, "y": 248, "width": 168, "height": 124},
+            {"name": "pulse3", "x": 336, "y": 248, "width": 168, "height": 124},
+            {"name": "pulse4", "x": 504, "y": 248, "width": 168, "height": 124},
+        ],
+    }
+};
+
+/**
+ * Проём в стене пещеры (этап 11д): выход наружу и победный выход, кадры 144x116.
+ */
+exports.cave_hole = {
+    "image": s_cave_hole,
+    "width": 144,
+    "height": 116,
+
+    "states": {
+        "default": [
+            {"name": "back1", "x": 0, "y": 0, "width": 144, "height": 116},
+            {"name": "back2", "x": 144, "y": 0, "width": 144, "height": 116},
+            {"name": "back3", "x": 288, "y": 0, "width": 144, "height": 116},
+            {"name": "back4", "x": 432, "y": 0, "width": 144, "height": 116},
+        ],
+        "back": [
+            {"name": "back1", "x": 0, "y": 0, "width": 144, "height": 116},
+            {"name": "back2", "x": 144, "y": 0, "width": 144, "height": 116},
+            {"name": "back3", "x": 288, "y": 0, "width": 144, "height": 116},
+            {"name": "back4", "x": 432, "y": 0, "width": 144, "height": 116},
+        ],
+        "exit": [
+            {"name": "exit1", "x": 0, "y": 116, "width": 144, "height": 116},
+            {"name": "exit2", "x": 144, "y": 116, "width": 144, "height": 116},
+            {"name": "exit3", "x": 288, "y": 116, "width": 144, "height": 116},
+            {"name": "exit4", "x": 432, "y": 116, "width": 144, "height": 116},
+        ],
     }
 };
 

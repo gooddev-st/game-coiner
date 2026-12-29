@@ -123,6 +123,107 @@ function inside(hall, cell) {
 }
 
 
+
+// Ниша-проём в стене зала: 3 клетки вдоль стены, 2 в глубину скалы (влезает в правило 3x3 и не сужает проходы)
+function nicheRect(hall, side, start) {
+    if (side === 'top') return {x: start, y: hall.y - 2, w: 3, h: 2, side};
+    if (side === 'bottom') return {x: start, y: hall.y + hall.h, w: 3, h: 2, side};
+    if (side === 'left') return {x: hall.x - 2, y: start, w: 2, h: 3, side};
+    return {x: hall.x + hall.w, y: start, w: 2, h: 3, side};
+}
+
+function nicheValid(mask, hall, side, start, size) {
+    const rect = nicheRect(hall, side, start),
+        // Пол зала вдоль стены, откуда вырезается ниша
+        wall = side === 'top' ? {x: rect.x, y: hall.y, w: rect.w, h: 1}
+            : side === 'bottom' ? {x: rect.x, y: hall.y + hall.h - 1, w: rect.w, h: 1}
+            : side === 'left' ? {x: hall.x, y: rect.y, w: 1, h: rect.h}
+            : {x: hall.x + hall.w - 1, y: rect.y, w: 1, h: rect.h};
+    const at = (x, y) => x >= 0 && y >= 0 && x < size && y < size && mask[y][x];
+
+    // Ниша целиком внутри карты (не на границе) и пока в скале
+    if (rect.x < 1 || rect.y < 1 || rect.x + rect.w > size - 1 || rect.y + rect.h > size - 1) return null;
+    if (at(rect.x, rect.y)) return null;
+    for (let r = rect.y; r < rect.y + rect.h; r++) {
+        for (let c = rect.x; c < rect.x + rect.w; c++) {
+            if (mask[r][c]) return null;
+        }
+    }
+    // Стена зала вдоль ниши - пол
+    for (let r = wall.y; r < wall.y + wall.h; r++) {
+        for (let c = wall.x; c < wall.x + wall.w; c++) {
+            if (!mask[r][c]) return null;
+        }
+    }
+
+    // Боковые клетки и дальняя стенка ниши - скала, чтобы это был отдельный карман, а не проход
+    const rock = (x, y) => !at(x, y);
+    if (side === 'top') {
+        for (let r = rect.y; r < rect.y + rect.h; r++) {
+            if (!rock(rect.x - 1, r) || !rock(rect.x + rect.w, r)) return null;
+        }
+        for (let c = rect.x; c < rect.x + rect.w; c++) if (!rock(c, rect.y - 1)) return null;
+    }
+    else if (side === 'bottom') {
+        for (let r = rect.y; r < rect.y + rect.h; r++) {
+            if (!rock(rect.x - 1, r) || !rock(rect.x + rect.w, r)) return null;
+        }
+        for (let c = rect.x; c < rect.x + rect.w; c++) if (!rock(c, rect.y + rect.h)) return null;
+    }
+    else if (side === 'left') {
+        for (let c = rect.x; c < rect.x + rect.w; c++) {
+            if (!rock(c, rect.y - 1) || !rock(c, rect.y + rect.h)) return null;
+        }
+        for (let r = rect.y; r < rect.y + rect.h; r++) if (!rock(rect.x - 1, r)) return null;
+    }
+    else {
+        for (let c = rect.x; c < rect.x + rect.w; c++) {
+            if (!rock(c, rect.y - 1) || !rock(c, rect.y + rect.h)) return null;
+        }
+        for (let r = rect.y; r < rect.y + rect.h; r++) if (!rock(rect.x + rect.w, r)) return null;
+    }
+
+    return rect;
+}
+
+// Все возможные ниши по стенам зала
+function nicheCandidates(mask, hall, size) {
+    const list = [];
+    for (let c = hall.x; c <= hall.x + hall.w - 3; c++) {
+        for (const side of ['top', 'bottom']) {
+            const rect = nicheValid(mask, hall, side, c, size);
+            if (rect) list.push(rect);
+        }
+    }
+    for (let r = hall.y; r <= hall.y + hall.h - 3; r++) {
+        for (const side of ['left', 'right']) {
+            const rect = nicheValid(mask, hall, side, r, size);
+            if (rect) list.push(rect);
+        }
+    }
+    return list;
+}
+
+// Ниша для входа (back) и дальнего выхода (exit); choose - оценка кандидата, чем больше, тем лучше
+function pickNiche(mask, hall, size, choose, rng) {
+    const all = nicheCandidates(mask, hall, size);
+    if (!all.length) return null;
+    // Проём рисуется вертикальной аркой: предпочитаем верхнюю/нижнюю стену, боковые - только если других нет
+    const horizontal = all.filter((rect) => rect.w > rect.h),
+        list = horizontal.length ? horizontal : all;
+    if (!choose) return list[Math.floor(rng.random() * list.length)];
+    let best = list[0], score = choose(best);
+    for (let i = 1; i < list.length; i++) {
+        const value = choose(list[i]);
+        if (value > score) {
+            best = list[i];
+            score = value;
+        }
+    }
+    return best;
+}
+
+
 // Залы случайными прямоугольниками с зазором: сначала входной, потом финал подальше от него, потом остальные.
 // Порядок обхода: от входа к ближайшему соседу, финал в конце
 function layoutHalls(rng, params) {
@@ -437,20 +538,25 @@ function tryBuild(rng, params, depth) {
         add('chest', {x: chamberCenter.x, y: chamberCenter.y, w: 1, h: 1}, {kind: 'mini'});
     }
 
-    // Финал: сундук в центре зала, выход в самом дальнем от входа в зал углу
+    // Входная ниша-проём «Наружу» в стене первого зала (метка back)
+    const backNiche = pickNiche(mask, start, size, null, rng);
+    if (!backNiche) return null;
+    carve(mask, backNiche.x, backNiche.y, backNiche.w, backNiche.h);
+    add('back', backNiche, {});
+
+    // Финал: сундук в центре зала, выход - проём в дальней от входа в зал стене (ниша, метка exit)
     {
         const c = center(final),
-            arrival = corridors[corridors.length - 1].cells[corridors[corridors.length - 1].cells.length - 1],
-            corners = [
-                {x: final.x + 2, y: final.y + 2},
-                {x: final.x + final.w - 4, y: final.y + 2},
-                {x: final.x + 2, y: final.y + final.h - 4},
-                {x: final.x + final.w - 4, y: final.y + final.h - 4},
-            ];
-
-        corners.sort((a, b) => Math.hypot(b.x - arrival.x, b.y - arrival.y) - Math.hypot(a.x - arrival.x, a.y - arrival.y));
+            lastCells = corridors[corridors.length - 1].cells,
+            arrival = lastCells[lastCells.length - 1],
+            niche = pickNiche(mask, final, size, (rect) => {
+                const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
+                return Math.hypot(cx - arrival.x, cy - arrival.y);
+            }, rng);
+        if (!niche) return null;
+        carve(mask, niche.x, niche.y, niche.w, niche.h);
         add('chest', {x: c.x, y: c.y, w: 1, h: 1}, {kind: 'final'});
-        add('exit', {x: corners[0].x, y: corners[0].y, w: 2, h: 2});
+        add('exit', niche, {});
     }
 
     return {map: buildMap(mask, markers, nextId, {depth, halls: halls.length}, lavaPools), halls, corridors};
@@ -609,7 +715,7 @@ function ascii(map) {
 
     // Заслоны рисуем первыми, чтобы остальные метки их не закрывали
     const markers = map.layers.find((l) => l.name === 'markers').objects,
-        symbols = {entry: 'E', exit: 'X', chest: 'C', spawn: 'm', gate: 'G', trap: '^'};
+        symbols = {entry: 'E', back: 'B', exit: 'X', chest: 'C', spawn: 'm', gate: 'G', trap: '^'};
 
     markers.sort((a, b) => (b.type === 'spawn') - (a.type === 'spawn')).forEach((m) => {
         for (let y = m.y / TILE; y < (m.y + m.height) / TILE; y++) {
