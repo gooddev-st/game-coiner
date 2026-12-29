@@ -20,7 +20,7 @@ description: Проверка мобильного вида игры с наст
 NODE=~/.nvm/versions/node/v26.9.0/bin/node
 M=.claude/skills/mobile-check/mobile.mjs
 
-$NODE $M serve                      # --device=iphone|android|small, --landscape
+$NODE $M serve                      # --device=iphone|android|small|desktop, --landscape
 $NODE $M wait 4
 $NODE $M login                      # свежий профиль: всегда с формы входа
 $NODE $M wait 6
@@ -31,7 +31,9 @@ $NODE $M errors                     # JS-ошибки страницы
 $NODE $M stop                       # обязательно в конце
 ```
 
-Команды: `tap`, `dtap` (двойной тап), `hold` (долгое нажатие), `swipe x1 y1 x2 y2`, `type`, `login`, `eval <js>`, `reload`, `wait <сек>`, `shot <файл>`, `errors`, `stop`.
+Команды: `tap`, `dtap` (двойной тап), `hold` (долгое нажатие), `swipe x1 y1 x2 y2`, `type`, `login`, `eval <js>`, `reload`, `wait <сек>`, `shot <файл>`, `errors`, `stop`. `--device=desktop` - окно 1280×800 без `.touch`, вместо касаний мышь.
+
+В контейнере воркера Chrome и сборка клиента - на хосте через помощника: `node tools/host.js build`, `node tools/host.js browser start ...`, дальше те же команды как `node tools/host.js browser <команда>` (см. правила воркера).
 
 Тестовая учетка - `MOBILE_LOGIN` / `MOBILE_PASSWORD` у `serve` (локально любой новый логин создает пользователя). Учетку пользователя не брать.
 

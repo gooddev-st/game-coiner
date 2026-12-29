@@ -10,9 +10,11 @@
 const {execFile, spawn, execFileSync} = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 const {git, commit} = require('./changes.js');
+const hostdev = require('./hostdev.js');
 const pins = require('./pin.js');
 const publisher = require('./publish.js');
 const targetsOf = require('./targets.js');
@@ -145,14 +147,33 @@ function prepare(run) {
         fs.unlinkSync(noteFile);
     }
 
-    return {home, work, shots, baseFile, init: path.join(home, 'init.sql')};
+    // Канал к помощнику на хосте: сборка клиента и браузер
+    const dev = path.join(home, 'dev');
+    fs.rmSync(dev, {recursive: true, force: true});
+    for (const name of ['req', 'res', 'shots']) fs.mkdirSync(path.join(dev, name), {recursive: true});
+
+    return {home, work, shots, dev, baseFile, init: path.join(home, 'init.sql')};
 }
 
 
 async function cleanup(task) {
     const name = prefix(task);
+    await hostdev.stop();
     await quiet('rm', '-f', '-v', name + '-agent', name + '-check', name + '-proxy', name + '-db');
     await quiet('network', 'rm', name + '-in');
+}
+
+
+// Свободный порт на 127.0.0.1 для доступа браузера хоста к серверу внутри контейнера
+function freePort() {
+    return new Promise((done, fail) => {
+        const server = net.createServer();
+        server.on('error', fail);
+        server.listen(0, '127.0.0.1', () => {
+            const {port} = server.address();
+            server.close(() => done(port));
+        });
+    });
 }
 
 
@@ -182,7 +203,7 @@ const RULES = `Ты дорабатываешь браузерную игру, п
 - git, трекер (tools/tracker.js), COORDINATION.md, коммиты и деплой делает другой процесс: не пользуйся ими и не упоминай их как несделанное.
 - Интернета нет, кроме npm. Docker нет. Node 26 установлен, база MariaDB доступна: хост game-db, логин, пароль и база - games.
 - Проверить сервер: cd serversrc && npm ci && node server.js (порт 3000, переменные окружения базы уже заданы). Новую миграцию примени сам: mariadb -hgame-db -ugames -pgames games < файл.
-- Клиент не собирай, ./build-client.sh и webpack не запускай: клиент соберёт выкладка. Синтаксис правок в clientsrc проверь так: node --input-type=module --check < файл. Номера версий ?v= и CLIENT_VERSION не меняй, их ставит выкладка.
+- Сборка клиента и браузер — через помощника на машине-воркере (вне контейнера), сам webpack и Chrome в контейнере не запускай: node tools/host.js build — сборка из твоих правок clientsrc в /work/static/js (доверенными package.json/webpack из master, правки package.json/webpack.config.js в предпросмотре не участвуют). Браузер: подними сервер в контейнере (cd serversrc && npm ci && node server.js, порт 3000), затем node tools/host.js browser start [--device=iphone|android|small|desktop] [--landscape] [--url=/game.html], дальше node tools/host.js browser wait 4 / login / shot /tmp/1.png / tap 195 300 / eval ... / errors / stop. Снимки сохраняй в /tmp, а не в /work. Синтаксис правок в clientsrc проверяй node --input-type=module --check < файл. Номера версий ?v= и CLIENT_VERSION не меняй, их ставит выкладка. Если помощник хоста или Chrome недоступен, скажи об этом в конце.
 - Меняй только нужное для задачи. Номера миграций бери следующие свободные.
 - В конце ответь по-русски коротко: что сделано и как проверено. Если что-то не проверил, так и скажи.
 - Если без решения владельца продолжать нельзя, закончи ответ строкой, которая начинается с «ВОПРОС:», и остановись.`;
@@ -230,13 +251,16 @@ async function agentMemory() {
 }
 
 
-function agent(run, place, session, limit) {
+function agent(run, place, session, limit, gamePort, devReady) {
     return new Promise((done) => {
         const result = {session, text: '', cost: 0, error: ''},
             lines = [],
             args = ['run', '--name', prefix(run.task.id) + '-agent', '--label', LABEL, '--network', prefix(run.task.id) + '-in', ...HARDEN,
                 ...memory(limit), '--cpus', '2', '--pids-limit', '1024',
-                '-v', place.work + ':/work', '-v', place.shots + ':/shots:ro', '-v', volume(run.task.id) + ':/home/node/.local/share/opencode',
+                ...(devReady ? ['-p', '127.0.0.1:' + gamePort + ':3000',
+                    '-v', place.dev + ':/dev-bridge', '-e', 'COINER_DEV_BRIDGE=/dev-bridge'] : []),
+                '-v', place.work + ':/work', '-v', place.shots + ':/shots:ro',
+                '-v', volume(run.task.id) + ':/home/node/.local/share/opencode',
                 '-e', 'npm_config_https_proxy=http://proxy:8080', '-e', 'npm_config_proxy=http://proxy:8080',
                 '-e', 'MYSQL_HOST=game-db', '-e', 'MYSQL_DATABASE=games', '-e', 'MYSQL_USER=games', '-e', 'MYSQL_PASSWORD=games',
                 'coiner-agent', 'opencode', 'run', '--auto', '--format', 'json', '-m', MODEL];
@@ -314,11 +338,20 @@ async function execute(run) {
     const limit = await agentMemory();
     if (current.stopped) return {state: 'stopped', text: 'Остановлен до начала работы.'};
 
+    const gamePort = await freePort();
+    let devReady = false;
+    await hostdev.start({task: run.task.id, work: place.work, dev: place.dev, gamePort,
+        cache: path.join(STATE, 'dev-cache'), log: say}).then(() => devReady = true)
+        .catch((e) => say('Помощник хоста не запущен: ' + e.message));
+    if (current.stopped) {
+        await hostdev.stop();
+        return {state: 'stopped', text: 'Остановлен до начала работы.'};
+    }
     const expire = setTimeout(() => {
         current.expired = true;
         quiet('kill', prefix(run.task.id) + '-agent');
     }, TURN_MAX);
-    const result = await agent(run, place, kept ? run.session : '', limit);
+    const result = await agent(run, place, kept ? run.session : '', limit, gamePort, devReady);
     clearTimeout(expire);
     // Дальше файлы агента читает этот процесс: контейнер уже не должен их менять
     await cleanup(run.task.id);

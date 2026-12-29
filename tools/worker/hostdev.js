@@ -1,0 +1,691 @@
+/**
+ * Помощник на машине-воркере (вне контейнера агента): сборка клиента и headless Chrome.
+ * Агент общается через общий каталог (/dev-bridge в контейнере):
+ *   req/<id>.json - запросы {id, cmd, args}
+ *   res/<id>.json - ответы {ok, out, error, file}
+ *   shots/       - снимки для агента
+ * Сборка идёт доверенными файлами из копии воркера (SOURCE), а из /work берутся только исходники clientsrc/*.js.
+ */
+const {spawn} = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const http = require('http');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+
+const SOURCE = path.resolve(__dirname, '../..');
+const MOBILE = path.join(SOURCE, '.claude/skills/mobile-check/mobile.mjs');
+const BUILT = ['client.js', 'chat.js', 'minimap-render.js', 'sound-engine.js'];
+const TRUSTED = ['package.json', 'package-lock.json', 'webpack.config.js'];
+const BROWSER_COMMANDS = new Set(['wait', 'login', 'shot', 'tap', 'dtap', 'hold', 'swipe', 'type', 'eval', 'reload', 'errors']);
+const DEVICES = ['iphone', 'android', 'small', 'desktop'];
+const TYPES = {
+    '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
+    '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg',
+    '.wav': 'audio/wav', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8',
+    '.xml': 'application/xml; charset=utf-8', '.webmanifest': 'application/manifest+json',
+};
+
+let state = null;
+const activeChildren = new Set();
+
+function atomicWrite(file, data, mode = 0o644) {
+    const tmp = path.join(path.dirname(file), '.' + path.basename(file) + '.' + process.pid + '.tmp');
+    fs.writeFileSync(tmp, data, {mode});
+    fs.chmodSync(tmp, mode);
+    fs.renameSync(tmp, file);
+}
+
+function writeResponse(file, data) {
+    atomicWrite(file, JSON.stringify(data), 0o666);
+}
+
+function ensureDir(dir, mode = 0o777) {
+    fs.mkdirSync(dir, {recursive: true});
+    fs.chmodSync(dir, mode);
+}
+
+function makeRealDir(root, rel) {
+    const realRoot = fs.realpathSync(root);
+    let current = root;
+    for (const part of rel.split('/')) {
+        current = path.join(current, part);
+        let st = null;
+        try {
+            st = fs.lstatSync(current);
+        }
+        catch (e) {
+        }
+        if (!st) fs.mkdirSync(current);
+        else if (!st.isDirectory() || st.isSymbolicLink()) throw new Error('/work/' + rel + ' подменён ссылкой');
+    }
+    if (fs.realpathSync(current) !== path.join(realRoot, rel)) throw new Error('/work/' + rel + ' вне каталога проекта');
+    return current;
+}
+
+function safeStaticFile(rootReal, rel) {
+    if (rel.includes('\0')) return null;
+    const parts = rel.split('/').filter((part) => part && part !== '.');
+    if (parts.some((part) => part === '..')) return null;
+    try {
+        const target = path.resolve(rootReal, parts.join('/'));
+        if (target !== rootReal && !target.startsWith(rootReal + path.sep)) return null;
+        const real = fs.realpathSync(target);
+        if (real !== rootReal && !real.startsWith(rootReal + path.sep)) return null;
+        const st = fs.statSync(real);
+        if (st.isDirectory()) {
+            const index = safeStaticFile(rootReal, [...parts, 'index.html'].join('/'));
+            return index ? {file: index, st: fs.statSync(index)} : null;
+        }
+        return st.isFile() ? {file: real, st} : null;
+    }
+    catch (e) {
+        return null;
+    }
+}
+
+function startStatic(work, gamePort, log) {
+    const root = path.join(work, 'static');
+    let stRoot;
+    try {
+        stRoot = fs.lstatSync(root);
+    }
+    catch (e) {
+        throw new Error('нет каталога /work/static');
+    }
+    if (!stRoot.isDirectory() || stRoot.isSymbolicLink()) throw new Error('/work/static подменён ссылкой');
+    const rootReal = fs.realpathSync(root);
+    const server = http.createServer((req, res) => {
+        try {
+            let currentReal;
+            try {
+                currentReal = fs.realpathSync(root);
+            }
+            catch (e) {
+            }
+            if (currentReal !== rootReal) {
+                res.writeHead(404, {'Content-Type': 'text/plain; charset=utf-8'});
+                res.end('Not Found');
+                return;
+            }
+            if (req.method !== 'GET' && req.method !== 'HEAD') {
+                res.writeHead(405, {'Content-Type': 'text/plain'});
+                res.end('Method Not Allowed');
+                return;
+            }
+            const url = new URL(req.url, 'http://127.0.0.1');
+            if (url.pathname === '/config.js') {
+                const body = 'window.GAME_SERVER_URL = ' + JSON.stringify('http://127.0.0.1:' + gamePort) + ';\n';
+                res.writeHead(200, {'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store',
+                    'Content-Length': Buffer.byteLength(body)});
+                res.end(req.method === 'HEAD' ? undefined : body);
+                return;
+            }
+            let rel;
+            try {
+                rel = decodeURIComponent(url.pathname);
+            }
+            catch (e) {
+                res.writeHead(400);
+                res.end();
+                return;
+            }
+            const found = safeStaticFile(rootReal, rel === '/' ? '/index.html' : rel);
+            if (!found) {
+                res.writeHead(404, {'Content-Type': 'text/plain; charset=utf-8'});
+                res.end('Not Found');
+                return;
+            }
+            const {file, st} = found,
+                type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
+                headers = {'Content-Type': type, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes'};
+            let start = 0, end = st.size - 1, status = 200;
+            const range = req.headers.range && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+            if (range && st.size) {
+                if (range[1] === '') end = Math.min(st.size - 1, Number(range[2]));
+                else {
+                    start = Number(range[1]);
+                    if (range[2] !== '') end = Math.min(st.size - 1, Number(range[2]));
+                }
+                if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= st.size) {
+                    res.writeHead(416, {'Content-Range': 'bytes */' + st.size});
+                    res.end();
+                    return;
+                }
+                status = 206;
+                headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + st.size;
+            }
+            headers['Content-Length'] = st.size ? end - start + 1 : 0;
+            res.writeHead(status, headers);
+            if (req.method === 'HEAD' || !st.size) return res.end();
+            fs.createReadStream(file, {start, end}).on('error', () => res.destroy()).pipe(res);
+        }
+        catch (e) {
+            if (!res.headersSent) res.writeHead(500);
+            res.end();
+        }
+    });
+    return new Promise((done, fail) => {
+        server.on('error', fail);
+        server.listen(0, '127.0.0.1', () => {
+            log('Статика для браузера: http://127.0.0.1:' + server.address().port + ' из /work/static');
+            done(server);
+        });
+    });
+}
+
+function run(command, args, options) {
+    return new Promise((done) => {
+        const child = spawn(command, args, {cwd: options.cwd, env: options.env, stdio: ['ignore', 'pipe', 'pipe']});
+        activeChildren.add(child);
+        let out = '', finished = false;
+        const add = (chunk) => {
+            out = (out + chunk).slice(-200000);
+        };
+        child.stdout.setEncoding('utf8').on('data', add);
+        child.stderr.setEncoding('utf8').on('data', add);
+        const timer = setTimeout(() => {
+            if (!finished) {
+                out += '\n⏱ время вышло';
+                child.kill('SIGKILL');
+            }
+        }, options.timeout || 600000);
+        const finish = (code, signal, error) => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            activeChildren.delete(child);
+            done({code: code === null ? -1 : code, signal, out: (out + (error ? '\n' + error.message : '')).trim()});
+        };
+        child.on('error', (error) => finish(-1, null, error));
+        child.on('close', (code, signal) => finish(code, signal));
+    });
+}
+
+function hostEnv() {
+    const env = Object.assign({}, process.env),
+        bin = path.dirname(process.execPath);
+    env.PATH = bin + path.delimiter + (env.PATH || '');
+    return env;
+}
+
+function nodeCommand() {
+    const bin = process.env.COINER_NODE;
+    if (bin) return bin;
+    return process.execPath;
+}
+
+function npmCommand() {
+    const dir = path.dirname(process.execPath),
+        candidates = process.platform === 'win32' ? ['npm.cmd'] : ['npm'];
+    for (const name of candidates) {
+        const file = path.join(dir, name);
+        try {
+            fs.accessSync(file, fs.constants.X_OK);
+            return file;
+        }
+        catch (e) {
+        }
+    }
+    return 'npm';
+}
+
+function copySource(srcRoot, dstRoot, rel) {
+    const srcDir = path.join(srcRoot, rel),
+        entries = fs.readdirSync(srcDir, {withFileTypes: true});
+    for (const entry of entries) {
+        if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+        if (entry.isSymbolicLink()) continue;
+        const relPath = rel ? rel + '/' + entry.name : entry.name;
+        if (entry.isDirectory()) {
+            fs.mkdirSync(path.join(dstRoot, relPath), {recursive: true});
+            copySource(srcRoot, dstRoot, relPath);
+        }
+        else if (entry.isFile()) {
+            if (!/\.js$/.test(entry.name)) continue;
+            if (rel === '' && entry.name === 'webpack.config.js') continue;
+            if (/(^|\/)(webpack|babel|postcss|eslint|prettier|jest|vite|rollup|karma)\.config\.(js|cjs|mjs)$/i.test(relPath)) continue;
+            const from = path.join(srcRoot, relPath),
+                st = fs.lstatSync(from);
+            if (!st.isFile()) continue;
+            fs.copyFileSync(from, path.join(dstRoot, relPath));
+        }
+    }
+}
+
+function prepareSource(work, cache) {
+    const src = path.join(work, 'clientsrc'),
+        dst = path.join(cache, 'clientsrc');
+    let st;
+    try {
+        st = fs.lstatSync(src);
+    }
+    catch (e) {
+        throw new Error('нет каталога /work/clientsrc');
+    }
+    if (!st.isDirectory() || st.isSymbolicLink()) throw new Error('/work/clientsrc подменён ссылкой');
+    fs.mkdirSync(dst, {recursive: true});
+    for (const entry of fs.readdirSync(dst, {withFileTypes: true})) {
+        if (entry.name === 'node_modules' || TRUSTED.includes(entry.name)) continue;
+        fs.rmSync(path.join(dst, entry.name), {recursive: true, force: true});
+    }
+    for (const name of TRUSTED) {
+        const from = path.join(SOURCE, 'clientsrc', name);
+        if (!fs.existsSync(from)) throw new Error('в копии воркера нет clientsrc/' + name);
+        fs.copyFileSync(from, path.join(dst, name));
+    }
+    copySource(src, dst, '');
+}
+
+function soundFiles(work) {
+    const root = path.join(work, 'static', 'sound'),
+        list = [];
+    (function walk(rel) {
+        let entries;
+        try {
+            entries = fs.readdirSync(path.join(root, rel), {withFileTypes: true});
+        }
+        catch (e) {
+            return;
+        }
+        for (const entry of entries) {
+            if (entry.isSymbolicLink()) continue;
+            const next = rel ? rel + '/' + entry.name : entry.name;
+            if (entry.isDirectory()) walk(next);
+            else if (entry.isFile() && /\.(mp3|wav|ogg)$/i.test(entry.name)) list.push('sound/' + next);
+        }
+    })('');
+    list.sort();
+    return '[' + list.map((name, i) => (i ? ',\n' : '\n') + JSON.stringify(name)).join('') + '\n]';
+}
+
+async function buildClient(s) {
+    const cache = s.cache;
+    prepareSource(s.work, cache);
+    const clientsrc = path.join(cache, 'clientsrc'),
+        lock = fs.readFileSync(path.join(clientsrc, 'package-lock.json')),
+        stamp = crypto.createHash('sha256').update(lock).digest('hex'),
+        stampFile = path.join(cache, 'deps.stamp');
+    let installed = false;
+    if (!fs.existsSync(path.join(clientsrc, 'node_modules')) || !fs.existsSync(stampFile) ||
+        fs.readFileSync(stampFile, 'utf8').trim() !== stamp) {
+        s.log('Сборка клиента на хосте: npm ci (первый раз может занять минуту)');
+        const deps = await run(npmCommand(), ['ci', '--no-audit', '--no-fund'], {cwd: clientsrc, env: hostEnv(), timeout: 300000});
+        if (deps.code !== 0) throw new Error('npm ci на хосте не прошёл:\n' + deps.out.slice(-4000));
+        atomicWrite(stampFile, stamp);
+        installed = true;
+    }
+    fs.rmSync(path.join(cache, 'static', 'js'), {recursive: true, force: true});
+    const buildEnv = Object.assign(hostEnv(), {WEBPACK_MODE: 'production'}),
+        built = await run(npmCommand(), ['run', 'build'], {cwd: clientsrc, env: buildEnv, timeout: 600000});
+    if (built.code !== 0) throw new Error('сборка клиента на хосте не прошла:\n' + built.out.slice(-4000));
+
+    const builtDir = path.join(cache, 'static', 'js'),
+        jsDir = makeRealDir(s.work, 'static/js'),
+        soundDir = makeRealDir(s.work, 'static/sound');
+    for (const name of BUILT) {
+        const file = path.join(builtDir, name);
+        let st;
+        try {
+            st = fs.lstatSync(file);
+        }
+        catch (e) {
+            throw new Error('webpack не создал static/js/' + name);
+        }
+        if (!st.isFile()) throw new Error('webpack создал не обычный файл static/js/' + name);
+        atomicWrite(path.join(jsDir, name), fs.readFileSync(file));
+    }
+    atomicWrite(path.join(soundDir, 'files.json'), soundFiles(s.work));
+    s.log('Клиент собран на хосте' + (installed ? ' (зависимости установлены)' : ''));
+    return {ok: true, out: 'Клиент собран на хосте в /work/static/js (client.js, chat.js, minimap-render.js, sound-engine.js). ' +
+        (built.out ? 'Вывод webpack:\n' + built.out.slice(-2000) : '')};
+}
+
+function findChrome() {
+    const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
+    const candidates = [];
+    if (process.env.COINER_CHROME) candidates.push(process.env.COINER_CHROME);
+    if (process.env.CHROME_BIN) candidates.push(process.env.CHROME_BIN);
+    if (process.platform === 'darwin') {
+        candidates.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+            '/Applications/Chromium.app/Contents/MacOS/Chromium');
+    }
+    else {
+        for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+            for (const name of names) candidates.push(path.join(dir, name));
+        }
+        for (const dir of ['/usr/bin', '/usr/local/bin', '/snap/bin']) {
+            for (const name of names) candidates.push(path.join(dir, name));
+        }
+    }
+    for (const file of candidates) {
+        try {
+            fs.accessSync(file, fs.constants.X_OK);
+            if (fs.lstatSync(file).isFile()) return file;
+        }
+        catch (e) {
+        }
+    }
+    return null;
+}
+
+function browserEnv(s, extra) {
+    return Object.assign({}, s.env, extra || {});
+}
+
+async function stopBrowser(s) {
+    const b = s.browser;
+    if (!b) return;
+    s.browser = null;
+    await new Promise((done) => {
+        let finished = false;
+        const finish = () => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            setTimeout(() => {
+                try {
+                    fs.rmSync(b.tempDir, {recursive: true, force: true, maxRetries: 5});
+                }
+                catch (e) {
+                }
+                done();
+            }, 700);
+        };
+        const timer = setTimeout(() => {
+            try {
+                b.child.kill('SIGKILL');
+            }
+            catch (e) {
+            }
+            finish();
+        }, 4000);
+        if (b.child.exitCode !== null || b.child.signalCode !== null) {
+            finish();
+            return;
+        }
+        b.child.once('close', finish);
+        try {
+            b.child.kill('SIGTERM');
+        }
+        catch (e) {
+            finish();
+        }
+    });
+}
+
+function portOpen(port) {
+    return new Promise((done) => {
+        const socket = net.connect({host: '127.0.0.1', port});
+        const finish = (ok) => {
+            socket.destroy();
+            done(ok);
+        };
+        socket.setTimeout(1500, () => finish(false));
+        socket.once('connect', () => finish(true));
+        socket.once('error', () => finish(false));
+    });
+}
+
+async function startBrowser(s, args) {
+    let device = 'iphone', landscape = false, urlPath = '/game.html',
+        login = 'mobiletest', password = 'mobiletest-local';
+    for (const arg of args) {
+        if (arg === '--landscape') landscape = true;
+        else if (arg.startsWith('--device=')) device = arg.slice('--device='.length);
+        else if (arg.startsWith('--url=')) urlPath = arg.slice('--url='.length);
+        else if (arg.startsWith('--login=')) login = arg.slice('--login='.length);
+        else if (arg.startsWith('--password=')) password = arg.slice('--password='.length);
+        else throw new Error('Неизвестный параметр: ' + arg + '. Можно: --device=iphone|android|small|desktop, --landscape, --url=/game.html');
+    }
+    if (!DEVICES.includes(device)) throw new Error('Устройства: ' + DEVICES.join(', '));
+    if (!urlPath.startsWith('/') || urlPath.startsWith('//')) throw new Error('--url: только путь на локальном стенде, например /game.html');
+    if (!s.chrome) throw new Error('На машине-воркере не найден Chrome/chromium. Укажите COINER_CHROME=/путь/к/chrome или установите браузер');
+    if (Number(process.versions.node.split('.')[0]) < 22 && !process.env.COINER_NODE) {
+        throw new Error('Для браузера на хосте нужен Node 22+ (сейчас ' + process.version + '). Укажите COINER_NODE=/путь/к/node');
+    }
+
+    if (!await portOpen(s.gamePort)) {
+        throw new Error('Игровой сервер в контейнере не отвечает на порту 3000. Сначала запусти его: cd serversrc && npm ci && node server.js');
+    }
+    await stopBrowser(s);
+    const base = 'http://127.0.0.1:' + s.staticPort,
+        pageUrl = new URL(urlPath, base).toString();
+    if (new URL(pageUrl).origin !== base) throw new Error('--url: только путь на локальном стенде');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'coiner-dev-')),
+        env = {
+            ...process.env, TMPDIR: tempDir, CHROME_BIN: s.chrome, GAME_URL: pageUrl,
+            MOBILE_LOGIN: login, MOBILE_PASSWORD: password,
+        },
+        child = spawn(nodeCommand(), [MOBILE, 'serve', '--device=' + device, ...(landscape ? ['--landscape'] : [])],
+            {cwd: SOURCE, env, stdio: ['ignore', 'pipe', 'pipe']});
+    let stdout = '', stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk) => stdout = (stdout + chunk).slice(-4000));
+    child.stderr.setEncoding('utf8').on('data', (chunk) => stderr = (stderr + chunk).slice(-4000));
+
+    await new Promise((done, fail) => {
+        let finished = false;
+        const finish = (error) => {
+            if (finished) return;
+            finished = true;
+            clearInterval(poll);
+            clearTimeout(timer);
+            error ? fail(error) : done();
+        };
+        const poll = setInterval(() => {
+            if (stdout.includes('готов:')) finish();
+        }, 50);
+        const timer = setTimeout(() => {
+            try {
+                child.kill('SIGTERM');
+            }
+            catch (e) {
+            }
+            finish(new Error('Chrome на хосте не запустился за 60 секунд: ' + (stderr || stdout).slice(-1000)));
+        }, 60000);
+        child.on('error', (error) => finish(new Error('Не запустился браузер на хосте: ' + error.message)));
+        child.on('close', (code) => {
+            if (!finished) finish(new Error('Chrome на хосте завершился (код ' + code + '): ' + (stderr || stdout).slice(-1000)));
+        });
+    }).catch(async (e) => {
+        await stopBrowser({browser: {child, tempDir}});
+        throw e;
+    });
+
+    s.browser = {child, tempDir, env, device, pageUrl, node: nodeCommand()};
+    child.on('close', () => {
+        if (s.browser && s.browser.child === child) {
+            s.browser = null;
+            setTimeout(() => {
+                try {
+                    fs.rmSync(tempDir, {recursive: true, force: true, maxRetries: 5});
+                }
+                catch (e) {
+                }
+            }, 500);
+        }
+    });
+    s.log('Браузер на хосте: ' + pageUrl + ' (' + device + ')');
+    return {ok: true, out: 'Браузер запущен на хосте: ' + pageUrl + ' (' + device + '). Дальше: browser wait 4, login, shot, tap, errors, stop'};
+}
+
+async function runMobile(s, args, timeout) {
+    const b = s.browser;
+    if (!b) throw new Error('Браузер не запущен: сначала node tools/host.js browser start');
+    const result = await run(b.node, [MOBILE, ...args], {cwd: SOURCE, env: browserEnv(s, b.env), timeout: timeout || 120000});
+    if (result.code !== 0) throw new Error((result.out || 'команда браузера не выполнена').slice(-2000));
+    return result.out;
+}
+
+async function browserCommand(s, args) {
+    const [name, ...rest] = args;
+    if (!name) throw new Error('Команды: start, stop, ' + [...BROWSER_COMMANDS].join(', '));
+    if (name === 'start') return startBrowser(s, rest);
+    if (name === 'stop') {
+        if (!s.browser) return {ok: true, out: 'Браузер уже остановлен'};
+        try {
+            await runMobile(s, ['stop'], 30000);
+        }
+        catch (e) {
+        }
+        await stopBrowser(s);
+        return {ok: true, out: 'Браузер остановлен'};
+    }
+    if (!BROWSER_COMMANDS.has(name)) throw new Error('Неизвестная команда браузера: ' + name + '. Команды: start, stop, ' + [...BROWSER_COMMANDS].join(', '));
+    if (name === 'shot') {
+        if (!s.browser) throw new Error('Браузер не запущен: сначала node tools/host.js browser start');
+        const file = 'shot-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex') + '.png',
+            hostFile = path.join(s.dev, 'shots', file);
+        const out = await runMobile(s, ['shot', hostFile], 120000);
+        let st;
+        try {
+            st = fs.statSync(hostFile);
+        }
+        catch (e) {
+            throw new Error('Снимок не создан: ' + out);
+        }
+        if (!st.isFile() || !st.size) throw new Error('Снимок пустой: ' + out);
+        fs.chmodSync(hostFile, 0o644);
+        return {ok: true, out: 'ok', file};
+    }
+    let timeout = 120000;
+    if (name === 'wait') timeout = Math.max(120000, (Number(rest[0]) || 0) * 1000 + 60000);
+    const out = await runMobile(s, [name, ...rest.map(String)], timeout);
+    return {ok: true, out};
+}
+
+async function handle(s, request) {
+    const cmd = String(request.cmd || '');
+    if (cmd === 'build') return buildClient(s);
+    if (cmd === 'browser') return browserCommand(s, Array.isArray(request.args) ? request.args.map(String) : []);
+    if (cmd === 'ping') return {ok: true, out: 'ok'};
+    throw new Error('Неизвестная команда помощника: ' + cmd);
+}
+
+function poll() {
+    const s = state;
+    if (!s || s.processing) return;
+    s.processing = true;
+    (async () => {
+        try {
+            const dir = path.join(s.dev, 'req');
+            let names = [];
+            try {
+                names = fs.readdirSync(dir).filter((name) => /^[\w.-]+\.json$/.test(name));
+            }
+            catch (e) {
+            }
+            names.sort();
+            for (const name of names) {
+                if (state !== s) return;
+                const file = path.join(dir, name);
+                let request;
+                try {
+                    request = JSON.parse(fs.readFileSync(file, 'utf8'));
+                }
+                catch (e) {
+                    try {
+                        fs.unlinkSync(file);
+                    }
+                    catch (error) {
+                    }
+                    continue;
+                }
+                const id = String(request.id || name.slice(0, -5)).replace(/[^\w.-]/g, '_');
+                let response;
+                try {
+                    response = await handle(s, request);
+                }
+                catch (e) {
+                    response = {ok: false, error: (e && e.message) || String(e)};
+                }
+                response.id = id;
+                try {
+                    writeResponse(path.join(s.dev, 'res', id + '.json'), response);
+                }
+                catch (e) {
+                    s.log('Не записал ответ помощника: ' + e.message);
+                }
+                try {
+                    fs.unlinkSync(file);
+                }
+                catch (e) {
+                }
+            }
+        }
+        catch (e) {
+            s.log('Помощник хоста: ' + e.message);
+        }
+        finally {
+            if (state === s) s.processing = false;
+        }
+    })();
+}
+
+async function start(options) {
+    await stop();
+    const dev = options.dev;
+    ensureDir(dev);
+    for (const name of ['req', 'res', 'shots']) ensureDir(path.join(dev, name));
+    fs.mkdirSync(options.cache, {recursive: true});
+    const log = options.log || (() => {});
+    const staticServer = await startStatic(options.work, options.gamePort, log);
+    const s = {
+        task: options.task, work: options.work, dev, cache: options.cache, gamePort: options.gamePort,
+        staticServer, staticPort: staticServer.address().port, browser: null, processing: false, timer: null,
+        env: Object.assign({}, process.env), chrome: findChrome(), log,
+    };
+    s.timer = setInterval(poll, 60);
+    if (s.timer.unref) s.timer.unref();
+    state = s;
+    try {
+        atomicWrite(path.join(dev, 'info.json'), JSON.stringify({helper: 1, chrome: !!s.chrome}), 0o644);
+    }
+    catch (e) {
+    }
+    log('Помощник хоста: сборка клиента, браузер ' + (s.chrome || 'не найден'));
+    return {staticPort: s.staticPort, gamePort: s.gamePort, chrome: s.chrome, pageUrl: 'http://127.0.0.1:' + s.staticPort + '/game.html'};
+}
+
+async function stop() {
+    const s = state;
+    if (!s) return;
+    state = null;
+    clearInterval(s.timer);
+    for (const child of activeChildren) {
+        try {
+            child.kill('SIGTERM');
+        }
+        catch (e) {
+        }
+    }
+    await stopBrowser(s);
+    await new Promise((done) => {
+        try {
+            if (s.staticServer.closeAllConnections) s.staticServer.closeAllConnections();
+        }
+        catch (e) {
+        }
+        s.staticServer.close(() => done());
+        setTimeout(done, 1000);
+    });
+    try {
+        fs.rmSync(path.join(s.dev, 'info.json'), {force: true});
+    }
+    catch (e) {
+    }
+}
+
+process.on('exit', () => {
+    if (state && state.browser) {
+        try {
+            state.browser.child.kill('SIGTERM');
+        }
+        catch (e) {
+        }
+    }
+});
+
+module.exports = {start, stop};

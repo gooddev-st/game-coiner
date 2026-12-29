@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Эмуляция телефона для локальной игры: отдельный headless Chrome под управлением DevTools Protocol.
- *   node mobile.mjs serve [--device=iphone|android|small] [--landscape]   - держит браузер, запускать в фоне
+ * Эмуляция телефона или окна для локальной игры: отдельный headless Chrome под управлением DevTools Protocol.
+ *   node mobile.mjs serve [--device=iphone|android|small|desktop] [--landscape] - держит браузер, запускать в фоне
  *   node mobile.mjs <команда> [аргументы]                                  - выполнить в нем (см. SKILL.md)
  */
 import {spawn} from 'node:child_process';
@@ -17,6 +17,7 @@ const SOCKET = join(tmpdir(), 'coiner-mobile.sock'),
     PASSWORD = process.env.MOBILE_PASSWORD || 'mobiletest-local';
 
 const DEVICES = {
+    desktop: {width: 1280, height: 800, scale: 1, touch: false, ua: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'},
     iphone: {width: 390, height: 844, scale: 3, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'},
     android: {width: 412, height: 915, scale: 2.625, ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'},
     small: {width: 360, height: 640, scale: 2, ua: 'Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'},
@@ -38,6 +39,7 @@ async function serve(flags) {
     const device = Object.assign({}, DEVICES[flags.device || 'iphone']);
     if (!device.width) throw new Error('Устройства: ' + Object.keys(DEVICES).join(', '));
     if (flags.landscape) [device.width, device.height] = [device.height, device.width];
+    const touchDevice = device.touch !== false;
 
     const profile = mkdtempSync(join(tmpdir(), 'coiner-mobile-')),
         chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile,
@@ -78,9 +80,9 @@ async function serve(flags) {
 
     await send('Runtime.enable');
     await send('Page.enable');
-    await send('Emulation.setDeviceMetricsOverride', {width: device.width, height: device.height, deviceScaleFactor: device.scale, mobile: true,
+    await send('Emulation.setDeviceMetricsOverride', {width: device.width, height: device.height, deviceScaleFactor: device.scale, mobile: touchDevice,
         screenOrientation: flags.landscape ? {type: 'landscapePrimary', angle: 90} : {type: 'portraitPrimary', angle: 0}});
-    await send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
+    await send('Emulation.setTouchEmulationEnabled', {enabled: touchDevice, maxTouchPoints: touchDevice ? 5 : 1});
     await send('Emulation.setUserAgentOverride', {userAgent: device.ua});
     await send('Page.navigate', {url: GAME});
 
@@ -106,19 +108,35 @@ async function serve(flags) {
     }
 
     async function touch(at, hold = 40) {
-        await send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: at.x, y: at.y}]});
+        if (touchDevice) {
+            await send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: at.x, y: at.y}]});
+            await sleep(hold);
+            await send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+            return;
+        }
+        await send('Input.dispatchMouseEvent', {type: 'mousePressed', x: at.x, y: at.y, button: 'left', clickCount: 1});
         await sleep(hold);
-        await send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+        await send('Input.dispatchMouseEvent', {type: 'mouseReleased', x: at.x, y: at.y, button: 'left', clickCount: 1});
     }
 
     const covered = (at) => at.covered ? 'ok, но точку перекрывает: ' + at.covered : 'ok';
 
     const commands = {
         async tap(args) { const at = await point(args); await touch(at); return covered(at); },
-        async dtap(args) { const at = await point(args); await send('Input.synthesizeTapGesture', {x: at.x, y: at.y, tapCount: 2, gestureSourceType: 'touch'}); return covered(at); },
+        async dtap(args) {
+            const at = await point(args);
+            if (touchDevice) await send('Input.synthesizeTapGesture', {x: at.x, y: at.y, tapCount: 2, gestureSourceType: 'touch'});
+            else {
+                for (const clickCount of [1, 2]) {
+                    await send('Input.dispatchMouseEvent', {type: 'mousePressed', x: at.x, y: at.y, button: 'left', clickCount});
+                    await send('Input.dispatchMouseEvent', {type: 'mouseReleased', x: at.x, y: at.y, button: 'left', clickCount});
+                }
+            }
+            return covered(at);
+        },
         async hold(args) { const at = await point(args); await touch(at, 700); return covered(at); },
         async swipe([x1, y1, x2, y2]) {
-            await send('Input.synthesizeScrollGesture', {x: +x1, y: +y1, xDistance: x2 - x1, yDistance: y2 - y1, gestureSourceType: 'touch'});
+            await send('Input.synthesizeScrollGesture', {x: +x1, y: +y1, xDistance: x2 - x1, yDistance: y2 - y1, gestureSourceType: touchDevice ? 'touch' : 'mouse'});
             return 'ok';
         },
         async type(args) { await send('Input.insertText', {text: args.join(' ')}); return 'ok'; },
