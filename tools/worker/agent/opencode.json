@@ -5,8 +5,15 @@
   "enabled_providers": ["deepseek"],
   "provider": {
     "deepseek": {
-      "options": {"baseURL": "http://proxy:8080/deepseek", "apiKey": "set-by-proxy"}
+      "options": {"baseURL": "http://proxy:8080/deepseek", "apiKey": "set-by-proxy"},
+      "models": {
+        "deepseek-flash": {"limit": {"context": 160000, "output": 32000}, "options": {"reasoningEffort": "low"}},
+        "deepseek-v4-pro": {"limit": {"context": 160000, "output": 32000}, "options": {"reasoningEffort": "low"}}
+      }
     }
   },
+  "instructions": ["/etc/opencode/rules.md"],
+  "compaction": {"auto": true},
+  "tool_output": {"max_bytes": 16000},
   "permission": {"*": "allow", "webfetch": "deny", "websearch": "deny", "question": "deny"}
 }

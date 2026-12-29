@@ -47,6 +47,8 @@
 
 Параметры `node tools/worker/worker.js`: `--model=deepseek/deepseek-v4-pro` (без картинок; по умолчанию `deepseek/deepseek-flash`), `--minutes=60` и `--requests=300` - пределы одного захода. Файлы задач - в `~/.local/share/coiner-worker`, после закрытия задачи удаляются.
 
+Расход токенов ограничивает `tools/worker/agent/opencode.json`: переписка сжимается примерно со 128 тыс. токенов (`limit.context` минус `limit.output`), вывод команд обрезается до 16 КБ, уровень рассуждений - `low`. Правила агента - `tools/worker/agent/rules.md`. Изменения действуют после перезапуска worker'а.
+
 ## Резервные копии базы
 
 Раз в сутки (около 02:30 UTC) таймер `coiner-backup.timer` складывает дамп в `/var/backups/coiner` и хранит 30 дней. Файлы лежат в `deploy/backup/`: скрипт - в `/usr/local/sbin/coiner-backup`, юниты - в `/etc/systemd/system/`.

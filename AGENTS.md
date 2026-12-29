@@ -2,7 +2,7 @@
 
 Browser multiplayer 2D game. Node.js (socket.io) server owns all game logic; webpack client renders/inputs; MariaDB stores players. `readme.MD` (Russian) is the detailed source for setup, deploy, migrations, tools, and asset packs — read it before touching infra. `TODO.md` is the living plan/changelog (Russian): check it for current stage conventions and record done work there.
 
-**Before any task read `COORDINATION.md`** (Russian): two machines work on this repo — task branches, migration number ranges, deploy rules.
+**Before any task read `COORDINATION.md`** (Russian): two machines work on this repo — task branches, migration number ranges, deploy rules. The only exception is the DeepSeek agent inside the worker container (it has `/etc/opencode/rules.md`): the worker process handles coordination for it.
 
 ## What to do next
 
