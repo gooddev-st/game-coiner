@@ -381,6 +381,19 @@ function reportShots(dir) {
 }
 
 
+// Ветка уже выложена, и новых правок в ней нет
+function inMaster(branch) {
+    if (!branch) return false;
+    try {
+        git(REPO, ['merge-base', '--is-ancestor', 'refs/heads/' + branch, 'refs/heads/master']);
+        return true;
+    }
+    catch (e) {
+        return false;
+    }
+}
+
+
 async function execute(run) {
     const place = prepare(run),
         kept = run.session && await quiet('volume', 'inspect', volume(run.task.id)),
@@ -434,7 +447,7 @@ async function execute(run) {
     if (saved.skipped.length) notes.push('⚠️ Не перенесены ссылки и слишком большие файлы:\n' + saved.skipped.slice(0, 10).join('\n'));
 
     const problem = current.expired ? 'время захода вышло' : result.error,
-        state = problem ? 'failed' : /^\W*ВОПРОС:/m.test(result.text) ? 'waiting' : 'check';
+        state = problem ? 'failed' : /^\W*ВОПРОС:/m.test(result.text) ? 'waiting' : !saved.changes.length && inMaster(run.branch) ? 'published' : 'check';
     return Object.assign(out, {state, shots: reportShots(place.report), text: [problem && 'Не закончил: ' + problem, result.text.slice(0, 5000), ...notes].filter(Boolean).join('\n\n')});
 }
 
@@ -603,6 +616,13 @@ async function release(data, report) {
             fs.writeFileSync(path.join(folder(id), 'note'), 'Пока ты работал, проект изменился. Твоя правка уже перенесена на новую версию, но в этих файлах остались метки конфликта ' +
                 '(<<<<<<<, =======, >>>>>>>): ' + files.join(', ') + '. Разреши их, сохранив и чужие изменения, и свои, и проверь ещё раз.');
             return {state: 'check', requeue: true, text: 'Пока шла работа, в игре поменяли те же места: ' + files.join(', ') + '. Отдал агенту, чтобы совместил. Потом нажмите «Деплой» ещё раз.'};
+        }
+
+        if (result.confirmed) {
+            const {head, delivered} = result.confirmed;
+            move(head);
+            return {state: 'published', branch, text: ['Задеплоено: ' + env.deployed.join(', ') + (delivered ? ', версия ' + head.slice(0, 7) + '. Правка уже была в master, сервер отставал - обновил.' :
+                '. Правка уже была в master, на сервере проверил: новых изменений нет.'), ...env.warnings, targets.note].filter(Boolean).join('\n')};
         }
 
         remember(result.released);

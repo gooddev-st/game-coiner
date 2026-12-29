@@ -72,7 +72,12 @@ function production(repo, source) {
                         ssh('test "$(git --git-dir=/opt/game-coiner.git rev-parse master)" = ' + sha + ' || { echo "на сервере другая версия" >&2; exit 1; }; ' +
                             'end=$(($(date +%s) + 120)); until systemctl is-active -q game-coiner && ' +
                             'curl -sf -m 5 -o /dev/null http://127.0.0.1:3000/socket.io/socket.io.js; do ' +
-                            '[ $(date +%s) -lt $end ] || { echo "игра не отвечает" >&2; exit 1; }; sleep 2; done');
+                            '[ $(date +%s) -lt $end ] || { echo "игра не отвечает" >&2; exit 1; }; sleep 2; done; ' +
+                            // Хук мог упасть до выкладки файлов или перезапуска, а прежний процесс ещё отвечает
+                            'git --git-dir=/opt/game-coiner.git --work-tree=/opt/game-coiner diff --quiet master || { echo "файлы на сервере не совпадают с git" >&2; exit 1; }; ' +
+                            'pushed=$(stat -c %Y /opt/game-coiner.git/refs/heads/master 2>/dev/null || echo 0); ' +
+                            'started=$(date -d "$(systemctl show -p ActiveEnterTimestamp --value game-coiner)" +%s); ' +
+                            '[ "$started" -ge "$pushed" ] || { echo "игра не перезапустилась после выкладки" >&2; exit 1; }');
                     }
                 },
             };

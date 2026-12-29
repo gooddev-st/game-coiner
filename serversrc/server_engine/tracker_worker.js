@@ -167,7 +167,7 @@ async function costs() {
 }
 
 
-const NEWS = {check: 'закончил 🏁', waiting: 'вопрос ❓', failed: 'ошибка ⚠️'};
+const NEWS = {check: 'закончил 🏁', waiting: 'вопрос ❓', failed: 'ошибка ⚠️', published: 'закончил 🏁'};
 
 // Вопрос исполнителя: строка «ВОПРОС: текст» и 2-5 вариантов списком ниже
 function parseQuestion(text) {

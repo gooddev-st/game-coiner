@@ -10,6 +10,8 @@ const {git, RISKY} = require('./changes.js');
 // Собирает build-client.sh, руками и агентом не сливаются
 const BUILT = ['static/js/client.js', 'static/js/chat.js', 'static/js/minimap-render.js', 'static/js/sound-engine.js', 'static/sound/files.json'],
     BUILT_FROM = /^(clientsrc\/|static\/sound\/|serversrc\/server_engine\/lib\/|build-client\.sh$)/,
+    // На сервере не исполняются: их отставание на игру не влияет
+    NOT_GAME = /^(clientsrc|tools|local|\.claude)\/|\.md$/i,
     MIGRATION = /^deploy\/migrations\/[\w.-]+\.sql$/,
     // Номер js/client.js лежит в CLIENT_VERSION
     VERSION = /((?:js|css)\/[\w./-]+\?v=|CLIENT_VERSION\s*=\s*['"])(\d+(?:\.\d+)?)/g,
@@ -166,6 +168,9 @@ function lockLine(repo, commit) {
     if (!found) throw new Error('в COORDINATION.md нет строки «Идущий деплой»');
     return found[2].trim();
 }
+
+
+const lockText = (env, title) => '- ' + env.machine + ': ' + title + ' (worker), ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
 
 // Свой замок от прерванного деплоя: та же машина и та же задача
@@ -339,8 +344,7 @@ async function release(env, {master, tree, message, title, migrate, ready, serve
     await env.check(env.folder, migrate.map(({name}) => ({name, sql: git(repo, ['show', tree + ':' + name])})), show(repo, master, 'local/init.sql'));
 
     const change = commitTree(repo, tree, master, message),
-        line = '- ' + env.machine + ': ' + title + ' (worker), ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
-        head = commitTree(repo, locked(repo, change, line), change, 'docs: deploy lock');
+        head = commitTree(repo, locked(repo, change, lockText(env, title)), change, 'docs: deploy lock');
 
     step('вливаю в master');
     targets.origin.push(head);
@@ -446,8 +450,62 @@ function fresh(env, task) {
 }
 
 
+// Правка уже в master: убедиться, что она на обязательных серверах, отставшие обновить
+async function confirm(env, {master, title, behind}) {
+    const {repo, targets, step} = env,
+        required = env.servers.filter(({optional}) => !optional);
+    let lagging = false;
+
+    for (const server of required) {
+        step('правка уже в master, проверяю ' + server.name);
+        const version = server.version();
+        if (changed(repo, version, master).some(({name}) => !NOT_GAME.test(name))) lagging = true;
+        else {
+            try {
+                await server.healthy(version);
+            }
+            catch (e) {
+                step(server.name + ': ' + e.message);
+                lagging = true;
+            }
+        }
+    }
+    if (!lagging) {
+        env.deployed = required.map(({name}) => name);
+        return {head: master, delivered: false};
+    }
+
+    step('проверяю запуск и вход в игру');
+    extract(repo, master, env.folder);
+    await env.check(env.folder, [], show(repo, master, 'local/init.sql'));
+
+    const head = commitTree(repo, locked(repo, master, lockText(env, title)), master, 'docs: deploy lock');
+    targets.origin.push(head);
+
+    let current = head,
+        failure = null;
+    try {
+        await deliver(env, behind, head, []);
+    }
+    catch (e) {
+        failure = e;
+    }
+    try {
+        current = commitTree(repo, locked(repo, head, '- нет'), head, 'docs: release deploy lock');
+        targets.origin.push(current);
+        git(repo, ['update-ref', 'refs/heads/master', current]);
+    }
+    catch (e) {
+        if (!failure) throw e;
+        failure.message += '\n⚠️ Замок деплоя не снят: ' + e.message;
+    }
+    if (failure) throw new Error('правка в master, но довыложить её не удалось, проверьте игру: ' + failure.message);
+    return {head: current, delivered: true};
+}
+
+
 /**
- * @returns {{conflict, released}} conflict - дерево с метками для агента
+ * @returns {{conflict, released, confirmed}} conflict - дерево с метками для агента, confirmed - правка уже была в master
  */
 async function publish(env, {branch, title, message, task}) {
     const {master, stale, behind} = fresh(env, task),
@@ -460,7 +518,7 @@ async function publish(env, {branch, title, message, task}) {
     if (migrate.some(({status}) => status !== 'A')) throw new Error('правка меняет уже существующую миграцию');
     if (!changed(env.repo, master, tree).length) {
         if (stale) return {released: await resume(env, {master, message, title, behind})};
-        throw new Error('в master эти изменения уже есть');
+        return {confirmed: await confirm(env, {master, title, behind})};
     }
 
     const branchMigrations = migrate.map(({name}) => name),
