@@ -461,7 +461,7 @@ function onRoom(event, type, data) {
                 !room.height
             ) throw "Ошибка получения с сервера";
 
-            roomInit(room, data.players, data.hero);
+            roomInit(room, data.players, data.hero, data.walls);
             rushUi.set(data.rush || null);
             eliteUi.set(data.elites);
             bossUi.set(data.boss || null);
@@ -549,6 +549,7 @@ function onRoom(event, type, data) {
     if (type === "gate-open") {
         const room = rooms[room_id];
         if (room && room.openGate) room.openGate(data.id);
+        predict.openGate(data.id);
     }
 
     // Создание лута
@@ -934,6 +935,12 @@ function onHero(event, type, data) {
 
     if(type=="cemetery") {
         cemetery.set(data);
+        return;
+    }
+
+    // Невидимые стены для предсказания движения (закрытый вход в пещеру, запертые ворота)
+    if(type=="walls") {
+        predict.setWalls(data.walls || []);
         return;
     }
 
@@ -1389,7 +1396,7 @@ function reportRoomReady(current) {
  * @param players
  * @param hero
  */
-function roomInit(settings, players, heroUnit){
+function roomInit(settings, players, heroUnit, walls){
 
     //Зачистим если не впервой
     for(let i in loots){ delete loots[i];}
@@ -1412,7 +1419,7 @@ function roomInit(settings, players, heroUnit){
     roomReadySent = false;
     predict.start();
     chestClick.start();
-    predict.setRoom(settings);
+    predict.setRoom(settings, walls);
     // Пещеры: своя атмосфера по теме (crypt/lair/dark)
     atmosphere.setRoom(settings.dungeon && settings.dungeon.theme ? 'dungeon-' + settings.dungeon.theme : room_id);
 

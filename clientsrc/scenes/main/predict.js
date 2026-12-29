@@ -8,7 +8,7 @@ import findpath from '../../../serversrc/server_engine/lib/findpath.js'
 import collisions from '../../../serversrc/server_engine/lib/collisions.js'
 
 
-export default {start, setRoom, frame, enabled, setEnabled};
+export default {start, setRoom, setWalls, openGate, frame, enabled, setEnabled};
 
 const KEY = 'coiner_prediction',
     DIRECTIONS = ['left', 'up', 'right', 'down'],
@@ -29,6 +29,12 @@ const KEY = 'coiner_prediction',
 
 let started = false,
     room = null,
+    // Препятствия комнаты, невидимые стены от сервера и открытые ворота пещеры
+    baseBariers = [],
+    walls = [],
+    gates = [],
+    openedGates = {},
+    wallsKey = '',
     pos = null,
     path = [],
     pressed = {},
@@ -63,17 +69,28 @@ function setEnabled(value) {
 }
 
 
-// Комната из события «change»: препятствия и мертвые зоны
-function setRoom(settings) {
-    const flat = settings.bariers,
-        bariers = [];
+function parseBariers(flat) {
+    const list = [];
     for (let i = 0; flat && i < flat.length; i += 4) {
-        bariers.push({left: flat[i], top: flat[i + 1], right: flat[i + 2], bottom: flat[i + 3]});
+        list.push({left: flat[i], top: flat[i + 1], right: flat[i + 2], bottom: flat[i + 3]});
     }
+    return list;
+}
+
+
+// Комната из события «change»: препятствия, невидимые стены и мертвые зоны
+function setRoom(settings, hiddenWalls) {
+    const flat = settings.bariers;
+    baseBariers = parseBariers(flat);
+    walls = parseBariers(hiddenWalls);
+    wallsKey = (hiddenWalls || []).join();
+    gates = (settings.dungeon && settings.dungeon.gates) || [];
+    openedGates = {};
+    gates.forEach((gate) => { if (gate.open) openedGates[gate.id] = true; });
 
     area = null;
     room = flat ? {
-        bariers: bariers,
+        bariers: [],
         width: settings.width,
         height: settings.height,
         dead_zone_left: settings.dead_zone[0],
@@ -81,7 +98,40 @@ function setRoom(settings) {
         dead_zone_right: settings.dead_zone[2],
         dead_zone_bottom: settings.dead_zone[3],
     } : null;
+    refreshBariers();
     reset();
+}
+
+
+// Невидимые стены от сервера: закрытый вход в пещеру, запертые ворота
+function setWalls(hiddenWalls) {
+    const flat = hiddenWalls || [],
+        key = flat.join();
+    if (key === wallsKey) return;
+    wallsKey = key;
+    walls = parseBariers(flat);
+    refreshBariers();
+}
+
+
+// Ворота пещеры открылись: убираем их препятствие
+function openGate(id) {
+    if (openedGates[id]) return;
+    openedGates[id] = true;
+    refreshBariers();
+}
+
+
+function refreshBariers() {
+    if (!room) return;
+
+    const opened = gates.filter((gate) => openedGates[gate.id]),
+        keep = (bar) => opened.every((gate) => Math.abs(bar.left - gate.x) > 0.5 || Math.abs(bar.top - gate.y) > 0.5 ||
+            Math.abs(bar.right - (gate.x + gate.width)) > 0.5 || Math.abs(bar.bottom - (gate.y + gate.height)) > 0.5);
+
+    room.bariers = baseBariers.filter(keep).concat(walls);
+    area = null;
+    findpath.invalidate(room);
 }
 
 

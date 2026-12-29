@@ -433,6 +433,7 @@ function limitInfo(player) {
 
 function send(player) {
     events.one(player.socket, "quests", "update", {list: player.quests.map((quest) => info(quest, player)), offers: offersFor(player), limit: limitInfo(player), weekEnds: weekly.endsAt()});
+    player.sendWalls && player.sendWalls();
 }
 
 

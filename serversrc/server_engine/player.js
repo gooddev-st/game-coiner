@@ -351,9 +351,8 @@ Player.prototype.init = function () {
         rush: rush.state(),
         elites: elite.state(),
         boss: boss.state(),
+        walls: this.wallsInfo(this.room_id),
     });
-
-    companions.spawn(this);
 
 
     //Отправим игроков. Кроме самого
@@ -1410,6 +1409,7 @@ Player.prototype.changeRoom = function (room_id) {
         rush: rush.state(),
         elites: elite.state(),
         boss: boss.state(),
+        walls: this.wallsInfo(room_id),
     });
 
     this.room_id = room_id;
@@ -1966,6 +1966,43 @@ Player.prototype.correctTouch = function(barier) {
 /**
  * Скорректируем цель движения по препятствиям
  */
+// Невидимые стены для этого героя: закрытый вход в пещеру и запертые ворота кладбища
+Player.prototype.blockedWalls = function(room_id){
+    const id = room_id || this.room_id,
+        room = rooms.get(id),
+        walls = [];
+
+    if (!room) return walls;
+
+    // Вход в пещеру без задания «Пройди пещеру» закрыт физически: стена
+    if (room.teleportsEach && room.teleports && room.teleports.some((it) => it.type === 'cave')) {
+        const dungeon = require('./dungeon.js');
+
+        room.teleportsEach((i, teleport) => {
+            if (teleport.type !== 'cave' || dungeon.canEnter(this, teleport.room_id)) return;
+
+            walls.push({left: teleport.x, right: teleport.x + teleport.width, top: teleport.y - teleport.height, bottom: teleport.y});
+        });
+    }
+
+    const gate = cemetery.barrier(this, id);
+    if (gate) walls.push(gate);
+
+    return walls;
+};
+
+// Те же стены плоским списком для клиентского предсказания движения
+Player.prototype.wallsInfo = function(room_id){
+    return [].concat(...this.blockedWalls(room_id).map((it) => [it.left, it.top, it.right, it.bottom]));
+};
+
+Player.prototype.sendWalls = function(){
+    events.one(this.socket, "hero", "walls", {walls: this.wallsInfo()});
+};
+
+/**
+ * Скорректируем цель движения по препятствиям
+ */
 Player.prototype.correctPosition = function(){
     const room = rooms.get(this.room_id);
 
@@ -1978,20 +2015,11 @@ Player.prototype.correctPosition = function(){
         }
     }
 
-    // Вход в пещеру без задания «Пройди пещеру» закрыт физически: стена
-    if (room.teleports && room.teleports.some((it) => it.type === 'cave')) {
-        const dungeon = require('./dungeon.js');
-
-        room.teleportsEach((i, teleport) => {
-            if (teleport.type !== 'cave' || dungeon.canEnter(this, teleport.room_id)) return;
-
-            const wall = {left: teleport.x, right: teleport.x + teleport.width, top: teleport.y - teleport.height, bottom: teleport.y};
-            if (collisions.touchBar(this, wall)) collisions.correctBarTouch(this, wall);
-        });
+    for (const wall of this.blockedWalls()) {
+        if (collisions.touchBar(this, wall)) collisions.correctBarTouch(this, wall);
     }
 
-    const locked = cemetery.correct(this);
-    if (locked && collisions.touchBar(this, locked)) collisions.correctBarTouch(this, locked);
+    cemetery.correct(this);
 
     // Если уперлись в границу карты
     collisions.correctByRoomBorder(this, room);

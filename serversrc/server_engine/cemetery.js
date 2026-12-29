@@ -59,21 +59,30 @@ function onSkeletonKill(player) {
     db.openZone(player.db_id, ZONE).catch((err) => log(err));
     send(player);
     treasures.send(player);
+    player.sendWalls && player.sendWalls();
     events.one(player.socket, "hero", "notice", {text: '🗝 Ключ! Проход на Старое кладбище открыт'});
     journal.add(player, 'zone', {zone: ZONE});
 }
 
 
+// Запертые ворота кладбища для этого героя (или null)
+function barrier(player, room_id) {
+    if ((room_id || player.room_id) !== ROOM || player.cemeteryOpen) return null;
+    return GATE;
+}
+
 // Без ключа за стену не попасть (телепорт, рывок, толчок) и в проход не войти
 function correct(player) {
-    if (player.room_id !== ROOM || player.cemeteryOpen) return null;
+    const gate = barrier(player);
+
+    if (!gate) return null;
 
     if (inside(player.x + player.width / 2, player.y)) {
         player.x = GATE.left - player.width - 1;
         player.y = (GATE.top + GATE.bottom) / 2;
     }
 
-    return GATE;
+    return gate;
 }
 
 
@@ -108,4 +117,4 @@ function keepOut(pos) {
 }
 
 
-module.exports = {ROOM, ZONE, DROP_BONUS, RARE_CHANCE, today, inside, send, onSkeletonKill, correct, update, keepOut};
+module.exports = {ROOM, ZONE, DROP_BONUS, RARE_CHANCE, today, inside, send, onSkeletonKill, barrier, correct, update, keepOut};
