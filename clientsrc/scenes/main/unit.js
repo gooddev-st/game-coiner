@@ -177,6 +177,7 @@ export default class Unit{
         this.enraged = !!data.enraged;
         this.elite = !!data.elite;
         this.boss = !!data.boss;
+        this.bossName = data.bossName || '';
         this.talk = data.talk;
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
@@ -306,6 +307,7 @@ export default class Unit{
         this.enraged = !!data.enraged;
         this.elite = !!data.elite;
         this.boss = !!data.boss;
+        this.bossName = data.bossName || '';
         this.talk = data.talk;
         this.coins_count = data.coins_count;
         this.levelupValue = data.levelupValue;
@@ -472,7 +474,7 @@ export default class Unit{
         if(this.talk === 1) this.drawTalkBubble(camera.context, chx, chy);
         if(this.say) this.drawSpeechBubble(camera.context, chx, chy);
 
-        if(this.boss) this.drawName(camera.context, chx, chy - 20, bossName(this.data.character_id, this.skill), null, false, BOSS_COLOR);
+        if(this.boss) this.drawName(camera.context, chx, chy - 20, this.bossName ? '☠ ' + this.bossName : bossName(this.data.character_id, this.skill), null, false, BOSS_COLOR);
         else if(this.elite) this.drawName(camera.context, chx, chy - 20, eliteName(this.data.character_id, this.skill), null, false, ELITE_COLOR);
         else if(selected) this.drawSelectionMarker(camera.context, chx, nameY);
 

@@ -1183,6 +1183,8 @@ Npc.prototype.info = function(){
         skill: this.skill || undefined,
         elite: this.elite ? 1 : undefined,
         boss: this.boss ? 1 : undefined,
+        // Своё имя босса подземелья (обычные боссы берут прозвище на клиенте)
+        bossName: this.boss ? this.bossName : undefined,
         // Элиту, боссов и хранителей заморозка только замедляет
         slowed: this.slowed ? 1 : undefined,
         // После толчка или заморозки они на элиту и хранителей какое-то время не действуют

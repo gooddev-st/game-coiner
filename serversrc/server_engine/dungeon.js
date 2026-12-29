@@ -171,7 +171,8 @@ function enter(player, mouth) {
 
     enterRoom(player, mouth, room);
     player.journal('cave-enter', {room: origin.ID, depth});
-    log('[dungeon] ' + room.ID + ' для ' + player.name + ': глубина ' + depth + ', карта ' + template.file + ', тема ' + room.theme.name);
+    log('[dungeon] ' + room.ID + ' для ' + player.name + ': глубина ' + depth + ', карта ' + template.file + ', тема ' + room.theme.name +
+        (room.bossDungeon ? ', босс ' + room.bossDungeon.name : ''));
 
     return true;
 }
@@ -277,4 +278,11 @@ function canEnter(player, room_id) {
 }
 
 
-module.exports = {enter, exit, leave, tick, depthOf, canEnter, arenaTemplate, RESUME_LIFE};
+// Имя босса особого подземелья предела (Лабиринт, Путаница) или null
+function bossNameFor(room_id) {
+    const cfg = require('./rooms/dungeon.js').bossConfig(room_id);
+    return cfg ? cfg.name : null;
+}
+
+
+module.exports = {enter, exit, leave, tick, depthOf, canEnter, arenaTemplate, bossNameFor, RESUME_LIFE};

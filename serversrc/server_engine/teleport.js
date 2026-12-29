@@ -123,8 +123,9 @@ Teleport.prototype.info = function(){
         touched: this.changed,
         character_id: this.character_id,
         type: this.type,
-        // Вход в пещеру: глубина - для подписи над входом
+        // Вход в пещеру: глубина и имя босса особого подземелья - для подписи над входом
         depth: this.type === 'cave' ? require('./dungeon.js').depthOf(rooms.get(this.room_id)) : undefined,
+        bossName: this.type === 'cave' ? require('./dungeon.js').bossNameFor(this.room_id) || undefined : undefined,
         target: {...this.target, min_level: minLevel(this.target.room_id), seals: this.sealsNeeded()}
     }
 };

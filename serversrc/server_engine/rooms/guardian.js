@@ -28,6 +28,7 @@ function GuardianRoom(settings) {
         mouth: settings.mouth,
         ownerId: settings.ownerId,
         mobs: settings.mobs,
+        bossDungeon: false,
     });
 
     this.guardianRoom = true;

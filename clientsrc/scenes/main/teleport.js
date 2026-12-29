@@ -62,6 +62,8 @@ export default class {
         this.kind = null;
         // Глубина пещеры у входа (kind 'cave'), от сервера
         this.depth = null;
+        // Имя босса особого подземелья (Лабиринт, Путаница), от сервера
+        this.bossName = null;
 
         this.animateSpeed = 14;
         this.faza = 0;
@@ -121,6 +123,7 @@ export default class {
     set(info){
         if (info.type) this.kind = info.type;
         if (info.depth) this.depth = info.depth;
+        if (info.bossName !== undefined) this.bossName = info.bossName || null;
 
         if(this.state !== info.state){
             this.faza = 0;
@@ -718,14 +721,20 @@ export default class {
             ) < HINT_DISTANCE,
             depth = open ? caveQuestDepth(this.room_id) : (this.depth || 1);
 
+        const boss = this.bossName;
         let lines;
         if (near) {
-            lines = open ?
-                ['Вход в пещеру · глубина ' + depth, 'Награда за задание ×' + (1 + depth) + '. Встань на вход'] :
+            if (open) lines = boss ?
+                ['Подземелье · глубина ' + depth, 'Босс: ' + boss, 'Награда за задание ×' + (1 + depth) + '. Встань на вход'] :
+                ['Вход в пещеру · глубина ' + depth, 'Награда за задание ×' + (1 + depth) + '. Встань на вход'];
+            else lines = boss ?
+                ['Вход в подземелье закрыт', 'Нужно задание «Пройди пещеру» —', 'у Профессора или Доктора'] :
                 ['Вход закрыт', 'Нужно задание «Пройди пещеру» —', 'у Профессора или Доктора'];
         }
         else {
-            lines = [open ? '🕳️ Пещера · глубина ' + depth : '🕳️ Пещера · закрыта'];
+            lines = boss ?
+                [open ? '👹 Подземелье · глубина ' + depth : '👹 Подземелье · закрыто'] :
+                [open ? '🕳️ Пещера · глубина ' + depth : '🕳️ Пещера · закрыта'];
         }
 
         ctx.save();

@@ -76,14 +76,16 @@ function damageX(player, room_id) {
  * @param share - доля урона героя
  */
 function give(player, npc, share) {
-    const set = all()[npc.room_id];
+    // Пещеры и арены - экземпляры ('dungeon:labirint:...'): набор и трофеи относятся к пределу входа
+    const room_id = originOf(npc.room_id),
+        set = all()[room_id];
     if (!set || !set.families.includes(npc.family) || share < MIN_SHARE) return;
 
     // С босса - недостающий, если трофей его вида уже есть
-    const has = (family) => player.treasures && player.treasures[key(npc.room_id, family)] > 0,
+    const has = (family) => player.treasures && player.treasures[key(room_id, family)] > 0,
         family = npc.boss && has(npc.family) && set.families.find((it) => !has(it)) || npc.family,
-        id = key(npc.room_id, family),
-        had = complete(player, npc.room_id);
+        id = key(room_id, family),
+        had = complete(player, room_id);
 
     player.treasures = player.treasures || {};
     player.treasures[id] = (player.treasures[id] || 0) + 1;
@@ -92,10 +94,10 @@ function give(player, npc, share) {
 
     treasures.send(player);
 
-    const full = !had && complete(player, npc.room_id);
+    const full = !had && complete(player, room_id);
     player.notice(full ? 'Набор трофеев собран: +' + Math.round(BONUS * 100) + '% урона здесь' :
-        'Трофей: ' + NAMES[family] + (had ? '' : ' (' + collected(player, npc.room_id) + '/' + set.need + ')'), full ? 5 : undefined);
-    player.journal('trophy', {room: npc.room_id, mob: family, name: NAMES[family], full, bonus: Math.round(BONUS * 100)});
+        'Трофей: ' + NAMES[family] + (had ? '' : ' (' + collected(player, room_id) + '/' + set.need + ')'), full ? 5 : undefined);
+    player.journal('trophy', {room: room_id, mob: family, name: NAMES[family], full, bonus: Math.round(BONUS * 100)});
     if (full) require('./achievements.js').event(player, 'trophy');
 }
 

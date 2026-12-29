@@ -13,6 +13,8 @@ const findpath = require('../lib/findpath');
 const sound_event = require('../sound_event.js');
 const players = require('../players.js');
 const treasures = require('../treasures.js');
+const journal = require('../journal.js');
+const skills = require('../npcs/skills.js');
 
 require('../constants')();
 
@@ -38,6 +40,25 @@ const THEMES = [
     {name: 'lair', mobs: ['gob', 'ork'], boss: 'ork', bossRank: 'ork_warlord'},
     {name: 'dark', mobs: ['darka', 'mag'], boss: 'darka', bossRank: 'darka_witch'},
 ];
+
+// Особые подземелья Лабиринта и Путаницы: свой финал - один сильный босс вместо группы мобов.
+// Тема постоянная для предела, а не случайная.
+const BOSS_DUNGEONS = {
+    labirint: {
+        name: 'Воевода Лабиринта',
+        theme: THEMES[1],
+        boss: {kind: 'ork_warlord', skill: 'warcry', healthX: 10, damageX: 1.5, speedX: 1.15, expX: 8},
+    },
+    maze: {
+        name: 'Владыка Путаницы',
+        theme: THEMES[2],
+        boss: {kind: 'mag_archmage', skill: 'frostbreath', healthX: 24, damageX: 1.5, speedX: 1.15, expX: 10},
+    },
+};
+
+DungeonRoom.bossConfig = function (room_id) {
+    return BOSS_DUNGEONS[room_id] || null;
+};
 
 // Ранги семейств в пещерах (этап 18): глубина 1 - база и редкий первый ранг,
 // глубина 2 - ранг и база, глубина 3 - ранги; в финальной группе - ранг темы
@@ -99,7 +120,9 @@ function DungeonRoom(settings) {
     // Где вход в комнате мира: сюда возвращает телепорт «наружу»
     this.mouth = settings.mouth;
     this.ownerId = settings.ownerId;
-    this.theme = THEMES[Math.floor(Math.random() * THEMES.length)];
+    // Арена хранителя строится через этот же конструктор: ей босс-подземелье не нужен
+    this.bossDungeon = settings.bossDungeon === false ? null : (BOSS_DUNGEONS[settings.origin] || null);
+    this.theme = this.bossDungeon ? this.bossDungeon.theme : THEMES[Math.floor(Math.random() * THEMES.length)];
     this.mobs = themeMobs(this.theme, this.depth);
     if (this.npcs) this.npcs.mobs = this.mobs;
     this.createdAt = Date.now();
@@ -177,8 +200,14 @@ DungeonRoom.prototype.addPopulation = function (spawn) {
 
     let count, monster;
     if (kind === 'final') {
-        count = FINAL_MOBS + this.depth - 1;
-        monster = this.theme.bossRank || this.theme.boss;
+        if (this.bossDungeon) {
+            count = 1;
+            monster = this.bossDungeon.boss.kind;
+        }
+        else {
+            count = FINAL_MOBS + this.depth - 1;
+            monster = this.theme.bossRank || this.theme.boss;
+        }
     } else if (kind === 'hall') {
         count = Math.max(HALL_MOBS_MIN, Math.min(HALL_MOBS_MAX, Math.round(tiles * HALL_MOBS_PER_TILE)));
     } else if (kind === 'branch') {
@@ -214,10 +243,31 @@ DungeonRoom.prototype.addPopulation = function (spawn) {
             npc = this.npcs.add(this.ID, index, pos.x, pos.y, type, {level});
 
         if (kind === 'final') {
-            npc.maxHealth = Math.round(npc.maxHealth * FINAL_HEALTH_MULTIPLIER);
-            npc.health = npc.maxHealth;
+            if (this.bossDungeon) this.makeBoss(npc);
+            else {
+                npc.maxHealth = Math.round(npc.maxHealth * FINAL_HEALTH_MULTIPLIER);
+                npc.health = npc.maxHealth;
+            }
         }
     }
+};
+
+
+// Босс подземелья: крупный, с именем, усиленными статами и своим навыком;
+// учитывается в достижениях и трофеях как босс (npc.boss)
+DungeonRoom.prototype.makeBoss = function (npc) {
+    const cfg = this.bossDungeon.boss;
+
+    npc.boss = true;
+    npc.bossName = this.bossDungeon.name;
+    npc.dropTough();
+    npc.maxHealth = Math.round(npc.maxHealth * cfg.healthX);
+    npc.health = npc.maxHealth;
+    npc.damageMultiplier = (npc.damageMultiplier || 1) * cfg.damageX;
+    npc.attackSpeed *= cfg.speedX || 1;
+    npc.exp = Math.round(npc.exp * cfg.expX);
+    if (cfg.skill) skills.init(npc, cfg.skill);
+    npc.changed = true;
 };
 
 
@@ -295,7 +345,9 @@ DungeonRoom.prototype.finish = function () {
 
     this.dropItem(chest, this.depth >= 3 ? 2 : 1);
     if (this.depth >= 2) this.dropItem({x: chest.x + 30, y: chest.y + 10}, 0);
-    this.scatterCoins(chest, 8 + 4 * this.depth, 70);
+    // С боссом подземелья - ещё одна редкая вещь и больше монет
+    if (this.bossDungeon) this.dropItem({x: chest.x - 30, y: chest.y + 16}, 1);
+    this.scatterCoins(chest, 8 + 4 * this.depth + (this.bossDungeon ? 4 : 0), 70);
 
     const spot = center(this.template.markers.exit),
         target = this.exitTarget();
@@ -305,7 +357,11 @@ DungeonRoom.prototype.finish = function () {
 
     const owner = this.owner();
     if (owner) {
-        owner.notice('Пещера пройдена. Выход открыт');
+        if (this.bossDungeon) {
+            owner.notice('Босс «' + this.bossDungeon.name + '» повержен. Выход открыт');
+            journal.add(owner, 'boss-win', {room: this.origin, name: this.bossDungeon.name});
+        }
+        else owner.notice('Пещера пройдена. Выход открыт');
 
         // Ключи от сундуков в тупиках Лабиринта лежат в пещере этого предела
         if (this.origin === 'labirint') {

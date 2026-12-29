@@ -669,6 +669,7 @@ function onRoom(event, type, data) {
                             teleports[id] = new Teleport(room_id, item.x, item.y, item.character_id, id, item.target, item.state, item.width, item.height);
                             teleports[id].kind = item.type || null;
                             teleports[id].depth = item.depth || null;
+                            teleports[id].bossName = item.bossName || null;
                         }
                     }
                 }
@@ -831,7 +832,7 @@ function handleTeleportClick(teleport) {
     if (teleport.kind === 'cave') {
         if (!teleport.caveOpen()) {
             controller.stopClickMove();
-            ui.gateinfo.openCave({room: teleport.room_id});
+            ui.gateinfo.openCave({room: teleport.room_id, bossName: teleport.bossName});
             return true;
         }
         controller.stopClickMove();
@@ -1424,6 +1425,7 @@ function roomInit(settings, players, heroUnit){
             teleports[item.ID] = new Teleport(room_id, item.x, item.y, item.character_id, item.ID, item.target, item.state, item.width, item.height);
             teleports[item.ID].kind = item.type || null;
             teleports[item.ID].depth = item.depth || null;
+            teleports[item.ID].bossName = item.bossName || null;
         }
     }
 

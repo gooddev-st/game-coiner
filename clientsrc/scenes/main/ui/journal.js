@@ -176,6 +176,8 @@ function describe(entry) {
                     (d.full ? '. Набор собран: +' + d.bonus + '% к урону в этом пределе' : '')};
         case 'achievement':
             return {icon: '🏅', color: COLORS.gold, html: (d.count ? 'Новых достижений: ' + d.count : 'Достижение: ' + escape(d.name) + ', титул «' + escape(d.title) + '»') + ' — +' + d.coins + ' 🪙'};
+        case 'boss-win':
+            return {icon: '👹', color: COLORS.gold, html: 'Босс «' + escape(d.name || 'Босс') + '» повержен (' + room(d.room) + ')'};
         case 'guardian-enter':
             return {icon: '⚔️', color: COLORS.info, html: 'Испытание предела: ' + room(d.room)};
         case 'guardian-win':
