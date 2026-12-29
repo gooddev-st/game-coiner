@@ -315,6 +315,7 @@ function list() {
     ]).then(([rows, comments, storage, workers]) => ({
         storage,
         machines: workers.machines,
+        balance: workers.balance,
         tasks: rows.map((row) => {
             const thread = comments.filter((item) => item.task_id === row.id)
                 .map(({author, text, created}) => ({author, text, created}));

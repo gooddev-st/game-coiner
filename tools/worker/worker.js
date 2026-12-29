@@ -10,6 +10,7 @@
 const {execFile, spawn, execFileSync} = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+const https = require('https');
 const net = require('net');
 const os = require('os');
 const path = require('path');
@@ -42,12 +43,16 @@ const SERVER = option('server', 'http://localhost:3000'),
     MEMORY = 2048,
     MEMORY_WANTED = Math.round(Number(option('memory', MEMORY / 1024)) * 1024),
     HARDEN = ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges'],
-    PROGRESS_LINES = 12;
+    PROGRESS_LINES = 12,
+    BALANCE_INTERVAL = 60 * 1000;
 
 // Без свопа: разросшийся контейнер падает сам, а не тормозит остальные
 const memory = (megabytes) => ['--memory', megabytes + 'm', '--memory-swap', megabytes + 'm'];
 
 let socket,
+    balanceTimer = null,
+    balanceBusy = false,
+    balanceError = '',
     targets = null,
     current = null, // {id, turn, task, stopped, expired}
     asking = false,
@@ -663,6 +668,64 @@ async function forget(keep) {
 }
 
 
+// Остаток баланса DeepSeek: ключ остаётся на машине, серверу уходит только сумма в валюте
+function parseBalance(info) {
+    const list = info && Array.isArray(info.balance_infos) ? info.balance_infos : [],
+        item = list.find((row) => row && String(row.currency || '').toUpperCase() === 'CNY') || list[0],
+        raw = item && item.total_balance,
+        amount = typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : NaN;
+    if (!item || !Number.isFinite(amount) || amount < 0) throw new Error('в ответе нет остатка');
+    return {amount, currency: String(item.currency || '').toUpperCase()};
+}
+
+
+function fetchBalance() {
+    return new Promise((done, failed) => {
+        const key = fs.readFileSync(KEY_FILE, 'utf8').trim(),
+            req = https.request({host: 'api.deepseek.com', path: '/user/balance', method: 'GET', timeout: 15000,
+                headers: {accept: 'application/json', authorization: 'Bearer ' + key}}, (res) => {
+                let body = '';
+                res.setEncoding('utf8');
+                res.on('data', (chunk) => body = (body + chunk).slice(-100000));
+                res.on('end', () => {
+                    if (res.statusCode !== 200) return failed(new Error('DeepSeek ответил ' + res.statusCode));
+                    try {
+                        done(parseBalance(JSON.parse(body)));
+                    }
+                    catch (e) {
+                        failed(e);
+                    }
+                });
+            });
+        req.on('timeout', () => req.destroy(new Error('таймаут')));
+        req.on('error', failed);
+        req.end();
+    });
+}
+
+
+async function reportBalance() {
+    if (balanceBusy || !socket || !socket.connected) return;
+    balanceBusy = true;
+    try {
+        const balance = await fetchBalance(),
+            result = await request('worker-balance', {balance});
+        if (!result.ok) throw new Error(result.error || 'сервер не принял');
+        balanceError = '';
+    }
+    catch (e) {
+        const message = oneLine(e.message || e, 200);
+        if (message !== balanceError) {
+            balanceError = message;
+            say('Не удалось узнать баланс DeepSeek: ' + message);
+        }
+    }
+    finally {
+        balanceBusy = false;
+    }
+}
+
+
 function connect() {
     socket = require('socket.io-client').io(SERVER, {transports: ['websocket']});
 
@@ -679,6 +742,8 @@ function connect() {
         say('На связи с ' + SERVER + ', машина ' + machine());
         if (result.stop) stopCurrent();
         await forget(result.keep);
+        reportBalance();
+        if (!balanceTimer) balanceTimer = setInterval(reportBalance, BALANCE_INTERVAL);
         next();
     });
     socket.on('worker-wake', next);

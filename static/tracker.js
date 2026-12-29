@@ -47,6 +47,7 @@
         session = stored(KEY),
         tasks = [],
         storage = null,
+        balance = null,
         selected = Number(location.hash.slice(1)) || null,
         ready = false,
         nodes = null,
@@ -199,7 +200,8 @@
 
         nodes = {page: element('div', 'page'), machines: element('div', 'machines'), summary: element('div', 'summary'), queue: element('div', 'queue'),
             menu, count, search, chips: element('div', 'row chips'), filters: element('div', 'row'),
-            order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'), shade: element('div', 'shade')};
+            order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'),
+            balance: element('small', 'balance'), shade: element('div', 'shade')};
         nodes.shade.hidden = true;
 
         text.placeholder = 'Новая задача';
@@ -249,6 +251,7 @@
 
         tasks = result.tasks;
         storage = result.storage;
+        balance = result.balance || null;
         machines = result.machines || [];
         for (const id of [...picked]) if (!tasks.some((task) => task.id === id)) picked.delete(id);
         render();
@@ -723,6 +726,8 @@
         });
 
         if (!rows.length) add(list, element('div', 'empty', 'Под фильтры ничего не подходит'));
+        add(list, nodes.balance);
+        renderBalance();
         if (storage) {
             add(list, element('small', 'usage', 'Снимки игроков: ' + megabytes(storage.public) + ' из ' + megabytes(storage.publicMax) +
                 ' · все картинки: ' + megabytes(storage.total) + ' из ' + megabytes(storage.totalMax)));
@@ -731,6 +736,24 @@
 
         list.scrollTop = scroll[0];
         nodes.page.scrollTop = scroll[1];
+    }
+
+    function renderBalance() {
+        const node = nodes && nodes.balance;
+        if (!node) return;
+        node.classList.remove('low');
+        if (!balance) {
+            node.textContent = 'Баланс DeepSeek: нет данных';
+            return;
+        }
+        const amount = Number(balance.amount),
+            low = balance.currency === 'CNY' && amount < 10,
+            stamp = balance.updatedTs ? new Date(balance.updatedTs * 1000).toLocaleString('ru',
+                {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '';
+        node.textContent = 'Баланс DeepSeek: ' + (low ? '⚠️ ' : '') + amount.toFixed(2).replace('.', ',') + ' ' +
+            (balance.currency === 'CNY' ? '¥' : balance.currency) + (stamp ? ' · обновлён ' + stamp : '') +
+            (low ? ' · ниже 10 ¥' : '');
+        node.classList.toggle('low', low);
     }
 
     function openTask(id) {
@@ -996,6 +1019,10 @@
         socket.on('tracker-changed', () => {
             clearTimeout(refresh);
             refresh = setTimeout(() => ready && !document.hidden && load(), 300);
+        });
+        socket.on('tracker-balance', (value) => {
+            balance = value || null;
+            renderBalance();
         });
         socket.on('tracker-progress', ({task: id, progress}) => {
             const task = tasks.find((item) => item.id === id),

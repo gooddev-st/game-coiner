@@ -13,7 +13,7 @@ const push = require('./push.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, publish, view, isActive, author, recover, changed};
+module.exports = {OWNERS, connect, watch, start, stop, move, message, publish, view, balanceView, isActive, author, recover, changed};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
         .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[AB]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),
@@ -22,7 +22,9 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
     // Статус задачи после захода
     TASK_STATUS = {check: 'check', waiting: 'work', failed: 'new', stopped: 'new', published: 'check'},
     PROGRESS_MAX = 2000,
-    RESULT_MAX = 8000;
+    RESULT_MAX = 8000,
+    // Ниже этого остатка DeepSeek (в юанях) предупреждаем владельцев
+    BALANCE_LOW = 10;
 
 // Машина -> {socket, since}
 const online = new Map(),
@@ -34,7 +36,10 @@ const online = new Map(),
     pages = new Set();
 
 // Состояния меняем по одному: иначе два worker'а возьмут один запуск
-let queue = Promise.resolve();
+let queue = Promise.resolve(),
+    // Последний остаток DeepSeek: {amount, currency, machine, updatedTs}
+    balance = null,
+    balanceLow = false;
 
 
 function serial(action) {
@@ -68,6 +73,16 @@ function watch(socket) {
 // Страницы перечитывают список сами
 function changed() {
     pages.forEach((socket) => socket.emit('tracker-changed'));
+}
+
+
+function balanceView() {
+    return balance;
+}
+
+
+function broadcastBalance() {
+    pages.forEach((socket) => socket.emit('tracker-balance', balance));
 }
 
 
@@ -111,6 +126,7 @@ async function view() {
 
     return {
         byTask,
+        balance,
         machines: [...WORKERS.keys()].sort().map((machine) => {
             const busy = runs.find((run) => run.machine === machine && ['running', 'stopping', 'publishing'].includes(run.state)),
                 doing = !busy ? null : busy.state === 'publishing' ?
@@ -431,6 +447,29 @@ function connect(socket) {
         changed();
         // Захода, который сервер не считает идущим, быть не должно
         return {stop: !!current && (!run || !['running', 'publishing'].includes(run.state)), keep: open.map((row) => row.task_id)};
+    }));
+
+    // Остаток баланса DeepSeek присылает worker с ключом; сервер его хранит и предупреждает владельцев
+    socket.on('worker-balance', (data, ack) => answer(ack, () => {
+        mine();
+        const info = data && typeof data === 'object' ? data.balance : null,
+            raw = info ? info.amount : null,
+            amount = typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : NaN,
+            currency = text(info && info.currency, 8).toUpperCase();
+        if (!Number.isFinite(amount) || amount < 0 || !currency) throw fail('Неизвестный баланс');
+
+        balance = {amount, currency, machine, updatedTs: Math.floor(Date.now() / 1000)};
+        const low = currency === 'CNY' && amount < BALANCE_LOW;
+        if (low && !balanceLow) {
+            balanceLow = true;
+            push.notify([...OWNERS], {title: 'Баланс DeepSeek ниже ' + BALANCE_LOW + ' ¥',
+                body: 'Осталось ' + amount.toFixed(2).replace('.', ',') + ' ¥',
+                url: '/tracker.html', tag: 'deepseek-balance'})
+                .catch((err) => log('[worker] пуш: ' + err.message));
+        }
+        else if (!low) balanceLow = false;
+        broadcastBalance();
+        return {};
     }));
 
     // Worker свободен и всё досдал: его незавершённый заход был потерян, выдаём заново, иначе - следующий
