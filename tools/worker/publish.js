@@ -7,8 +7,6 @@ const fs = require('fs');
 const path = require('path');
 const {git, RISKY} = require('./changes.js');
 
-module.exports = {review, publish, rollback, reapply, extract};
-
 // Собирает build-client.sh, руками и агентом не сливаются
 const BUILT = ['static/js/client.js', 'static/js/chat.js', 'static/js/minimap-render.js', 'static/js/sound-engine.js', 'static/sound/files.json'],
     BUILT_FROM = /^(clientsrc\/|static\/sound\/|serversrc\/server_engine\/lib\/|build-client\.sh$)/,
@@ -16,6 +14,8 @@ const BUILT = ['static/js/client.js', 'static/js/chat.js', 'static/js/minimap-re
     // Номер js/client.js лежит в CLIENT_VERSION
     VERSION = /((?:js|css)\/[\w./-]+\?v=|CLIENT_VERSION\s*=\s*['"])(\d+(?:\.\d+)?)/g,
     LOCK = /(## Идущий деплой\s*\n\s*\n)([^\n]*)/;
+
+module.exports = {review, publish, rollback, reapply, extract, BUILT};
 
 const text = (repo, args, options) => git(repo, args, options).toString().trim();
 

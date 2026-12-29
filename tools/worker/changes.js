@@ -49,7 +49,8 @@ function walk(root) {
 }
 
 
-function commit({repo, work, parent, branch, message}) {
+// generated - собираемые файлы: если изменились только они, правки нет
+function commit({repo, work, parent, branch, message, generated = []}) {
     const base = new Map(git(repo, ['ls-tree', '-r', '-z', parent]).toString().split('\0').filter(Boolean).map((line) => {
             const [info, name] = [line.slice(0, line.indexOf('\t')), line.slice(line.indexOf('\t') + 1)],
                 [mode, , sha] = info.split(' ');
@@ -77,6 +78,8 @@ function commit({repo, work, parent, branch, message}) {
         index += '0 ' + '0'.repeat(40) + '\t' + name + '\0';
         changes.push('- ' + name);
     });
+
+    if (changes.every((line) => generated.includes(line.slice(2)))) changes.length = 0;
 
     if (changes.length) {
         const env = Object.assign({}, process.env, {GIT_INDEX_FILE: path.join(repo, 'worker-index'),

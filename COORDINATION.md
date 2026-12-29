@@ -116,6 +116,7 @@
 | Трекер: деньги и токены на задачу, живое обновление | `task/task-spend` | B | в master | `static/tracker.{html,js}`, `static/css/tracker.css`; `serversrc/server_engine/tracker_worker.js`; `tools/worker/worker.js`, `tools/worker/proxy/proxy.js` | миграция `064` |
 | Деплой: второй сервер необязательный, отключение на машине | `task/optional-server` | B | в master | `tools/worker/publish.js`, `targets.js`, `worker.js`; `AGENTS.md`, `COORDINATION.md`, `readme.MD` | миграций нет |
 | Автозапуск воркера на Linux (systemd --user) | `task/worker-autostart-linux` | A | в master | `worker.sh`; `readme.MD`, `TODO.md`, `COORDINATION.md` | нет |
+| №121: воркер не просит деплой, если изменились только собранные файлы | `task/worker-built` | B | в master | `tools/worker/{changes,publish,worker}.js` | миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

@@ -414,7 +414,7 @@ async function execute(run) {
 
     const branch = 'task/bot-' + run.task.id,
         saved = commit({repo: REPO, work: place.work, parent: fs.readFileSync(place.baseFile, 'utf8').trim(), branch,
-            message: 'bot: №' + run.task.id + ' ' + oneLine(run.task.text, 60) + '\n'}),
+            message: 'bot: №' + run.task.id + ' ' + oneLine(run.task.text, 60) + '\n', generated: publisher.BUILT}),
         notes = [];
 
     if (saved.changes.length) {
