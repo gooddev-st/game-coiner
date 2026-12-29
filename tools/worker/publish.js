@@ -175,6 +175,53 @@ function ownLock(line, machine, task) {
 }
 
 
+/**
+ * Миграции и код на серверы. Сначала обязательные: их сбой отменяет деплой, done - где код уже меняли.
+ * Затем необязательные (optional): их сбой - только предупреждение, отставшее догонит следующий деплой
+ */
+async function deliver(env, perServer, head, done) {
+    const {repo, step} = env,
+        // Миграцию, которую убирает сам откат, отставшему серверу применять незачем
+        list = env.servers.map((server, i) => ({server, names: (perServer[i] || []).filter((name) => show(repo, head, name))})),
+        prepare = ({server, names}) => {
+            if (!names.length) return;
+            step('резервная копия и миграции: ' + server.name);
+            server.backup();
+            names.forEach((name) => server.sql(git(repo, ['show', head + ':' + name])));
+        },
+        update = async ({server}) => {
+            step('деплой: ' + server.name);
+            server.push(head);
+            await server.healthy(head);
+        },
+        required = list.filter(({server}) => !server.optional);
+
+    required.forEach(prepare);
+    for (const item of required) {
+        done.push(item.server);
+        await update(item);
+    }
+    env.deployed = required.map(({server}) => server.name);
+
+    for (const item of list.filter(({server}) => server.optional)) {
+        try {
+            prepare(item);
+            await update(item);
+            env.deployed.push(item.server.name);
+        }
+        catch (e) {
+            warn(env, item.server, e);
+        }
+    }
+}
+
+
+function warn(env, server, error) {
+    env.warnings.push('⚠️ ' + server.name + ' не обновлён, деплой это не остановило: ' + error.message);
+    env.step('⚠️ пропускаю ' + server.name);
+}
+
+
 // Довести до конца деплой, у которого после обрыва уже перенесены изменения и стоит замок в master
 async function resume(env, {master, message, title, behind}) {
     const {repo, targets, step} = env,
@@ -195,7 +242,7 @@ async function resume(env, {master, message, title, behind}) {
     if (migrations(repo, before, change).some(({status}) => status !== 'A')) throw new Error('прерванный деплой менял уже существующую миграцию');
 
     const perServer = Array.isArray(behind) ? behind :
-            targets.servers.map(() => migrations(repo, before, change).map(({name}) => name)),
+            env.servers.map(() => migrations(repo, before, change).map(({name}) => name)),
         hasMigrations = perServer.some((list) => list.length);
 
     step('продолжаю прерванный деплой');
@@ -208,20 +255,7 @@ async function resume(env, {master, message, title, behind}) {
         };
 
     try {
-        for (let i = 0; i < targets.servers.length; i++) {
-            const server = targets.servers[i],
-                names = perServer[i] || [];
-            if (!names.length) continue;
-            step('резервная копия и миграции: ' + server.name);
-            server.backup();
-            names.forEach((name) => server.sql(git(repo, ['show', head + ':' + name])));
-        }
-        for (const server of targets.servers) {
-            step('деплой: ' + server.name);
-            done.push(server);
-            server.push(head);
-            await server.healthy(head);
-        }
+        await deliver(env, perServer, head, done);
     }
     catch (e) {
         step('возвращаю прежний код');
@@ -289,7 +323,7 @@ function built(repo, tree, folder) {
 async function release(env, {master, tree, message, title, migrate, ready, serverMigrations}) {
     const {repo, targets, step} = env,
         needBuild = !ready && changed(repo, master, tree).some(({name}) => BUILT_FROM.test(name)),
-        perServer = serverMigrations || targets.servers.map(() => migrate.map(({name}) => name)),
+        perServer = serverMigrations || env.servers.map(() => migrate.map(({name}) => name)),
         hasMigrations = perServer.some((list) => list.length);
 
     if (needBuild) {
@@ -320,20 +354,7 @@ async function release(env, {master, tree, message, title, migrate, ready, serve
         };
 
     try {
-        for (let i = 0; i < targets.servers.length; i++) {
-            const server = targets.servers[i],
-                names = perServer[i] || [];
-            if (!names.length) continue;
-            step('резервная копия и миграции: ' + server.name);
-            server.backup();
-            names.forEach((name) => server.sql(git(repo, ['show', head + ':' + name])));
-        }
-        for (const server of targets.servers) {
-            step('деплой: ' + server.name);
-            done.push(server);
-            server.push(head);
-            await server.healthy(head);
-        }
+        await deliver(env, perServer, head, done);
     }
     catch (e) {
         step('возвращаю прежний код');
@@ -388,7 +409,8 @@ function fresh(env, task) {
         env.step('снимаю старый замок деплоя: ' + line.replace(/^- /, ''));
     }
 
-    const behind = env.targets.servers.map((server) => {
+    // Каких миграций не хватает серверу; необязательный может отстать, его догоняем
+    const missing = (server) => {
         const now = server.version();
         try {
             git(env.repo, ['merge-base', '--is-ancestor', now, master]);
@@ -396,13 +418,29 @@ function fresh(env, task) {
         catch (e) {
             throw new Error('на ' + server.name + ' версия, которой нет в master');
         }
-        const missed = migrations(env.repo, now, master);
-        if (missed.length && !stale) {
+        // Удалённая откатом миграция отставшему серверу не мешает
+        const missed = migrations(env.repo, now, master).filter(({status}) => !server.optional || status !== 'D');
+        if (missed.length && !stale && !server.optional) {
             throw new Error('в master есть незадеплоенные миграции (' + missed.map(({name}) => name).join(', ') + '), сначала нужен обычный деплой');
         }
         const bad = missed.filter(({status}) => status !== 'A');
         if (bad.length) throw new Error('нельзя применить миграции с ' + server.name + ' до master: ' + bad.map(({status, name}) => status + ' ' + name).join(', '));
         return missed.map(({name}) => name);
+    };
+
+    const behind = [];
+    env.servers = [];
+    env.deployed = [];
+    env.warnings = [...(env.targets.skipped || [])];
+    env.targets.servers.forEach((server) => {
+        try {
+            behind.push(missing(server));
+            env.servers.push(server);
+        }
+        catch (e) {
+            if (!server.optional) throw e;
+            warn(env, server, e);
+        }
     });
     return {master, stale, behind};
 }
@@ -426,7 +464,7 @@ async function publish(env, {branch, title, message, task}) {
     }
 
     const branchMigrations = migrate.map(({name}) => name),
-        serverMigrations = env.targets.servers.map((server, i) => behind[i].concat(branchMigrations));
+        serverMigrations = env.servers.map((server, i) => behind[i].concat(branchMigrations));
     return {released: await release(env, {master, tree, message, title, migrate, serverMigrations})};
 }
 
@@ -440,7 +478,7 @@ function reapply(repo, released, message) {
 
 
 async function rollback(env, {released, title, task}) {
-    const {master} = fresh(env, task),
+    const {master, behind} = fresh(env, task),
         {tree, conflicts} = merge(env.repo, released.change, released.before, master);
 
     if (conflicts.length) throw new Error('после правки эти же места уже меняли (' + conflicts.join(', ') + '), откатить можно только вручную');
@@ -449,5 +487,5 @@ async function rollback(env, {released, title, task}) {
     const same = BUILT.every((name) => String(show(env.repo, master, name)) === String(show(env.repo, released.change, name))),
         restored = same ? replaced(env.repo, tree, BUILT.map((name) => ({path: name, data: show(env.repo, released.before, name)}))) : tree;
 
-    return release(env, {master, tree: restored, message: 'Revert "' + title + '"', title: 'откат ' + title, migrate: [], ready: same});
+    return release(env, {master, tree: restored, message: 'Revert "' + title + '"', title: 'откат ' + title, migrate: [], ready: same, serverMigrations: behind});
 }

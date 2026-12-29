@@ -114,6 +114,7 @@
 | Трекер: приёмка, пауза в пик, срок «Не раньше», расходы, «Что проверить» | `task/tracker-five` | B | в master | `static/tracker.{html,js}`, `static/css/tracker.css`; `serversrc/server_engine/tracker*.js`; `tools/tracker.js`; `tools/worker/agent/rules.md`; `local/init.sql` | миграции `060`, `061`, `062` |
 | Воркеры: обязательная проверка в браузере и снимки к отчёту | `task/worker-report-shots` | B | в master | `tools/worker/`, `tools/host.js`; `serversrc/server_engine/tracker*.js`; `static/tracker.{html,js}`, `static/css/tracker.css`; `.claude/skills/mobile-check/mobile.mjs` | миграция `063`; событие `worker-shot` |
 | Трекер: деньги и токены на задачу, живое обновление | `task/task-spend` | B | в master | `static/tracker.{html,js}`, `static/css/tracker.css`; `serversrc/server_engine/tracker_worker.js`; `tools/worker/worker.js`, `tools/worker/proxy/proxy.js` | миграция `064` |
+| Деплой: второй сервер необязательный, отключение на машине | `task/optional-server` | B | в master | `tools/worker/publish.js`, `targets.js`, `worker.js`; `AGENTS.md`, `COORDINATION.md`, `readme.MD` | миграций нет |
 | Автозапуск воркера на Linux (systemd --user) | `task/worker-autostart-linux` | A | в master | `worker.sh`; `readme.MD`, `TODO.md`, `COORDINATION.md` | нет |
 
 Поля для заполнения:
@@ -174,6 +175,9 @@ Worker берёт диапазоны своей машины из этих ст�
 2. Перед деплоем указать себя в строке «Идущий деплой», после — вернуть `нет`.
 3. Порядок: новые миграции применить на обоих прод-серверах **до** пуша серверного кода,
    затем `git push prod master` и `git push prod2 master`.
+   Второй сервер (`prod2`) необязательный: сначала полностью `prod`, затем `prod2`; его сбой или
+   недоступность - только предупреждение, деплой не отменять и не откатывать. Перед следующей
+   выкладкой на него применить миграции, которые он пропустил.
    Worker (`tools/worker`) деплоит по тем же правилам и сам ставит и снимает отметку.
 4. Не деплоить, если в `master` попала недоделанная задача: в `master` попадает только
    целая и проверенная работа.

@@ -586,14 +586,13 @@ async function release(data, report) {
     try {
         refreshRepo();
         env.targets = targets;
-        const names = targets.servers.map((server) => server.name).join(', ');
 
         if (rollback) {
             const old = released()[id],
                 done = await publisher.rollback(env, {released: old, title, task: id});
             remember(undefined);
             move(publisher.reapply(REPO, Object.assign({}, old, {head: done.head}), 'bot: ' + title));
-            return {state: 'check', branch, text: ['Откачено: ' + names + ', версия ' + done.head.slice(0, 7) + '. Правка осталась в ветке, её можно доделать.', targets.note].filter(Boolean).join('\n')};
+            return {state: 'check', branch, text: ['Откачено: ' + env.deployed.join(', ') + ', версия ' + done.head.slice(0, 7) + '. Правка осталась в ветке, её можно доделать.', ...env.warnings, targets.note].filter(Boolean).join('\n')};
         }
 
         const result = await publisher.publish(env, {branch: 'refs/heads/' + branch, title, message: 'bot: ' + title, task: id});
@@ -608,7 +607,7 @@ async function release(data, report) {
 
         remember(result.released);
         move(result.released.head);
-        return {state: 'published', branch, text: ['Задеплоено: ' + names + ', версия ' + result.released.head.slice(0, 7) + '. Обновите страницу игры и проверьте.', targets.note].filter(Boolean).join('\n')};
+        return {state: 'published', branch, text: ['Задеплоено: ' + env.deployed.join(', ') + ', версия ' + result.released.head.slice(0, 7) + '. Обновите страницу игры и проверьте.', ...env.warnings, targets.note].filter(Boolean).join('\n')};
     }
     catch (e) {
         await cleanup(id);

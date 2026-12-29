@@ -3,6 +3,7 @@
  */
 const {execFileSync} = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const {git} = require('./changes.js');
 
@@ -17,7 +18,23 @@ const run = (command, args, options) => {
     }
 };
 
-const push = (repo, url, sha, extra) => run('git', [...(extra || []), '-c', 'core.hooksPath=/dev/null', '--git-dir=' + repo, 'push', '-q', url, sha + ':refs/heads/master']);
+// Недоступный сервер не должен держать деплой минутами
+const SSH = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=10', '-o', 'ServerAliveCountMax=3'],
+    GIT_ENV = {env: Object.assign({}, process.env, {GIT_SSH_COMMAND: 'ssh ' + SSH.join(' ')})},
+    // Сбой такого сервера не отменяет деплой
+    OPTIONAL = ['prod2'];
+
+// Необязательные серверы, на которые с этой машины не выкладываем: имена remote через пробел
+function disabled() {
+    try {
+        return fs.readFileSync(path.join(os.homedir(), '.config/coiner-worker/skip-servers'), 'utf8').split(/\s+/).filter((name) => OPTIONAL.includes(name));
+    }
+    catch (e) {
+        return [];
+    }
+}
+
+const push = (repo, url, sha, extra) => run('git', [...(extra || []), '-c', 'core.hooksPath=/dev/null', '--git-dir=' + repo, 'push', '-q', url, sha + ':refs/heads/master'], GIT_ENV);
 
 
 function production(repo, source) {
@@ -26,20 +43,24 @@ function production(repo, source) {
         // Аккаунт GitHub подставляем на одну команду, как в readme
         login = ['-c', 'credential.helper=', '-c', 'credential.helper=!f() { echo username=gooddev-st; echo "password=$(gh auth token -u gooddev-st)"; }; f'];
 
+    const skip = disabled();
+
     return {
         note: '',
+        skipped: skip.map((name) => '⚠️ ' + name + ' пропущен: деплой на него с этой машины отключён'),
         origin: {
             fetch: () => run('git', ['-c', 'core.hooksPath=/dev/null', '--git-dir=' + repo, 'fetch', '-q', origin, '+refs/heads/master:refs/heads/master']),
             push: (sha) => push(repo, origin, sha, login),
         },
-        servers: ['prod', 'prod2'].map((name) => {
+        servers: ['prod', 'prod2'].filter((name) => !skip.includes(name)).map((name) => {
             const address = url(name),
                 host = address.split(':')[0],
-                ssh = (command, input) => run('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', host, command], {input: input || ''});
+                ssh = (command, input) => run('ssh', [...SSH, host, command], {input: input || ''});
 
             return {
                 name: host.split('@').pop(),
-                version: () => run('git', ['ls-remote', address, 'refs/heads/master'], {}).split(/\s/)[0],
+                optional: OPTIONAL.includes(name),
+                version: () => run('git', ['ls-remote', address, 'refs/heads/master'], GIT_ENV).split(/\s/)[0],
                 backup: () => ssh('systemctl start coiner-backup'),
                 sql: (data) => ssh('mariadb games', data),
                 push: (sha) => push(repo, address, sha),
@@ -81,6 +102,7 @@ function sandbox(repo, source, folder) {
         },
         servers: ['server-1', 'server-2'].map((name) => ({
             name,
+            optional: name === 'server-2',
             version: () => git(place(name), ['rev-parse', 'refs/heads/master']).toString().trim(),
             backup: () => {},
             sql: (data) => fs.appendFileSync(path.join(folder, name + '.sql'), data),
