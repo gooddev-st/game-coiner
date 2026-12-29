@@ -301,7 +301,16 @@ function soundFiles(work) {
     return '[' + list.map((name, i) => (i ? ',\n' : '\n') + JSON.stringify(name)).join('') + '\n]';
 }
 
+// Пустая строка - версия Node подходит
+function nodeProblem() {
+    const wanted = Number(fs.readFileSync(path.join(SOURCE, '.nvmrc'), 'utf8').trim().replace(/^v/, '').split('.')[0]);
+    if (Number(process.versions.node.split('.')[0]) >= wanted) return '';
+    return 'Воркер запущен на Node ' + process.version + ', нужен ' + wanted + '+: обновите Node на машине и перезапустите воркер';
+}
+
 async function buildClient(s) {
+    const problem = nodeProblem();
+    if (problem) throw new Error(problem);
     const cache = s.cache;
     prepareSource(s.work, cache);
     const clientsrc = path.join(cache, 'clientsrc'),
@@ -688,4 +697,4 @@ process.on('exit', () => {
     }
 });
 
-module.exports = {start, stop};
+module.exports = {start, stop, nodeProblem};

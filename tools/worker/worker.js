@@ -775,6 +775,8 @@ async function main() {
     if (process.argv.includes('--token-line')) return console.log(tokenLine());
 
     machine();
+    const problem = hostdev.nodeProblem();
+    if (problem) console.error('⚠️ ' + problem + '. Без этого агент не сможет собрать клиент');
     if (!(MEMORY_WANTED >= 1024 && MEMORY_WANTED <= 16384)) throw new Error('--memory: от 1 до 16 ГБ, например --memory=4');
     if (!fs.existsSync(KEY_FILE) || !fs.readFileSync(KEY_FILE, 'utf8').trim()) throw new Error('Нет ключа DeepSeek: ' + KEY_FILE);
     fs.mkdirSync(STATE, {recursive: true, mode: 0o700});
