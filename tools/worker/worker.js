@@ -679,28 +679,46 @@ function parseBalance(info) {
 }
 
 
-function fetchBalance() {
+function balanceRequest(key, options) {
     return new Promise((done, failed) => {
-        const key = fs.readFileSync(KEY_FILE, 'utf8').trim(),
-            req = https.request({host: 'api.deepseek.com', path: '/user/balance', method: 'GET', timeout: 15000,
-                headers: {accept: 'application/json', authorization: 'Bearer ' + key}}, (res) => {
-                let body = '';
-                res.setEncoding('utf8');
-                res.on('data', (chunk) => body = (body + chunk).slice(-100000));
-                res.on('end', () => {
-                    if (res.statusCode !== 200) return failed(new Error('DeepSeek ответил ' + res.statusCode));
-                    try {
-                        done(parseBalance(JSON.parse(body)));
-                    }
-                    catch (e) {
-                        failed(e);
-                    }
-                });
+        const req = https.request(Object.assign({host: 'api.deepseek.com', path: '/user/balance', method: 'GET',
+            timeout: 10000, agent: false,
+            headers: {accept: 'application/json', authorization: 'Bearer ' + key}}, options), (res) => {
+            let body = '';
+            res.setEncoding('utf8');
+            res.on('data', (chunk) => body = (body + chunk).slice(-100000));
+            res.on('end', () => {
+                if (res.statusCode !== 200) return failed(new Error('DeepSeek ответил ' + res.statusCode));
+                try {
+                    done(parseBalance(JSON.parse(body)));
+                }
+                catch (e) {
+                    failed(e);
+                }
             });
+        });
         req.on('timeout', () => req.destroy(new Error('таймаут')));
         req.on('error', failed);
         req.end();
     });
+}
+
+
+async function fetchBalance() {
+    const key = fs.readFileSync(KEY_FILE, 'utf8').trim();
+    // Сначала только IPv4 без переиспользования соединения: на части сетей TLS до DeepSeek
+    // рвётся при подключении по IPv6, а Docker-прокси агента ходит по IPv4
+    try {
+        return await balanceRequest(key, {family: 4});
+    }
+    catch (first) {
+        try {
+            return await balanceRequest(key, {});
+        }
+        catch (second) {
+            throw new Error(first.message + ' / ' + second.message);
+        }
+    }
 }
 
 

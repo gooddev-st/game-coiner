@@ -353,13 +353,34 @@ async function buildClient(s) {
 }
 
 function findChrome() {
-    const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
-    const candidates = [];
+    const names = ['google-chrome', 'google-chrome-stable', 'google-chrome-beta', 'chromium', 'chromium-browser',
+            'chrome', 'brave-browser', 'microsoft-edge', 'yandex-browser', 'vivaldi'],
+        candidates = [];
     if (process.env.COINER_CHROME) candidates.push(process.env.COINER_CHROME);
     if (process.env.CHROME_BIN) candidates.push(process.env.CHROME_BIN);
     if (process.platform === 'darwin') {
-        candidates.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-            '/Applications/Chromium.app/Contents/MacOS/Chromium');
+        const home = os.homedir();
+        for (const root of ['/Applications', path.join(home, 'Applications')]) {
+            candidates.push(
+                path.join(root, 'Google Chrome.app/Contents/MacOS/Google Chrome'),
+                path.join(root, 'Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta'),
+                path.join(root, 'Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary'),
+                path.join(root, 'Chromium.app/Contents/MacOS/Chromium'),
+                path.join(root, 'Brave Browser.app/Contents/MacOS/Brave Browser'),
+                path.join(root, 'Microsoft Edge.app/Contents/MacOS/Microsoft Edge'),
+                path.join(root, 'Yandex.app/Contents/MacOS/Yandex'),
+                path.join(root, 'Vivaldi.app/Contents/MacOS/Vivaldi'));
+        }
+    }
+    else if (process.platform === 'win32') {
+        for (const base of [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean)) {
+            candidates.push(path.join(base, 'Google/Chrome/Application/chrome.exe'),
+                path.join(base, 'Chromium/Application/chrome.exe'),
+                path.join(base, 'Microsoft/Edge/Application/msedge.exe'));
+        }
+        for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+            for (const name of names) candidates.push(path.join(dir, name + '.exe'));
+        }
     }
     else {
         for (const dir of (process.env.PATH || '').split(path.delimiter)) {
@@ -368,11 +389,15 @@ function findChrome() {
         for (const dir of ['/usr/bin', '/usr/local/bin', '/snap/bin']) {
             for (const name of names) candidates.push(path.join(dir, name));
         }
+        candidates.push('/opt/google/chrome/google-chrome', '/opt/google/chrome/chrome',
+            '/usr/lib/chromium/chromium', '/usr/lib/chromium-browser/chromium-browser');
     }
     for (const file of candidates) {
         try {
+            // statSync, а не lstatSync: в /usr/bin и /snap/bin браузер обычно ссылка
+            if (!fs.statSync(file).isFile()) continue;
             fs.accessSync(file, fs.constants.X_OK);
-            if (fs.statSync(file).isFile()) return file;
+            return file;
         }
         catch (e) {
         }
