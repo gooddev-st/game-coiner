@@ -372,7 +372,7 @@ function findChrome() {
     for (const file of candidates) {
         try {
             fs.accessSync(file, fs.constants.X_OK);
-            if (fs.lstatSync(file).isFile()) return file;
+            if (fs.statSync(file).isFile()) return file;
         }
         catch (e) {
         }
