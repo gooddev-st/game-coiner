@@ -644,6 +644,26 @@
         })));
     }
 
+    const compact = (count) => count >= 1e6 ? (count / 1e6).toFixed(1).replace('.', ',') + ' млн' :
+        count >= 1000 ? Math.round(count / 1000) + ' тыс.' : String(count);
+
+    // Потрачено на задачу; full - с разбивкой токенов
+    function spentText(run, full) {
+        const {cost, input, cached, output} = run.spent || {cost: run.cost, input: 0, cached: 0, output: 0},
+            count = input + output;
+        if (!cost && !count) return '';
+        return '$' + cost.toFixed(3) + (count ? ' · ' + compact(count) + ' токенов' : '') +
+            (full && count ? ' (из кэша ' + compact(cached) + ', мимо кэша ' + compact(input - cached) + ', ответы ' + compact(output) + ')' : '');
+    }
+
+    // Обновляется на месте, пока агент работает
+    function spentNode(task, full) {
+        const node = element('span', 'spent', task.run ? spentText(task.run, full) : '');
+        node.dataset.spent = task.id;
+        node.dataset.full = full ? '1' : '';
+        return node;
+    }
+
     function renderRun(task) {
         const run = task.run,
             box = element('section', 'run');
@@ -652,8 +672,9 @@
         if (run) {
             const title = run.state === 'publishing' && run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[run.state];
             add(box, element('b', '', title + (run.machine ? ' · ' + MACHINES[run.machine] : '')),
-                element('small', '', [run.updated, run.turn && 'заход ' + run.turn, run.branch, run.cost && '$' + run.cost.toFixed(3), run.state === 'queued' && holdText(task),
-                    run.again && 'после захода прочтёт ваше сообщение'].filter(Boolean).join(' · ')));
+                element('small', '', [run.updated, run.turn && 'заход ' + run.turn, run.branch, run.state === 'queued' && holdText(task),
+                    run.again && 'после захода прочтёт ваше сообщение'].filter(Boolean).join(' · ')),
+                add(element('div', 'spending'), document.createTextNode('Потрачено: '), spentNode(task, true)));
             if (['running', 'stopping', 'publishing'].includes(run.state)) {
                 const progress = element('div', 'progress', run.progress || 'Готовит рабочее место…');
                 progress.dataset.task = task.id;
@@ -782,7 +803,7 @@
                 }, 'title'),
                 marks = [task.run && !closed(task) && (task.run.state === 'publishing' && task.run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[task.run.state]), task.machine && MACHINES[task.machine], task.group,
                     task.notBefore && !closed(task) && '📅 ' + (task.later ? 'не раньше ' : 'срок наступил ') + dayText(task.notBefore),
-                    task.run && task.run.cost > 0 && '$' + task.run.cost.toFixed(3), task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
+                    task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
                     task.comments.length && '💬 ' + task.comments.length, task.foreign && 'чужая: ' + task.author].filter(Boolean),
                 pick = element('input'),
                 num = add(element('label', 'num'), pick, element('span', '', task.id));
@@ -796,7 +817,8 @@
                 renderTools(sorted().filter(passes).length);
             });
             add(title, element('span', '', (task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text),
-                marks.length && element('small', '', ' · ' + marks.join(' · ')));
+                marks.length && element('small', '', ' · ' + marks.join(' · ')),
+                task.run && add(element('small', 'cost', ''), spentNode(task)));
 
             add(list, add(element('div', 'line' + (task.priority === 1 ? ' urgent' : '') + (task.later && task.status === 'new' ? ' later' : '')),
                 num, title,
@@ -1032,6 +1054,7 @@
         };
         const header = add(element('header'), element('b', '', '№' + task.id),
             element('small', '', queue.includes(task.id) ? (queue.indexOf(task.id) + 1) + ' из ' + queue.length : ''),
+            task.run && spentNode(task),
             element('span', 'gap'), arrow('‹', previous), arrow('›', next), control('✕', () => openTask(null)));
 
         const group = element('input');
@@ -1256,10 +1279,17 @@
             renderDeepseek();
         });
         setInterval(renderDeepseek, 30 * 1000);
-        socket.on('tracker-progress', ({task: id, progress}) => {
+        socket.on('tracker-progress', ({task: id, progress, spent}) => {
             const task = tasks.find((item) => item.id === id),
                 node = document.querySelector('.progress');
-            if (task && task.run) task.run.progress = progress;
+            if (task && task.run) {
+                task.run.progress = progress;
+                if (spent) {
+                    task.run.spent = spent;
+                    task.run.cost = spent.cost;
+                    document.querySelectorAll('[data-spent="' + Number(id) + '"]').forEach((item) => item.textContent = spentText(task.run, !!item.dataset.full));
+                }
+            }
             if (node && node.dataset.task === String(id)) {
                 node.textContent = progress;
                 node.scrollTop = node.scrollHeight;

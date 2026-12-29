@@ -48,6 +48,8 @@ const online = new Map(),
     pendingDeploys = new Map(),
     // Что сейчас выкладывает машина: id запуска -> publish | rollback
     deployActions = new Map(),
+    // Расход идущих заходов: id запуска -> {turn, cost, input, cached, output}; в базу попадает по окончании
+    live = new Map(),
     // Открытые страницы трекера
     pages = new Set();
 
@@ -232,7 +234,7 @@ async function view() {
     const runs = await db.query("SELECT r.*, DATE_FORMAT(r.updated_at, '%d.%m %H:%i') AS updated, UNIX_TIMESTAMP(r.updated_at) AS updated_ts FROM tracker_run r"),
         byTask = new Map(runs.map((run) => [run.task_id, {
             state: run.state, machine: run.machine, turn: run.turn, branch: run.branch, again: !!run.again,
-            progress: run.progress || '', cost: Number(run.cost), queuePos: Number(run.queue_pos), updated: run.updated,
+            progress: run.progress || '', cost: spending(run).cost, spent: spending(run), queuePos: Number(run.queue_pos), updated: run.updated,
             updatedTs: Number(run.updated_ts), deployAction: deployActions.get(Number(run.id)) || '',
         }]));
 
@@ -248,6 +250,26 @@ async function view() {
                     busy.state === 'stopping' ? 'stopping' : 'task';
             return {machine, online: online.has(machine), task: busy ? busy.task_id : null, doing};
         }),
+    };
+}
+
+
+const amount = (value, max) => Math.min(Math.max(Number(value) || 0, 0), max);
+
+function usageOf(cost, tokens) {
+    const {input, cached, output} = tokens && typeof tokens === 'object' ? tokens : {},
+        count = (value) => Math.round(amount(value, 1e10));
+    return {cost: amount(cost, 1000), input: count(input), cached: count(cached), output: count(output)};
+}
+
+
+// Всего на задачу вместе с идущим заходом
+function spending(run) {
+    const now = live.get(Number(run.id)),
+        extra = now && now.turn === run.turn && ['running', 'stopping'].includes(run.state) ? now : usageOf(0);
+    return {
+        cost: Number(run.cost) + extra.cost, input: Number(run.tokens_in) + extra.input,
+        cached: Number(run.tokens_cached) + extra.cached, output: Number(run.tokens_out) + extra.output,
     };
 }
 
@@ -737,7 +759,11 @@ function connect(socket) {
                 result = await db.query("UPDATE tracker_run SET progress=?, session_id=IF(?='', session_id, ?) " +
                     "WHERE id=? AND machine=? AND turn=? AND state IN ('running','publishing')",
                     [progress, text(data.session, 64), text(data.session, 64), Number(data.run) || 0, machine, Number(data.turn) || 0]);
-            if (result.affectedRows) pages.forEach((page) => page.emit('tracker-progress', {task: Number(data.task) || 0, progress}));
+            if (!result.affectedRows) return;
+
+            const [run] = await db.query("SELECT * FROM tracker_run WHERE id=?", [Number(data.run) || 0]);
+            if (data.usage && typeof data.usage === 'object') live.set(Number(run.id), Object.assign(usageOf(data.usage.cost, data.usage.tokens), {turn: run.turn}));
+            pages.forEach((page) => page.emit('tracker-progress', {task: run.task_id, progress, spent: spending(run)}));
         }).catch((err) => err.friendly || log('[worker] ' + err));
     });
 
@@ -760,11 +786,13 @@ function connect(socket) {
             comment = text(data.text, RESULT_MAX).trim(),
             question = !again && data.state === 'waiting' ? parseQuestion(comment) : null,
             pos = again ? await nextQueuePos() : 0,
-            cost = Math.min(Math.max(Number(data.cost) || 0, 0), 1000);
+            usage = usageOf(data.cost, data.tokens),
+            {cost} = usage;
 
+        live.delete(Number(run.id));
         await finish(run, data.state);
-        await db.query("UPDATE tracker_run SET session_id=?, branch=?, cost=cost+?, comment_id=GREATEST(comment_id, ?), state=?, queue_pos=IF(?, ?, queue_pos) WHERE id=?",
-            [text(data.session, 64) || run.session_id, text(data.branch, 80) || run.branch, cost,
+        await db.query("UPDATE tracker_run SET session_id=?, branch=?, cost=cost+?, tokens_in=tokens_in+?, tokens_cached=tokens_cached+?, tokens_out=tokens_out+?, comment_id=GREATEST(comment_id, ?), state=?, queue_pos=IF(?, ?, queue_pos) WHERE id=?",
+            [text(data.session, 64) || run.session_id, text(data.branch, 80) || run.branch, cost, usage.input, usage.cached, usage.output,
                 Number(data.commentId) || 0, again ? 'queued' : data.state, again ? 1 : 0, pos, run.id]);
         if (cost > 0) await db.query("INSERT INTO tracker_cost (task_id, machine, cost, created_at) VALUES (?, ?, ?, NOW())", [run.task_id, machine, cost]);
         if (again) await db.query("UPDATE tracker_task SET status='queued' WHERE id=?", [run.task_id]);

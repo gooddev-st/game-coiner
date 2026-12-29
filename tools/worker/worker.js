@@ -45,6 +45,7 @@ const SERVER = option('server', 'http://localhost:3000'),
     MEMORY_WANTED = Math.round(Number(option('memory', MEMORY / 1024)) * 1024),
     HARDEN = ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges'],
     PROGRESS_LINES = 12,
+    USAGE_INTERVAL = 5000,
     BALANCE_INTERVAL = 60 * 1000;
 
 // Без свопа: разросшийся контейнер падает сам, а не тормозит остальные
@@ -276,6 +277,12 @@ function agent(run, place, session, limit, devReady) {
     return new Promise((done) => {
         const result = {session, text: '', cost: 0, error: ''},
             lines = [],
+            usageTimer = setInterval(async () => {
+                const usage = await spent(run.task.id, '--tail', '20');
+                if (!usage || usage.cost === (result.usage || {}).cost) return;
+                result.usage = usage;
+                report();
+            }, USAGE_INTERVAL),
             args = ['run', '--name', prefix(run.task.id) + '-agent', '--label', LABEL, '--network', prefix(run.task.id) + '-in', ...HARDEN,
                 ...memory(limit), '--cpus', '2', '--pids-limit', '1024',
                 ...(devReady ? ['--network-alias', 'game-server',
@@ -296,7 +303,7 @@ function agent(run, place, session, limit, devReady) {
             timer = timer || setTimeout(() => {
                 timer = null;
                 socket.volatile.emit('worker-progress', {run: run.id, turn: run.turn, task: run.task.id, session: result.session,
-                    progress: lines.join('\n')});
+                    progress: lines.join('\n'), usage: result.usage});
             }, 2000);
         };
         const event = (line) => {
@@ -340,6 +347,7 @@ function agent(run, place, session, limit, devReady) {
         child.on('error', (err) => errors = err.message);
         child.on('close', async (code) => {
             clearTimeout(timer);
+            clearInterval(usageTimer);
             if (code === 137 && await quiet('inspect', '-f', '{{.State.OOMKilled}}', prefix(run.task.id) + '-agent') === 'true') {
                 result.error = 'агенту не хватило памяти. Нажмите «Запустить ещё раз»: он продолжит с этого места';
             }
@@ -351,9 +359,12 @@ function agent(run, place, session, limit, devReady) {
 
 
 // Прокси считает и пиковый тариф, opencode - нет
-async function spent(task) {
-    const lines = (await quiet('logs', prefix(task) + '-proxy')).match(/^расход \d+\.\d+/gm);
-    return lines ? Number(lines.pop().split(' ')[1]) : null;
+async function spent(task, ...options) {
+    const lines = String(await quiet('logs', ...options, prefix(task) + '-proxy')).match(/^расход .+$/gm),
+        found = lines && /^расход (\d+\.\d+).* всего токенов (\d+)\/(\d+)\/(\d+)$/.exec(lines.pop());
+    if (!found) return null;
+    const [cost, input, cached, output] = found.slice(1).map(Number);
+    return {cost, tokens: {input, cached, output}};
 }
 
 
@@ -394,11 +405,11 @@ async function execute(run) {
     }, TURN_MAX);
     const result = await agent(run, place, kept ? run.session : '', limit, devReady);
     clearTimeout(expire);
-    const cost = await spent(run.task.id);
+    const usage = await spent(run.task.id);
     // Дальше файлы агента читает этот процесс: контейнер уже не должен их менять
     await cleanup(run.task.id);
 
-    const out = {session: result.session, cost: cost === null ? result.cost : cost, branch: run.branch};
+    const out = {session: result.session, cost: usage ? usage.cost : result.cost, tokens: usage ? usage.tokens : undefined, branch: run.branch};
     if (current.stopped) return Object.assign(out, {state: 'stopped', text: 'Остановлен. Изменения не в ветке, но сохранены: новый запуск продолжит с этого места.'});
 
     const branch = 'task/bot-' + run.task.id,

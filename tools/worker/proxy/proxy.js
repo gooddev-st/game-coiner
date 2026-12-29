@@ -30,6 +30,8 @@ const KEY = fs.readFileSync('/run/deepseek.key', 'utf8').trim(),
 
 let used = 0,
     spent = 0,
+    // Токены за заход: все входные, из них из кэша, ответы
+    total = {input: 0, cached: 0, output: 0},
     misses = 0;
 
 function refuse(res, code, message) {
@@ -59,11 +61,15 @@ function tokens(usage) {
 
 
 function account(model, usage, agentic) {
-    const {hit, miss} = tokens(usage);
+    const {hit, miss, output} = tokens(usage);
+    total.input += hit + miss;
+    total.cached += hit;
+    total.output += output;
     spent += price(model, usage, new Date());
     // Сжатие переписки идёт без инструментов и всегда мимо кэша
     if (agentic) misses = miss >= MISS_TOKENS && miss > hit ? misses + 1 : 0;
-    console.log('расход ' + spent.toFixed(6) + ', из кэша ' + hit + ', мимо ' + miss);
+    console.log('расход ' + spent.toFixed(6) + ', из кэша ' + hit + ', мимо ' + miss +
+        ', всего токенов ' + [total.input, total.cached, total.output].join('/'));
 }
 
 
