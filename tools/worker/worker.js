@@ -158,7 +158,11 @@ function prepare(run) {
     fs.rmSync(dev, {recursive: true, force: true});
     for (const name of ['req', 'res', 'shots']) fs.mkdirSync(path.join(dev, name), {recursive: true});
 
-    return {home, work, shots, dev, baseFile, init: path.join(home, 'init.sql')};
+    const report = path.join(home, 'report');
+    fs.rmSync(report, {recursive: true, force: true});
+    fs.mkdirSync(report);
+
+    return {home, work, shots, dev, report, baseFile, init: path.join(home, 'init.sql')};
 }
 
 
@@ -353,6 +357,19 @@ async function spent(task) {
 }
 
 
+// Снимки агента для владельца: [{caption, data: base64}]
+function reportShots(dir) {
+    try {
+        return JSON.parse(fs.readFileSync(path.join(dir, 'list.json'), 'utf8'))
+            .map(({file, caption}) => ({caption, data: fs.readFileSync(file).toString('base64')}));
+    }
+    catch (e) {
+        if (e.code !== 'ENOENT') say('Снимки к отчёту не прочитались: ' + e.message);
+        return [];
+    }
+}
+
+
 async function execute(run) {
     const place = prepare(run),
         kept = run.session && await quiet('volume', 'inspect', volume(run.task.id)),
@@ -364,7 +381,7 @@ async function execute(run) {
     if (current.stopped) return {state: 'stopped', text: 'Остановлен до начала работы.'};
 
     let devReady = false;
-    await hostdev.start({task: run.task.id, work: place.work, dev: place.dev, gamePort,
+    await hostdev.start({task: run.task.id, work: place.work, dev: place.dev, report: place.report, gamePort,
         cache: path.join(STATE, 'dev-cache'), log: say}).then(() => devReady = true)
         .catch((e) => say('Помощник хоста не запущен: ' + e.message));
     if (current.stopped) {
@@ -407,7 +424,7 @@ async function execute(run) {
 
     const problem = current.expired ? 'время захода вышло' : result.error,
         state = problem ? 'failed' : /^\W*ВОПРОС:/m.test(result.text) ? 'waiting' : 'check';
-    return Object.assign(out, {state, text: [problem && 'Не закончил: ' + problem, result.text.slice(0, 5000), ...notes].filter(Boolean).join('\n\n')});
+    return Object.assign(out, {state, shots: reportShots(place.report), text: [problem && 'Не закончил: ' + problem, result.text.slice(0, 5000), ...notes].filter(Boolean).join('\n\n')});
 }
 
 
@@ -620,7 +637,15 @@ async function deliver() {
     const report = outbox();
     if (!report) return true;
 
-    const result = await request('worker-done', report);
+    const {shots = [], ...done} = report;
+    for (const [position, {caption, data}] of shots.entries()) {
+        const sent = await request('worker-shot', {run: report.run, turn: report.turn, position, caption, data: Buffer.from(data, 'base64')});
+        if (sent.ok) continue;
+        if (!socket.connected) return false;
+        say('Снимок к отчёту №' + report.task + ' не принят: ' + (sent.error || 'сервер не ответил'));
+    }
+
+    const result = await request('worker-done', done);
     if (!result.ok) {
         say('Итог №' + report.task + ' пока не принят: ' + (result.error || 'нет связи'));
         return false;

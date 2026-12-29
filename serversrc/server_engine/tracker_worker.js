@@ -9,11 +9,13 @@ const crypto = require('crypto');
 const db = require('./db.js');
 const log = require('./log.js');
 const push = require('./push.js');
+const jpeg = require('./tracker_jpeg.js');
 
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, publish, view, balanceView, isActive, author, recover, changed, wake, watchHold, setPeakPause};
+module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, publish, view, balanceView, isActive, author, recover, changed, wake, watchHold, setPeakPause,
+    reportShots, getReportShot, cleanupShots};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
         .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[AB]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),
@@ -28,6 +30,13 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
     // Часы двойного тарифа DeepSeek, UTC, пн-пт; повторены в static/tracker.js и tools/worker/proxy/proxy.js
     PEAK_HOURS = [[1, 4], [6, 10]],
     HOLD_CHECK = 30 * 1000,
+    // Снимки к отчёту: на заход, размер, сторона, место на всех и сколько живут после закрытия задачи
+    REPORT_SHOTS = 3,
+    REPORT_SHOT_MAX = 400 * 1024,
+    REPORT_SIDE_MAX = 2000,
+    REPORT_STORAGE_MAX = 20 * 1024 * 1024,
+    REPORT_KEEP_DAYS = 7,
+    CAPTION_MAX = 120,
     QUESTION_MAX = 2000,
     OPTION_MAX = 200,
     OPTIONS_MIN = 2,
@@ -240,6 +249,77 @@ async function view() {
             return {machine, online: online.has(machine), task: busy ? busy.task_id : null, doing};
         }),
     };
+}
+
+
+async function reportShots() {
+    const rows = await db.query("SELECT id, comment_id, caption, size FROM tracker_report_shot ORDER BY position, id"),
+        byComment = new Map();
+    let size = 0;
+
+    rows.forEach((row) => {
+        size += row.size;
+        if (!row.comment_id) return;
+        if (!byComment.has(row.comment_id)) byComment.set(row.comment_id, []);
+        byComment.get(row.comment_id).push({id: row.id, caption: row.caption});
+    });
+    return {byComment, size, max: REPORT_STORAGE_MAX};
+}
+
+
+async function getReportShot(data) {
+    const [row] = await db.query("SELECT data FROM tracker_report_shot WHERE id=?", [Number(data.id) || 0]);
+    if (!row) throw fail('Снимок не найден');
+    return {data: row.data};
+}
+
+
+// Снимки давно закрытых задач и не попавшие ни в один отчёт
+function cleanupShots() {
+    return db.query("DELETE s FROM tracker_report_shot s LEFT JOIN tracker_task t ON t.id=s.task_id " +
+        "WHERE t.id IS NULL OR (t.status IN ('done','declined') AND t.updated_at < NOW() - INTERVAL ? DAY) " +
+        "OR (s.comment_id=0 AND s.created_at < NOW() - INTERVAL 1 DAY)", [REPORT_KEEP_DAYS]);
+}
+
+
+// Освободить место под новый снимок: сначала закрытые задачи, затем самые старые
+async function freeShots(taskId, need) {
+    const rows = await db.query("SELECT s.id, s.size, s.task_id FROM tracker_report_shot s LEFT JOIN tracker_task t ON t.id=s.task_id " +
+        "ORDER BY COALESCE(t.status IN ('done','declined'), 1) DESC, s.created_at, s.id");
+    let total = rows.reduce((sum, row) => sum + row.size, 0) + need;
+
+    for (const row of rows) {
+        if (total <= REPORT_STORAGE_MAX) break;
+        if (row.task_id === taskId) continue;
+        await db.query("DELETE FROM tracker_report_shot WHERE id=?", [row.id]);
+        total -= row.size;
+    }
+}
+
+
+// Повторная отправка того же снимка заменяет его
+async function addReportShot(machine, data) {
+    const position = Number(data && data.position),
+        buffer = data && data.data,
+        [run] = await db.query("SELECT task_id, turn FROM tracker_run WHERE id=? AND machine=? AND turn=? AND state='running'",
+            [Number(data && data.run) || 0, machine, Number(data && data.turn) || 0]);
+    if (!run) throw fail('Заход уже закончен');
+    if (!Number.isInteger(position) || position < 0 || position >= REPORT_SHOTS) throw fail('Не больше ' + REPORT_SHOTS + ' снимков');
+
+    const problem = jpeg.problem(buffer, REPORT_SHOT_MAX, REPORT_SIDE_MAX);
+    if (problem) throw fail(problem);
+
+    await freeShots(run.task_id, buffer.length);
+    await db.query("REPLACE INTO tracker_report_shot (task_id, turn, position, caption, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW())",
+        [run.task_id, run.turn, position, text(data.caption, CAPTION_MAX), buffer.length, buffer]);
+    return {};
+}
+
+
+// Привязать снимки захода к его отчёту; у задачи остаются только последние
+async function linkShots(run, commentId) {
+    const result = await db.query("UPDATE tracker_report_shot SET comment_id=? WHERE task_id=? AND turn=?", [commentId, run.task_id, run.turn]);
+    if (result.affectedRows) await db.query("DELETE FROM tracker_report_shot WHERE task_id=? AND turn<>?", [run.task_id, run.turn]);
 }
 
 
@@ -661,6 +741,11 @@ function connect(socket) {
         }).catch((err) => err.friendly || log('[worker] ' + err));
     });
 
+    socket.on('worker-shot', (data, ack) => answer(ack, () => serial(() => {
+        mine();
+        return addReportShot(machine, data);
+    })));
+
     // Повторная сдача того же захода ничего не меняет
     socket.on('worker-done', (data, ack) => answer(ack, () => serial(async () => {
         mine();
@@ -684,8 +769,10 @@ function connect(socket) {
         if (cost > 0) await db.query("INSERT INTO tracker_cost (task_id, machine, cost, created_at) VALUES (?, ?, ?, NOW())", [run.task_id, machine, cost]);
         if (again) await db.query("UPDATE tracker_task SET status='queued' WHERE id=?", [run.task_id]);
         if (comment) {
-            await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",
+            const added = await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",
                 [run.task_id, author(machine), comment]);
+            // У деплоя тот же номер захода, что и у отчёта
+            if (!wasPublishing) await linkShots(run, added.insertId);
         }
         if (question) {
             const inserted = await db.query("INSERT INTO tracker_question (task_id, run_id, text, options, created_at) VALUES (?, ?, ?, ?, NOW())",

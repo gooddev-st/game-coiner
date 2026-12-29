@@ -8,6 +8,7 @@ const db = require('./db.js');
 const auth = require('./auth.js');
 const log = require('./log.js');
 const worker = require('./tracker_worker.js');
+const jpeg = require('./tracker_jpeg.js');
 const {OWNERS} = worker;
 
 module.exports = {handle, login, start};
@@ -62,6 +63,7 @@ function cleanup() {
     db.query("DELETE s FROM tracker_shot s JOIN tracker_task t ON t.id=s.task_id " +
         "WHERE t.status IN ('done','declined') AND t.updated_at < NOW() - INTERVAL ? DAY", [SHOT_KEEP_DAYS])
         .catch((err) => log('[tracker] очистка картинок: ' + err));
+    worker.cleanupShots().catch((err) => log('[tracker] очистка снимков исполнителей: ' + err));
 }
 
 
@@ -124,6 +126,7 @@ function handle(user, socket, data, ack) {
             if (data.action === 'run-rollback') return worker.publish(data, 'rollback');
             if (data.action === 'run-message') return addComment(user, data).then(() => worker.message(data));
             if (data.action === 'shot-get') return getShot(data);
+            if (data.action === 'report-shot-get') return worker.getReportShot(data);
             if (data.action === 'status') return setStatus(user, data);
             if (data.action === 'comment') return addComment(user, data);
             if (data.action === 'answer') return worker.answer(user, data);
@@ -201,27 +204,6 @@ function create(user, socket, isOwner, data) {
 }
 
 
-// Размеры из заголовка JPEG; null - это не JPEG
-function jpegSize(buffer) {
-    if (buffer.length < 4 || buffer[0] !== 0xFF || buffer[1] !== 0xD8 ||
-        buffer[buffer.length - 2] !== 0xFF || buffer[buffer.length - 1] !== 0xD9) return null;
-
-    let pos = 2;
-
-    while (pos + 9 < buffer.length && buffer[pos] === 0xFF) {
-        const marker = buffer[pos + 1];
-
-        // SOF0-SOF15, кроме таблиц и расширений
-        if (marker >= 0xC0 && marker <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(marker)) {
-            return {height: buffer.readUInt16BE(pos + 5), width: buffer.readUInt16BE(pos + 7)};
-        }
-        pos += 2 + buffer.readUInt16BE(pos + 2);
-    }
-
-    return null;
-}
-
-
 function permitShot(user, id) {
     const now = Date.now();
 
@@ -231,12 +213,8 @@ function permitShot(user, id) {
 
 
 function checkShot(buffer) {
-    if (!Buffer.isBuffer(buffer) || buffer.length > SHOT_MAX) throw fail('Картинка слишком большая');
-
-    const size = jpegSize(buffer);
-    if (!size || !size.width || !size.height || size.width > SHOT_SIDE_MAX || size.height > SHOT_SIDE_MAX) {
-        throw fail('Нужна картинка JPEG не больше ' + SHOT_SIDE_MAX + ' точек по стороне');
-    }
+    const problem = jpeg.problem(buffer, SHOT_MAX, SHOT_SIDE_MAX);
+    if (problem) throw fail(problem);
 }
 
 
@@ -312,22 +290,23 @@ function list() {
             "FROM tracker_task t LEFT JOIN user u ON u.id=t.user_id " +
             "ORDER BY t.status IN ('done','declined'), FIELD(t.status, 'check', 'work', 'queued', 'new', 'done', 'declined'), " +
             "t.id DESC LIMIT ?", [LIST_MAX]),
-        db.query("SELECT task_id, author, text, DATE_FORMAT(created_at, '%d.%m %H:%i') AS created " +
+        db.query("SELECT id, task_id, author, text, DATE_FORMAT(created_at, '%d.%m %H:%i') AS created " +
             "FROM tracker_comment ORDER BY id"),
         db.query("SELECT id, task_id, text, options, answer, answer_text, answered_by, " +
             "DATE_FORMAT(created_at, '%d.%m %H:%i') AS created, DATE_FORMAT(answered_at, '%d.%m %H:%i') AS answered " +
             "FROM tracker_question ORDER BY id"),
         storage(),
         worker.view(),
-    ]).then(([rows, comments, questions, storage, workers]) => ({
-        storage,
+        worker.reportShots(),
+    ]).then(([rows, comments, questions, storage, workers, reports]) => ({
+        storage: Object.assign(storage, {reports: reports.size, reportsMax: reports.max}),
         machines: workers.machines,
         balance: workers.balance,
         costs: workers.costs,
         peakPause: workers.peakPause,
         tasks: rows.map((row) => {
             const thread = comments.filter((item) => item.task_id === row.id)
-                .map(({author, text, created}) => ({author, text, created})),
+                .map(({id, author, text, created}) => ({author, text, created, shots: reports.byComment.get(id) || []})),
                 asked = questions.filter((item) => item.task_id === row.id).map((item) => ({
                     id: item.id,
                     text: item.text,

@@ -808,7 +808,8 @@
         if (!rows.length) add(list, element('div', 'empty', 'Под фильтры ничего не подходит'));
         if (storage) {
             add(list, element('small', 'usage', 'Снимки игроков: ' + megabytes(storage.public) + ' из ' + megabytes(storage.publicMax) +
-                ' · все картинки: ' + megabytes(storage.total) + ' из ' + megabytes(storage.totalMax)));
+                ' · все картинки: ' + megabytes(storage.total) + ' из ' + megabytes(storage.totalMax) +
+                ' · снимки исполнителей: ' + megabytes(storage.reports) + ' из ' + megabytes(storage.reportsMax)));
         }
         add(list, control('Выйти из трекера', logout, 'logout'));
 
@@ -932,6 +933,22 @@
         return box;
     }
 
+    function reportShots(shots) {
+        if (!shots || !shots.length) return null;
+        const box = element('div', 'shots');
+        shots.forEach(({id, caption}) => {
+            const image = element('img');
+            image.alt = caption;
+            loadImage(id, true).then((url) => {
+                if (!url) return;
+                image.src = url;
+                image.addEventListener('click', () => preview(url));
+            });
+            add(box, add(element('div', 'shot'), image, element('small', '', caption)));
+        });
+        return box;
+    }
+
     function commentBlock(item) {
         const system = item.author === 'Трекер',
             box = element('div', 'comment' + (system ? ' system' : ''));
@@ -947,7 +964,7 @@
             add(box, details);
         }
         else add(box, element('div', 'comment-body', item.text));
-        return box;
+        return add(box, reportShots(item.shots));
     }
 
     // Служебные записи, которые не рассказывают, что сделано
@@ -965,7 +982,7 @@
             note = lines.findIndex((line) => BRANCH_NOTE.test(line)),
             own = note < 0 ? lines : lines.slice(0, note),
             start = own.findIndex((line) => CHECK_TITLE.test(line));
-        return {author: item.author, created: item.created,
+        return {author: item.author, created: item.created, shots: item.shots,
             done: (start < 0 ? own : own.slice(0, start)).join('\n').trim(),
             check: start < 0 ? '' : [own[start].replace(CHECK_TITLE, '')].concat(own.slice(start + 1)).join('\n').trim()};
     }
@@ -978,7 +995,8 @@
             done = element('details');
         add(box, element('small', '', report.author + ' · ' + report.created),
             report.check && element('b', '', 'Как проверить'),
-            report.check && element('div', 'comment-body', report.check));
+            report.check && element('div', 'comment-body', report.check),
+            reportShots(report.shots));
         if (report.done) {
             done.open = !report.check;
             add(box, add(done, element('summary', '', 'Что сделано'), element('div', 'comment-body', report.done)));
@@ -1192,13 +1210,15 @@
         for (const blob of blobs) await action({action: 'shot', id: task.id, data: await blob.arrayBuffer()});
     }
 
-    async function loadImage(id) {
-        if (!images.has(id)) {
-            const result = await request('tracker', {action: 'shot-get', id});
+    // report - снимок исполнителя, у них своя нумерация
+    async function loadImage(id, report) {
+        const key = (report ? 'report-' : '') + id;
+        if (!images.has(key)) {
+            const result = await request('tracker', {action: report ? 'report-shot-get' : 'shot-get', id});
             if (!result.ok) return '';
-            images.set(id, URL.createObjectURL(new Blob([result.data], {type: 'image/jpeg'})));
+            images.set(key, URL.createObjectURL(new Blob([result.data], {type: 'image/jpeg'})));
         }
-        return images.get(id);
+        return images.get(key);
     }
 
     function preview(url) {

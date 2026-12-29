@@ -4,6 +4,7 @@
  *   req/<id>.json - запросы {id, cmd, args}
  *   res/<id>.json - ответы {ok, out, error, file}
  *   shots/       - снимки для агента
+ * Снимки к отчёту («browser report») складываются в каталог, которого агент не видит.
  * Сборка идёт доверенными файлами из копии воркера (SOURCE), а из /work берутся только исходники clientsrc/*.js.
  */
 const {spawn} = require('child_process');
@@ -18,6 +19,7 @@ const MOBILE = path.join(SOURCE, '.claude/skills/mobile-check/mobile.mjs');
 const BUILT = ['client.js', 'chat.js', 'minimap-render.js', 'sound-engine.js'];
 const TRUSTED = ['package.json', 'package-lock.json', 'webpack.config.js'];
 const BROWSER_COMMANDS = new Set(['wait', 'login', 'shot', 'tap', 'dtap', 'hold', 'swipe', 'type', 'eval', 'reload', 'errors']);
+const REPORT_SHOTS = 3;
 const DEVICES = ['iphone', 'android', 'small', 'desktop'];
 const TYPES = {
     '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -589,9 +591,23 @@ async function runMobile(s, args, timeout) {
     return result.out;
 }
 
+// Снимок для владельца: хранятся последние REPORT_SHOTS
+async function reportShot(s, caption) {
+    if (!s.report) throw new Error('Снимки к отчёту в этом заходе недоступны');
+    if (!caption) throw new Error('Нужна подпись: browser report "что видно на снимке"');
+    const file = path.join(s.report, Date.now() + '-' + crypto.randomBytes(3).toString('hex') + '.jpg'),
+        out = await runMobile(s, ['shot', file], 120000);
+    if (!fs.existsSync(file) || !fs.statSync(file).size) throw new Error('Снимок не создан: ' + out);
+
+    s.reported.push({file, caption: caption.replace(/\s+/g, ' ').trim().slice(0, 120)});
+    while (s.reported.length > REPORT_SHOTS) fs.rmSync(s.reported.shift().file, {force: true});
+    fs.writeFileSync(path.join(s.report, 'list.json'), JSON.stringify(s.reported));
+    return {ok: true, out: 'Снимок приложен к отчёту (' + s.reported.length + ' из ' + REPORT_SHOTS + ', при новых старые убираются)'};
+}
+
 async function browserCommand(s, args) {
     const [name, ...rest] = args;
-    if (!name) throw new Error('Команды: start, stop, ' + [...BROWSER_COMMANDS].join(', '));
+    if (!name) throw new Error('Команды: start, stop, report, ' + [...BROWSER_COMMANDS].join(', '));
     if (name === 'start') return startBrowser(s, rest);
     if (name === 'stop') {
         if (!s.browser) return {ok: true, out: 'Браузер уже остановлен'};
@@ -603,7 +619,8 @@ async function browserCommand(s, args) {
         await stopBrowser(s);
         return {ok: true, out: 'Браузер остановлен'};
     }
-    if (!BROWSER_COMMANDS.has(name)) throw new Error('Неизвестная команда браузера: ' + name + '. Команды: start, stop, ' + [...BROWSER_COMMANDS].join(', '));
+    if (name === 'report') return reportShot(s, rest.join(' '));
+    if (!BROWSER_COMMANDS.has(name)) throw new Error('Неизвестная команда браузера: ' + name + '. Команды: start, stop, report, ' + [...BROWSER_COMMANDS].join(', '));
     if (name === 'shot') {
         if (!s.browser) throw new Error('Браузер не запущен: сначала node tools/host.js browser start');
         const file = 'shot-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex') + '.png',
@@ -703,7 +720,7 @@ async function start(options) {
     const log = options.log || (() => {});
     const staticServer = await startStatic(options.work, options.gamePort, log);
     const s = {
-        task: options.task, work: options.work, dev, cache: options.cache, gamePort: options.gamePort,
+        task: options.task, work: options.work, dev, report: options.report || '', reported: [], cache: options.cache, gamePort: options.gamePort,
         staticServer, staticPort: staticServer.address().port, browser: null, processing: false, timer: null,
         env: Object.assign({}, process.env), chrome: findChrome(), log,
     };

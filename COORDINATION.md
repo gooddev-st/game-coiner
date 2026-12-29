@@ -112,6 +112,7 @@
 | Воркер: меньше расход токенов DeepSeek | `task/worker-tokens` | B | в master | `tools/worker/worker.js`, `tools/worker/agent/`; `AGENTS.md`, `readme.MD`, `COORDINATION.md` | миграций нет |
 | Воркер: лимит денег на заход, пиковый тариф и баланс вверху трекера, номера миграций | `task/worker-budget` | B | в master | `tools/worker/`, `worker.sh`; `static/tracker.{html,js}`, `static/css/tracker.css`; `readme.MD`, `COORDINATION.md` | миграций нет; диапазоны A `050–059`, B `060–069` |
 | Трекер: приёмка, пауза в пик, срок «Не раньше», расходы, «Что проверить» | `task/tracker-five` | B | в master | `static/tracker.{html,js}`, `static/css/tracker.css`; `serversrc/server_engine/tracker*.js`; `tools/tracker.js`; `tools/worker/agent/rules.md`; `local/init.sql` | миграции `060`, `061`, `062` |
+| Воркеры: обязательная проверка в браузере и снимки к отчёту | `task/worker-report-shots` | B | в master | `tools/worker/`, `tools/host.js`; `serversrc/server_engine/tracker*.js`; `static/tracker.{html,js}`, `static/css/tracker.css`; `.claude/skills/mobile-check/mobile.mjs` | миграция `063`; событие `worker-shot` |
 | Автозапуск воркера на Linux (systemd --user) | `task/worker-autostart-linux` | A | в master | `worker.sh`; `readme.MD`, `TODO.md`, `COORDINATION.md` | нет |
 
 Поля для заполнения:

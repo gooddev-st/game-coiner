@@ -18,6 +18,7 @@ const USAGE = `Использование:
   node tools/host.js browser wait 4
   node tools/host.js browser login
   node tools/host.js browser shot /tmp/1.png
+  node tools/host.js browser report "подпись"   (снимок к отчёту для владельца, последние 3)
   node tools/host.js browser tap 195 300        (или CSS-селектор)
   node tools/host.js browser dtap|hold|swipe|type|eval|reload|errors|stop ...
 Сборка и Chrome идут на машине-воркере, вне контейнера. Сервер подними в контейнере: cd serversrc && node server.js`;

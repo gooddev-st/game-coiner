@@ -161,9 +161,15 @@ async function serve(flags) {
         async wait([seconds]) { await sleep(seconds * 1000); return 'ok'; },
         // Пиксель снимка равен CSS-пикселю: координаты с него можно передавать в tap
         async shot([file]) {
-            const {data} = await send('Page.captureScreenshot', {format: 'png',
-                clip: {x: 0, y: 0, width: device.width, height: device.height, scale: 1 / device.scale}});
-            writeFileSync(file, Buffer.from(data, 'base64'));
+            const clip = {x: 0, y: 0, width: device.width, height: device.height, scale: 1 / device.scale};
+            let image;
+            // .jpg - для трекера, там снимок не больше 400 КБ
+            for (const quality of /\.jpe?g$/i.test(file) ? [80, 60, 40] : [0]) {
+                const {data} = await send('Page.captureScreenshot', Object.assign({clip}, quality ? {format: 'jpeg', quality} : {format: 'png'}));
+                image = Buffer.from(data, 'base64');
+                if (image.length <= 400 * 1024) break;
+            }
+            writeFileSync(file, image);
             return file;
         },
         async errors() { return errors.length ? errors.splice(0).join('\n') : 'ошибок нет'; },
