@@ -87,7 +87,7 @@
         @keyframes loader-snow { from { background-position: 0 0, 45px 30px, 0 0; } to { background-position: 40px 260px, 20px 210px, 0 0; } }
         @media (prefers-reduced-motion: reduce) { .new-year #loading.loader { animation: none; } }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.68" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.69" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -142,11 +142,6 @@
         </div>
     </div>
     <div class="new-year-garland" aria-hidden="true"><i></i><i></i></div>
-    <div id="guide" class="guide" style="display: none">
-        <div class="guide-card" title="Свернуть подсказку"><span class="guide-text"></span><span class="guide-close" aria-hidden="true">✕</span></div>
-        <button type="button" class="guide-more" title="Показать подсказку" aria-label="Показать подсказку">?</button>
-        <div class="guide-note"></div>
-    </div>
     <div id="today-backdrop" class="today-backdrop" style="display: none"></div>
     <div id="today-panel" class="today-panel" style="display: none" role="dialog" aria-label="Сегодня">
         <div class="today-head">
@@ -217,7 +212,6 @@
             <div id="dialog-quests" class="dialog-quests" style="display: none"></div>
         </div>
     </div>
-    <div id="quest-tracker" class="quest-tracker" style="display: none"></div>
     <div id="shop-panel" class="inventory-panel shop-panel mobile-buy" style="display: none">
         <div class="shop-head">
             <h2>Лавка</h2>
@@ -384,18 +378,6 @@
                 <button id="fullscreen_button" class="tool-button fullscreen-button" type="button" title="На весь экран">⛶</button>
             </div>
         </div>
-    </div>
-    <!-- Телефон: плашка выбранной цели под верхней полосой героя -->
-    <div id="target-plaque" class="target-plaque">
-        <canvas id="target-plaque-portrait" class="target-plaque-portrait" width="22" height="26"></canvas>
-        <span id="target-plaque-level" class="frame-level"></span>
-        <span class="target-plaque-main">
-            <b id="target-plaque-name"></b>
-            <small id="target-plaque-info"></small>
-        </span>
-        <span id="target-plaque-states" class="target-plaque-states"></span>
-        <span id="target-plaque-hp" class="target-plaque-hp"><i id="target-plaque-hp-bar"></i><em id="target-plaque-hp-text"></em></span>
-        <button id="target-plaque-close" class="target-plaque-close" type="button" title="Снять цель">×</button>
     </div>
     <!-- ПК: рамка героя и выбранной цели, меню иконками. На телефоне вместо них #hero-panel -->
     <div id="unit-frames" class="unit-frames mode-double" style="display: none">
@@ -602,10 +584,30 @@
     </div>
 </div>
 <canvas id="minimap" class="minimap" style="display: none"></canvas>
-<div id="net-status" class="net-status unknown" style="display: none"><i></i><span></span></div>
-<div id="net-banner" class="net-banner"></div>
+<div id="top-stack" class="top-stack">
+    <div id="guide" class="guide" style="display: none">
+        <div class="guide-card" title="Свернуть подсказку"><span class="guide-text"></span><span class="guide-close" aria-hidden="true">✕</span></div>
+        <button type="button" class="guide-more" title="Показать подсказку" aria-label="Показать подсказку">?</button>
+        <div class="guide-note"></div>
+    </div>
+    <div id="quest-tracker" class="quest-tracker" style="display: none"></div>
+    <!-- Телефон: плашка выбранной цели под верхней полосой героя -->
+    <div id="target-plaque" class="target-plaque">
+        <canvas id="target-plaque-portrait" class="target-plaque-portrait" width="22" height="26"></canvas>
+        <span id="target-plaque-level" class="frame-level"></span>
+        <span class="target-plaque-main">
+            <b id="target-plaque-name"></b>
+            <small id="target-plaque-info"></small>
+        </span>
+        <span id="target-plaque-states" class="target-plaque-states"></span>
+        <span id="target-plaque-hp" class="target-plaque-hp"><i id="target-plaque-hp-bar"></i><em id="target-plaque-hp-text"></em></span>
+        <button id="target-plaque-close" class="target-plaque-close" type="button" title="Снять цель">×</button>
+    </div>
 <div id="rush-banner" class="rush-banner"></div>
 <div id="room-banner" class="room-banner"><b id="room-banner-name"></b><span id="room-banner-mobs"></span></div>
+</div>
+<div id="net-status" class="net-status unknown" style="display: none"><i></i><span></span></div>
+<div id="net-banner" class="net-banner"></div>
 <div id="journal-feed" class="journal-feed"></div>
 
 

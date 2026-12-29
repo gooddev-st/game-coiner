@@ -2848,7 +2848,7 @@ span.quest-claimed{
     opacity: 1;
 }
 .quest-tracker{
-    position: absolute;
+    position: fixed;
     z-index: 5;
     /* левее иконок панели героя */
     right: 50px;
@@ -6490,4 +6490,104 @@ html:has(#news-panel[style*="display: block"], #today-panel[style*="display: blo
     display: block;
     color: #ffb347;
     font-size: 12px;
+}
+
+/* Верхние панели одной стопкой: подсказки, трекер заданий, лихорадка, название комнаты.
+   ПК - по центру сверху; телефон - под полосой героя, чтобы плашки не накладывались друг на друга */
+.top-stack{
+    position: fixed;
+    z-index: 6;
+    top: 30px;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+.top-stack > *{
+    max-width: 100%;
+}
+.top-stack > .guide,
+.top-stack > .rush-banner,
+.top-stack > .room-banner{
+    position: static;
+    left: auto;
+    right: auto;
+    top: auto;
+    -webkit-transform: none;
+    transform: none;
+}
+.top-stack > .guide{
+    width: max-content;
+    max-width: min(560px, calc(100vw - 24px));
+}
+.top-stack .guide-card{
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.top-stack > .room-banner{
+    display: none;
+}
+.top-stack > .room-banner.shown,
+.top-stack > .room-banner.fading{
+    display: block;
+}
+.top-stack > .room-banner.shown{
+    -webkit-animation: stack-in .4s ease-out;
+    animation: stack-in .4s ease-out;
+}
+@-webkit-keyframes stack-in{
+    from{ opacity: 0; -webkit-transform: translateY(-10px); }
+    to{ opacity: 1; -webkit-transform: none; }
+}
+@keyframes stack-in{
+    from{ opacity: 0; transform: translateY(-10px); }
+    to{ opacity: 1; transform: none; }
+}
+/* Телефон: стопка под строкой цели и индикатора связи, с отступом от языка боковой панели */
+.touch .top-stack{
+    top: calc(76px + env(safe-area-inset-top));
+    padding: 0 calc(42px + env(safe-area-inset-right)) 0 calc(42px + env(safe-area-inset-left));
+    gap: 4px;
+}
+.touch .top-stack > .guide{
+    width: auto;
+    max-width: 100%;
+    align-items: center;
+}
+.touch .top-stack > .quest-tracker{
+    position: static;
+    right: auto;
+    top: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+@media (orientation: landscape){
+    /* альбомная: стопка слева от панели героя, правее индикатора связи */
+    .touch .top-stack{
+        top: calc(5px + env(safe-area-inset-top));
+        left: calc(68px + env(safe-area-inset-left));
+        right: calc(44px + env(safe-area-inset-right));
+        padding: 0;
+        align-items: flex-start;
+    }
+    .touch .top-stack > .guide,
+    .touch .top-stack > .quest-tracker,
+    .touch .top-stack > .rush-banner,
+    .touch .top-stack > .room-banner{
+        max-width: min(420px, 100%);
+    }
+    .touch .top-stack > .target-plaque.show{
+        position: static;
+        left: auto;
+        right: auto;
+        top: auto;
+        -webkit-transform: none;
+        transform: none;
+        max-width: min(420px, 100%);
+        order: -1;
+    }
 }
