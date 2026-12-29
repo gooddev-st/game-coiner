@@ -26,6 +26,8 @@
         STORAGE_FULL = 0.99,
         // Часы двойного тарифа DeepSeek, UTC, пн-пт; повторены в tools/worker/proxy/proxy.js и serversrc/server_engine/tracker_worker.js
         PEAK_HOURS = [[1, 4], [6, 10]],
+        // Счёт прокси идёт в долларах, а показываем расход и цены в юанях DeepSeek
+        USD_TO_CNY = 7.2,
         HOUR = 3600 * 1000,
         TEXT_MAX = 2000,
         KEY = 'coiner_tracker';
@@ -647,12 +649,14 @@
     const compact = (count) => count >= 1e6 ? (count / 1e6).toFixed(1).replace('.', ',') + ' млн' :
         count >= 1000 ? Math.round(count / 1000) + ' тыс.' : String(count);
 
+    const yuan = (cost, digits = 2) => '¥' + (cost * USD_TO_CNY).toFixed(digits);
+
     // Потрачено на задачу; full - с разбивкой токенов
     function spentText(run, full) {
         const {cost, input, cached, output} = run.spent || {cost: run.cost, input: 0, cached: 0, output: 0},
             count = input + output;
         if (!cost && !count) return '';
-        return '$' + cost.toFixed(3) + (count ? ' · ' + compact(count) + ' токенов' : '') +
+        return yuan(cost, 3) + (count ? ' · ' + compact(count) + ' токенов' : '') +
             (full && count ? ' (из кэша ' + compact(cached) + ', мимо кэша ' + compact(input - cached) + ', ответы ' + compact(output) + ')' : '');
     }
 
@@ -887,9 +891,9 @@
                 element('small', '', expensive ? ' до ' + until : ' пик начнётся: ' + until)),
             control((peakPause ? '☑' : '☐') + ' Не брать задачи в пик', () => action({action: 'peak-pause', on: !peakPause}), peakPause ? 'on' : ''),
             costs && add(element('span', '', 'Расход: '),
-                element('b', '', '$' + costs.day.toFixed(2)), element('small', '', ' за 24 часа · '),
-                element('b', '', '$' + costs.week.toFixed(2)), element('small', '', ' за 7 дней' + (costs.since ? ' (учёт с ' + costs.since + ')' : '') + ' · '),
-                element('b', '', '$' + costs.total.toFixed(2)), element('small', '', ' всего')),
+                element('b', '', yuan(costs.day)), element('small', '', ' за 24 часа · '),
+                element('b', '', yuan(costs.week)), element('small', '', ' за 7 дней' + (costs.since ? ' (учёт с ' + costs.since + ')' : '') + ' · '),
+                element('b', '', yuan(costs.total)), element('small', '', ' всего')),
             costs && costs.total > 0 && control('Самые дорогие', () => {
                 view.sort = 'cost';
                 view.desc = false;
