@@ -85,6 +85,8 @@ let rooms = {},
     camera = null,
     loots = {},
     teleports = {};
+// Разовые события комнаты из all-info: применяем, когда отрисовка дойдет до их t
+let timedEvents = [];
 let soundCtx = null,
     soundMaster = null,
     soundSfx = null,
@@ -105,6 +107,7 @@ function start(callback) {
     rooms = {};
 
     netclock.reset();
+    timedEvents = [];
 
     // Текущая комната. id и сама
     room_id = null;
@@ -229,31 +232,7 @@ function start(callback) {
     });
 
     //Взрывы, визуальные эффекты и другое...
-    events.on("entity", (eventName, type, data)=>{
-        if(type==="remove-coin" && data.room_id===room_id){
-
-            entities.add(null, data.x, data.y, 'boom1', .65);
-
-        }
-
-        if(type==="teleport-target" && data.room_id===room_id){
-
-            entities.add(null, data.x, data.y, 'barier', 0.65);
-        }
-
-        if(type==="push-effect" && data.room_id===room_id){
-
-            entities.add(null, data.x, data.y, 'push1', 0.15);
-        }
-
-        if((type==="charge" || type==="whirl" || type==="blink") && data.room_id===room_id){
-            setTimeout(() => skillfx.add(findUnit(data.id), type, data), netclock.delay());
-        }
-
-        if(type==="interrupt" && data.room_id===room_id){
-            setTimeout(() => floaters.addText(findUnit(data.id), 'Сбит!', '#ffd23f'), netclock.delay());
-        }
-    });
+    events.on("entity", onEntity);
 
     ui.skills.start();
 
@@ -423,6 +402,7 @@ function stop() {
 
     units.reset();
     loots = {};
+    timedEvents = [];
     hero.unit = null;
     entities.reset();
 
@@ -453,6 +433,7 @@ function onReconnect(event, type, data) {
     log('от сервера поступил reconnect');
     units.reset();
     loots = {};
+    timedEvents = [];
     hero.unit = null;
 }
 
@@ -464,7 +445,7 @@ function onReconnect(event, type, data) {
  */
 function onRoom(event, type, data) {
 
-    if (data && data.t) netclock.sample(data.t);
+    if (data && data.t !== undefined) netclock.sample(data.t);
 
     // Получение комнаты
     if(type==="change") {
@@ -673,6 +654,11 @@ function onRoom(event, type, data) {
                         }
                     }
                 }
+
+                if (Array.isArray(info.events)) {
+                    const t = data.t === undefined ? -Infinity : data.t;
+                    for (const event of info.events) timedEvents.push({t: t, event: event});
+                }
             }
         }
         catch (e){
@@ -770,15 +756,61 @@ function onRoom(event, type, data) {
                 info.room_id == undefined
             ) throw "Ошибка получения с сервера";
 
-            // Умирает, когда отрисовка дойдет до последних снимков
+            // Умирает, когда отрисовка дойдет до последних снимков (событие применяется по t в move)
             let unit = units.item(info.ID);
-            if (unit) setTimeout(() => data.gone ? unit.vanish() : unit.die(), netclock.delay());
+            if (unit) data.gone ? unit.vanish() : unit.die();
 
         }
         catch (e){
             log("Ошибка удаления моба. "+e);
             log(data);
         }
+    }
+}
+
+
+// Взрывы, визуальные эффекты и другое из рассылки комнаты
+function onEntity(eventName, type, data){
+    if(type==="remove-coin" && data.room_id===room_id){
+
+        entities.add(null, data.x, data.y, 'boom1', .65);
+
+    }
+
+    if(type==="teleport-target" && data.room_id===room_id){
+
+        entities.add(null, data.x, data.y, 'barier', 0.65);
+    }
+
+    if(type==="push-effect" && data.room_id===room_id){
+
+        entities.add(null, data.x, data.y, 'push1', 0.15);
+    }
+
+    if((type==="charge" || type==="whirl" || type==="blink") && data.room_id===room_id){
+        skillfx.add(findUnit(data.id), type, data);
+    }
+
+    if(type==="interrupt" && data.room_id===room_id){
+        floaters.addText(findUnit(data.id), 'Сбит!', '#ffd23f');
+    }
+}
+
+
+// Применить разовое событие комнаты, когда отрисовка дошла до его t
+function applyTimedEvents(renderTime){
+    if (!timedEvents.length) return;
+
+    const due = [];
+    timedEvents = timedEvents.filter((item) => {
+        if (item.t > renderTime) return true;
+        due.push(item.event);
+        return false;
+    });
+
+    for (const entry of due) {
+        if (entry.event === 'entity') onEntity('entity', entry.type, entry.data || {});
+        else onRoom('room', entry.type, entry.data || {});
     }
 }
 
@@ -847,7 +879,7 @@ function handleTeleportClick(teleport) {
 
 function onHero(event, type, data) {
 
-    if (data && data.t) netclock.sample(data.t);
+    if (data && data.t !== undefined) netclock.sample(data.t);
 
     if(type=="rush") {
         rushUi.set(data.rush);
@@ -1126,6 +1158,8 @@ function move(){
     const renderTime = netclock.renderTime(),
         heroRenderTime = netclock.heroRenderTime();
 
+    applyTimedEvents(renderTime);
+
     const own = hero.unit,
         pose = own && {state: own.state, faza: own.faza, sprite: own.currentSpriteNum};
 
@@ -1371,6 +1405,7 @@ function roomInit(settings, players, heroUnit){
     projectiles.reset();
     skillfx.reset();
     seeThrough.reset();
+    timedEvents = [];
 
 
     room_id = settings.ID;

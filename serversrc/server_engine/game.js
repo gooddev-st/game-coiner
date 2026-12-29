@@ -5,6 +5,8 @@
 
 module.exports.run = run;
 
+const {performance} = require('perf_hooks');
+
 //Константы
 require('./constants.js')();
 
@@ -877,8 +879,8 @@ function isNear(npc, watchers) {
 
 function sendGameState(){
 
-    // Время рассылки: клиент по нему плавно ведет юнитов между снимками
-    const t = Date.now();
+    // Время рассылки от старта сервера: клиент по нему плавно ведет юнитов между снимками
+    const t = Math.round(performance.now());
 
     //Шлем информацию о плеерах: только изменившиеся поля
     players.each((playerID, player)=>{
@@ -912,6 +914,9 @@ function sendGameState(){
     players.each((playerID, player) => watchedRooms.add(player.room_id));
 
     rooms.each((room_id, room)=>{
+
+        // Разовые события копим до этой рассылки; в спящей или невидимой комнате они не нужны
+        const roomEvents = events.take_room(room.ID);
 
         // В спящей комнате ничего не меняется
         if (!room.awake) return;
@@ -958,6 +963,11 @@ function sendGameState(){
         });
         room.loot.each(collect(room_info.loot));
         room.teleportsEach(collect(room_info.teleports));
+
+        if (watched && roomEvents && roomEvents.length) {
+            room_info.events = roomEvents;
+            hasChanges = true;
+        }
 
         if (hasChanges) {
             events.room(room.ID, "room", "all-info", {info: room_info, t: t});
