@@ -183,16 +183,22 @@ function freePort() {
 }
 
 
-async function environment(task, init) {
+async function environment(task, init, gamePort) {
     const name = prefix(task),
-        network = name + '-in';
+        network = name + '-in',
+        proxyArgs = ['run', '-d', '--name', name + '-proxy', '--label', LABEL, ...HARDEN, '--user', 'node', ...memory(256), '--read-only',
+            '-e', 'REQUEST_LIMIT=' + REQUESTS, '-e', 'BUDGET=' + BUDGET, '-v', path.join(__dirname, 'proxy/proxy.js') + ':/proxy.js:ro',
+            '-v', KEY_FILE + ':/run/deepseek.key:ro'];
+    if (gamePort) {
+        proxyArgs.push('-p', '127.0.0.1:' + gamePort + ':8081',
+            '-e', 'GAME_RELAY_PORT=8081', '-e', 'GAME_TARGET=game-server:3000');
+    }
+    proxyArgs.push('node:26-bookworm-slim', 'node', '/proxy.js');
 
     await cleanup(task);
     await docker('network', 'create', '--internal', '--label', LABEL, network);
     await Promise.all([
-        docker('run', '-d', '--name', name + '-proxy', '--label', LABEL, ...HARDEN, '--user', 'node', ...memory(256), '--read-only',
-            '-e', 'REQUEST_LIMIT=' + REQUESTS, '-e', 'BUDGET=' + BUDGET, '-v', path.join(__dirname, 'proxy/proxy.js') + ':/proxy.js:ro',
-            '-v', KEY_FILE + ':/run/deepseek.key:ro', 'node:26-bookworm-slim', 'node', '/proxy.js')
+        docker(...proxyArgs)
             .then(() => docker('network', 'connect', '--alias', 'proxy', network, name + '-proxy')),
         docker('run', '-d', '--name', name + '-db', '--label', LABEL, '--network', network, '--network-alias', 'game-db', ...memory(512),
             '--tmpfs', '/var/lib/mysql', '-e', 'MARIADB_RANDOM_ROOT_PASSWORD=1', '-e', 'MARIADB_DATABASE=games',
@@ -262,13 +268,13 @@ async function agentMemory() {
 }
 
 
-function agent(run, place, session, limit, gamePort, devReady) {
+function agent(run, place, session, limit, devReady) {
     return new Promise((done) => {
         const result = {session, text: '', cost: 0, error: ''},
             lines = [],
             args = ['run', '--name', prefix(run.task.id) + '-agent', '--label', LABEL, '--network', prefix(run.task.id) + '-in', ...HARDEN,
                 ...memory(limit), '--cpus', '2', '--pids-limit', '1024',
-                ...(devReady ? ['-p', '127.0.0.1:' + gamePort + ':3000',
+                ...(devReady ? ['--network-alias', 'game-server',
                     '-v', place.dev + ':/dev-bridge', '-e', 'COINER_DEV_BRIDGE=/dev-bridge'] : []),
                 '-v', place.work + ':/work', '-v', place.shots + ':/shots:ro',
                 '-v', volume(run.task.id) + ':/home/node/.local/share/opencode',
@@ -349,14 +355,14 @@ async function spent(task) {
 
 async function execute(run) {
     const place = prepare(run),
-        kept = run.session && await quiet('volume', 'inspect', volume(run.task.id));
-    await environment(run.task.id, place.init);
+        kept = run.session && await quiet('volume', 'inspect', volume(run.task.id)),
+        gamePort = await freePort();
+    await environment(run.task.id, place.init, gamePort);
     if (current.stopped) return {state: 'stopped', text: 'Остановлен до начала работы.'};
 
     const limit = await agentMemory();
     if (current.stopped) return {state: 'stopped', text: 'Остановлен до начала работы.'};
 
-    const gamePort = await freePort();
     let devReady = false;
     await hostdev.start({task: run.task.id, work: place.work, dev: place.dev, gamePort,
         cache: path.join(STATE, 'dev-cache'), log: say}).then(() => devReady = true)
@@ -369,7 +375,7 @@ async function execute(run) {
         current.expired = true;
         quiet('kill', prefix(run.task.id) + '-agent');
     }, TURN_MAX);
-    const result = await agent(run, place, kept ? run.session : '', limit, gamePort, devReady);
+    const result = await agent(run, place, kept ? run.session : '', limit, devReady);
     clearTimeout(expire);
     const cost = await spent(run.task.id);
     // Дальше файлы агента читает этот процесс: контейнер уже не должен их менять
@@ -805,6 +811,19 @@ async function quit() {
 async function main() {
     if (process.argv.includes('--set-pin')) return pins.save(PIN_FILE, fs.readFileSync(0, 'utf8').trim());
     if (process.argv.includes('--token-line')) return console.log(tokenLine());
+
+    try {
+        const raw = fs.readFileSync(path.join(SOURCE, '.nvmrc'), 'utf8').trim(),
+            need = /^v?(\d+)(?:\.(\d+))?/.exec(raw);
+        if (need) {
+            const [major, minor] = process.versions.node.split('.').map(Number);
+            if (major < Number(need[1]) || (major === Number(need[1]) && need[2] && minor < Number(need[2]))) {
+                say('⚠️ Node ' + process.version + ' старше требуемой версии ' + raw + ' из .nvmrc: сборка клиента и браузер через помощника работать не будут. Обновите Node (nvm use ' + raw + ').');
+            }
+        }
+    }
+    catch (e) {
+    }
 
     machine();
     const problem = hostdev.nodeProblem();

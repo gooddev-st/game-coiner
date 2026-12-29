@@ -10,7 +10,6 @@ const {spawn} = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
-const net = require('net');
 const os = require('os');
 const path = require('path');
 
@@ -211,10 +210,30 @@ function hostEnv() {
     return env;
 }
 
-function nodeCommand() {
-    const bin = process.env.COINER_NODE;
-    if (bin) return bin;
-    return process.execPath;
+function nvmrcVersion() {
+    try {
+        return fs.readFileSync(path.join(SOURCE, '.nvmrc'), 'utf8').trim();
+    }
+    catch (e) {
+        return '';
+    }
+}
+
+// Сборка и браузер идут на том же Node, что и воркер: версию обновляют руками, помощник только называет причину
+function nodeProblem() {
+    const raw = nvmrcVersion(),
+        need = /^v?(\d+)(?:\.(\d+))?/.exec(raw);
+    if (!need) return '';
+    const [major, minor] = process.versions.node.split('.').map(Number);
+    if (major < Number(need[1]) || (major === Number(need[1]) && need[2] && minor < Number(need[2]))) {
+        return 'Нужен Node ' + raw + ' из .nvmrc (сейчас ' + process.version + '): обновите Node на машине-воркере (nvm use ' + raw + ')';
+    }
+    return '';
+}
+
+function requireNode() {
+    const problem = nodeProblem();
+    if (problem) throw new Error(problem);
 }
 
 function npmCommand() {
@@ -277,6 +296,21 @@ function prepareSource(work, cache) {
         fs.copyFileSync(from, path.join(dst, name));
     }
     copySource(src, dst, '');
+
+    // Клиент импортирует общие серверные модули (findpath, collisions) из соседнего serversrc
+    const libSrc = path.join(work, 'serversrc', 'server_engine', 'lib'),
+        libDst = path.join(cache, 'serversrc', 'server_engine', 'lib');
+    let libStat;
+    try {
+        libStat = fs.lstatSync(libSrc);
+    }
+    catch (e) {
+        throw new Error('нет каталога /work/serversrc/server_engine/lib');
+    }
+    if (!libStat.isDirectory() || libStat.isSymbolicLink()) throw new Error('/work/serversrc/server_engine/lib подменён ссылкой');
+    fs.rmSync(libDst, {recursive: true, force: true});
+    fs.mkdirSync(libDst, {recursive: true});
+    copySource(libSrc, libDst, '');
 }
 
 function soundFiles(work) {
@@ -317,18 +351,21 @@ async function buildClient(s) {
         lock = fs.readFileSync(path.join(clientsrc, 'package-lock.json')),
         stamp = crypto.createHash('sha256').update(lock).digest('hex'),
         stampFile = path.join(cache, 'deps.stamp');
+    requireNode();
+    const npm = npmCommand(),
+        env = hostEnv();
     let installed = false;
     if (!fs.existsSync(path.join(clientsrc, 'node_modules')) || !fs.existsSync(stampFile) ||
         fs.readFileSync(stampFile, 'utf8').trim() !== stamp) {
         s.log('Сборка клиента на хосте: npm ci (первый раз может занять минуту)');
-        const deps = await run(npmCommand(), ['ci', '--no-audit', '--no-fund'], {cwd: clientsrc, env: hostEnv(), timeout: 300000});
+        const deps = await run(npm, ['ci', '--no-audit', '--no-fund'], {cwd: clientsrc, env, timeout: 300000});
         if (deps.code !== 0) throw new Error('npm ci на хосте не прошёл:\n' + deps.out.slice(-4000));
         atomicWrite(stampFile, stamp);
         installed = true;
     }
     fs.rmSync(path.join(cache, 'static', 'js'), {recursive: true, force: true});
-    const buildEnv = Object.assign(hostEnv(), {WEBPACK_MODE: 'production'}),
-        built = await run(npmCommand(), ['run', 'build'], {cwd: clientsrc, env: buildEnv, timeout: 600000});
+    const buildEnv = Object.assign({}, env, {WEBPACK_MODE: 'production'}),
+        built = await run(npm, ['run', 'build'], {cwd: clientsrc, env: buildEnv, timeout: 600000});
     if (built.code !== 0) throw new Error('сборка клиента на хосте не прошла:\n' + built.out.slice(-4000));
 
     const builtDir = path.join(cache, 'static', 'js'),
@@ -450,16 +487,17 @@ async function stopBrowser(s) {
     });
 }
 
-function portOpen(port) {
+function gameReady(port) {
     return new Promise((done) => {
-        const socket = net.connect({host: '127.0.0.1', port});
-        const finish = (ok) => {
-            socket.destroy();
-            done(ok);
-        };
-        socket.setTimeout(1500, () => finish(false));
-        socket.once('connect', () => finish(true));
-        socket.once('error', () => finish(false));
+        const req = http.get({host: '127.0.0.1', port, path: '/socket.io/socket.io.js', timeout: 2000}, (res) => {
+            res.resume();
+            done(res.statusCode === 200);
+        });
+        req.on('timeout', () => {
+            req.destroy();
+            done(false);
+        });
+        req.on('error', () => done(false));
     });
 }
 
@@ -477,11 +515,9 @@ async function startBrowser(s, args) {
     if (!DEVICES.includes(device)) throw new Error('Устройства: ' + DEVICES.join(', '));
     if (!urlPath.startsWith('/') || urlPath.startsWith('//')) throw new Error('--url: только путь на локальном стенде, например /game.html');
     if (!s.chrome) throw new Error('На машине-воркере не найден Chrome/chromium. Укажите COINER_CHROME=/путь/к/chrome или установите браузер');
-    if (Number(process.versions.node.split('.')[0]) < 22 && !process.env.COINER_NODE) {
-        throw new Error('Для браузера на хосте нужен Node 22+ (сейчас ' + process.version + '). Укажите COINER_NODE=/путь/к/node');
-    }
+    requireNode();
 
-    if (!await portOpen(s.gamePort)) {
+    if (!await gameReady(s.gamePort)) {
         throw new Error('Игровой сервер в контейнере не отвечает на порту 3000. Сначала запусти его: cd serversrc && npm ci && node server.js');
     }
     await stopBrowser(s);
@@ -493,7 +529,7 @@ async function startBrowser(s, args) {
             ...process.env, TMPDIR: tempDir, CHROME_BIN: s.chrome, GAME_URL: pageUrl,
             MOBILE_LOGIN: login, MOBILE_PASSWORD: password,
         },
-        child = spawn(nodeCommand(), [MOBILE, 'serve', '--device=' + device, ...(landscape ? ['--landscape'] : [])],
+        child = spawn(process.execPath, [MOBILE, 'serve', '--device=' + device, ...(landscape ? ['--landscape'] : [])],
             {cwd: SOURCE, env, stdio: ['ignore', 'pipe', 'pipe']});
     let stdout = '', stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => stdout = (stdout + chunk).slice(-4000));
@@ -528,7 +564,7 @@ async function startBrowser(s, args) {
         throw e;
     });
 
-    s.browser = {child, tempDir, env, device, pageUrl, node: nodeCommand()};
+    s.browser = {child, tempDir, env, device, pageUrl, node: process.execPath};
     child.on('close', () => {
         if (s.browser && s.browser.child === child) {
             s.browser = null;

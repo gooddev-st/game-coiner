@@ -24,7 +24,9 @@ const KEY = fs.readFileSync('/run/deepseek.key', 'utf8').trim(),
     BODY_MAX = 64 * 1024 * 1024,
     PREFIX = '/deepseek',
     ROUTES = ['POST /chat/completions', 'GET /models'],
-    TUNNELS = ['registry.npmjs.org:443'];
+    TUNNELS = ['registry.npmjs.org:443'],
+    RELAY_PORT = Number(process.env.GAME_RELAY_PORT) || 0,
+    RELAY_TARGET = String(process.env.GAME_TARGET || '');
 
 let used = 0,
     spent = 0,
@@ -169,3 +171,23 @@ server.on('connect', (req, client, head) => {
 
 server.requestTimeout = 0;
 server.listen(8080, () => console.log('прокси готов'));
+
+// Игровой сервер агента в изолированной сети: пробросить его порт на хост напрямую нельзя,
+// поэтому прокси-контейнер (он в обычной сети) принимает соединения и передаёт их в сеть задачи
+if (RELAY_PORT && RELAY_TARGET) {
+    const cut = RELAY_TARGET.lastIndexOf(':'),
+        targetHost = cut > 0 ? RELAY_TARGET.slice(0, cut) : RELAY_TARGET,
+        targetPort = cut > 0 ? Number(RELAY_TARGET.slice(cut + 1)) : 80;
+    const relay = net.createServer((client) => {
+        client.on('error', () => client.destroy());
+        const upstream = net.connect(targetPort, targetHost, () => {
+            client.pipe(upstream);
+            upstream.pipe(client);
+        });
+        upstream.on('error', () => client.destroy());
+        upstream.on('close', () => client.destroy());
+        client.on('close', () => upstream.destroy());
+    });
+    relay.on('error', (err) => console.log('релей игры не запущен: ' + err.message));
+    relay.listen(RELAY_PORT, '0.0.0.0', () => console.log('релей игры готов: ' + RELAY_PORT + ' -> ' + RELAY_TARGET));
+}
