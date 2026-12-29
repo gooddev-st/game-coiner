@@ -19,7 +19,7 @@ const KEY = fs.readFileSync('/run/deepseek.key', 'utf8').trim(),
         'deepseek-flash': {hit: 0.003, miss: 0.15, output: 0.6},
         'deepseek-v4-pro': {hit: 0.022, miss: 0.66, output: 1.98},
     },
-    // UTC, пн-пт, без учёта китайских праздников; повторены в static/tracker.js
+    // UTC, пн-пт, без учёта китайских праздников; повторены в static/tracker.js и serversrc/server_engine/tracker_worker.js
     PEAK_HOURS = [[1, 4], [6, 10]],
     BODY_MAX = 64 * 1024 * 1024,
     PREFIX = '/deepseek',

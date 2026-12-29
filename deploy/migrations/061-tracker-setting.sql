@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS `tracker_setting` (
+    `name` VARCHAR(40) NOT NULL,
+    `value` VARCHAR(200) NOT NULL DEFAULT '',
+    PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

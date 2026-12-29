@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS `tracker_task` (
     `group_name` VARCHAR(40) NOT NULL DEFAULT '',
     `duplicate_of` INT UNSIGNED NULL,
     `machine` VARCHAR(1) NOT NULL DEFAULT '',
+    `not_before` DATE NULL,
     PRIMARY KEY (`id`),
     KEY `status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -219,6 +220,22 @@ CREATE TABLE IF NOT EXISTS `tracker_question` (
     PRIMARY KEY (`id`),
     KEY `task_id` (`task_id`),
     KEY `run_id` (`run_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `tracker_setting` (
+    `name` VARCHAR(40) NOT NULL,
+    `value` VARCHAR(200) NOT NULL DEFAULT '',
+    PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `tracker_cost` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `task_id` INT UNSIGNED NOT NULL,
+    `machine` VARCHAR(1) NOT NULL DEFAULT '',
+    `cost` DECIMAL(10,6) NOT NULL DEFAULT 0,
+    `created_at` DATETIME NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `journal` (

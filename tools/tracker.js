@@ -3,7 +3,8 @@
  * Задачи из трекера игры (по SSH с прода; --local - из локального стека).
  *   node tools/tracker.js next - что делать этой машине (без связи - последний сохраненный список)
  *   node tools/tracker.js take <id> - взять в работу
- *   node tools/tracker.js add <bug|idea> <текст> [--group=пакет] [--priority=1|2|3]
+ *   node tools/tracker.js add <bug|idea> <текст> [--group=пакет] [--priority=1|2|3] [--after=ГГГГ-ММ-ДД]
+ *   node tools/tracker.js after <id> <ГГГГ-ММ-ДД|-> - не раньше этой даты, «-» снимает срок
  *   node tools/tracker.js list [new|work|check|done|declined|all]
  *   node tools/tracker.js show <id> [каталог для картинок]
  *   node tools/tracker.js status <id> <статус> [комментарий]
@@ -41,6 +42,12 @@ function number(value) {
     return id;
 }
 
+function day(value) {
+    const date = /^20\d\d-\d\d-\d\d$/.test(value || '') && new Date(value + 'T00:00:00Z');
+    if (!date || isNaN(date) || !date.toISOString().startsWith(value)) throw new Error('Дата: ГГГГ-ММ-ДД');
+    return value;
+}
+
 function status(value) {
     if (!STATUSES.includes(value)) throw new Error('Статус: ' + STATUSES.join(', '));
     return value;
@@ -69,6 +76,7 @@ function machine() {
 function tasks(where) {
     return sql("SELECT JSON_OBJECT('id', t.id, 'kind', t.kind, 'status', t.status, 'text', t.text, 'context', t.context, " +
         "'priority', t.priority, 'group', t.group_name, 'duplicate', t.duplicate_of, 'machine', t.machine, " +
+        "'after', t.not_before, 'later', COALESCE(t.not_before > CURDATE(), 0), " +
         "'comments', (SELECT JSON_ARRAYAGG(CONCAT(c.author, ': ', c.text) ORDER BY c.id) FROM tracker_comment c WHERE c.task_id=t.id), " +
         "'owner', t.is_owner, 'author', u.login, 'created', t.created_at, " +
         "'shots', (SELECT COUNT(*) FROM tracker_shot s WHERE s.task_id=t.id)) " +
@@ -79,6 +87,7 @@ function print(task, full) {
     const kind = task.kind === 'bug' ? 'ошибка' : 'доработка',
         foreign = task.owner ? '' : ' · ЧУЖАЯ: ' + task.author,
         marks = [task.priority === 1 ? 'СРОЧНО' : task.priority === 3 ? 'потом' : '', task.machine && 'машина ' + task.machine,
+            task.after && (task.later ? 'не раньше ' : 'СРОК НАСТУПИЛ ') + task.after,
             task.group && 'пакет «' + task.group + '»',
             task.duplicate && 'дубль №' + task.duplicate].filter(Boolean).map((mark) => ' · ' + mark).join('');
 
@@ -128,7 +137,10 @@ function next() {
     section('В очереди:', free.filter((task) => task.status === 'queued'));
     section('В работе:', free.filter((task) => task.status === 'work'));
     section('Чужие, предложить владельцу (без его согласия не брать):', found.filter((task) => !task.owner && ['new', 'queued', 'work'].includes(task.status)));
-    section('Дальше:', free.filter((task) => task.status === 'new'));
+    const fresh = free.filter((task) => task.status === 'new');
+    section('Срок наступил, предложить первыми:', fresh.filter((task) => task.after && !task.later));
+    section('Дальше:', fresh.filter((task) => !task.after));
+    section('Отложены до даты, не предлагать:', fresh.filter((task) => task.later));
     section('Ждут проверки владельцем:', own.filter((task) => task.status === 'check'));
 
     const reminder = !local && backup.reminder();
@@ -159,14 +171,15 @@ function take(id) {
 function add(type, text) {
     if (!['bug', 'idea'].includes(type) || !text) throw new Error('add <bug|idea> <текст>');
 
-    const priority = Number(option('priority') || 2),
+    const after = option('after') ? "'" + day(option('after')) + "'" : 'NULL',
+        priority = Number(option('priority') || 2),
         hex = (value) => "CONVERT(X'" + Buffer.from(value).toString('hex') + "' USING utf8mb4)";
     if (![1, 2, 3].includes(priority)) throw new Error('Приоритет: 1, 2 или 3');
 
     // Задача заводится от имени владельца трекера
-    const [id] = sql("INSERT INTO tracker_task (user_id, is_owner, kind, text, context, group_name, priority, created_at, updated_at) " +
+    const [id] = sql("INSERT INTO tracker_task (user_id, is_owner, kind, text, context, group_name, priority, not_before, created_at, updated_at) " +
         "SELECT user_id, 1, '" + type + "', " + hex(text.slice(0, 2000)) + ", '{}', " +
-        (option('group') ? hex(option('group').slice(0, 40)) : "''") + ', ' + priority + ", NOW(), NOW() " +
+        (option('group') ? hex(option('group').slice(0, 40)) : "''") + ', ' + priority + ', ' + after + ", NOW(), NOW() " +
         "FROM tracker_task WHERE is_owner=1 ORDER BY id LIMIT 1; SELECT IF(ROW_COUNT() > 0, LAST_INSERT_ID(), 0);");
     if (!Number(id)) throw new Error('Нет ни одной задачи владельца: не от чьего имени создавать');
 
@@ -180,6 +193,12 @@ function main() {
     if (command === 'next') next();
     else if (command === 'take') take(number(first));
     else if (command === 'add') add(first, [second, ...rest].filter(Boolean).join(' '));
+    else if (command === 'after') {
+        const id = number(first),
+            [found] = sql('UPDATE tracker_task SET not_before=' + (second === '-' ? 'NULL' : "'" + day(second) + "'") +
+                ', updated_at=NOW() WHERE id=' + id + '; SELECT COUNT(*) FROM tracker_task WHERE id=' + id + ';');
+        console.log(Number(found) ? 'Готово' : 'Задача не найдена');
+    }
     else if (command === 'list') {
         const filter = first || 'new',
             found = tasks(filter === 'all' ? '1' : "t.status='" + status(filter) + "'");
@@ -222,7 +241,7 @@ function main() {
         console.log(Number(added) > 0 ? 'Готово' : 'Задача не найдена');
     }
     else {
-        console.log('Команды: next, take <id>, add <bug|idea> <текст>, list [статус|all], show <id> [каталог], status <id> <статус> [комментарий], comment <id> <текст>; --local');
+        console.log('Команды: next, take <id>, add <bug|idea> <текст>, after <id> <дата|->, list [статус|all], show <id> [каталог], status <id> <статус> [комментарий], comment <id> <текст>; --local');
     }
 }
 

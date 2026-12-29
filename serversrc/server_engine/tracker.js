@@ -51,6 +51,7 @@ function start() {
     if (!ENABLED) return;
 
     cleanup();
+    worker.watchHold();
     worker.recover().catch((err) => log('[tracker] очередь деплоя: ' + (err.message || err)));
     setInterval(cleanup, 24 * HOUR).unref();
 }
@@ -116,6 +117,7 @@ function handle(user, socket, data, ack) {
             }
             if (data.action === 'run-start') return worker.start(data);
             if (data.action === 'run-stop') return worker.stop(data);
+            if (data.action === 'peak-pause') return worker.setPeakPause(data);
             if (data.action === 'queue-move') return worker.move(data);
             if (data.action === 'run-review') return worker.publish(data, 'review');
             if (data.action === 'run-publish') return worker.publish(data, 'publish');
@@ -305,6 +307,7 @@ function list() {
         db.query("SELECT t.id, t.kind, t.status, t.text, t.context, t.is_owner, u.login, t.priority, " +
             "t.group_name, t.duplicate_of, t.machine, DATE_FORMAT(t.created_at, '%d.%m %H:%i') AS created, " +
             "DATE_FORMAT(t.updated_at, '%d.%m %H:%i') AS updated, UNIX_TIMESTAMP(t.updated_at) AS updated_ts, " +
+            "DATE_FORMAT(t.not_before, '%Y-%m-%d') AS not_before, COALESCE(t.not_before > CURDATE(), 0) AS later, " +
             "(SELECT GROUP_CONCAT(s.id ORDER BY s.id) FROM tracker_shot s WHERE s.task_id=t.id) AS shots " +
             "FROM tracker_task t LEFT JOIN user u ON u.id=t.user_id " +
             "ORDER BY t.status IN ('done','declined'), FIELD(t.status, 'check', 'work', 'queued', 'new', 'done', 'declined'), " +
@@ -320,6 +323,8 @@ function list() {
         storage,
         machines: workers.machines,
         balance: workers.balance,
+        costs: workers.costs,
+        peakPause: workers.peakPause,
         tasks: rows.map((row) => {
             const thread = comments.filter((item) => item.task_id === row.id)
                 .map(({author, text, created}) => ({author, text, created})),
@@ -351,6 +356,8 @@ function list() {
                 priority: row.priority,
                 group: row.group_name,
                 machine: row.machine,
+                notBefore: row.not_before || '',
+                later: !!Number(row.later),
                 run: workers.byTask.get(row.id) || null,
                 duplicateOf: row.duplicate_of,
                 shots: row.shots ? String(row.shots).split(',').map(Number) : [],
@@ -462,7 +469,14 @@ async function addComment(user, data) {
 }
 
 
-// Описание, тип, приоритет, пакет и отметка дубля - что прислали
+function isDate(value) {
+    if (typeof value !== 'string' || !/^20\d\d-\d\d-\d\d$/.test(value)) return false;
+    const date = new Date(value + 'T00:00:00Z');
+    return !isNaN(date) && date.toISOString().startsWith(value);
+}
+
+
+// Описание, тип, приоритет, пакет, срок и отметка дубля - что прислали
 async function edit(data) {
     const id = Number(data.id) || 0,
         fields = {};
@@ -486,6 +500,10 @@ async function edit(data) {
         fields.machine = data.machine;
     }
     if (data.group !== undefined) fields.group_name = trimmed(data.group, GROUP_MAX);
+    if (data.notBefore !== undefined) {
+        if (data.notBefore !== '' && !isDate(data.notBefore)) throw fail('Неизвестная дата');
+        fields.not_before = data.notBefore || null;
+    }
     if (data.duplicateOf !== undefined) {
         const other = Number(data.duplicateOf) || null;
         if (other && await worker.isActive(id)) throw fail('Сначала остановите исполнителя');
@@ -499,6 +517,8 @@ async function edit(data) {
     }
 
     await update(id, fields);
+    // Срок или приоритет мог снять ожидание
+    if (data.notBefore !== undefined || data.priority !== undefined) worker.wake();
     worker.changed();
 
     return {};

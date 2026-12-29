@@ -13,7 +13,7 @@ const push = require('./push.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, publish, view, balanceView, isActive, author, recover, changed};
+module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, publish, view, balanceView, isActive, author, recover, changed, wake, watchHold, setPeakPause};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
         .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[AB]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),
@@ -25,6 +25,9 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
     RESULT_MAX = 8000,
     // Ниже этого остатка DeepSeek (в юанях) предупреждаем владельцев
     BALANCE_LOW = 10,
+    // Часы двойного тарифа DeepSeek, UTC, пн-пт; повторены в static/tracker.js и tools/worker/proxy/proxy.js
+    PEAK_HOURS = [[1, 4], [6, 10]],
+    HOLD_CHECK = 30 * 1000,
     QUESTION_MAX = 2000,
     OPTION_MAX = 200,
     OPTIONS_MIN = 2,
@@ -92,6 +95,64 @@ function broadcastBalance() {
 
 function wake() {
     online.forEach(({socket}) => socket.emit('worker-wake'));
+}
+
+
+function isPeak(date) {
+    const day = date.getUTCDay(),
+        hour = date.getUTCHours();
+    return day > 0 && day < 6 && PEAK_HOURS.some(([from, to]) => hour >= from && hour < to);
+}
+
+
+async function peakPause() {
+    const [row] = await db.query("SELECT value FROM tracker_setting WHERE name='peak_pause'");
+    return !!row && row.value === '1';
+}
+
+
+async function setPeakPause(data) {
+    await db.query("INSERT INTO tracker_setting (name, value) VALUES ('peak_pause', ?) ON DUPLICATE KEY UPDATE value=VALUES(value)",
+        [data.on === true ? '1' : '0']);
+    wake();
+    changed();
+    return {};
+}
+
+
+// Кончился пик или сменилась дата - ожидавшие задачи пора выдавать
+function watchHold() {
+    let previous = '';
+
+    const check = async () => {
+        try {
+            const [row] = await db.query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS today"),
+                current = row.today + ' ' + isPeak(new Date());
+            if (previous && previous !== current) {
+                wake();
+                changed();
+            }
+            previous = current;
+        }
+        catch (err) {
+            log('[worker] ожидание: ' + (err.message || err));
+        }
+    };
+    check();
+    setInterval(check, HOLD_CHECK).unref();
+}
+
+
+// По дням расход известен с первой записи tracker_cost, общий - за всё время
+async function costs() {
+    const [[recent], [total]] = await Promise.all([
+        db.query("SELECT COALESCE(SUM(IF(created_at > NOW() - INTERVAL 1 DAY, cost, 0)), 0) AS day, " +
+            "COALESCE(SUM(IF(created_at > NOW() - INTERVAL 7 DAY, cost, 0)), 0) AS week, " +
+            "IF(MIN(created_at) > NOW() - INTERVAL 7 DAY, DATE_FORMAT(MIN(created_at), '%d.%m'), '') AS since FROM tracker_cost"),
+        db.query("SELECT COALESCE(SUM(cost), 0) AS total FROM tracker_run"),
+    ]);
+
+    return {day: Number(recent.day), week: Number(recent.week), since: recent.since || '', total: Number(total.total)};
 }
 
 
@@ -169,6 +230,8 @@ async function view() {
     return {
         byTask,
         balance,
+        costs: await costs(),
+        peakPause: await peakPause(),
         machines: [...WORKERS.keys()].sort().map((machine) => {
             const busy = runs.find((run) => run.machine === machine && ['running', 'stopping', 'publishing'].includes(run.state)),
                 doing = !busy ? null : busy.state === 'publishing' ?
@@ -570,8 +633,10 @@ function connect(socket) {
                 return {run: null};
             }
 
+            const urgentOnly = isPeak(new Date()) && await peakPause();
             [run] = await db.query("SELECT r.* FROM tracker_run r JOIN tracker_task t ON t.id=r.task_id " +
-                "WHERE r.state='queued' AND r.machine IN ('', ?) ORDER BY t.priority, r.queue_pos, r.id LIMIT 1", [machine]);
+                "WHERE r.state='queued' AND r.machine IN ('', ?) AND (t.not_before IS NULL OR t.not_before <= CURDATE()) " +
+                (urgentOnly ? "AND t.priority=1 " : "") + "ORDER BY t.priority, r.queue_pos, r.id LIMIT 1", [machine]);
             if (!run) return {run: null};
 
             run.turn++;
@@ -609,12 +674,14 @@ function connect(socket) {
             again = (run.again || data.requeue === true) && ['check', 'waiting'].includes(data.state),
             comment = text(data.text, RESULT_MAX).trim(),
             question = !again && data.state === 'waiting' ? parseQuestion(comment) : null,
-            pos = again ? await nextQueuePos() : 0;
+            pos = again ? await nextQueuePos() : 0,
+            cost = Math.min(Math.max(Number(data.cost) || 0, 0), 1000);
 
         await finish(run, data.state);
         await db.query("UPDATE tracker_run SET session_id=?, branch=?, cost=cost+?, comment_id=GREATEST(comment_id, ?), state=?, queue_pos=IF(?, ?, queue_pos) WHERE id=?",
-            [text(data.session, 64) || run.session_id, text(data.branch, 80) || run.branch, Math.min(Math.max(Number(data.cost) || 0, 0), 1000),
+            [text(data.session, 64) || run.session_id, text(data.branch, 80) || run.branch, cost,
                 Number(data.commentId) || 0, again ? 'queued' : data.state, again ? 1 : 0, pos, run.id]);
+        if (cost > 0) await db.query("INSERT INTO tracker_cost (task_id, machine, cost, created_at) VALUES (?, ?, ?, NOW())", [run.task_id, machine, cost]);
         if (again) await db.query("UPDATE tracker_task SET status='queued' WHERE id=?", [run.task_id]);
         if (comment) {
             await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",

@@ -8,7 +8,7 @@
         DEPLOY = 'deploy',
         STATUSES = {new: 'Новая', queued: 'В очереди', work: 'В работе', check: 'На проверку', done: 'Готово', declined: 'Отклонена'},
         SORTS = {priority: 'По приоритету', updated: 'По обновлению', status: 'По статусу', id: 'По номеру (дате)',
-            comments: 'По комментариям', group: 'По пакету'},
+            comments: 'По комментариям', group: 'По пакету', cost: 'По цене'},
         STATUS_ORDER = {deploy: 0, check: 1, work: 2, queued: 3, new: 4, done: 5, declined: 6},
         NO_FILTER = {status: 'todo', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
         VIEW_KEY = 'coiner_tracker_view',
@@ -24,7 +24,7 @@
         // Доли занятого места: предупредить, считать заполненным
         STORAGE_WARN = 0.8,
         STORAGE_FULL = 0.99,
-        // Часы двойного тарифа DeepSeek, UTC, пн-пт; повторены в tools/worker/proxy/proxy.js
+        // Часы двойного тарифа DeepSeek, UTC, пн-пт; повторены в tools/worker/proxy/proxy.js и serversrc/server_engine/tracker_worker.js
         PEAK_HOURS = [[1, 4], [6, 10]],
         HOUR = 3600 * 1000,
         TEXT_MAX = 2000,
@@ -40,7 +40,7 @@
             const filter = Object.assign({}, NO_FILTER, saved.filter),
                 alias = {open: 'todo', new: 'todo', queued: 'todo', done: 'archive', declined: 'archive'};
             if (alias[filter.status]) filter.status = alias[filter.status];
-            if (!['todo', 'work', DEPLOY, 'check', 'archive', 'all', 'waiting', 'failed'].includes(filter.status)) filter.status = NO_FILTER.status;
+            if (!['todo', 'work', DEPLOY, 'check', 'archive', 'all', 'waiting', 'failed', 'due'].includes(filter.status)) filter.status = NO_FILTER.status;
             return filter;
         })()};
 
@@ -51,6 +51,8 @@
         tasks = [],
         storage = null,
         balance = null,
+        costs = null,
+        peakPause = false,
         selected = Number(location.hash.slice(1)) || null,
         ready = false,
         nodes = null,
@@ -256,6 +258,8 @@
         tasks = result.tasks;
         storage = result.storage;
         balance = result.balance || null;
+        costs = result.costs || null;
+        peakPause = !!result.peakPause;
         machines = result.machines || [];
         for (const id of [...picked]) if (!tasks.some((task) => task.id === id)) picked.delete(id);
         render();
@@ -274,6 +278,7 @@
         id: (task) => task.id,
         comments: (task) => -task.comments.length,
         group: (task) => task.group || '\uffff',
+        cost: (task) => -(task.run ? task.run.cost : 0),
     };
 
     // При равенстве новые первыми
@@ -296,12 +301,16 @@
         if (status === 'check') return !readyDeploy(task) && task.status === 'check';
         if (status === 'waiting') return !!task.run && task.run.state === 'waiting' && !closed(task);
         if (status === 'failed') return !!task.run && task.run.state === 'failed' && !closed(task);
+        if (status === 'due') return task.status === 'new' && !!task.notBefore && !task.later;
         if (status === 'open') return !closed(task);
         return task.status === status;
     },
         // Задачу можно поставить в очередь выбранными
         canQueue = (task) => !closed(task) && (task.status === 'new' || task.status === 'check') &&
-            (!task.run || ['failed', 'stopped'].includes(task.run.state));
+            (!task.run || ['failed', 'stopped'].includes(task.run.state)),
+        // Вернуть можно любую проверяемую, принять - только то, что уже не ждёт деплоя
+        canReturn = (task) => task.status === 'check' && (!task.run || !['publishing', 'deploy', 'undeploy'].includes(task.run.state)),
+        canAccept = (task) => canReturn(task) && !readyDeploy(task);
 
     function passes(task) {
         const filter = view.filter,
@@ -362,8 +371,9 @@
             add(nodes.chips, control(title + ' ' + tasks.filter((task) => hasStatus(task, key)).length,
                 () => change({status: key}), filter.status === key ? 'active' : ''));
         });
-        if (['waiting', 'failed'].includes(filter.status)) {
-            add(nodes.chips, control((filter.status === 'waiting' ? 'Ждут ответа' : 'Ошибки') + ' ' + tasks.filter((task) => hasStatus(task, filter.status)).length,
+        const extra = {waiting: 'Ждут ответа', failed: 'Ошибки', due: 'Срок наступил'}[filter.status];
+        if (extra) {
+            add(nodes.chips, control(extra + ' ' + tasks.filter((task) => hasStatus(task, filter.status)).length,
                 () => change({status: NO_FILTER.status}), 'active'));
         }
 
@@ -389,7 +399,12 @@
             select(Object.entries(SORTS), view.sort, (value) => sortBy(value)),
             control(view.desc ? '↓ Обратный' : '↑ Прямой', () => sortBy(view.sort, !view.desc)),
             element('small', '', 'Показано ' + count + ' из ' + tasks.length),
-            picked.size && control('⏳ В очередь выбранные: ' + picked.size, enqueuePicked, 'primary'),
+            count > 0 && control('Выделить показанные', () => {
+                sorted().filter(passes).filter((task) => canQueue(task) || canAccept(task)).forEach((task) => picked.add(task.id));
+                render();
+            }),
+            chosen(canAccept).length && control('✓ Принять выбранные: ' + chosen(canAccept).length, acceptPicked, 'primary'),
+            chosen(canQueue).length && control('⏳ В очередь выбранные: ' + chosen(canQueue).length, enqueuePicked, 'primary'),
             picked.size && control('Снять выделение', () => {
                 picked.clear();
                 render();
@@ -403,6 +418,7 @@
                 [DEPLOY, 'Ждут деплоя', tasks.filter(readyDeploy).length],
                 ['waiting', 'Ждут ответа', tasks.filter((task) => hasStatus(task, 'waiting')).length],
                 ['failed', 'Ошибки', tasks.filter((task) => hasStatus(task, 'failed')).length],
+                ['due', 'Срок наступил', tasks.filter((task) => hasStatus(task, 'due')).length],
             ].filter(([, , count]) => count > 0);
         box.textContent = '';
         box.hidden = !items.length;
@@ -413,8 +429,62 @@
             () => change({status: key}), view.filter.status === key ? 'active' : '')));
     }
 
+    const chosen = (fits) => tasks.filter((task) => picked.has(task.id) && fits(task));
+
+    async function acceptPicked() {
+        const list = chosen(canAccept);
+        if (!list.length || !confirm('Принять задачи (' + list.length + '): ' + list.map((task) => '№' + task.id).join(', ') + '?')) return;
+
+        for (const task of list) {
+            const result = await request('tracker', {action: 'status', id: task.id, status: 'done'});
+            if (result.ok) picked.delete(task.id);
+            else toast('№' + task.id + ': ' + result.error);
+        }
+        await load();
+    }
+
+    // Из окна после решения открываем следующую задачу
+    async function decide(task, data) {
+        const inside = selected === task.id,
+            next = inside ? neighbour(1) : null;
+        if (!await action(Object.assign({id: task.id}, data))) return false;
+        if (inside && selected === task.id) openTask(next);
+        return true;
+    }
+
+    const accept = (task) => decide(task, {action: 'status', status: 'done'});
+
+    // Замечание уходит исполнителю, а ручная задача снова становится новой
+    async function giveBack(task) {
+        if (!drafts.has(task.id)) drafts.set(task.id, {});
+        const draft = drafts.get(task.id),
+            value = (draft.comment || '').trim();
+        if (selected !== task.id || !value) {
+            focusComment = true;
+            openTask(task.id);
+            return toast('Напишите внизу, что не так, и нажмите «Вернуть»');
+        }
+
+        draft.comment = '';
+        document.activeElement?.blur();
+        const sent = await decide(task, task.run && ['check', 'published'].includes(task.run.state) ? {action: 'run-message', text: value} :
+            {action: 'status', status: 'new', comment: value});
+        if (!sent) {
+            draft.comment = value;
+            renderModal();
+        }
+    }
+
+    // Почему задача из очереди ещё не начнётся
+    function holdText(task) {
+        if (task.later) return 'начнёт ' + dayText(task.notBefore);
+        return peakPause && task.priority !== 1 && isPeak(Date.now()) ? 'начнёт в ' + tariffChange(Date.now()) : '';
+    }
+
+    const dayText = (date) => date.split('-').reverse().join('.');
+
     async function enqueuePicked() {
-        const list = tasks.filter((task) => picked.has(task.id) && canQueue(task));
+        const list = chosen(canQueue);
         if (!list.length) return toast('Нет задач, которые можно поставить в очередь');
 
         for (const task of list) {
@@ -480,7 +550,7 @@
                     element('small', '', (index + 1) + '.'),
                     control('№' + task.id, () => open(task, rows), 'title'),
                     element('span', 'queue-text', task.text),
-                    element('small', '', task.run.machine ? MACHINES[task.run.machine] : 'любая машина'),
+                    element('small', '', [task.run.machine ? MACHINES[task.run.machine] : 'любая машина', holdText(task)].filter(Boolean).join(' · ')),
                     up, down,
                     control('✕', () => action({action: 'run-stop', id: task.id}))));
             });
@@ -582,7 +652,7 @@
         if (run) {
             const title = run.state === 'publishing' && run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[run.state];
             add(box, element('b', '', title + (run.machine ? ' · ' + MACHINES[run.machine] : '')),
-                element('small', '', [run.updated, run.turn && 'заход ' + run.turn, run.branch, run.cost && '$' + run.cost.toFixed(3),
+                element('small', '', [run.updated, run.turn && 'заход ' + run.turn, run.branch, run.cost && '$' + run.cost.toFixed(3), run.state === 'queued' && holdText(task),
                     run.again && 'после захода прочтёт ваше сообщение'].filter(Boolean).join(' · ')));
             if (['running', 'stopping', 'publishing'].includes(run.state)) {
                 const progress = element('div', 'progress', run.progress || 'Готовит рабочее место…');
@@ -604,7 +674,8 @@
                 [['', 'Любой свободный']].concat(machines.map(({machine, online}) => [machine, MACHINES[machine] + (online ? '' : ' (нет связи)')])), fixed, () => {}),
             start = control('', () => startRun(task, target.value), run ? '' : 'primary'),
             label = () => {
-                start.textContent = target.value ? (run ? '▶ Запустить ещё раз' : '▶ Запустить сейчас') : (run ? '⏳ В очередь ещё раз' : '⏳ В очередь');
+                const hold = holdText(task);
+                start.textContent = hold ? '⏳ В очередь, ' + hold : target.value ? (run ? '▶ Запустить ещё раз' : '▶ Запустить сейчас') : (run ? '⏳ В очередь ещё раз' : '⏳ В очередь');
             };
         target.addEventListener('change', label);
         label();
@@ -660,6 +731,8 @@
     function rowActions(task) {
         const list = [],
             run = task.run;
+        if (canAccept(task)) list.push(control('✓ Принять', () => accept(task), 'primary'));
+        if (canReturn(task)) list.push(control('✗ Вернуть', () => giveBack(task)));
         if (readyDeploy(task)) {
             list.push(control('🚀 Деплой', async () => {
                 if (await prepareDeploy(task)) openTask(task.id);
@@ -707,14 +780,16 @@
                     queue = rows.map((row) => row.id);
                     openTask(task.id);
                 }, 'title'),
-                marks = [task.run && !closed(task) && (task.run.state === 'publishing' && task.run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[task.run.state]), task.machine && MACHINES[task.machine], task.group, task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
+                marks = [task.run && !closed(task) && (task.run.state === 'publishing' && task.run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[task.run.state]), task.machine && MACHINES[task.machine], task.group,
+                    task.notBefore && !closed(task) && '📅 ' + (task.later ? 'не раньше ' : 'срок наступил ') + dayText(task.notBefore),
+                    task.run && task.run.cost > 0 && '$' + task.run.cost.toFixed(3), task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
                     task.comments.length && '💬 ' + task.comments.length, task.foreign && 'чужая: ' + task.author].filter(Boolean),
                 pick = element('input'),
                 num = add(element('label', 'num'), pick, element('span', '', task.id));
             pick.type = 'checkbox';
             pick.checked = picked.has(task.id);
-            pick.disabled = !canQueue(task);
-            pick.title = pick.disabled ? 'Нельзя поставить в очередь' : 'Выбрать для очереди';
+            pick.disabled = !canQueue(task) && !canAccept(task);
+            pick.title = pick.disabled ? 'Нельзя принять или поставить в очередь' : 'Выбрать';
             pick.addEventListener('change', () => {
                 if (pick.checked) picked.add(task.id);
                 else picked.delete(task.id);
@@ -723,7 +798,7 @@
             add(title, element('span', '', (task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text),
                 marks.length && element('small', '', ' · ' + marks.join(' · ')));
 
-            add(list, add(element('div', 'line' + (task.priority === 1 ? ' urgent' : '')),
+            add(list, add(element('div', 'line' + (task.priority === 1 ? ' urgent' : '') + (task.later && task.status === 'new' ? ' later' : '')),
                 num, title,
                 element('span', 'status', statusLabel(task)),
                 select(Object.entries(PRIORITIES), task.priority, (value) => action({action: 'edit', id: task.id, priority: Number(value)})),
@@ -771,7 +846,8 @@
         deepseek.hidden = !machines.length;
         peak.hidden = !machines.length || !expensive;
         peak.textContent = '⚠️ Пиковый тариф DeepSeek: всё вдвое дороже до ' + until + '. ' +
-            (working.length ? 'Сейчас по двойной цене в работе ' + working.map(({task}) => '№' + task).join(', ') : 'Несрочные задачи лучше запустить позже');
+            (peakPause ? 'Несрочные задачи ждут в очереди. ' : '') +
+            (working.length ? 'Сейчас по двойной цене в работе ' + working.map(({task}) => '№' + task).join(', ') : peakPause ? '' : 'Несрочные задачи лучше запустить позже');
 
         const amount = balance && Number(balance.amount),
             low = !!balance && balance.currency === 'CNY' && amount < 10,
@@ -785,7 +861,18 @@
                 element('small', '', (low ? ' ниже 10 ¥ ·' : '') + (stamp ? ' обновлён ' + stamp : ''))),
             add(element('span', expensive ? 'expensive' : 'cheap', 'Тариф: '),
                 element('b', '', expensive ? 'пик, ×2' : 'обычный'),
-                element('small', '', expensive ? ' до ' + until : ' пик начнётся: ' + until)));
+                element('small', '', expensive ? ' до ' + until : ' пик начнётся: ' + until)),
+            control((peakPause ? '☑' : '☐') + ' Не брать задачи в пик', () => action({action: 'peak-pause', on: !peakPause}), peakPause ? 'on' : ''),
+            costs && add(element('span', '', 'Расход: '),
+                element('b', '', '$' + costs.day.toFixed(2)), element('small', '', ' за 24 часа · '),
+                element('b', '', '$' + costs.week.toFixed(2)), element('small', '', ' за 7 дней' + (costs.since ? ' (учёт с ' + costs.since + ')' : '') + ' · '),
+                element('b', '', '$' + costs.total.toFixed(2)), element('small', '', ' всего')),
+            costs && costs.total > 0 && control('Самые дорогие', () => {
+                view.sort = 'cost';
+                view.desc = false;
+                nodes.search.value = '';
+                change(Object.assign({}, NO_FILTER, {status: 'all'}));
+            }));
     }
 
     function openTask(id) {
@@ -863,6 +950,42 @@
         return box;
     }
 
+    // Служебные записи, которые не рассказывают, что сделано
+    const SERVICE = /^(Взял в работу|Добавил Claude|Задеплоено:|Откачено:|Не задеплоил:|Не откатил:|Пока шла работа|⚠️ Деплой прерван|Остановлен)/,
+        CHECK_TITLE = /^[\s#*_]*Как проверить[\s*_]*(?::[\s*_]*|$)/i,
+        // Хвост, который worker дописывает к ответу агента
+        BRANCH_NOTE = /^(Ветка task\/bot-\d+, файлов: |Новых изменений в файлах нет|⚠️ (Ветка не попала|Посмотрите до|Не перенесены))/;
+
+    // Последний отчёт исполнителя: {done, check, author, created}
+    function lastReport(task) {
+        const item = [...task.comments].reverse().find(({author, text}) => /^(DeepSeek|Claude)/.test(author) && !SERVICE.test(text));
+        if (!item) return null;
+
+        const lines = item.text.split('\n'),
+            note = lines.findIndex((line) => BRANCH_NOTE.test(line)),
+            own = note < 0 ? lines : lines.slice(0, note),
+            start = own.findIndex((line) => CHECK_TITLE.test(line));
+        return {author: item.author, created: item.created,
+            done: (start < 0 ? own : own.slice(0, start)).join('\n').trim(),
+            check: start < 0 ? '' : [own[start].replace(CHECK_TITLE, '')].concat(own.slice(start + 1)).join('\n').trim()};
+    }
+
+    function reportBlock(task) {
+        const report = task.status === 'check' && lastReport(task);
+        if (!report || !report.done && !report.check) return null;
+
+        const box = element('div', 'report'),
+            done = element('details');
+        add(box, element('small', '', report.author + ' · ' + report.created),
+            report.check && element('b', '', 'Как проверить'),
+            report.check && element('div', 'comment-body', report.check));
+        if (report.done) {
+            done.open = !report.check;
+            add(box, add(done, element('summary', '', 'Что сделано'), element('div', 'comment-body', report.done)));
+        }
+        return block('Что проверить', box);
+    }
+
     function block(title, ...children) {
         return add(element('section', 'block'), element('h3', '', title), ...children);
     }
@@ -903,6 +1026,11 @@
         known.id = 'groups';
         groups().forEach((name) => add(known, element('option', '', name)));
 
+        const date = element('input');
+        date.type = 'date';
+        date.value = task.notBefore;
+        date.addEventListener('change', () => edit({notBefore: date.value}));
+
         const text = element('textarea');
         text.rows = 5;
         text.maxLength = TEXT_MAX;
@@ -930,6 +1058,7 @@
                 .concat(Object.entries(STATUSES).filter(([key]) => key !== 'queued' || task.status === 'queued')),
             runBox = renderRun(task),
             body = add(element('div', 'body'),
+                reportBlock(task),
                 block('Задача',
                     add(element('div', 'fields'),
                         field('Статус', select(statuses, currentStatus,
@@ -937,7 +1066,8 @@
                         field('Приоритет', select(Object.entries(PRIORITIES), task.priority, (value) => edit({priority: Number(value)}))),
                         field('Тип', select(Object.entries(KINDS), task.kind, (value) => edit({kind: value}))),
                         field('Пакет', group), known,
-                        field('Машина', select([['', 'Любая']].concat(Object.entries(MACHINES)), task.machine, (value) => edit({machine: value})))),
+                        field('Машина', select([['', 'Любая']].concat(Object.entries(MACHINES)), task.machine, (value) => edit({machine: value}))),
+                        field('Не раньше', date)),
                     field('Описание', text), save,
                     field('Дубль задачи', duplicate),
                     element('small', '', [
@@ -971,6 +1101,8 @@
             }
         };
         const footer = add(element('footer'), comment,
+            canAccept(task) && control('✓ Принять', () => accept(task), 'accept'),
+            canReturn(task) && control('✗ Вернуть', () => giveBack(task)),
             control(task.run ? 'Заметка' : 'Отправить', () => send('comment'), task.run ? '' : 'primary'),
             task.run && control('Исполнителю', () => send('run-message'), 'primary'));
 
