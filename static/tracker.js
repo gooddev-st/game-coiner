@@ -18,6 +18,7 @@
             check: '🏁 Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
         DOING = {task: 'работает над', stopping: 'останавливает', publish: 'деплоит', rollback: 'откатывает'},
         PRIORITIES = {1: 'Срочно', 2: 'Обычный', 3: 'Потом'},
+        AGES = {today: 'Сегодня', week: 'За неделю', older: 'Старше'},
         SHOT_MAX = 500 * 1024,
         SHOT_SIDE = 1600,
         SHOTS = 3,
@@ -38,7 +39,7 @@
         drafts = new Map(),
         saved = stored(VIEW_KEY) || {},
         // Сортировка и фильтры запоминаются в браузере
-        view = {sort: SORTS[saved.sort] ? saved.sort : 'priority', desc: !!saved.desc, filter: (() => {
+        view = {sorts: Object.assign({}, saved.sorts), filter: (() => {
             const filter = Object.assign({}, NO_FILTER, saved.filter),
                 alias = {open: 'todo', new: 'todo', queued: 'todo', done: 'archive', declined: 'archive'};
             if (alias[filter.status]) filter.status = alias[filter.status];
@@ -123,11 +124,18 @@
         return node;
     }
 
-    function toast(message) {
+    // undo - обработчик кнопки «Отменить»
+    function toast(message, undo) {
         document.querySelector('.toast')?.remove();
-        const node = element('div', 'toast', message);
+        const node = element('div', 'toast' + (undo ? ' undo' : ''), message);
+        if (undo) {
+            add(node, control('Отменить', () => {
+                node.remove();
+                undo();
+            }));
+        }
         add(document.body, node);
-        setTimeout(() => node.remove(), 3000);
+        setTimeout(() => node.remove(), undo ? 8000 : 3000);
     }
 
     function request(event, data) {
@@ -286,10 +294,18 @@
         cost: (task) => -(task.run ? task.run.cost : 0),
     };
 
+    // У каждой вкладки своя сортировка
+    function sorting() {
+        const status = view.filter.status,
+            own = view.sorts[status];
+        return own && SORTS[own.sort] ? own : {sort: status === 'check' ? 'updated' : 'priority', desc: false};
+    }
+
     // При равенстве новые первыми
     function sorted() {
-        const key = SORT_KEYS[view.sort],
-            direction = view.desc ? -1 : 1;
+        const {sort, desc} = sorting(),
+            key = SORT_KEYS[sort],
+            direction = desc ? -1 : 1;
 
         return [...tasks].sort((a, b) => {
             const x = key(a), y = key(b);
@@ -341,8 +357,7 @@
     }
 
     function sortBy(sort, desc) {
-        view.sort = sort;
-        view.desc = !!desc;
+        view.sorts[view.filter.status] = {sort, desc: !!desc};
         saveView();
         render();
     }
@@ -365,6 +380,7 @@
 
     function renderTools(count) {
         const filter = view.filter,
+            {sort, desc} = sorting(),
             active = changed();
 
         nodes.menu.textContent = active ? '☰ ' + active : '☰';
@@ -401,8 +417,8 @@
         nodes.order.textContent = '';
         add(nodes.order,
             element('small', '', 'Сортировка'),
-            select(Object.entries(SORTS), view.sort, (value) => sortBy(value)),
-            control(view.desc ? '↓ Обратный' : '↑ Прямой', () => sortBy(view.sort, !view.desc)),
+            select(Object.entries(SORTS), sort, (value) => sortBy(value)),
+            control(desc ? '↓ Обратный' : '↑ Прямой', () => sortBy(sort, !desc)),
             element('small', '', 'Показано ' + count + ' из ' + tasks.length),
             count > 0 && control('Выделить показанные', () => {
                 sorted().filter(passes).filter((task) => canQueue(task) || canAccept(task)).forEach((task) => picked.add(task.id));
@@ -440,12 +456,29 @@
         const list = chosen(canAccept);
         if (!list.length || !confirm('Принять задачи (' + list.length + '): ' + list.map((task) => '№' + task.id).join(', ') + '?')) return;
 
+        const done = [],
+            errors = [];
         for (const task of list) {
             const result = await request('tracker', {action: 'status', id: task.id, status: 'done'});
-            if (result.ok) picked.delete(task.id);
-            else toast('№' + task.id + ': ' + result.error);
+            if (result.ok) {
+                picked.delete(task.id);
+                done.push(task.id);
+            }
+            else errors.push('№' + task.id + ': ' + result.error);
         }
         await load();
+        toast(['Принято: ' + done.length].concat(errors).join('. '), done.length ? () => unaccept(done) : null);
+    }
+
+    // Принятые по ошибке - снова на проверку
+    async function unaccept(ids) {
+        const errors = [];
+        for (const id of ids) {
+            const result = await request('tracker', {action: 'status', id, status: 'check'});
+            if (!result.ok) errors.push('№' + id + ': ' + result.error);
+        }
+        await load();
+        toast(errors.length ? errors.join('. ') : 'Снова на проверке: ' + ids.map((id) => '№' + id).join(', '));
     }
 
     // Из окна после решения открываем следующую задачу
@@ -457,7 +490,14 @@
         return true;
     }
 
-    const accept = (task) => decide(task, {action: 'status', status: 'done'});
+    async function accept(task) {
+        const inside = selected === task.id;
+        if (!await decide(task, {action: 'status', status: 'done'})) return;
+        toast('№' + task.id + ' принята', async () => {
+            await unaccept([task.id]);
+            if (inside) openTask(task.id);
+        });
+    }
 
     // Замечание уходит исполнителю, а ручная задача снова становится новой
     async function giveBack(task) {
@@ -829,21 +869,45 @@
         return add(element('div', 'actions'), ...list);
     }
 
+    // Давность последнего изменения - ключ AGES
+    function ageOf(task) {
+        const day = new Date();
+        day.setHours(0, 0, 0, 0);
+        const time = (task.updatedTs || 0) * 1000;
+        if (time >= day.getTime()) return 'today';
+        day.setDate(day.getDate() - 6);
+        return time >= day.getTime() ? 'week' : 'older';
+    }
+
+    function ageHead(rows, age) {
+        const group = rows.filter((task) => ageOf(task) === age),
+            fit = group.filter(canAccept),
+            all = fit.length > 0 && fit.every((task) => picked.has(task.id));
+        return add(element('div', 'age'), element('b', '', AGES[age] + ' · ' + group.length),
+            fit.length && control(all ? 'Снять выделение' : 'Выделить', () => {
+                fit.forEach((task) => all ? picked.delete(task.id) : picked.add(task.id));
+                render();
+            }));
+    }
+
     function renderList(rows) {
         const list = nodes.list,
+            {sort, desc} = sorting(),
+            byAge = view.filter.status === 'check' && sort === 'updated',
             scroll = [list.scrollTop, nodes.page.scrollTop];
 
         list.textContent = '';
 
         const head = element('div', 'line head');
         [['id', '№'], [null, 'Задача'], ['status', 'Статус'], ['priority', 'Приоритет'], [null, '']].forEach(([key, title]) => {
-            const on = key === view.sort;
-            add(head, control(title + (on ? (view.desc ? ' ↓' : ' ↑') : ''),
-                () => key && sortBy(key, on && !view.desc), on ? 'active' : ''));
+            const on = key === sort;
+            add(head, control(title + (on ? (desc ? ' ↓' : ' ↑') : ''),
+                () => key && sortBy(key, on && !desc), on ? 'active' : ''));
         });
         add(list, head);
 
-        rows.forEach((task) => {
+        rows.forEach((task, index) => {
+            if (byAge && (!index || ageOf(rows[index - 1]) !== ageOf(task))) add(list, ageHead(rows, ageOf(task)));
             const title = control('', () => {
                     queue = rows.map((row) => row.id);
                     openTask(task.id);
@@ -938,8 +1002,7 @@
                 element('b', '', yuan(costs.week)), element('small', '', ' за 7 дней' + (costs.since ? ' (учёт с ' + costs.since + ')' : '') + ' · '),
                 element('b', '', yuan(costs.total)), element('small', '', ' всего')),
             costs && costs.total > 0 && control('Самые дорогие', () => {
-                view.sort = 'cost';
-                view.desc = false;
+                view.sorts.all = {sort: 'cost', desc: false};
                 nodes.search.value = '';
                 change(Object.assign({}, NO_FILTER, {status: 'all'}));
             }));
@@ -1000,6 +1063,29 @@
                 (item.answered ? ' · ' + item.answered : '')));
         }
         return box;
+    }
+
+    // Картинки задачи только для просмотра
+    function viewShots(ids) {
+        const box = element('div', 'shots');
+        ids.forEach((id) => {
+            const image = element('img');
+            loadImage(id).then((url) => {
+                if (!url) return;
+                image.src = url;
+                image.addEventListener('click', () => preview(url));
+            });
+            add(box, add(element('div', 'shot'), image));
+        });
+        return box;
+    }
+
+    // Раскрытие помним в черновике: окно пересобирается при каждом обновлении
+    function editBlock(draft, ...children) {
+        const box = element('details', 'edit');
+        box.open = !!draft.editing || draft.text !== undefined;
+        box.addEventListener('toggle', () => draft.editing = box.open);
+        return add(box, element('summary', '', 'Изменить'), add(element('div', 'block'), ...children));
     }
 
     function reportShots(shots) {
@@ -1144,33 +1230,36 @@
             currentStatus = statusKey(task),
             statuses = (currentStatus === DEPLOY ? [[DEPLOY, 'К деплою']] : [])
                 .concat(Object.entries(STATUSES).filter(([key]) => key !== 'queued' || task.status === 'queued')),
+            review = task.status === 'check',
             runBox = renderRun(task),
-            body = add(element('div', 'body'),
-                reportBlock(task),
-                block('Задача',
-                    add(element('div', 'fields'),
-                        field('Статус', select(statuses, currentStatus,
-                            (value) => value !== DEPLOY && action({action: 'status', id: task.id, status: value}))),
-                        field('Приоритет', select(Object.entries(PRIORITIES), task.priority, (value) => edit({priority: Number(value)}))),
-                        field('Тип', select(Object.entries(KINDS), task.kind, (value) => edit({kind: value}))),
-                        field('Пакет', group), known,
-                        field('Машина', select([['', 'Любая']].concat(Object.entries(MACHINES)), task.machine, (value) => edit({machine: value}))),
-                        field('Не раньше', date)),
-                    field('Описание', text), save,
-                    field('Дубль задачи', duplicate),
-                    element('small', '', [
-                        task.created + ' · ' + (task.foreign ? 'чужая: ' : '') + task.author,
-                        task.updated && 'обновлена ' + task.updated,
-                        context.hero && context.hero + ' (' + (context.class || 'без класса') + ', ур. ' + context.level + ')',
-                        context.room && context.room + ' ' + context.x + ':' + context.y,
-                        context.version && 'клиент ' + context.version,
-                        context.device, context.screen, context.browser,
-                    ].filter(Boolean).join(' · '))),
-                runBox && block('Исполнитель и деплой', runBox),
-                task.questions && task.questions.length && block('Вопросы', ...task.questions.map((item) => questionBlock(task, item))),
-                block('Картинки', renderShots(task)),
-                block('Комментарии', ...task.comments.map(commentBlock),
-                    !task.comments.length && element('small', '', 'Комментариев пока нет')));
+            fields = [
+                add(element('div', 'fields'),
+                    field('Статус', select(statuses, currentStatus,
+                        (value) => value !== DEPLOY && action({action: 'status', id: task.id, status: value}))),
+                    field('Приоритет', select(Object.entries(PRIORITIES), task.priority, (value) => edit({priority: Number(value)}))),
+                    field('Тип', select(Object.entries(KINDS), task.kind, (value) => edit({kind: value}))),
+                    field('Пакет', group), known,
+                    field('Машина', select([['', 'Любая']].concat(Object.entries(MACHINES)), task.machine, (value) => edit({machine: value}))),
+                    field('Не раньше', date)),
+                field('Описание', text), save,
+                field('Дубль задачи', duplicate)],
+            about = element('small', '', [
+                task.created + ' · ' + (task.foreign ? 'чужая: ' : '') + task.author,
+                task.updated && 'обновлена ' + task.updated,
+                context.hero && context.hero + ' (' + (context.class || 'без класса') + ', ур. ' + context.level + ')',
+                context.room && context.room + ' ' + context.x + ':' + context.y,
+                context.version && 'клиент ' + context.version,
+                context.device, context.screen, context.browser,
+            ].filter(Boolean).join(' · ')),
+            run = runBox && block('Исполнитель и деплой', runBox),
+            questions = task.questions && task.questions.length && block('Вопросы', ...task.questions.map((item) => questionBlock(task, item))),
+            comments = block('Комментарии', ...task.comments.map(commentBlock),
+                !task.comments.length && element('small', '', 'Комментариев пока нет')),
+            // На проверке сначала то, что нужно для решения, правка полей - в конце под «Изменить»
+            body = add(element('div', 'body'), ...(review ? [
+                block('Просьба', element('div', 'request', task.text), task.shots.length && viewShots(task.shots), about),
+                reportBlock(task), run, questions, comments, editBlock(draft, ...fields, renderShots(task)),
+            ] : [block('Задача', ...fields, about), run, questions, block('Картинки', renderShots(task)), comments]));
 
         const comment = element('textarea');
         comment.rows = 1;

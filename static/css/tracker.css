@@ -84,6 +84,11 @@ small, .note { color: #a99c73; font-size: 13px; }
 .report { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid #8fd17a; border-radius: 8px; }
 .report summary { cursor: pointer; color: #ffb800; }
 .modal footer button.accept { background: #3f7a2c; border-color: #8fd17a; }
+.request { white-space: pre-wrap; overflow-wrap: anywhere; }
+.edit summary { cursor: pointer; color: #ffb800; }
+.edit[open] summary { margin-bottom: 8px; }
+.age { display: flex; align-items: center; gap: 10px; padding: 10px 10px 6px; border-bottom: 1px solid #3d3620; color: #ffb800; }
+.age button { padding: 3px 8px; font-size: 13px; }
 .block { display: grid; gap: 8px; }
 .block h3 { margin: 0; color: #ffb800; font-size: 14px; }
 .machines { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 10px; border-bottom: 1px solid #3d3620; font-size: 13px; }
@@ -122,6 +127,8 @@ form.publish { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; w
 .preview { position: fixed; inset: 0; background: rgba(0, 0, 0, .92); display: flex; align-items: center; justify-content: center; cursor: zoom-out; z-index: 4; }
 .preview img { max-width: 96%; max-height: 96%; }
 .toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: #3d3620; border: 1px solid #ffb800; border-radius: 6px; padding: 8px 14px; z-index: 5; }
+.toast.undo { display: flex; align-items: center; gap: 12px; bottom: 76px; max-width: calc(100% - 32px); width: max-content; }
+.toast.undo button { flex: none; padding: 4px 10px; border-color: #ffb800; color: #ffb800; }
 @media (max-width: 760px) {
     .topbar { display: flex; }
     .quick, .tools { display: none; }
@@ -142,9 +149,11 @@ form.publish { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; w
     .quick .group { flex: 1 1 100%; }
     .shade { padding: 0; }
     .modal { width: 100%; height: 100%; border: 0; border-radius: 0; }
+    .modal .body { flex: 1; }
     .modal footer { flex-wrap: wrap; }
     .modal footer textarea { flex: 1 1 100%; }
     .modal footer button { flex: 1 1 40%; }
+    .toast.undo { bottom: 170px; }
     .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .queue { margin: 10px; }
     .queue-line, .queue-line.deploy { display: flex; flex-wrap: wrap; align-items: center; }
