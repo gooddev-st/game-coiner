@@ -236,6 +236,15 @@ function migrationNumbers() {
         'Свободных номеров миграций у этой машины нет: если нужна новая миграция, задай владельцу вопрос.';
 }
 
+// Начало вопроса владельцу; разбирает вопросы сервер (tracker_worker.js)
+const QUESTION_MARK = /^[^\p{L}\n]*ВОПРОС(?:\s*№?\s*\d+)?[\s*_]*:/mu;
+
+// Длинный отчёт обрезаем, а вопросы в его конце сохраняем
+function shorten(text) {
+    const start = text.search(QUESTION_MARK);
+    return start < 0 ? text.slice(0, 5000) : text.slice(0, start).slice(0, 5000).trimEnd() + '\n\n' + text.slice(start, start + 7000);
+}
+
 const RULES = 'Правила работы - в системных инструкциях (/etc/opencode/rules.md), они важнее AGENTS.md.';
 
 function prompt(run, resumed) {
@@ -450,13 +459,13 @@ async function execute(run) {
             notes.push('⚠️ Ветка не попала в рабочий репозиторий (её меняли или она открыта), лежит в ' + REPO);
         }
     }
-    else if (!/ВОПРОС:/.test(result.text)) notes.push('Новых изменений в файлах нет.');
+    else if (!QUESTION_MARK.test(result.text)) notes.push('Новых изменений в файлах нет.');
     if (saved.risky.length) notes.push('⚠️ Посмотрите до того, как открывать или запускать ветку:\n' + saved.risky.slice(0, 30).join('\n'));
     if (saved.skipped.length) notes.push('⚠️ Не перенесены ссылки и слишком большие файлы:\n' + saved.skipped.slice(0, 10).join('\n'));
 
     const problem = current.expired ? 'время захода вышло' : result.error,
-        state = problem ? 'failed' : /^\W*ВОПРОС:/m.test(result.text) ? 'waiting' : !saved.changes.length && inMaster(run.branch) ? 'published' : 'check';
-    return Object.assign(out, {state, shots: reportShots(place.report), text: [problem && 'Не закончил: ' + problem, result.text.slice(0, 5000), ...notes].filter(Boolean).join('\n\n')});
+        state = problem ? 'failed' : QUESTION_MARK.test(result.text) ? 'waiting' : !saved.changes.length && inMaster(run.branch) ? 'published' : 'check';
+    return Object.assign(out, {state, shots: reportShots(place.report), text: [problem && 'Не закончил: ' + problem, shorten(result.text), ...notes].filter(Boolean).join('\n\n')});
 }
 
 

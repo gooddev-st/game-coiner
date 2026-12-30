@@ -12,6 +12,7 @@
         STATUS_ORDER = {deploy: 0, check: 1, work: 2, queued: 3, new: 4, done: 5, declined: 6},
         NO_FILTER = {status: 'todo', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
         VIEW_KEY = 'coiner_tracker_view',
+        DRAFTS_KEY = 'coiner_tracker_drafts',
         MACHINES = {A: 'Машина A', B: 'Машина B'},
         RUN_STATES = {queued: '⏳ В очереди', running: '⚙️ Работает', stopping: '⏹ Останавливается', waiting: '❓ Ждёт ответа',
             publishing: '🚀 Деплоит', deploy: '⏳ Ждёт деплоя', undeploy: '⏳ Ждёт отката', published: '✅ Задеплоено',
@@ -34,6 +35,9 @@
         USD_TO_CNY = 7.2,
         HOUR = 3600 * 1000,
         TEXT_MAX = 2000,
+        // Ключ черновика новой задачи
+        NEW_TASK = 'new',
+        QUESTION_MARK = /^[^\p{L}\n]*ВОПРОС(?:\s*№?\s*\d+)?[\s*_]*:/mu,
         KEY = 'coiner_tracker';
 
     const app = document.getElementById('app'),
@@ -88,6 +92,54 @@
         }
     }
 
+    // Недописанное переживает перезагрузку страницы. Пишем только изменённое здесь, чтобы не затереть черновики другой вкладки
+    const written = new Map();
+
+    function packDraft({comment, text, answers}) {
+        const filled = Object.entries(answers || {}).filter(([, item]) => item.option !== null || item.text.trim());
+        return JSON.stringify({comment: comment || undefined, text, answers: filled.length ? Object.fromEntries(filled) : undefined});
+    }
+
+    function saveDrafts() {
+        const changes = [...drafts].map(([id, draft]) => [id, packDraft(draft)]).filter(([id, json]) => json !== (written.get(id) || '{}'));
+        if (!changes.length) return;
+
+        const all = stored(DRAFTS_KEY) || {};
+        changes.forEach(([id, json]) => {
+            written.set(id, json);
+            if (json === '{}') delete all[id];
+            else all[id] = JSON.parse(json);
+        });
+        try {
+            localStorage.setItem(DRAFTS_KEY, JSON.stringify(all));
+        }
+        catch (e) {
+        }
+    }
+
+    function restoreDrafts() {
+        Object.entries(stored(DRAFTS_KEY) || {}).forEach(([id, draft]) => {
+            const key = id === NEW_TASK ? id : Number(id);
+            drafts.set(key, draft);
+            written.set(key, packDraft(draft));
+        });
+    }
+
+    // Ответы на закрытые вопросы и черновики пропавших задач больше не нужны
+    function cleanDrafts() {
+        for (const [id, draft] of drafts) {
+            if (id === NEW_TASK) continue;
+            const task = tasks.find((item) => item.id === id);
+            if (!task) {
+                draft.comment = '';
+                delete draft.text;
+            }
+            const open = task ? openQuestions(task).map((item) => String(item.id)) : [];
+            Object.keys(draft.answers || {}).forEach((key) => open.includes(key) || delete draft.answers[key]);
+        }
+        saveDrafts();
+    }
+
     function saveView() {
         try {
             localStorage.setItem(VIEW_KEY, JSON.stringify(view));
@@ -111,7 +163,8 @@
     // Высота поля по тексту, предел - в стилях
     function grow(node) {
         node.style.height = 'auto';
-        node.style.height = node.scrollHeight + node.offsetHeight - node.clientHeight + 'px';
+        // Скрытое поле измерить нельзя
+        if (node.offsetHeight) node.style.height = node.scrollHeight + node.offsetHeight - node.clientHeight + 'px';
     }
 
     function control(text, onClick, className) {
@@ -217,6 +270,11 @@
 
     function logout() {
         unlocks.clear();
+        try {
+            localStorage.removeItem(DRAFTS_KEY);
+        }
+        catch (e) {
+        }
         socket.emit('logout', {token: session.token}, () => location.reload());
         write(null);
     }
@@ -234,6 +292,7 @@
             group = element('input'),
             menu = control('☰', () => {
                 nodes.page.classList.toggle('menu-open');
+                grow(text);
                 render();
             }, 'menu'),
             count = element('small'),
@@ -249,7 +308,14 @@
 
         text.placeholder = 'Новая задача' + (matchMedia('(pointer: coarse)').matches ? '' : ', картинку можно вставить через Ctrl+V');
         text.rows = 1;
-        text.addEventListener('input', () => grow(text));
+        if (!drafts.has(NEW_TASK)) drafts.set(NEW_TASK, {});
+        const draft = drafts.get(NEW_TASK);
+        text.value = draft.text || '';
+        text.addEventListener('input', () => {
+            draft.text = text.value || undefined;
+            saveDrafts();
+            grow(text);
+        });
         // На телефоне Enter - новая строка, там есть кнопка
         text.addEventListener('keydown', (e) => {
             if (e.key !== 'Enter' || e.shiftKey || e.isComposing || matchMedia('(pointer: coarse)').matches) return;
@@ -316,6 +382,8 @@
             renderAttached();
 
             text.value = '';
+            delete draft.text;
+            saveDrafts();
             grow(text);
             group.value = '';
             priority.value = '2';
@@ -335,6 +403,7 @@
             add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.toggle, nodes.found),
                 add(nodes.panel, nodes.filters, nodes.order)),
             nodes.picks, nodes.storage, nodes.list), nodes.shade);
+        grow(text);
     }
 
     // Пока открыт выпадающий список, перерисовка закрыла бы его
@@ -363,6 +432,7 @@
         peakPause = !!result.peakPause;
         machines = result.machines || [];
         for (const id of [...picked]) if (!tasks.some((task) => task.id === id)) picked.delete(id);
+        cleanDrafts();
         render();
     }
 
@@ -942,7 +1012,7 @@
         }
         if (run && run.state === 'waiting') {
             list.push(control('Ответить', () => {
-                focusComment = !openQuestion(task);
+                focusComment = !openQuestions(task).length;
                 openTask(task.id);
             }, 'primary'));
         }
@@ -1123,11 +1193,10 @@
         return index === -1 ? null : queue[index + step] || null;
     }
 
-    // option - номер варианта или null, text - свой ответ или уточнение
-    async function answerQuestion(taskId, question, option, text) {
-        const result = await request('tracker', {action: 'answer', id: taskId, question: Number(question), option, text});
-        if (result.ok) delete drafts.get(taskId)?.answer;
-        else toast(result.error);
+    // Ответ из уведомления
+    async function answerQuestion(taskId, question, option) {
+        const result = await request('tracker', {action: 'answer', id: taskId, question: Number(question), option: Number(option)});
+        if (!result.ok) toast(result.error);
         if (!queue.includes(taskId)) queue = [];
         openTask(taskId);
         await load();
@@ -1147,43 +1216,73 @@
         if (taskId && Number.isInteger(question) && Number.isInteger(option)) await answerQuestion(taskId, question, option);
     }
 
-    const openQuestion = (task) => !closed(task) && task.run && task.run.state === 'waiting' && (task.questions || []).find((item) => item.answer === null);
+    const openQuestions = (task) => !closed(task) && task.run && task.run.state === 'waiting' ?
+        (task.questions || []).filter((item) => item.answer === null) : [];
 
-    // Открытый вопрос вверху окна: варианты, свой ответ и последнее сообщение исполнителя
+    // Открытые вопросы вверху окна: варианты, свой ответ и последнее сообщение исполнителя. Уходят все сразу
     function questionBlock(draft, task) {
-        const item = openQuestion(task);
-        if (!item) return null;
-        if (draft.answer?.id !== item.id) draft.answer = {id: item.id, option: null, text: ''};
+        const list = openQuestions(task);
+        if (!list.length) return null;
 
-        const answer = draft.answer,
+        draft.answers = draft.answers || {};
+        const answers = list.map(({id}) => draft.answers[id] = draft.answers[id] || {question: id, option: null, text: ''}),
+            ready = ({option, text}) => option !== null || !!text.trim(),
+            many = list.length > 1,
             box = element('div', 'question open'),
-            options = element('div', 'question-options'),
-            own = element('textarea'),
-            send = control('Ответить', () => {
+            left = element('small'),
+            send = control(many ? 'Отправить ответы' : 'Ответить', async () => {
                 send.disabled = true;
-                own.blur();
-                answerQuestion(task.id, item.id, answer.option, answer.text).finally(() => send.disabled = false);
+                document.activeElement?.blur();
+                const result = await request('tracker', {action: 'answer', id: task.id, answers});
+                if (!result.ok) {
+                    toast(result.error);
+                    send.disabled = false;
+                }
+                else delete draft.answers;
+                await load();
             }, 'primary'),
             update = () => {
-                [...options.children].forEach((button, index) => {
-                    button.classList.toggle('active', index === answer.option);
-                    button.setAttribute('aria-pressed', index === answer.option);
-                });
-                send.disabled = answer.option === null && !answer.text.trim();
+                const done = answers.filter(ready).length;
+                saveDrafts();
+                send.disabled = done < list.length;
+                left.textContent = many ? 'Отвечено ' + done + ' из ' + list.length : '';
             };
+
+        list.forEach((item, index) => add(box, questionForm(item, answers[index], many ? index + 1 + '. ' : '', update, send)));
+        update();
+        add(box, add(element('div', 'row'), send, left));
+
+        // Сами вопросы с вариантами уже показаны выше
+        const last = [...task.comments].reverse().find(({author}) => /^DeepSeek/.test(author)),
+            context = last ? last.text.split(QUESTION_MARK)[0].trim() : '';
+        if (context) {
+            add(box, add(unfold(draft, 'context' + list[0].id, true), element('summary', '', 'Сообщение исполнителя · ' + last.created),
+                element('div', 'comment-body', context)));
+        }
+        return block(many ? 'Исполнитель ждёт ответов · ' + list.length : 'Исполнитель ждёт ответа', box);
+    }
+
+    function questionForm(item, answer, number, onChange, send) {
+        const options = element('div', 'question-options'),
+            own = element('textarea', 'own'),
+            mark = () => [...options.children].forEach((button, index) => {
+                button.classList.toggle('active', index === answer.option);
+                button.setAttribute('aria-pressed', index === answer.option);
+            });
         item.options.forEach((option, index) => add(options, control(option, () => {
             answer.option = answer.option === index ? null : index;
-            update();
+            mark();
+            onChange();
         })));
-        own.className = 'own';
+        mark();
         own.rows = 1;
         own.maxLength = TEXT_MAX;
-        own.placeholder = 'Свой ответ или уточнение к варианту';
+        own.placeholder = item.options.length ? 'Свой ответ или уточнение к варианту' : 'Ваш ответ';
         own.value = answer.text;
         own.addEventListener('input', () => {
             answer.text = own.value;
             grow(own);
-            update();
+            onChange();
         });
         own.addEventListener('keydown', (e) => {
             if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return;
@@ -1191,23 +1290,13 @@
             e.stopPropagation();
             if (!send.disabled) send.click();
         });
-        update();
-        add(box, element('div', 'question-text', item.text), options, own, send);
-
-        // Сам вопрос с вариантами уже показан выше
-        const last = [...task.comments].reverse().find(({author}) => /^DeepSeek/.test(author)),
-            context = last ? last.text.split(/^[\s*_#>-]*ВОПРОС:/m)[0].trim() : '';
-        if (context) {
-            add(box, add(unfold(draft, 'context' + item.id, true), element('summary', '', 'Сообщение исполнителя · ' + last.created),
-                element('div', 'comment-body', context)));
-        }
-        return block('Исполнитель ждёт ответа', box);
+        return add(element('div', 'question-form'), element('div', 'question-text', number + item.text), item.options.length > 0 && options, own);
     }
 
     // Прошлые вопросы: что решили
     function decisionsBlock(draft, task) {
-        const open = openQuestion(task),
-            list = (task.questions || []).filter((item) => item !== open);
+        const open = openQuestions(task),
+            list = (task.questions || []).filter((item) => !open.includes(item));
         if (!list.length) return null;
 
         const box = unfold(draft, 'decisions', false, 'decisions');
@@ -1376,6 +1465,7 @@
         save.hidden = draft.text === undefined;
         text.addEventListener('input', () => {
             draft.text = text.value;
+            saveDrafts();
             save.hidden = false;
         });
 
@@ -1428,6 +1518,7 @@
         comment.value = draft.comment || '';
         comment.addEventListener('input', () => {
             draft.comment = comment.value;
+            saveDrafts();
             grow(comment);
         });
         const send = async (name) => {
@@ -1449,6 +1540,7 @@
         add(shade, add(element('div', 'modal'), header, body, footer));
         shade.querySelectorAll('textarea.own').forEach(grow);
         grow(comment);
+        saveDrafts();
         body.scrollTop = scroll;
         const progress = body.querySelector('.progress');
         if (progress) progress.scrollTop = progress.scrollHeight;
@@ -1638,6 +1730,7 @@
         if (!document.hidden && ready && socket.connected) load(true);
     });
 
+    restoreDrafts();
     const script = element('script');
     script.src = window.GAME_SERVER_URL + '/socket.io/socket.io.js';
     script.onload = connect;
