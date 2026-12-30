@@ -19,6 +19,7 @@ const hostdev = require('./hostdev.js');
 const pins = require('./pin.js');
 const publisher = require('./publish.js');
 const targetsOf = require('./targets.js');
+const netproxy = require('./netproxy.js');
 
 const option = (name, value) => (process.argv.find((arg) => arg.startsWith('--' + name + '=')) || '').split('=').slice(1).join('=') || value;
 
@@ -196,10 +197,10 @@ function freePort() {
 }
 
 
-async function environment(task, init, gamePort) {
+async function environment(task, init, gamePort, state) {
     const name = prefix(task),
         network = name + '-in',
-        proxyArgs = ['run', '-d', '--name', name + '-proxy', '--label', LABEL, ...HARDEN, '--user', 'node', ...memory(256), '--read-only',
+        proxyArgs = ['run', '-d', '--name', name + '-proxy', '--label', LABEL, ...HARDEN, '--user', 'node', ...memory(512), '--read-only', ...netproxy.args(state),
             '-e', 'REQUEST_LIMIT=' + REQUESTS, '-e', 'BUDGET=' + BUDGET, '-v', path.join(__dirname, 'proxy/proxy.js') + ':/proxy.js:ro',
             '-v', KEY_FILE + ':/run/deepseek.key:ro'];
     if (gamePort) {
@@ -293,7 +294,7 @@ async function agentMemory() {
 }
 
 
-function agent(run, place, session, limit, devReady) {
+function agent(run, place, session, limit, devReady, again) {
     return new Promise((done) => {
         const result = {session, text: '', cost: 0, error: ''},
             lines = [],
@@ -316,8 +317,9 @@ function agent(run, place, session, limit, devReady) {
             timer = null;
 
         if (session) args.push('-s', session);
-        args.push(prompt(run, !!session));
-        run.shots.forEach((data, i) => args.push('-f', '/shots/' + (i + 1) + '.jpg'));
+        // Сообщения и снимки агент уже получил до обрыва
+        args.push(again ? 'Связь прервалась, продолжи с того же места. ' + RULES : prompt(run, !!session));
+        if (!again) run.shots.forEach((data, i) => args.push('-f', '/shots/' + (i + 1) + '.jpg'));
 
         const report = () => {
             timer = timer || setTimeout(() => {
@@ -418,7 +420,7 @@ async function execute(run) {
     const place = prepare(run),
         kept = run.session && await quiet('volume', 'inspect', volume(run.task.id)),
         gamePort = await freePort();
-    await environment(run.task.id, place.init, gamePort);
+    await environment(run.task.id, place.init, gamePort, netproxy.stateDir(place.home));
     if (current.stopped) return {state: 'stopped', text: 'Остановлен до начала работы.'};
 
     const limit = await agentMemory();
@@ -436,7 +438,14 @@ async function execute(run) {
         current.expired = true;
         quiet('kill', prefix(run.task.id) + '-agent');
     }, TURN_MAX);
-    const result = await agent(run, place, kept ? run.session : '', limit, devReady);
+    const result = await netproxy.recover({
+        launch: async (session, again) => {
+            if (again) await quiet('rm', '-f', prefix(run.task.id) + '-agent');
+            return agent(run, place, session, limit, devReady, again);
+        },
+        session: kept ? run.session : '', quiet, name: prefix(run.task.id) + '-proxy', say,
+        stopped: () => current.stopped || current.expired,
+    });
     clearTimeout(expire);
     const usage = await spent(run.task.id);
     // Дальше файлы агента читает этот процесс: контейнер уже не должен их менять
@@ -470,7 +479,7 @@ async function execute(run) {
     const silent = !result.text.trim() && !saved.changes.length,
         problem = current.expired ? 'время захода вышло' : result.error || silent && 'исполнитель оборвался, не написав ответа и не сделав правок',
         state = problem ? 'failed' : QUESTION_MARK.test(result.text) ? 'waiting' : !saved.changes.length && inMaster(run.branch) ? 'published' : 'check';
-    return Object.assign(out, {state, shots: reportShots(place.report), text: [problem && 'Не закончил: ' + problem, shorten(result.text), ...notes].filter(Boolean).join('\n\n')});
+    return Object.assign(out, {state, shots: reportShots(place.report), text: [problem && 'Не закончил: ' + problem, shorten(result.text), ...notes, ...result.notes].filter(Boolean).join('\n\n')});
 }
 
 

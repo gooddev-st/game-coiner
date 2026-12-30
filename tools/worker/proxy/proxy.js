@@ -8,6 +8,17 @@ const https = require('https');
 const net = require('net');
 const fs = require('fs');
 
+// Прокси мог упасть и подняться: пределы захода при этом не обнуляются
+const STATE_FILE = process.env.STATE_FILE || '',
+    saved = (() => {
+        try {
+            return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+        }
+        catch (e) {
+            return {};
+        }
+    })();
+
 const KEY = fs.readFileSync('/run/deepseek.key', 'utf8').trim(),
     LIMIT = Number(process.env.REQUEST_LIMIT) || 300,
     BUDGET = Number(process.env.BUDGET) || 0.3,
@@ -28,11 +39,27 @@ const KEY = fs.readFileSync('/run/deepseek.key', 'utf8').trim(),
     RELAY_PORT = Number(process.env.GAME_RELAY_PORT) || 0,
     RELAY_TARGET = String(process.env.GAME_TARGET || '');
 
-let used = 0,
-    spent = 0,
+let used = saved.used || 0,
+    spent = saved.spent || 0,
     // Токены за заход: все входные, из них из кэша, ответы
-    total = {input: 0, cached: 0, output: 0},
+    total = saved.total || {input: 0, cached: 0, output: 0},
     misses = 0;
+
+function save() {
+    if (!STATE_FILE) return;
+    try {
+        fs.writeFileSync(STATE_FILE + '.new', JSON.stringify({used, spent, total}));
+        fs.renameSync(STATE_FILE + '.new', STATE_FILE);
+    }
+    catch (e) {
+        console.log('расход не сохранён: ' + e.message);
+    }
+}
+
+process.on('uncaughtException', (err) => {
+    console.log('прокси упал: ' + String(err && err.stack || err).split('\n').slice(0, 3).join(' '));
+    process.exit(1);
+});
 
 function refuse(res, code, message) {
     console.log('отказ: ' + message);
@@ -68,6 +95,7 @@ function account(model, usage, agentic) {
     spent += price(model, usage, new Date());
     // Сжатие переписки идёт без инструментов и всегда мимо кэша
     if (agentic) misses = miss >= MISS_TOKENS && miss > hit ? misses + 1 : 0;
+    save();
     console.log('расход ' + spent.toFixed(6) + ', из кэша ' + hit + ', мимо ' + miss +
         ', всего токенов ' + [total.input, total.cached, total.output].join('/'));
 }
@@ -117,6 +145,7 @@ const server = http.createServer((req, res) => {
     if (spent >= BUDGET) return refuse(res, 403, 'исчерпан лимит денег на заход: $' + BUDGET + '. Новый запуск продолжит с этого места');
     if (misses >= MISSES) return refuse(res, 403, 'кэш DeepSeek не работает, запросы стали в десятки раз дороже (потрачено $' + spent.toFixed(2) + '). Запустите позже, работа продолжится с этого места');
     if (++used > LIMIT) return refuse(res, 403, 'исчерпан лимит запросов к модели на запуск: ' + LIMIT);
+    save();
 
     readBody(req, (body) => forward(req, res, path, body));
 });
@@ -131,7 +160,7 @@ function forward(req, res, path, body) {
     });
     if (req.method === 'POST') {
         try {
-            data = JSON.parse(body);
+            data = Object(JSON.parse(body));
         }
         catch (e) {
             return refuse(res, 400, 'запрос не разобран');
