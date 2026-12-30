@@ -180,6 +180,7 @@ CREATE TABLE IF NOT EXISTS `tracker_comment` (
 CREATE TABLE IF NOT EXISTS `tracker_shot` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `task_id` INT UNSIGNED NOT NULL,
+    `comment_id` INT UNSIGNED NULL,
     `size` INT UNSIGNED NOT NULL,
     `data` MEDIUMBLOB NOT NULL,
     PRIMARY KEY (`id`),

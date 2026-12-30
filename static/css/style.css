@@ -5840,6 +5840,48 @@ body.hover-unit canvas{
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+.tracker-badge{
+    display: inline-block;
+    margin-right: 6px;
+    padding: 0 6px;
+    border: 1px solid;
+    border-radius: 8px;
+    font: 12px/16px sans-serif;
+}
+.tracker-badge.machine-A{
+    color: #7cc4ff;
+}
+.tracker-badge.machine-B{
+    color: #c9a2ff;
+}
+.tracker-badge.busy{
+    background: #3d3620;
+    font-weight: bold;
+}
+.tracker-target .tracker-list{
+    max-height: 45vh;
+    overflow-y: auto;
+}
+.tracker-target button.tracker-title{
+    padding: 6px 0;
+    border-top: 1px solid rgba(255,184,0,.25);
+    border-radius: 0;
+}
+.tracker-chosen{
+    flex: 1;
+    min-width: 0;
+}
+.tracker-chosen small{
+    display: block;
+    color: #a89770;
+}
+.tracker-chosen span{
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow-wrap: anywhere;
+}
 .tracker-panel button:disabled{
     opacity: .45;
     cursor: default;

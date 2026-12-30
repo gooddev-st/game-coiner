@@ -14,7 +14,7 @@ const jpeg = require('./tracker_jpeg.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, closeQuestions, publish, lock, view, balanceView, isActive, author, recover, changed, wake, watchHold, setPeakPause,
+module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, closeQuestions, canMessage, hasSession, publish, lock, view, balanceView, isActive, author, recover, changed, wake, watchHold, setPeakPause,
     reportShots, getReportShot, cleanupShots};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
@@ -461,6 +461,21 @@ function closeQuestions(taskId, user, value) {
 }
 
 
+// До записи комментария, чтобы при отказе он не остался в переписке
+async function canMessage(taskId) {
+    const run = await getRun(taskId);
+    if (!run) throw fail('Исполнитель эту задачу не брал');
+    if (run.state === 'stopping') throw fail('Исполнитель останавливается, повторите через минуту');
+    if (['publishing', 'deploy', 'undeploy'].includes(run.state)) throw fail('Задача в деплое, повторите, когда закончится');
+}
+
+
+async function hasSession(taskId) {
+    const run = await getRun(taskId);
+    return !!run && !!run.session_id;
+}
+
+
 // Комментарий уже записан: отдать его агенту сейчас или сразу после текущего захода
 function message(user, data) {
     return serial(async () => {
@@ -896,13 +911,19 @@ function connect(socket) {
 async function payload(run) {
     const [task] = await db.query("SELECT id, kind, text, context, is_owner FROM tracker_task WHERE id=?", [run.task_id]),
         comments = await db.query("SELECT id, author, text FROM tracker_comment WHERE task_id=? AND id>? ORDER BY id", [run.task_id, run.comment_id]),
-        shots = await db.query("SELECT data FROM tracker_shot WHERE task_id=? ORDER BY id", [run.task_id]);
+        // Прежние снимки агент помнит, пока жива его переписка
+        shots = (await db.query("SELECT comment_id, data FROM tracker_shot WHERE task_id=? ORDER BY id", [run.task_id]))
+            .filter((shot) => !run.session_id || shot.comment_id > run.comment_id),
+        withShots = (item) => {
+            const files = shots.map((shot, index) => shot.comment_id === item.id ? index + 1 + '.jpg' : '').filter(Boolean);
+            return item.text + (files.length ? '\n(снимки к этому сообщению: ' + files.join(', ') + ')' : '');
+        };
 
     return {
         id: run.id, turn: run.turn, session: run.session_id, branch: run.branch,
         task: {id: task.id, kind: task.kind, text: task.text, context: task.context, foreign: !task.is_owner},
         // Свои прошлые ответы агент помнит сам
-        comments: comments.filter((item) => item.author !== author(run.machine || '')).map(({author, text}) => ({author, text})),
+        comments: comments.filter((item) => item.author !== author(run.machine || '')).map((item) => ({author: item.author, text: withShots(item)})),
         commentId: comments.length ? comments[comments.length - 1].id : run.comment_id,
         shots: shots.map((shot) => shot.data),
     };

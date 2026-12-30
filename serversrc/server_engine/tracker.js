@@ -19,7 +19,13 @@ const ENABLED = process.env.TRACKER !== 'off',
     TEXT_MAX = 2000,
     SHOT_MAX = 500 * 1024,
     SHOT_SIDE_MAX = 2000,
+    // Снимков у самой задачи, у комментария и вместе
     SHOTS_PER_TASK = 3,
+    SHOTS_PER_COMMENT = 3,
+    SHOTS_TOTAL = 12,
+    // Сколько снимок к комментарию ждёт отправки комментария
+    HOLD_TIME = 10 * 60 * 1000,
+    SHOT_TEXT = 'Снимок экрана',
     STORAGE_MAX = 100 * 1024 * 1024,
     // Снимки не владельцев: на всех, на учётку и сколько ждём снимок после создания задачи
     PUBLIC_STORAGE_MAX = 20 * 1024 * 1024,
@@ -40,7 +46,11 @@ const ENABLED = process.env.TRACKER !== 'off',
 
 const hits = new Map(),
     // Разрешения на один снимок: id задачи -> {userId, until}
-    permits = new Map();
+    permits = new Map(),
+    // Снимки к ещё не отправленному комментарию: номер -> {userId, buffer, until}
+    held = new Map();
+
+let heldId = 0;
 
 // Чужие снимки пишем по одному, чтобы параллельные запросы не обошли пределы места
 let publicQueue = Promise.resolve(),
@@ -112,7 +122,8 @@ function handle(user, socket, data, ack) {
             if (data.action === 'shot' && !isOwner) return addPublicShot(user, data);
 
             if (!isOwner) throw fail('Нет доступа');
-            if (data.action === 'shot') return addShot(data);
+            if (data.action === 'shot') return addShot(user, data);
+            if (data.action === 'shot-hold') return holdShot(user, data);
             if (data.action === 'list') {
                 worker.watch(socket);
                 return list();
@@ -125,7 +136,7 @@ function handle(user, socket, data, ack) {
             if (data.action === 'run-publish') return worker.publish(data, 'publish');
             if (data.action === 'run-rollback') return worker.publish(data, 'rollback');
             if (data.action === 'run-lock') return worker.lock(data);
-            if (data.action === 'run-message') return addComment(user, data).then(() => worker.message(user, data));
+            if (data.action === 'run-message') return worker.canMessage(data.id).then(() => addComment(user, data)).then(() => worker.message(user, data));
             if (data.action === 'shot-get') return getShot(data);
             if (data.action === 'report-shot-get') return worker.getReportShot(data);
             if (data.action === 'status') return setStatus(user, data);
@@ -258,26 +269,55 @@ async function savePublicShot(user, id, buffer) {
 
 
 // Владелец добавляет картинки к любой задаче
-function addShot(data) {
+async function addShot(user, data) {
     const id = Number(data.id) || 0,
         buffer = data.data;
 
     checkShot(buffer);
+    const [row] = await db.query("SELECT (SELECT COUNT(*) FROM tracker_task WHERE id=?) AS found, " +
+        "(SELECT COUNT(*) FROM tracker_shot WHERE task_id=? AND comment_id IS NULL) AS shots", [id, id]);
+    if (!Number(row.found)) throw fail('Задача не найдена');
+    if (Number(row.shots) >= SHOTS_PER_TASK) throw fail('Не больше ' + SHOTS_PER_TASK + ' картинок');
+    await checkRoom(id, [buffer]);
 
-    return db.query("SELECT (SELECT COUNT(*) FROM tracker_task WHERE id=?) AS found, " +
-        "(SELECT COUNT(*) FROM tracker_shot WHERE task_id=?) AS shots, " +
-        "(SELECT COALESCE(SUM(size), 0) FROM tracker_shot) AS total", [id, id])
-        .then(([row]) => {
-            if (!Number(row.found)) throw fail('Задача не найдена');
-            if (Number(row.shots) >= SHOTS_PER_TASK) throw fail('Не больше ' + SHOTS_PER_TASK + ' картинок');
-            if (Number(row.total) + buffer.length > STORAGE_MAX) throw fail('Место для картинок кончилось');
+    // Исполнитель при доработке получает только снимки новых комментариев
+    if (await worker.hasSession(id)) await insertComment(user, id, 'Картинка к задаче', [buffer]);
+    else await db.query("INSERT INTO tracker_shot (task_id, size, data) VALUES (?, ?, ?)", [id, buffer.length, buffer]);
+    worker.changed();
+    return {};
+}
 
-            return db.query("INSERT INTO tracker_shot (task_id, size, data) VALUES (?, ?, ?)", [id, buffer.length, buffer]);
-        })
-        .then(() => {
-            worker.changed();
-            return {};
-        });
+
+async function checkRoom(id, buffers) {
+    const [row] = await db.query("SELECT (SELECT COUNT(*) FROM tracker_shot WHERE task_id=?) AS shots, " +
+        "(SELECT COALESCE(SUM(size), 0) FROM tracker_shot) AS total", [id]);
+    if (Number(row.shots) + buffers.length > SHOTS_TOTAL) throw fail('У задачи не больше ' + SHOTS_TOTAL + ' картинок вместе с комментариями');
+    if (buffers.reduce((sum, buffer) => sum + buffer.length, Number(row.total)) > STORAGE_MAX) throw fail('Место для картинок кончилось');
+}
+
+
+// Снимок к комментарию приходит раньше него, чтобы исполнитель не начал без снимка
+function holdShot(user, data) {
+    checkShot(data.data);
+
+    const now = Date.now();
+    for (const [key, item] of held) if (item.until < now) held.delete(key);
+    const own = [...held].filter(([, item]) => item.userId === Number(user.id));
+    if (own.length >= SHOTS_PER_COMMENT * 2) held.delete(own[0][0]);
+
+    held.set(++heldId, {userId: Number(user.id), buffer: data.data, until: now + HOLD_TIME});
+    return {shot: heldId};
+}
+
+
+function heldShots(user, ids) {
+    if (!Array.isArray(ids) || !ids.length) return [];
+    if (ids.length > SHOTS_PER_COMMENT) throw fail('Не больше ' + SHOTS_PER_COMMENT + ' картинок к комментарию');
+    return ids.map((id) => {
+        const item = held.get(Number(id));
+        if (!item || item.userId !== Number(user.id) || item.until < Date.now()) throw fail('Снимок не дошёл, отправьте ещё раз');
+        return item.buffer;
+    });
 }
 
 
@@ -287,7 +327,7 @@ function list() {
             "t.group_name, t.duplicate_of, t.machine, DATE_FORMAT(t.created_at, '%d.%m %H:%i') AS created, " +
             "DATE_FORMAT(t.updated_at, '%d.%m %H:%i') AS updated, UNIX_TIMESTAMP(t.updated_at) AS updated_ts, " +
             "DATE_FORMAT(t.not_before, '%Y-%m-%d') AS not_before, COALESCE(t.not_before > CURDATE(), 0) AS later, " +
-            "(SELECT GROUP_CONCAT(s.id ORDER BY s.id) FROM tracker_shot s WHERE s.task_id=t.id) AS shots " +
+            "(SELECT GROUP_CONCAT(s.id ORDER BY s.id) FROM tracker_shot s WHERE s.task_id=t.id AND s.comment_id IS NULL) AS shots " +
             "FROM tracker_task t LEFT JOIN user u ON u.id=t.user_id " +
             "ORDER BY t.status IN ('done','declined'), FIELD(t.status, 'check', 'work', 'queued', 'new', 'done', 'declined'), " +
             "t.id DESC LIMIT ?", [LIST_MAX]),
@@ -299,7 +339,8 @@ function list() {
         storage(),
         worker.view(),
         worker.reportShots(),
-    ]).then(([rows, comments, questions, storage, workers, reports]) => ({
+        db.query("SELECT id, comment_id FROM tracker_shot WHERE comment_id IS NOT NULL ORDER BY id"),
+    ]).then(([rows, comments, questions, storage, workers, reports, attached]) => ({
         storage: Object.assign(storage, {reports: reports.size, reportsMax: reports.max}),
         machines: workers.machines,
         balance: workers.balance,
@@ -307,7 +348,8 @@ function list() {
         peakPause: workers.peakPause,
         tasks: rows.map((row) => {
             const thread = comments.filter((item) => item.task_id === row.id)
-                .map(({id, author, text, created}) => ({author, text, created, shots: reports.byComment.get(id) || []})),
+                .map(({id, author, text, created}) => ({author, text, created, shots: reports.byComment.get(id) || [],
+                    images: attached.filter((shot) => shot.comment_id === id).map((shot) => shot.id)})),
                 asked = questions.filter((item) => item.task_id === row.id).map((item) => ({
                     id: item.id,
                     text: item.text,
@@ -417,9 +459,21 @@ function update(id, fields) {
 }
 
 
-function insertComment(user, id, text) {
-    return db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",
+async function insertComment(user, id, text, shots = []) {
+    const {insertId} = await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",
         [Number(id) || 0, user.login, text]);
+    for (const buffer of shots) {
+        await db.query("INSERT INTO tracker_shot (task_id, comment_id, size, data) VALUES (?, ?, ?, ?)", [Number(id) || 0, insertId, buffer.length, buffer]);
+    }
+}
+
+
+// Комментарий и снимки из запроса, проверенные до записи
+async function commentOf(user, data, value) {
+    const shots = heldShots(user, data.shots),
+        text = trimmed(value, TEXT_MAX) || (shots.length ? SHOT_TEXT : '');
+    if (shots.length) await checkRoom(Number(data.id) || 0, shots);
+    return {text, shots, forget: () => shots.length && data.shots.forEach((id) => held.delete(Number(id)))};
 }
 
 
@@ -428,11 +482,12 @@ async function setStatus(user, data) {
     if (data.status === 'queued') throw fail('В очередь ставят кнопкой у задачи');
     if (await worker.isActive(data.id)) throw fail('Сначала остановите исполнителя');
 
-    const comment = trimmed(data.comment, TEXT_MAX);
+    const comment = await commentOf(user, data, data.comment);
 
     await update(data.id, {status: data.status});
     if (['done', 'declined'].includes(data.status)) await worker.closeQuestions(data.id);
-    if (comment) await insertComment(user, data.id, comment);
+    if (comment.text) await insertComment(user, data.id, comment.text, comment.shots);
+    comment.forget();
     worker.changed();
 
     return {};
@@ -440,11 +495,12 @@ async function setStatus(user, data) {
 
 
 async function addComment(user, data) {
-    const comment = trimmed(data.text, TEXT_MAX);
-    if (!comment) throw fail('Напишите комментарий');
+    const comment = await commentOf(user, data, data.text);
+    if (!comment.text) throw fail('Напишите комментарий');
 
     await update(data.id, {});
-    await insertComment(user, data.id, comment);
+    await insertComment(user, data.id, comment.text, comment.shots);
+    comment.forget();
     worker.changed();
 
     return {};

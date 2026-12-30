@@ -24,6 +24,7 @@
         SHOT_SIDE = 1600,
         SHOTS = 3,
         TOASTS = 4,
+        BUSY = ['queued', 'running', 'stopping', 'publishing', 'deploy', 'undeploy'],
         // Сколько живое обновление ждёт, пока открыт выпадающий список, мс
         HOLD = 20 * 1000,
         // Доли занятого места: предупредить, считать заполненным
@@ -436,6 +437,25 @@
         render();
     }
 
+    // Кто делает или делал задачу последним: {machine, who, busy}. Повторено в clientsrc/scenes/main/ui/tracker.js
+    function executor(task) {
+        const run = task.run,
+            busy = !!run && BUSY.includes(run.state),
+            last = [...task.comments].reverse().find(({author, text}) => /^(DeepSeek|Claude)/.test(author) && !/^Добавил Claude/.test(text)),
+            [, who, letter] = last && last.author.match(/^(DeepSeek|Claude)(?: \(([A-Z])\))?/) || [],
+            machine = busy && run.machine || letter || task.machine || run && run.machine || '';
+        if (!machine) return null;
+        return {machine, who: busy ? 'DeepSeek' : who || (run ? 'DeepSeek' : task.status === 'new' ? '' : 'Claude'), busy: busy || task.status === 'work'};
+    }
+
+    function badge(task) {
+        const info = executor(task);
+        if (!info) return null;
+        const node = element('span', 'badge machine-' + info.machine + (info.busy ? ' busy' : ''), [info.machine, info.who].filter(Boolean).join(' · '));
+        node.title = MACHINES[info.machine] + (info.who ? ', ' + info.who : '');
+        return node;
+    }
+
     const closed = (task) => task.status === 'done' || task.status === 'declined',
         // Готовая правка исполнителя, которую можно выложить кнопкой «Деплой»
         readyDeploy = (task) => task.status === 'check' && !!task.run && ['check', 'deploy'].includes(task.run.state) && !!task.run.branch,
@@ -661,25 +681,88 @@
         });
     }
 
+    // Снимки к комментарию: сначала снимки, потом комментарий с их номерами. При ошибке - null
+    async function holdShots(images) {
+        const ids = [];
+        for (const {blob} of images) {
+            const result = await request('tracker', {action: 'shot-hold', data: await blob.arrayBuffer()});
+            if (!result.ok) {
+                toast(result.error);
+                return null;
+            }
+            ids.push(result.shot);
+        }
+        return ids;
+    }
+
+    async function attachToComment(task, files) {
+        if (!drafts.has(task.id)) drafts.set(task.id, {});
+        const draft = drafts.get(task.id),
+            images = draft.images = draft.images || [],
+            fit = files.filter((file) => file.type.startsWith('image/'));
+        if (images.length + fit.length > SHOTS) toast('К комментарию не больше ' + SHOTS + ' картинок');
+        try {
+            for (const file of fit.slice(0, SHOTS - images.length)) {
+                const blob = await toJpeg(file);
+                images.push({blob, url: URL.createObjectURL(blob)});
+            }
+        }
+        catch (e) {
+            toast('Не удалось прочитать картинку');
+        }
+        if (selected === task.id) renderAttached(draft);
+    }
+
+    // Приложенное к комментарию; окно целиком не пересобираем, чтобы не сбить ввод
+    function renderAttached(draft) {
+        const box = nodes.shade.querySelector('footer .attached');
+        if (!box) return;
+        box.textContent = '';
+        (draft.images || []).forEach((item, index) => {
+            const image = element('img');
+            image.src = item.url;
+            image.addEventListener('click', () => preview(item.url));
+            add(box, add(element('div', 'shot'), image, control('✕', () => {
+                URL.revokeObjectURL(item.url);
+                draft.images.splice(index, 1);
+                renderAttached(draft);
+            })));
+        });
+        box.hidden = !box.children.length;
+    }
+
+    // Отправить комментарий со снимками; send получает номера снимков. Не вышло - всё остаётся в поле
+    async function sendDraft(draft, send) {
+        const value = draft.comment || '',
+            images = draft.images || [],
+            ids = await holdShots(images);
+        if (!ids) return false;
+
+        draft.comment = '';
+        draft.images = [];
+        document.activeElement?.blur();
+        if (await send(value.trim(), ids)) {
+            images.forEach(({url}) => URL.revokeObjectURL(url));
+            return true;
+        }
+        draft.comment = value;
+        draft.images = images;
+        renderModal();
+        return false;
+    }
+
     // Замечание уходит исполнителю, а ручная задача снова становится новой
     async function giveBack(task) {
         if (!drafts.has(task.id)) drafts.set(task.id, {});
-        const draft = drafts.get(task.id),
-            value = (draft.comment || '').trim();
-        if (selected !== task.id || !value) {
+        const draft = drafts.get(task.id);
+        if (selected !== task.id || !(draft.comment || '').trim() && !(draft.images || []).length) {
             focusComment = true;
             openTask(task.id);
-            return toast('Напишите внизу, что не так, и нажмите «Вернуть»');
+            return toast('Напишите внизу, что не так, или приложите снимок и нажмите «Вернуть»');
         }
 
-        draft.comment = '';
-        document.activeElement?.blur();
-        const sent = await decide(task, task.run && ['check', 'published'].includes(task.run.state) ? {action: 'run-message', text: value} :
-            {action: 'status', status: 'new', comment: value});
-        if (!sent) {
-            draft.comment = value;
-            renderModal();
-        }
+        await sendDraft(draft, (text, shots) => decide(task, task.run && ['check', 'published'].includes(task.run.state) ?
+            {action: 'run-message', text, shots} : {action: 'status', status: 'new', comment: text, shots}));
     }
 
     // Почему задача из очереди ещё не начнётся
@@ -1074,7 +1157,7 @@
                     queue = rows.map((row) => row.id);
                     openTask(task.id);
                 }, 'title'),
-                marks = [task.run && !closed(task) && (task.run.state === 'publishing' && task.run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[task.run.state]), task.machine && MACHINES[task.machine], task.group,
+                marks = [task.run && !closed(task) && (task.run.state === 'publishing' && task.run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[task.run.state]), task.group,
                     task.notBefore && !closed(task) && '📅 ' + (task.later ? 'не раньше ' : 'срок наступил ') + dayText(task.notBefore),
                     task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
                     task.comments.length && '💬 ' + task.comments.length, task.foreign && 'чужая: ' + task.author].filter(Boolean),
@@ -1089,7 +1172,7 @@
                 else picked.delete(task.id);
                 renderTools(visible().length);
             });
-            add(title, element('span', 'text', (task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text),
+            add(title, add(element('span', 'text'), badge(task), document.createTextNode((task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text)),
                 (marks.length > 0 || task.run) && add(element('small', 'marks'), marks.length > 0 && element('span', '', marks.join(' · ')),
                     task.run && add(element('span', 'cost'), spentNode(task))));
 
@@ -1370,7 +1453,7 @@
             add(box, details);
         }
         else add(box, element('div', 'comment-body', item.text));
-        return add(box, reportShots(item.shots));
+        return add(box, item.images && item.images.length > 0 && viewShots(item.images), reportShots(item.shots));
     }
 
     // Служебные записи, которые не рассказывают, что сделано
@@ -1433,7 +1516,7 @@
             button.disabled = !id;
             return button;
         };
-        const header = add(element('header'), element('b', '', '№' + task.id),
+        const header = add(element('header'), element('b', '', '№' + task.id), badge(task),
             element('small', '', queue.includes(task.id) ? (queue.indexOf(task.id) + 1) + ' из ' + queue.length : ''),
             task.run && spentNode(task),
             element('span', 'gap'), arrow('‹', previous), arrow('›', next), control('✕', () => openTask(null)));
@@ -1521,17 +1604,11 @@
             saveDrafts();
             grow(comment);
         });
-        const send = async (name) => {
-            const value = comment.value;
-            draft.comment = '';
-            comment.value = '';
-            comment.blur();
-            if (!await action({action: name, id: task.id, text: value})) {
-                draft.comment = value;
-                renderModal();
-            }
-        };
-        const footer = add(element('footer'), comment,
+        const send = (name) => sendDraft(draft, (text, shots) => action({action: name, id: task.id, text, shots})),
+            attached = element('div', 'shots attached');
+        attached.hidden = true;
+        const footer = add(element('footer'), attached, comment,
+            picker('📎', true, (files) => attachToComment(task, files)),
             canAccept(task) && control('✓ Принять', () => accept(task), 'accept'),
             canReturn(task) && control('✗ Вернуть', () => giveBack(task)),
             control(task.run ? 'Заметка' : 'Отправить', () => send('comment'), task.run ? '' : 'primary'),
@@ -1540,6 +1617,7 @@
         add(shade, add(element('div', 'modal'), header, body, footer));
         shade.querySelectorAll('textarea.own').forEach(grow);
         grow(comment);
+        renderAttached(draft);
         saveDrafts();
         body.scrollTop = scroll;
         const progress = body.querySelector('.progress');
@@ -1567,7 +1645,7 @@
 
         if (task.shots.length < SHOTS) {
             add(box, add(element('div', 'shot'), picker('📎 Добавить картинку', true, (files) => upload(task, files)),
-                element('small', '', 'или Ctrl+V / Cmd+V')));
+                task.status === 'new' && element('small', '', 'или Ctrl+V / Cmd+V')));
         }
 
         return box;
@@ -1699,7 +1777,9 @@
         if (!files.length) return;
 
         e.preventDefault();
-        if (task) upload(task, files);
+        // Новую задачу дополняют картинкой, в остальных снимок - к комментарию
+        if (task && (task.status !== 'new' || e.target.closest?.('footer'))) attachToComment(task, files);
+        else if (task) upload(task, files);
         else nodes.attach(files);
     });
     document.addEventListener('keydown', (e) => {
