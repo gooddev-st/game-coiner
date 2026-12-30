@@ -3917,6 +3917,8 @@ span.quest-claimed{
     min-height: 0;
 }
 .inventory-panel .circle-card{
+    display: -webkit-flex;
+    display: flex;
     padding: 0;
     background: rgba(255,255,255,.05);
     border: 1px solid rgba(255,184,0,.35);
@@ -3928,7 +3930,11 @@ span.quest-claimed{
 }
 .inventory-panel .circle-head{
     display: block;
+    -webkit-flex: 1 1 auto;
+    flex: 1 1 auto;
     width: 100%;
+    min-height: 100%;
+    box-sizing: border-box;
     margin: 0;
     padding: 8px 10px;
     text-align: left;
