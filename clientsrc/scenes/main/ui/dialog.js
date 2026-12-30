@@ -6,6 +6,7 @@ import {register, opened, setBack} from "./modal";
 import shop from './shop';
 import merge from "./merge";
 import quests from './quests';
+import lore from './lore';
 
 /**
  * Разговор с NPC: клик или тап по NPC (издалека герой сначала подходит) или клавиша E, пока рядом тот, с кем можно говорить (talk от сервера),
@@ -228,7 +229,8 @@ function render() {
         roleElement.textContent = role;
         roleElement.style.display = role ? '' : 'none';
     }
-    phraseElement.textContent = talk.back ? deathPhrase(talk.back) : PHRASES[talk.character_id] || 'Слушаю тебя.';
+    phraseElement.textContent = talk.back ? deathPhrase(talk.back) :
+        talk.phrase || PHRASES[talk.character_id] || 'Слушаю тебя.';
 
     // Задания квестодателя - прямо в окне разговора
     const hasQuests = talk.options.includes('quests');
@@ -247,6 +249,15 @@ function render() {
         option.highlight && option.highlight() && tool.classList.add('feature-hint');
         toolsElement.appendChild(tool);
     });
+    // Былое - у квестодателя, когда уже открыт хоть один фрагмент предания
+    if (hasQuests && lore.has()) {
+        toolsElement.appendChild(makeTool({
+            icon: '📖',
+            label: 'Расскажи, что было раньше',
+            hint: 'Открытые страницы былого',
+            open: () => lore.open(),
+        }));
+    }
     if (talk.back) toolsElement.appendChild(makeTool(returnTool(talk.back)));
 
     drawPortrait();

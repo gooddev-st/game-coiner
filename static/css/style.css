@@ -4945,6 +4945,28 @@ body.hover-unit canvas{
     color: #ffb800;
 }
 
+/* Окно предания из разговора с квестодателем */
+.lore-panel{
+    width: 560px;
+}
+.lore-body .lore-chapter{
+    margin: 14px 0 6px;
+    font-size: 15px;
+    color: #ffb800;
+}
+.lore-body .lore-chapter:first-child{
+    margin-top: 0;
+}
+.lore-body .lore-text{
+    margin: 0 0 8px;
+    color: #f3ead2;
+}
+@media (max-width: 620px){
+    .lore-panel{
+        width: 100%;
+    }
+}
+
 /* Экран выбора персонажей (этап 23) */
 .characters-panel{
     position: fixed;

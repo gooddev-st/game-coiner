@@ -36,6 +36,7 @@ export function anyOpen() {
         '#settings-panel[style*="display: block"], #tracker-panel[style*="display: block"], ' +
         '#chest-panel[style*="display: block"], #today-panel[style*="display: block"], ' +
         '#achievements-panel[style*="display: block"], #news-panel[style*="display: block"], ' +
+        '#lore-panel[style*="display: block"], ' +
         '.newyear-gift-modal'
     );
 }

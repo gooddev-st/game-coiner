@@ -24,6 +24,7 @@ import shop from './shop'
 import circle from './circle'
 import gateinfo from './gateinfo'
 import dialog from './dialog'
+import lore from './lore'
 import quests from './quests'
 import journal from './journal'
 import side from './side'
@@ -39,4 +40,4 @@ import news from './news'
 import achievements from './achievements'
 
 
-export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, chest, shop, circle, gateinfo, dialog, quests, journal, side, heroTab, roomName, potion, companion, world, treasures, settings, today, achievements, news}
+export default {heroInfo, unitInfo, skills, top10, waitScreen, chat, classPanel, inventory, chest, shop, circle, gateinfo, dialog, lore, quests, journal, side, heroTab, roomName, potion, companion, world, treasures, settings, today, achievements, news}

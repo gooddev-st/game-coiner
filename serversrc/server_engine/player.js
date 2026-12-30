@@ -18,6 +18,7 @@ const db = require('./db.js');
 const quests = require('./quests.js');
 const seals = require('./seals.js');
 const treasures = require('./treasures.js');
+const lore = require('./lore.js');
 const trophies = require('./trophies.js');
 const achievements = require('./achievements.js');
 const newyear = require('./newyear.js');
@@ -168,6 +169,7 @@ function Player(id, name, socket, data) {
     // Печати пределов (этап 22): три печати открывают проход вперед
     seals.load(this, data.seals);
     treasures.load(this, data.treasures);
+    lore.load(this, data.lore);
 
     this.score = data.score ? data.score : 0;
     this.exp = data.exp ? data.exp : 0;
@@ -322,6 +324,7 @@ Player.prototype.init = function () {
     cemetery.send(this);
     seals.send(this);
     treasures.send(this);
+    lore.send(this);
     newyear.send(this);
 
     //Отправим комнату, в которой герой
@@ -1100,7 +1103,8 @@ Player.prototype.updateTalk = function () {
     const npc = this.findTalker(),
         talker = npc && shop.talker(this.room_id, npc.character_id),
         prev = this.talk || null,
-        next = npc ? {npc: npc.ID, name: talker.name, character_id: npc.character_id, options: talker.options} : null;
+        next = npc ? {npc: npc.ID, name: talker.name, character_id: npc.character_id, options: talker.options,
+            phrase: talker.options.includes('quests') ? lore.phrase(this, this.room_id) : null} : null;
 
     this.resumeTalk = false;
 

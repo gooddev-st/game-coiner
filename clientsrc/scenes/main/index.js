@@ -246,6 +246,7 @@ function start(callback) {
     ui.shop.start();
     ui.circle.start();
     ui.gateinfo.start();
+    ui.lore.start();
     ui.dialog.start();
     ui.quests.start();
     ui.journal.start();
@@ -362,6 +363,7 @@ function stop() {
     ui.shop.stop();
     ui.circle.stop();
     ui.gateinfo.stop();
+    ui.lore.stop();
     ui.dialog.stop();
     ui.quests.stop();
     ui.journal.stop();
@@ -962,6 +964,12 @@ function onHero(event, type, data) {
     // Печати пределов: проходы вперед показывают замок и прогресс
     if(type=="seals") {
         setSeals(data);
+        return;
+    }
+
+    // Открытые фрагменты предания
+    if(type=="lore") {
+        ui.lore.update(data);
         return;
     }
 

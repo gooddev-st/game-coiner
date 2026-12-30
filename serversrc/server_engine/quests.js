@@ -760,6 +760,8 @@ function claim(player, id) {
     }
     // Печати пределов: охота и тайна (этап 22)
     seals.onQuestClaim(player, quest);
+    // Сюжетное задание открывает фрагмент предания
+    if (quest.params && quest.params.story && quest.params.room) require('./lore.js').open(player, quest.params.room, quest.params.story);
     // Сундук героя: расширение за сданные задания
     require('./chest.js').onQuestClaim(player);
     journal.add(player, 'quest-claim', Object.assign({text: text(quest)}, quest.reward));

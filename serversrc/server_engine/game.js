@@ -408,6 +408,11 @@ function loadAvatarForUser(user, avatarId) {
                 log(err);
                 return [];
             }),
+            db.getLore(avatarId).catch((err) => {
+                log("Ошибка чтения предания аватара " + avatarId);
+                log(err);
+                return [];
+            }),
             db.getQuestLimits(avatarId).catch((err) => {
                 log("Ошибка чтения лимитов заданий аватара " + avatarId);
                 log(err);
@@ -428,12 +433,13 @@ function loadAvatarForUser(user, avatarId) {
                 log(err);
                 return null;
             }),
-        ]).then(([itemRows, questRows, circleRows, sealRows, questLimits, zone, treasureRows, chestRow]) => {
+        ]).then(([itemRows, questRows, circleRows, sealRows, loreRows, questLimits, zone, treasureRows, chestRow]) => {
             user.makeAvatar(Object.assign({}, row, {
                 items: itemRows,
                 quests: questRows,
                 circles: circleRows,
                 seals: sealRows,
+                lore: loreRows,
                 questLimits,
                 zone,
                 treasures: treasureRows,

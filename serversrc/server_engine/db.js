@@ -446,6 +446,20 @@ module.exports.saveSeal = function (avatarId, roomId, mask, guardianAt, shards) 
 
 
 /**
+ * Открытые героем фрагменты предания (главы пределов): [{room_id, mask}]
+ */
+module.exports.getLore = function (avatarId) {
+    return query("SELECT room_id, mask FROM avatar_lore WHERE avatar_id=?", [avatarId]);
+};
+
+
+module.exports.saveLore = function (avatarId, roomId, mask) {
+    return query("INSERT INTO avatar_lore (avatar_id, room_id, mask) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE mask=VALUES(mask)",
+        [avatarId, roomId, mask || 0]);
+};
+
+
+/**
  * Ценности героя из общего реестра: {treasure_id: count}
  */
 module.exports.getTreasures = function (avatarId) {
