@@ -59,6 +59,7 @@
         // Разблокировки деплоя: машина -> {token, until}; только в памяти вкладки, при перезагрузке пропадают
         unlocks = new Map(),
         machines = [],
+        servers = null,
         // Сколько задач стоит без исполнителя на связи
         stuck = 0,
         refresh = null,
@@ -306,7 +307,7 @@
         nodes = {page: element('div', 'page'), machines: element('div', 'machines'), summary: element('div', 'summary'), queue: element('div', 'queue'),
             menu, count, search, chips: element('div', 'row chips'), filters: element('div', 'row'),
             order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'),
-            peak: element('div', 'peak'), offline: element('div', 'offline'), deepseek: element('div', 'deepseek'), money: element('div', 'money'), costs: element('div', 'deepseek costs'),
+            peak: element('div', 'peak'), offline: element('div', 'offline'), servers: element('div', 'servers'), deepseek: element('div', 'deepseek'), money: element('div', 'money'), costs: element('div', 'deepseek costs'),
             toggle: element('div', 'toggle'), found: element('div', 'row found'), panel: element('div', 'panel'), picks: element('div', 'row picks'), shade: element('div', 'shade')};
         nodes.shade.hidden = true;
 
@@ -401,7 +402,7 @@
         nodes.shade.addEventListener('click', (e) => pressed && e.target === nodes.shade && openTask(null));
 
         add(quick, text, picker('📎', true, (files) => nodes.attach(files)), kind, priority, group, add_, shots);
-        add(app, add(nodes.page, nodes.peak, nodes.offline, add(nodes.deepseek, nodes.money, nodes.machines), nodes.costs,
+        add(app, add(nodes.page, nodes.peak, nodes.offline, add(nodes.deepseek, nodes.money, nodes.machines), nodes.servers, nodes.costs,
             add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
             nodes.summary, nodes.queue, quick,
             add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.toggle, nodes.found),
@@ -435,6 +436,7 @@
         costs = result.costs || null;
         peakPause = !!result.peakPause;
         machines = result.machines || [];
+        servers = result.servers || null;
         stuck = result.stuck || 0;
         for (const id of [...picked]) if (!tasks.some((task) => task.id === id)) picked.delete(id);
         cleanDrafts();
@@ -788,8 +790,36 @@
         await each(agreed.map((task) => task.id), (id) => ({action: 'run-start', machine: '', foreign: agreed.find((task) => task.id === id).foreign}), 'В очереди');
     }
 
+    // Версии серверов; без соседей сравнивать не с чем
+    function renderServers() {
+        const box = nodes.servers;
+        box.textContent = '';
+        box.hidden = !servers || !servers.peers.length;
+        if (box.hidden) return;
+
+        const short = ({sha, time}) => sha.slice(0, 7) + (time ? ' от ' + stampOf(time) : '');
+        add(box, element('span', '', 'Серверы:'), element('span', '', location.hostname + ' ' + (servers.own ? short(servers.own) : 'версия неизвестна')));
+
+        servers.peers.forEach((peer) => {
+            const {name, state, client, behind, ahead, unknown, migrations = []} = peer;
+            let text = 'проверяю…', late = false;
+            if (state === 'offline') text = 'не отвечает';
+            if (state === 'old') {
+                text = 'старый код' + (client ? ', клиент ' + client : '');
+                late = true;
+            }
+            if (state === 'ok') {
+                late = behind > 0 || migrations.length > 0;
+                text = short(peer) + (unknown ? ' · здесь такой версии ещё нет' : behind ? ' · отстаёт, правок: ' + behind : ahead ? ' · новее, правок: ' + ahead : servers.own ? ' · код тот же' : '') +
+                    (migrations.length ? ' · сначала миграции ' + migrations.join(', ') : '');
+            }
+            add(box, element('span', late ? 'late' : '', (late ? '⚠️ ' : '') + name + ' ' + text));
+        });
+    }
+
     // Исполнители на связи; без настроенных машин строки нет
     function renderMachines() {
+        renderServers();
         const box = nodes.machines;
         box.textContent = '';
         box.hidden = !machines.length;

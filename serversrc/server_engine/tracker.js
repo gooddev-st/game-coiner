@@ -8,6 +8,7 @@ const db = require('./db.js');
 const auth = require('./auth.js');
 const log = require('./log.js');
 const worker = require('./tracker_worker.js');
+const versions = require('./versions.js');
 const jpeg = require('./tracker_jpeg.js');
 const {OWNERS} = worker;
 
@@ -64,6 +65,7 @@ function start() {
     cleanup();
     worker.watchHold();
     worker.watchOffline();
+    versions.start();
     worker.recover().catch((err) => log('[tracker] очередь деплоя: ' + (err.message || err)));
     setInterval(cleanup, 24 * HOUR).unref();
 }
@@ -340,8 +342,10 @@ function list() {
         storage(),
         worker.view(),
         worker.reportShots(),
+        versions.view(),
         db.query("SELECT id, comment_id FROM tracker_shot WHERE comment_id IS NOT NULL ORDER BY id"),
-    ]).then(([rows, comments, questions, storage, workers, reports, attached]) => ({
+    ]).then(([rows, comments, questions, storage, workers, reports, servers, attached]) => ({
+        servers,
         storage: Object.assign(storage, {reports: reports.size, reportsMax: reports.max}),
         machines: workers.machines,
         stuck: workers.stuck,

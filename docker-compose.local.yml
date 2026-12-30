@@ -26,6 +26,7 @@ services:
             MYSQL_PASSWORD: games
             TRACKER_OWNER_IDS: ${TRACKER_OWNER_IDS:-}
             TRACKER_WORKERS: ${TRACKER_WORKERS:-}
+            TRACKER_PEERS: ${TRACKER_PEERS:-}
         ports:
             - "3000:3000"
         command: sh -c "npm ci && node server.js"

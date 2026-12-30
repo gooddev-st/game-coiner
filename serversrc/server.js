@@ -1,5 +1,6 @@
 const http = require('http');
 const game_server = require('./server_engine/game');
+const versions = require('./server_engine/versions.js');
 
 
 const {Server} = require('socket.io');
@@ -21,6 +22,7 @@ const io = new Server(httpServer, {
     },
 });
 
+versions.attach(httpServer);
 game_server.run(io);
 
 httpServer.listen(PORT, HOST, () => {
