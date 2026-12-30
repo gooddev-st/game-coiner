@@ -221,7 +221,7 @@ function exit(player, teleport) {
 
     if (room && room.instance && room.finalDone) {
         if (together) require('./companions.js').onCave(player, room.depth);
-        player.questProgress('dungeon', {room: room.origin});
+        player.questProgress('dungeon', {room: room.origin, depth: room.depth});
         player.journal('cave-exit', {room: room.origin, depth: room.depth});
     }
 }
