@@ -342,6 +342,7 @@ Player.prototype.init = function () {
     }
 
     this.startRoomLoading();
+    companions.spawn(this);
 
     events.one(this.socket, "room", "change", {
         room: room.info(),
