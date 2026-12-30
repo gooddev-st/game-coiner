@@ -225,6 +225,7 @@ async function open() {
 
     tab = 'new';
     show();
+    if (owner) load();
 }
 
 
@@ -252,7 +253,7 @@ function setState(state) {
             target = null;
         }
         render();
-        if (tab !== 'new' || target) load();
+        if (owner) load();
     });
 }
 
@@ -368,19 +369,50 @@ function render() {
 
     const head = element('header', 'tracker-head');
     if (owner) {
-        Object.entries(TABS).forEach(([name, title]) => head.appendChild(control(title, () => select(name), tab === name ? 'active' : '')));
+        head.classList.add('tabs');
+        Object.keys(TABS).forEach((name) => {
+            const node = control('', () => select(name), 'tracker-tab' + (tab === name ? ' active' : ''));
+            node.dataset.tab = name;
+            head.appendChild(node);
+        });
     }
     else {
         head.appendChild(element('b', '', 'Сообщить об ошибке'));
     }
     head.appendChild(control('✕', requestClose, 'tracker-close'));
     panel.appendChild(head);
+    renderCounts();
 
     // Прокручивается только содержимое под шапкой: крестик и вкладки всегда видны
     content = element('div', 'tracker-body');
     panel.appendChild(content);
 
     ({new: renderForm, check: renderCheck, now: renderNow})[tab]();
+}
+
+
+// Числа на вкладках: сколько задач проверить и сколько ждут владельца
+function renderCounts() {
+    const counts = {check: toCheck().length, now: tasks.filter((task) => readyDeploy(task) || !closed(task) && ['waiting', 'failed'].includes(task.run?.state)).length};
+    panel.querySelectorAll('.tracker-tab').forEach((node) => {
+        const name = node.dataset.tab;
+        node.textContent = TABS[name];
+        if (counts[name]) node.appendChild(element('span', 'tracker-count', String(counts[name])));
+    });
+}
+
+
+// Выбор одного из вариантов с подписью, чтобы не путать с кнопками действий
+function choice(title, options, value, onChange) {
+    const row = element('div', 'tracker-row'),
+        box = element('div', 'tracker-choice');
+    Object.entries(options).forEach(([name, label]) => box.appendChild(control(label, (e) => {
+        for (const node of box.children) node.classList.toggle('active', node === e.currentTarget);
+        onChange(name);
+    }, name === value ? 'active' : '')));
+    row.appendChild(element('span', 'tracker-label', title));
+    row.appendChild(box);
+    return row;
 }
 
 
@@ -394,10 +426,8 @@ function select(name) {
 
 function renderForm() {
     if (owner) {
-        const modes = element('div', 'tracker-row');
-        modes.appendChild(control('Новая задача', () => setTarget(null), target ? '' : 'active'));
-        modes.appendChild(control('К существующей', () => setTarget(target || {id: null}), target ? 'active' : ''));
-        content.appendChild(modes);
+        content.appendChild(choice('Куда', {new: 'Новая задача', old: 'К существующей'}, target ? 'old' : 'new',
+            (name) => setTarget(name === 'new' ? null : target || {id: null})));
     }
     if (owner && target) {
         content.appendChild(element('div', 'tracker-target'));
@@ -408,14 +438,7 @@ function renderForm() {
         }
     }
 
-    const kinds = element('div', 'tracker-row');
-    Object.keys(KINDS).forEach((name) => {
-        kinds.appendChild(control(KINDS[name], (e) => {
-            kind = name;
-            for (const node of kinds.children) node.classList.toggle('active', node === e.currentTarget);
-        }, name === kind ? 'active' : ''));
-    });
-    if (!target) content.appendChild(kinds);
+    if (!target) content.appendChild(choice('Тип', KINDS, kind, (name) => kind = name));
 
     const text = element('textarea', 'tracker-text');
     text.maxLength = TEXT_MAX;
@@ -469,12 +492,8 @@ function renderTarget() {
     if (target.id) {
         const row = element('div', 'tracker-row'),
             title = element('div', 'tracker-chosen');
-        title.appendChild(element('small', '', '№' + target.id + (task ? ' · ' + statusLabel(task) : '')));
-        if (task) {
-            const mark = badge(task);
-            if (mark) title.firstChild.prepend(mark);
-            title.appendChild(element('span', '', task.text));
-        }
+        title.appendChild(task ? taskHead(task, true) : element('b', 'tracker-number', '№' + target.id));
+        if (task) title.appendChild(element('span', '', task.text));
         row.appendChild(title);
         row.appendChild(control('Другая', () => setTarget({id: null})));
         box.appendChild(row);
@@ -487,11 +506,8 @@ function renderTarget() {
             list.textContent = '';
             const found = candidates();
             found.forEach((item) => {
-                const node = control('', () => setTarget({id: item.id}), 'tracker-title'),
-                    small = element('small', '', '№' + item.id + ' · ' + statusLabel(item) + ' · ' + item.updated),
-                    mark = badge(item);
-                if (mark) small.prepend(mark);
-                node.appendChild(small);
+                const node = control('', () => setTarget({id: item.id}), 'tracker-title');
+                node.appendChild(taskHead(item, true));
                 node.appendChild(element('span', '', item.text));
                 list.appendChild(node);
             });
@@ -709,8 +725,11 @@ const lastComment = () => Math.max(0, ...comments.keys());
 async function load() {
     clearTimeout(refresh);
     const result = await events.request('tracker', {action: 'list', since: lastComment()});
-    if (result.ok) tasks = mergeComments(result);
-    if (tab === 'new' && !target) return;
+    if (result.ok) {
+        tasks = mergeComments(result);
+        renderCounts();
+    }
+    if (!isOpen() || tab === 'new' && !target) return;
     if (!result.ok) return status(result.error, true);
 
     machines = result.machines || [];
@@ -766,17 +785,23 @@ function pageLink(title, id, deploy) {
 }
 
 
-function taskHead(task) {
-    const small = element('small', '', '№' + task.id + ' · ' + statusLabel(task) + ' · ' + task.updated + (task.foreign ? ' · чужая: ' + task.author : '')),
+// Номер слева, исполнитель справа. Статус нужен там, где задачи вперемешку
+function taskHead(task, withStatus) {
+    const head = element('div', 'tracker-top'),
         mark = badge(task);
-    if (mark) small.prepend(mark);
-    return small;
+    head.appendChild(element('b', 'tracker-number', '№' + task.id));
+    head.appendChild(element('small', '', [withStatus && statusLabel(task), task.updated, task.foreign && 'чужая: ' + task.author].filter(Boolean).join(' · ')));
+    if (mark) head.appendChild(mark);
+    return head;
 }
+
+
+const toCheck = () => tasks.filter((task) => task.status === 'check' && !readyDeploy(task) && !runActive(task));
 
 
 // «Проверить»: готовое, что уже не ждёт деплоя; новое сверху
 function renderCheck() {
-    const list = tasks.filter((task) => task.status === 'check' && !readyDeploy(task) && !runActive(task)).sort((a, b) => b.updatedTs - a.updatedTs),
+    const list = toCheck().sort((a, b) => b.updatedTs - a.updatedTs),
         box = element('div', 'tracker-list');
 
     content.appendChild(element('div', 'tracker-status'));
@@ -904,6 +929,7 @@ function renderNow() {
     content.appendChild(box);
     content.appendChild(element('div', 'tracker-status'));
 
+    if (waiting.length) content.appendChild(element('b', 'tracker-section', 'Ждут ответа · ' + waiting.length));
     waiting.forEach((task) => content.appendChild(questionNode(task)));
     section('Ждут деплоя', active.filter(readyDeploy), (task) => pageLink('Деплой', task.id, true));
     section('Ошибки исполнителя', inState('failed'), (task) => pageLink('Открыть', task.id));
@@ -931,24 +957,20 @@ function section(title, list, link) {
 }
 
 
-// Один вопрос с вариантами закрывают здесь, анкету - на странице
+// Отвечают на странице: без сообщения исполнителя рядом непонятно, о чём вопрос
 function questionNode(task) {
     const open = (task.questions || []).filter((item) => item.answer === null),
-        box = element('div', 'tracker-question open'),
-        [item] = open;
-    box.appendChild(taskHead(task));
-    box.appendChild(element('div', 'tracker-question-text', open.length > 1 ? 'Вопросов: ' + open.length + '. Первый: ' + item.text : item ? item.text : 'Исполнитель ждёт ответа'));
+        box = element('div', 'tracker-question'),
+        about = element('div', 'tracker-chosen');
+    about.appendChild(taskHead(task));
+    about.appendChild(element('span', 'tracker-about', task.text));
+    box.appendChild(about);
+    box.appendChild(element('div', 'tracker-question-text', '❓ ' + (open.length ? open[0].text : 'Исполнитель ждёт ответа')));
+    if (open.length > 1) box.appendChild(element('div', 'tracker-note', 'и ещё вопросов: ' + (open.length - 1)));
 
-    const row = element('div', 'tracker-row tracker-options');
-    if (open.length === 1) {
-        item.options.forEach((option, index) => row.appendChild(control(option, async () => {
-            const result = await events.request('tracker', {action: 'answer', id: task.id, question: item.id, option: index});
-            if (!result.ok) return status(result.error, true);
-            await load();
-        }, 'tracker-question-answer')));
-    }
-    row.appendChild(pageLink(open.length > 1 ? 'Ответить' : 'Подробнее', task.id));
-    box.appendChild(row);
+    const link = pageLink('Посмотреть и ответить', task.id);
+    link.classList.add('main');
+    box.appendChild(link);
     return box;
 }
 

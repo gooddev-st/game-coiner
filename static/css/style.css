@@ -5826,9 +5826,74 @@ body.hover-unit canvas{
     text-align: left;
     color: #f0e2b8;
 }
-.tracker-title small{
-    display: block;
+.tracker-head.tabs{
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    border-bottom: 1px solid rgba(255,184,0,.4);
+}
+.tracker-panel button.tracker-tab{
+    margin-bottom: -1px;
+    padding: 6px 10px 8px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: transparent;
     color: #a89770;
+    white-space: nowrap;
+}
+.tracker-panel button.tracker-tab.active{
+    border-bottom-color: #ffb800;
+    color: #ffb800;
+    font-weight: bold;
+}
+.tracker-count{
+    margin-left: 5px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: #3d3620;
+    color: #f0e2b8;
+    font: 12px/16px sans-serif;
+}
+.tracker-head.tabs .tracker-close{
+    align-self: center;
+    margin-bottom: 6px;
+}
+.tracker-label{
+    width: 36px;
+    color: #a89770;
+    font-size: 12px;
+}
+.tracker-choice{
+    display: flex;
+    padding: 2px;
+    border-radius: 7px;
+    background: #2a2412;
+}
+.tracker-panel .tracker-choice button{
+    border: 0;
+    background: transparent;
+    color: #a89770;
+}
+.tracker-panel .tracker-choice button.active{
+    background: #57491c;
+    color: #ffe9a8;
+}
+.tracker-top{
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+.tracker-number{
+    color: #ffb800;
+    font-size: 16px;
+}
+.tracker-top small{
+    color: #a89770;
+}
+.tracker-top .tracker-badge{
+    margin: 0 0 0 auto;
+    white-space: nowrap;
 }
 .tracker-title span{
     display: block;
@@ -5844,6 +5909,14 @@ body.hover-unit canvas{
     padding: 6px 4px;
     color: #ffb800;
     white-space: nowrap;
+}
+.tracker-link.main{
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 5px;
+    background: #ffb800;
+    color: #1a1505;
+    text-decoration: none;
 }
 .tracker-report{
     margin-bottom: 8px;
@@ -5898,10 +5971,6 @@ body.hover-unit canvas{
     flex: 1;
     min-width: 0;
 }
-.tracker-chosen small{
-    display: block;
-    color: #a89770;
-}
 .tracker-chosen span{
     display: -webkit-box;
     overflow: hidden;
@@ -5935,24 +6004,18 @@ body.hover-unit canvas{
     overflow-wrap: anywhere;
 }
 .tracker-question{
-    padding: 6px 8px;
+    margin-bottom: 8px;
+    padding: 8px 10px;
     border: 1px solid rgba(255,184,0,.25);
     border-radius: 5px;
 }
-.tracker-question.open{
-    border-color: rgba(255,184,0,.7);
+.tracker-chosen .tracker-about{
+    -webkit-line-clamp: 2;
+    color: #a89770;
 }
 .tracker-question-text{
-    margin-bottom: 6px;
+    margin: 6px 0 8px;
     overflow-wrap: anywhere;
-}
-.tracker-options button{
-    text-align: left;
-    white-space: normal;
-}
-.tracker-panel button.tracker-question-answer{
-    border-color: rgba(255,184,0,.85);
-    background: rgba(255,184,0,.12);
 }
 .tracker-warning{
     padding: 4px 8px;
