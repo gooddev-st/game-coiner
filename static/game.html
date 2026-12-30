@@ -501,6 +501,28 @@
             </div>
         </div>
     </div>
+<div id="top-stack" class="top-stack">
+    <div id="guide" class="guide" style="display: none">
+        <div class="guide-card" title="Свернуть подсказку"><span class="guide-text"></span><span class="guide-close" aria-hidden="true">✕</span></div>
+        <button type="button" class="guide-more" title="Показать подсказку" aria-label="Показать подсказку">?</button>
+        <div class="guide-note"></div>
+    </div>
+    <div id="quest-tracker" class="quest-tracker" style="display: none"></div>
+    <!-- Телефон: плашка выбранной цели под верхней полосой героя -->
+    <div id="target-plaque" class="target-plaque">
+        <canvas id="target-plaque-portrait" class="target-plaque-portrait" width="22" height="26"></canvas>
+        <span id="target-plaque-level" class="frame-level"></span>
+        <span class="target-plaque-main">
+            <b id="target-plaque-name"></b>
+            <small id="target-plaque-info"></small>
+        </span>
+        <span id="target-plaque-states" class="target-plaque-states"></span>
+        <span id="target-plaque-hp" class="target-plaque-hp"><i id="target-plaque-hp-bar"></i><em id="target-plaque-hp-text"></em></span>
+        <button id="target-plaque-close" class="target-plaque-close" type="button" title="Снять цель">×</button>
+    </div>
+<div id="rush-banner" class="rush-banner"></div>
+<div id="room-banner" class="room-banner"><b id="room-banner-name"></b><span id="room-banner-mobs"></span></div>
+</div>
 </div>
 
 
@@ -611,28 +633,6 @@
     </div>
 </div>
 <canvas id="minimap" class="minimap" style="display: none"></canvas>
-<div id="top-stack" class="top-stack">
-    <div id="guide" class="guide" style="display: none">
-        <div class="guide-card" title="Свернуть подсказку"><span class="guide-text"></span><span class="guide-close" aria-hidden="true">✕</span></div>
-        <button type="button" class="guide-more" title="Показать подсказку" aria-label="Показать подсказку">?</button>
-        <div class="guide-note"></div>
-    </div>
-    <div id="quest-tracker" class="quest-tracker" style="display: none"></div>
-    <!-- Телефон: плашка выбранной цели под верхней полосой героя -->
-    <div id="target-plaque" class="target-plaque">
-        <canvas id="target-plaque-portrait" class="target-plaque-portrait" width="22" height="26"></canvas>
-        <span id="target-plaque-level" class="frame-level"></span>
-        <span class="target-plaque-main">
-            <b id="target-plaque-name"></b>
-            <small id="target-plaque-info"></small>
-        </span>
-        <span id="target-plaque-states" class="target-plaque-states"></span>
-        <span id="target-plaque-hp" class="target-plaque-hp"><i id="target-plaque-hp-bar"></i><em id="target-plaque-hp-text"></em></span>
-        <button id="target-plaque-close" class="target-plaque-close" type="button" title="Снять цель">×</button>
-    </div>
-<div id="rush-banner" class="rush-banner"></div>
-<div id="room-banner" class="room-banner"><b id="room-banner-name"></b><span id="room-banner-mobs"></span></div>
-</div>
 <div id="net-status" class="net-status unknown" style="display: none"><i></i><span></span></div>
 <div id="net-banner" class="net-banner"></div>
 <div id="journal-feed" class="journal-feed"></div>
