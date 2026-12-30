@@ -1,4 +1,5 @@
 import {sealMask, shardCount, SHARDS_NEED} from "./circles";
+import {questGiverName} from "./names";
 
 /**
  * «План печатей» для задания через врата: три пункта (охота, тайна, осколки), что осталось сделать.
@@ -8,8 +9,8 @@ export default {build, pick, choose, chosenKey, targetPhrase, forwardRoom, giver
 
 // Куда ведут врата вперед: винительный падеж с предлогом для заголовка
 const ROOM_TO = {
-    start: 'в Первые шаги', forest: 'в Лес', glade: 'в Грибной Предел', paradise: 'в Лазурный Предел', pandora: 'на Пандору',
-    labirint: 'в Лабиринт', maze: 'в Путаницу', desert: 'в Пустыню', tartar: 'в Тартар', hell: 'в Ад', sea: 'в Море', finish: 'в Чистилище',
+    start: 'в Срединье', forest: 'в Ванолесье', glade: 'в Свартгорье', paradise: 'в Альвозерье', pandora: 'в Иотунград',
+    labirint: 'в Ниддавелье', maze: 'в Нифелье', desert: 'в Гиннунгу', tartar: 'в Хельград', hell: 'в Муспель', sea: 'в Асград', finish: 'в Гьялларброд',
 };
 
 // Следующий предел по цепочке врат (для подсказки в арене хранителя)
@@ -29,7 +30,7 @@ export function forwardRoom(room) {
 }
 
 export function giverName(room) {
-    return room === 'start' ? 'Профессору' : 'Доктору';
+    return questGiverName(room, 1);
 }
 
 function activeQuest(list, room, kinds) {

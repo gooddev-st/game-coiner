@@ -106,7 +106,7 @@ function openChest(player, id) {
 
     const keys = Number(player.treasures[LABIRINT_KEY]) || 0;
     if (keys <= 0) {
-        player.notice('Нужен ключ Лабиринта — его находят в пещере Лабиринта');
+        player.notice('Нужен ключ Ниддавелья — его находят в пещере Ниддавелья');
         return;
     }
 

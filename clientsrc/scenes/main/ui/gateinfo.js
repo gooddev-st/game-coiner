@@ -1,9 +1,10 @@
 import {register, opened} from "./modal";
 import {roomName} from "./roomname";
 import {sealMask, sealCount, sealIcons, shardCount} from "../circles";
+import {questGiverName} from "../names";
 
 /**
- * Окно врат и пещеры (этап 22): почему закрыто и что делать. Легенда печатей показывается всегда полностью.
+ * Окно врат и пещеры (этап 22): почему закрыто и что делать. Легенда рун показывается всегда полностью.
  */
 export default {start, stop, openGate, openRematch, openCave, hide};
 
@@ -56,7 +57,7 @@ function hide() {
 
 
 function giverName(roomId) {
-    return roomId === 'start' ? 'Профессора' : 'Доктора';
+    return questGiverName(roomId, 2);
 }
 
 
@@ -76,15 +77,15 @@ export function openGate(info) {
         '<p class="gate-warn">🔒 Нужен ' + info.minLevel + ' уровень (сейчас ' + info.level + ').</p>' : '';
 
     const html = levelLine +
-        '<p>Врата в <b>' + escape(roomName(info.target)) + '</b> закрыты. Для прохода нужны три печати предела <b>' +
+        '<p>Врата в <b>' + escape(roomName(info.target)) + '</b> закрыты. Для прохода нужны три руны предела <b>' +
             escape(roomName(room)) + '</b>:</p>' +
         '<ul class="gate-seals">' +
-            sealRow(1, '🔥', 'Печать охоты', 'сдать задание «Убей …» или «Убей командира» у ' + giverName(room) + ' в этом пределе.') +
-            sealRow(2, '💎', 'Печать тайны', 'пройти пещеру этого предела и сдать задание «Пройди пещеру» у ' + giverName(room) + '.') +
-            sealRow(8, '🧩', 'Осколки ключа ' + (mask & 8 ? 5 : shardCount(room)) + '/5', 'падают с мобов этого предела всем, кто их бил; с командира сразу два.') +
+            sealRow(1, '🔥', 'Руна охоты', 'сдать сюжетное задание охоты у ' + giverName(room) + ' в этом пределе.') +
+            sealRow(2, '💎', 'Руна тайны', 'пройти пещеру этого предела по заданию «Тайна» и сдать его у ' + giverName(room) + '.') +
+            sealRow(8, '🧩', 'Руна памяти ' + (mask & 8 ? 5 : shardCount(room)) + '/5', 'осколки падают с мобов этого предела всем, кто их бил; с командира сразу два.') +
         '</ul>' +
-        '<p>С тремя печатями врата ведут в арену: победи хранителя, чтобы пройти дальше.</p>' +
-        '<p>Собрано печатей: <span class="gate-progress">' + sealIcons(room) + '</span> (' + sealCount(room) + ' из 3)</p>';
+        '<p>С тремя рунами врата ведут в арену: победи хранителя, чтобы пройти дальше.</p>' +
+        '<p>Собрано рун: <span class="gate-progress">' + sealIcons(room) + '</span> (' + sealCount(room) + ' из 3)</p>';
 
     show('Врата в ' + roomName(info.target), html);
 }

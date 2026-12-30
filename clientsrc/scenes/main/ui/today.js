@@ -206,7 +206,7 @@ function buildRows() {
         list.push({
             key: 'giver', icon: '📜',
             title: 'Дневных заданий нет',
-            note: 'возьми у Профессора или Доктора',
+            note: 'возьми у квестодателя',
             focus: {type: 'giver'},
         });
     }

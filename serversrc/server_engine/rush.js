@@ -21,8 +21,8 @@ const DURATION = 15 * 60 * 1000,
     INVASION_DROPS = 2;
 
 const WHERE = {
-    start: 'в Первых шагах', forest: 'в Лесу', glade: 'в Грибном Пределе', paradise: 'в Лазурном Пределе', pandora: 'на Пандоре',
-    labirint: 'в Лабиринте', maze: 'в Путанице', desert: 'в Пустыне', tartar: 'в Тартаре', hell: 'в Аду', sea: 'в Море',
+    start: 'в Срединье', forest: 'в Ванолесье', glade: 'в Свартгорье', paradise: 'в Альвозерье', pandora: 'в Иотунграде',
+    labirint: 'в Ниддавелье', maze: 'в Нифелье', desert: 'в Гиннунге', tartar: 'в Хельграде', hell: 'в Муспеле', sea: 'в Асграде',
 };
 
 const KINDS = {

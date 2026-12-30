@@ -21,17 +21,17 @@ const
 
 // Хранитель каждого предела: семья (профиль/оружие/ИИ), лист и имя, навык командира, тема арены
 const GUARDIANS = {
-    start: {family: 'gob', character_id: 'guardian_start', name: 'Хранитель Первых шагов', skill: 'berserk', arena: 'lair'},
-    forest: {family: 'skeleton', character_id: 'guardian_forest', name: 'Хранитель Леса', skill: 'shield', arena: 'crypt'},
-    glade: {family: 'pirat', character_id: 'guardian_glade', name: 'Хранитель Грибного Предела', skill: 'charge', arena: 'lair'},
-    paradise: {family: 'juk', character_id: 'guardian_paradise', name: 'Хранитель Лазурного Предела', skill: 'shield', arena: 'crypt'},
-    pandora: {family: 'gunner', character_id: 'guardian_pandora', name: 'Хранитель Пандоры', skill: 'charge', arena: 'dark'},
-    labirint: {family: 'ork', character_id: 'guardian_labirint', name: 'Хранитель Лабиринта', skill: 'berserk', arena: 'lair'},
-    maze: {family: 'mag', character_id: 'guardian_maze', name: 'Хранитель Путаницы', skill: 'shield', arena: 'dark'},
-    desert: {family: 'kroko', character_id: 'guardian_desert', name: 'Хранитель Пустыни', skill: 'charge', arena: 'lair'},
-    tartar: {family: 'dead', character_id: 'guardian_tartar', name: 'Хранитель Тартара', skill: 'berserk', arena: 'crypt'},
-    hell: {family: 'darka', character_id: 'guardian_hell', name: 'Хранитель Ада', skill: 'shield', arena: 'dark'},
-    sea: {family: 'elf', character_id: 'guardian_sea', name: 'Хранитель Моря', skill: 'berserk', arena: 'dark'},
+    start: {family: 'gob', character_id: 'guardian_start', name: 'Хранитель Срединья', skill: 'berserk', arena: 'lair'},
+    forest: {family: 'skeleton', character_id: 'guardian_forest', name: 'Хранитель Ванолесья', skill: 'shield', arena: 'crypt'},
+    glade: {family: 'pirat', character_id: 'guardian_glade', name: 'Хранитель Свартгорья', skill: 'charge', arena: 'lair'},
+    paradise: {family: 'juk', character_id: 'guardian_paradise', name: 'Хранитель Альвозерья', skill: 'shield', arena: 'crypt'},
+    pandora: {family: 'gunner', character_id: 'guardian_pandora', name: 'Хранитель Иотунграда', skill: 'charge', arena: 'dark'},
+    labirint: {family: 'ork', character_id: 'guardian_labirint', name: 'Хранитель Ниддавелья', skill: 'berserk', arena: 'lair'},
+    maze: {family: 'mag', character_id: 'guardian_maze', name: 'Хранитель Нифелья', skill: 'shield', arena: 'dark'},
+    desert: {family: 'kroko', character_id: 'guardian_desert', name: 'Хранитель Гиннунги', skill: 'charge', arena: 'lair'},
+    tartar: {family: 'dead', character_id: 'guardian_tartar', name: 'Хранитель Хельграда', skill: 'berserk', arena: 'crypt'},
+    hell: {family: 'darka', character_id: 'guardian_hell', name: 'Хранитель Муспеля', skill: 'shield', arena: 'dark'},
+    sea: {family: 'elf', character_id: 'guardian_sea', name: 'Хранитель Асграда', skill: 'berserk', arena: 'dark'},
 };
 
 const instances = new Map(),
@@ -134,7 +134,7 @@ function start(player) {
     if (!circle) return;
 
     if (!cfg.ready) {
-        player.notice(cfg.won ? 'Хранитель еще не вернулся' : 'Нужны все три печати предела');
+        player.notice(cfg.won ? 'Хранитель еще не вернулся' : 'Нужны все три руны предела');
         return;
     }
 
@@ -212,7 +212,7 @@ function defeated(room, npc, killer) {
         seals.add(owner, origin, seals.GUARDIAN, now);
         const exp = seals.grantExp(owner, 0.50);
 
-        owner.notice('Хранитель повержен: проход открыт');
+        owner.notice(origin === 'sea' ? 'Хранитель Асграда повержен: новое Древо проросло! Теперь доступны повторяемые задания' : 'Хранитель повержен: проход открыт', origin === 'sea' ? 5 : undefined);
         journal.add(owner, 'seal', {room: origin, seal: 'guardian'});
         require('./achievements.js').event(owner, 'guardian');
 

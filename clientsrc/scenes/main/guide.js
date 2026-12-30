@@ -1,6 +1,6 @@
 /**
  * Подсказки новичку: строка «что делать» и стрелка к цели. Шаг вычисляется из состояния героя.
- * В Чистилище помогают выбраться: до 6-го уровня к выходу, дальше - к Наставнику
+ * На Гьялларброде помогают выбраться: до 6-го уровня к выходу, дальше - к Доброславу
  */
 import ui from "./ui/ui";
 import inventory from "./ui/inventory";
@@ -13,6 +13,7 @@ import rushUi from "./ui/rush";
 import eliteUi from "./ui/elite";
 import bossUi from "./ui/boss";
 import {roomName} from "./ui/roomname";
+import {questGiverName} from "./names";
 
 export default {draw, stop, enabled, setEnabled, setFocus, clearFocus};
 
@@ -204,11 +205,11 @@ function step({hero, units, teleports, lairs, roomId}) {
 
     if (enabled() && roomId === 'finish') {
         if (level >= PAID_RETURN_FROM) {
-            return {text: 'Наставник за монеты вернёт тебя туда, где ты погиб', target: nearest(from, live('mentor'))};
+            return {text: 'Доброслав за монеты вернёт тебя туда, где ты погиб', target: nearest(from, live('mentor'))};
         }
         const exits = Object.values(teleports).filter((teleport) => !['cave', 'gate', 'circle'].includes(teleport.kind)).map(center);
 
-        return {text: 'Ты в Чистилище. Иди по стрелке к выходу', target: nearest(from, exits)};
+        return {text: 'Ты на Гьялларброде. Иди по стрелке к выходу', target: nearest(from, exits)};
     }
 
     if (enabled() && hero.data.health < hero.data.maxHealth * LOW_HEALTH) {
@@ -273,7 +274,7 @@ function step({hero, units, teleports, lairs, roomId}) {
     // Первое объединение вещей: ведем к торговцу этой комнаты
     if (merge.ready()) {
         const trader = giver(),
-            who = roomId === 'start' ? 'Профессором' : 'Доктором';
+            who = questGiverName(roomId, 3);
 
         if (trader) return {text: 'Три вещи можно объединить в лучшую: поговори с ' + who, target: trader};
     }
@@ -313,9 +314,9 @@ function step({hero, units, teleports, lairs, roomId}) {
         if (planItem) return planStep(planItem, {from, roomId, giver, mobPoints, lairPoints, caveTp});
     }
 
-    // Первый шаг новичка: нет ни одного задания - к Профессору
+    // Первый шаг новичка: нет ни одного задания - к сказителю
     if (roomId === 'start' && !list.some((quest) => quest.state === 'claimed' || quest.state === 'active' || quest.state === 'done')) {
-        return {text: 'Поговори с Профессором: тапни по нему и возьми задание', target: live('prof').length ? giver() : null};
+        return {text: 'Поговори с ' + questGiverName(roomId, 3) + ': тапни по нему и возьми задание', target: live('prof').length ? giver() : null};
     }
 
     return null;
@@ -335,7 +336,7 @@ function focusStep(ctx, current) {
 
     if (current.type === 'giver') {
         if (ui.quests.list().some((quest) => quest.state === 'active' || quest.state === 'done')) return null;
-        return {text: 'Возьми задание у Профессора или Доктора', target: giver() || toCircle};
+        return {text: 'Возьми задание у ' + questGiverName(roomId, 2), target: giver() || toCircle};
     }
 
     if (current.type === 'rush') {
@@ -372,7 +373,7 @@ function focusStep(ctx, current) {
         if (!quest || (quest.state !== 'active' && quest.state !== 'done')) return null;
 
         if (quest.state === 'done') {
-            return {text: 'Задание выполнено: сдай у Профессора или Доктора', target: giver() || toCircle};
+            return {text: 'Задание выполнено: сдай у ' + questGiverName(roomId, 2), target: giver() || toCircle};
         }
 
         if (quest.kind === 'gate') {
@@ -411,16 +412,16 @@ function planStep(item, {from, roomId, giver, mobPoints, lairPoints, caveTp}) {
     if (item.key === 'hunt') {
         if (item.action === 'combat' && item.quest) {
             const targets = mobPoints(combatFilter(item.quest));
-            return {text: 'Печать охоты: ' + item.text, target: nearest(from, targets.length ? targets : lairPoints())};
+            return {text: 'Руна охоты: ' + item.text, target: nearest(from, targets.length ? targets : lairPoints())};
         }
-        return {text: 'Печать охоты: ' + item.text, target: giver()};
+        return {text: 'Руна охоты: ' + item.text, target: giver()};
     }
 
     if (item.key === 'secret') {
         if (item.action === 'cave' && caveTp) {
-            return {text: 'Печать тайны: ' + item.text, target: center(caveTp)};
+            return {text: 'Руна тайны: ' + item.text, target: center(caveTp)};
         }
-        return {text: 'Печать тайны: ' + item.text, target: item.action === 'cave' ? null : giver()};
+        return {text: 'Руна тайны: ' + item.text, target: item.action === 'cave' ? null : giver()};
     }
 
     if (item.key === 'shards') {

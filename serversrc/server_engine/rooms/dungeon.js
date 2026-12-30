@@ -45,12 +45,12 @@ const THEMES = [
 // Тема постоянная для предела, а не случайная.
 const BOSS_DUNGEONS = {
     labirint: {
-        name: 'Воевода Лабиринта',
+        name: 'Воевода Ниддавелья',
         theme: THEMES[1],
         boss: {kind: 'ork_warlord', skill: 'warcry', healthX: 10, damageX: 1.5, speedX: 1.15, expX: 8},
     },
     maze: {
-        name: 'Владыка Путаницы',
+        name: 'Владыка Нифелья',
         theme: THEMES[2],
         boss: {kind: 'mag_archmage', skill: 'frostbreath', healthX: 24, damageX: 1.5, speedX: 1.15, expX: 10},
     },
@@ -375,7 +375,7 @@ DungeonRoom.prototype.finish = function () {
         // Ключи от сундуков в тупиках Лабиринта лежат в пещере этого предела
         if (this.origin === 'labirint') {
             const count = 2 + Math.floor(Math.random() * 2);
-            if (treasures.add(owner, 'labirint_key', count)) owner.notice('В сундуке пещеры: ключи Лабиринта +' + count);
+            if (treasures.add(owner, 'labirint_key', count)) owner.notice('В сундуке пещеры: ключи Ниддавелья +' + count);
         }
     }
     events.room(this.ID, 'room', 'cave-cleared', {});

@@ -13,7 +13,6 @@ const seals = require('./seals.js');
 const weekly = require('./weekly.js');
 const achievements = require('./achievements.js');
 const ranks = require('./ranks.js');
-const gates = require('./rooms/gates.js');
 const shop = require('./shop.js');
 
 const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
@@ -24,26 +23,83 @@ const MOB_NAMES = {
 };
 
 const ROOM_NAMES = {
-    start: 'Первые шаги', forest: 'Лес', glade: 'Грибной Предел', paradise: 'Лазурный Предел', pandora: 'Пандора', labirint: 'Лабиринт',
-    maze: 'Путаница', desert: 'Пустыня', tartar: 'Тартар', hell: 'Ад', sea: 'Море', finish: 'Чистилище',
+    start: 'Срединье', forest: 'Ванолесье', glade: 'Свартгорье', paradise: 'Альвозерье', pandora: 'Иотунград', labirint: 'Ниддавелье',
+    maze: 'Нифелье', desert: 'Гиннунга', tartar: 'Хельград', hell: 'Муспель', sea: 'Асград', finish: 'Гьялларброд',
 };
 
 // «Пробуди круг в ...»: название в предложном падеже
 const ROOM_PREPOSITIONAL = {
-    start: 'Первых шагах', forest: 'Лесу', glade: 'Грибном Пределе', paradise: 'Лазурном Пределе', pandora: 'Пандоре',
-    labirint: 'Лабиринте', maze: 'Путанице', desert: 'Пустыне', tartar: 'Тартаре', hell: 'Аду', sea: 'Море', finish: 'Чистилище',
+    start: 'Срединье', forest: 'Ванолесье', glade: 'Свартгорье', paradise: 'Альвозерье', pandora: 'Иотунграде',
+    labirint: 'Ниддавелье', maze: 'Нифелье', desert: 'Гиннунге', tartar: 'Хельграде', hell: 'Муспеле', sea: 'Асграде', finish: 'Гьялларброде',
 };
 
 // Куда ведут врата вперед (винительный падеж с предлогом) для задания-цепочки
 const ROOM_TO = {
-    start: 'в Первые шаги', forest: 'в Лес', glade: 'в Грибной Предел', paradise: 'в Лазурный Предел', pandora: 'на Пандору',
-    labirint: 'в Лабиринт', maze: 'в Путаницу', desert: 'в Пустыню', tartar: 'в Тартар', hell: 'в Ад', sea: 'в Море', finish: 'в Чистилище',
+    start: 'в Срединье', forest: 'в Ванолесье', glade: 'в Свартгорье', paradise: 'в Альвозерье', pandora: 'в Иотунград',
+    labirint: 'в Ниддавелье', maze: 'в Нифелье', desert: 'в Гиннунгу', tartar: 'в Хельград', hell: 'в Муспель', sea: 'в Асград', finish: 'в Гьялларброд',
+};
+
+// Сюжетная цепочка: в каждом уделе три именных задания - охота, тайна (пещера) и сбор монет
+const STORY = {
+    start: [
+        {key: 'hunt', kind: 'kill', title: 'Пепел у порога', mob: 'gob', need: 5},
+        {key: 'secret', kind: 'dungeon', title: 'Первый костёр', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Угли для нового Древа', need: 40},
+    ],
+    forest: [
+        {key: 'hunt', kind: 'kill', title: 'Курганы под лесом', mob: 'skeleton', need: 10},
+        {key: 'secret', kind: 'dungeon', title: 'Старый курган', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Лесная дань', need: 40},
+    ],
+    glade: [
+        {key: 'hunt', kind: 'kill', title: 'Гоблинские копи', mob: 'gob', need: 10},
+        {key: 'secret', kind: 'dungeon', title: 'Грибные копи', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Кристальная пыль', need: 80},
+    ],
+    paradise: [
+        {key: 'hunt', kind: 'kill', title: 'Погасшие линзы', mob: 'juk', need: 10},
+        {key: 'secret', kind: 'dungeon', title: 'Светлые тропы', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Светлые дары', need: 120},
+    ],
+    pandora: [
+        {key: 'hunt', kind: 'commander', title: 'Запретный ящик', mob: 'gunner', need: 1},
+        {key: 'secret', kind: 'dungeon', title: 'Великаний тайник', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Сокровища великанов', need: 160},
+    ],
+    labirint: [
+        {key: 'hunt', kind: 'rank', title: 'Чужая мастерская', mob: 'gob_leader', need: 3},
+        {key: 'secret', kind: 'dungeon', title: 'Подгорные кузницы', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Оброк кузниц', need: 200},
+    ],
+    maze: [
+        {key: 'hunt', kind: 'rank', title: 'Туман без карты', mob: 'skeleton_reaper', need: 4},
+        {key: 'secret', kind: 'dungeon', title: 'Туманный лабиринт', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Туманная подать', need: 240},
+    ],
+    desert: [
+        {key: 'hunt', kind: 'rank', title: 'Высохшее дно', mob: 'kroko_devourer', need: 4},
+        {key: 'secret', kind: 'dungeon', title: 'Дно между уделами', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Пепел старого дна', need: 280},
+    ],
+    tartar: [
+        {key: 'hunt', kind: 'rank', title: 'Костяная тюрьма', mob: 'mag_archmage', need: 3},
+        {key: 'secret', kind: 'dungeon', title: 'Тюрьма мёртвых', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Монеты мёртвых', need: 320},
+    ],
+    hell: [
+        {key: 'hunt', kind: 'rank', title: 'Плавильня', mob: 'koil_flame', need: 4},
+        {key: 'secret', kind: 'dungeon', title: 'Плавильня Сурта', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Угли плавильни', need: 360},
+    ],
+    sea: [
+        {key: 'hunt', kind: 'rank', title: 'Последний берег', mob: 'darka_witch', need: 4},
+        {key: 'secret', kind: 'dungeon', title: 'Пещера под Вигридом', need: 1},
+        {key: 'coins', kind: 'coins', title: 'Последняя дань', need: 400},
+    ],
 };
 
 const KILL_MIN = 8,
     KILL_MAX = 12,
-    NEWBIE_BELOW = 3,
-    FIRST_KILLS = 3,
     RANK_KILL_MIN = 3,
     RANK_KILL_MAX = 5,
     COINS_PER_TIER = 40,
@@ -140,22 +196,27 @@ function buildOffer(kind, room, player) {
 }
 
 
-// Одноразовая цепочка через врата предела: сначала печати, потом хранитель, затем переход в следующий предел
-function gateOffer(player, room) {
-    const forward = gates.FORWARD[room.ID],
-        to = forward && forward[0];
+// Сюжетное задание удела: охота, тайна (пещера) или сбор монет
+function storyOffer(task, room) {
+    const params = {room: room.ID, giver: room.ID, story: task.key, title: task.title};
 
-    if (!to) return null;
+    if (task.mob) params.mob = task.mob;
+    if (task.kind === 'dungeon') params.depth = require('./dungeon.js').depthOf(room);
 
-    const target = rooms.get(to);
-    // Пока герою рано в следующий предел (или он уже прошел хранителя), задание не предлагаем
-    if (!target || player.level < target.min_level) return null;
-    if (seals.mask(player, room.ID) & seals.GUARDIAN) return null;
-    if ((player.quests || []).some((quest) => quest.kind === 'gate' && quest.params.room === room.ID &&
-        (quest.state === 'active' || quest.state === 'done' || quest.state === 'claimed'))) return null;
+    return {kind: task.kind, params, need: task.need};
+}
 
-    // Сдавать в следующем пределе: герой как раз туда выйдет через врата
-    return {kind: 'gate', params: {room: room.ID, to, giver: to}, need: 1};
+
+// Сюжетное задание уже взято (или сдано): второго такого же не предлагаем
+function isStoryTaken(player, room, task) {
+    return (player.quests || []).some((quest) => quest.params && quest.params.story === task.key && quest.params.room === room.ID &&
+        (quest.state === 'active' || quest.state === 'done' || quest.state === 'claimed'));
+}
+
+
+// Сюжет пройден: побежден Хранитель Асграда
+function storyComplete(player) {
+    return !!(seals.mask(player, 'sea') & seals.GUARDIAN);
 }
 
 
@@ -213,29 +274,6 @@ function rewardOf(quest, reward) {
 }
 
 
-// Новичок: еще не сдал ни одного задания
-function isNewbie(player) {
-    return player.level < NEWBIE_BELOW && !player.quests.some((quest) => quest.state === 'claimed');
-}
-
-
-// Первое задание одно и короткое
-function firstOffer(player, room) {
-    if (isTaken(player, 'kill', room)) return [];
-
-    const slots = player.offers[room.ID] = player.offers[room.ID] || {};
-
-    if (!slots.kill || !slots.kill.first) {
-        slots.kill = {kind: 'kill', params: {room: room.ID, mob: 'gob', giver: room.ID}, need: FIRST_KILLS, first: true};
-    }
-
-    const offer = slots.kill;
-
-    return [Object.assign(info({id: null, kind: 'kill', params: offer.params, need: offer.need, progress: 0, state: 'offered',
-        reward: rewardOf(offer, rewardFor(player))}), {key: 'kill'})];
-}
-
-
 /**
  * Что предлагает квестодатель рядом: список {key, kind, text, ...}. Предложение живет, пока его не взяли
  */
@@ -250,10 +288,6 @@ function offersFor(player) {
     if (merge) slots.merge = merge;
     else delete slots.merge;
 
-    if (isNewbie(player) && room.ID === 'start') {
-        return (merge ? [mergeCard(player, merge, rewardFor(player))] : []).concat(firstOffer(player, room));
-    }
-
     const reward = rewardFor(player),
         // После 3 заданий подряд новое у этого квестодателя появляется не раньше чем через 5 минут
         blocked = Date.now() < offerNextAt(player, room.ID),
@@ -261,24 +295,34 @@ function offersFor(player) {
 
     if (merge) list.push(mergeCard(player, merge, reward));
 
-    // Задание через врата: одноразовое для предела, не ждет паузу и не расходует лимит
-    const gate = gateOffer(player, room);
-    if (gate) slots.gate = gate;
-    else delete slots.gate;
+    // Задания через врата больше не предлагаются: до финала у квестодателя только сюжетные задания
+    delete slots.gate;
 
-    if (slots.gate) {
-        list.push(Object.assign(info({id: null, kind: 'gate', params: slots.gate.params, need: slots.gate.need, progress: 0, state: 'offered',
-            reward: rewardOf(slots.gate, reward)}, player), {key: 'gate'}));
-    }
+    // Сюжетные задания удела: по одному каждого вида, не ждут паузу и не расходуют лимит
+    (STORY[room.ID] || []).forEach((task) => {
+        const key = 'story_' + task.key;
+        if (isStoryTaken(player, room, task)) {
+            delete slots[key];
+            return;
+        }
 
-    OFFER_KINDS.filter((kind) => !isTaken(player, kind, room)).forEach((kind) => {
-        // Уже появившиеся предложения остаются; новые повторяемые не создаем, пока идет пауза
-        if (!slots[kind] && (!REPEATABLE_KINDS.has(kind) || !blocked)) slots[kind] = buildOffer(kind, room, player);
-        let offer = slots[kind];
-
-        if (offer) list.push(Object.assign(info({id: null, kind, params: offer.params, need: offer.need, progress: 0, state: 'offered',
-            reward: rewardOf(offer, reward)}, player), {key: kind}));
+        slots[key] = slots[key] || storyOffer(task, room);
+        const offer = slots[key];
+        list.push(Object.assign(info({id: null, kind: offer.kind, params: offer.params, need: offer.need, progress: 0, state: 'offered',
+            reward: rewardOf(offer, reward)}, player), {key}));
     });
+
+    // Повторяемые задания открываются после победы над Хранителем Асграда
+    if (storyComplete(player)) {
+        OFFER_KINDS.filter((kind) => !isTaken(player, kind, room)).forEach((kind) => {
+            // Уже появившиеся предложения остаются; новые повторяемые не создаем, пока идет пауза
+            if (!slots[kind] && (!REPEATABLE_KINDS.has(kind) || !blocked)) slots[kind] = buildOffer(kind, room, player);
+            const offer = slots[kind];
+
+            if (offer) list.push(Object.assign(info({id: null, kind, params: offer.params, need: offer.need, progress: 0, state: 'offered',
+                reward: rewardOf(offer, reward)}, player), {key: kind}));
+        });
+    }
 
     return list;
 }
@@ -294,7 +338,8 @@ function accept(player, kind) {
         slots = player.offers && player.offers[room.ID],
         offer = slots && slots[kind];
 
-    if (!offer || isTaken(player, kind, room)) return;
+    if (!offer) return;
+    if (offer.params.story ? isStoryTaken(player, room, {key: offer.params.story}) : isTaken(player, offer.kind, room)) return;
     // На его месте через время встанет новое случайное
     delete slots[kind];
 
@@ -332,6 +377,13 @@ function finish(quest, reward) {
 
 
 function text(quest, player) {
+    const body = textBody(quest, player);
+
+    return quest.params.title ? '«' + quest.params.title + '»: ' + body : body;
+}
+
+
+function textBody(quest, player) {
     const room = ROOM_NAMES[quest.params.room] || quest.params.room;
 
     if (quest.params.week) return weekly.text(quest, MOB_NAMES[quest.params.mob] || quest.params.mob, room);
@@ -359,7 +411,7 @@ function text(quest, player) {
             if (!player || quest.state !== 'active' || (seals.mask(player, quest.params.room) & seals.GUARDIAN)) return gateTitle(quest);
 
             const count = sealCount(player, quest.params.room);
-            return count < 3 ? 'Собери печати предела (' + room + '): ' + count + '/3' :
+            return count < 3 ? 'Собери руны предела (' + room + '): ' + count + '/3' :
                 'Войди во врата (' + room + ') и победи хранителя';
         }
     }
@@ -457,7 +509,8 @@ function isThisWeek(quest) {
 
 // Из истории оставляем последние HISTORY_MAX сданных и проваленных
 function prune(player) {
-    const closed = player.quests.filter((quest) => (quest.state === 'claimed' || quest.state === 'failed') && !isThisWeek(quest))
+    const closed = player.quests.filter((quest) => (quest.state === 'claimed' || quest.state === 'failed') && !isThisWeek(quest) &&
+            !(quest.params && quest.params.story))
             .sort((a, b) => (a.closedAt || 0) - (b.closedAt || 0) || (a.id || 0) - (b.id || 0)),
         extra = closed.slice(0, Math.max(0, closed.length - HISTORY_MAX));
 
@@ -474,9 +527,9 @@ function prune(player) {
  */
 function ensureDay(player) {
     const day = today(),
-        // Задание через врата не сгорает до конца суток, пока не выполнено: это цепочка по пределам
+        // Сюжетные задания и старая цепочка через врата не сгорают до конца суток
         old = player.quests.filter((quest) => !quest.params.week && quest.day !== day && (quest.state === 'active' || quest.state === 'done') &&
-            !((quest.kind === 'gate' || quest.kind === 'merge') && quest.state === 'active'));
+            !(quest.params.story || ((quest.kind === 'gate' || quest.kind === 'merge') && quest.state === 'active')));
 
     // Неделя раньше суток: иначе очистка истории могла бы убрать сданные недельные до награды за все три
     ensureWeek(player);
@@ -690,7 +743,7 @@ function claim(player, id) {
     if (quest.params.giver && quest.params.giver !== player.room_id) return;
 
     // Лимит появления новых заданий расходуют только повторяемые задания
-    if (!quest.params.week && REPEATABLE_KINDS.has(quest.kind)) {
+    if (!quest.params.week && !quest.params.story && REPEATABLE_KINDS.has(quest.kind)) {
         const giver = quest.params.giver || player.room_id,
             limit = limitFor(player, giver);
 

@@ -1,6 +1,6 @@
 import hero from "../hero";
 import {levelColor, getHeroLevel} from "../unit";
-import {MOB_NAMES, COMMANDERS, CLASS_NAMES, NPC_NAMES, eliteName, bossName} from "../names";
+import {MOB_NAMES, COMMANDERS, CLASS_NAMES, npcName, eliteName, bossName} from "../names";
 import skills from "./skills";
 
 /**
@@ -145,7 +145,7 @@ function update(unit) {
         color = isMob ? levelColor(level) : '',
         boss = isMob && target.boss,
         elite = isMob && target.elite && !boss,
-        name = target.name || (boss && (target.bossName ? '☠ ' + target.bossName : bossName(id, target.skill))) || (elite && eliteName(id, target.skill)) || (isNpc ? NPC_NAMES[id] : MOB_NAMES[id]) || (isNpc ? 'Житель' : 'Моб'),
+        name = target.name || (boss && (target.bossName ? '☠ ' + target.bossName : bossName(id, target.skill))) || (elite && eliteName(id, target.skill)) || (isNpc ? npcName(target.room_id, id) : MOB_NAMES[id]) || (isNpc ? 'Житель' : 'Моб'),
         kind = isNpc ? 'поговорить' : isMob ? (boss ? 'босс · ' : elite ? 'элита · ' : 'моб · ') + dangerName(level) : 'игрок',
         skill = isMob ? COMMANDERS[target.skill || target.variant] : null,
         commander = isMob && target.variant ? COMMANDERS[target.variant] : null,

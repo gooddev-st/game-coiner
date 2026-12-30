@@ -158,7 +158,7 @@ function card(room, locked, roomQuests) {
         (hunt ? '<span class="world-rush">' + escape(hunt.name) + (hunt.left ? ' · ещё ' + hunt.left + ' мин' : ' · скоро скроется') + '</span>' : '') +
         (bossHere ? '<span class="world-boss">' + escape(bossHere.name) + (bossHere.left ? ' · ещё ' + bossHere.left + ' мин' : ' · скоро скроется') + '</span>' : '') +
         '<small>' + levels + '</small>' +
-        (room.ID !== 'finish' ? '<small>Печати: ' + sealIcons(room.ID) + '</small>' : '') +
+        (room.ID !== 'finish' ? '<small>Руны: ' + sealIcons(room.ID) + '</small>' : '') +
         (questLines ? '<ul>' + questLines + '</ul>' : '') +
         '</div>';
 }

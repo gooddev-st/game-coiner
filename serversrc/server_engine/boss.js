@@ -35,8 +35,8 @@ const MOB_NAMES = {
 };
 
 const ROOM_NAMES = {
-    hell: 'Аду', sea: 'Море', tartar: 'Тартаре', desert: 'Пустыне', maze: 'Путанице', labirint: 'Лабиринте',
-    pandora: 'Пандоре', paradise: 'Лазурном Пределе', glade: 'Грибном Пределе', forest: 'Лесу',
+    hell: 'Муспеле', sea: 'Асграде', tartar: 'Хельграде', desert: 'Гиннунге', maze: 'Нифелье', labirint: 'Ниддавелье',
+    pandora: 'Иотунграде', paradise: 'Альвозерье', glade: 'Свартгорье', forest: 'Ванолесье', start: 'Срединье',
 };
 
 // Один босс на весь мир: {npc, room_id, until, nextAt}

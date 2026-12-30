@@ -19,8 +19,8 @@ const FEED_LINES = 4,
 
 // В какую комнату: «в Лес», «в Пустыню»
 const ROOM_TO = {
-    start: 'в Первые шаги', forest: 'в Лес', glade: 'в Грибной Предел', paradise: 'в Лазурный Предел', pandora: 'на Пандору', labirint: 'в Лабиринт',
-    maze: 'в Путаницу', desert: 'в Пустыню', tartar: 'в Тартар', hell: 'в Ад', sea: 'в Море', finish: 'в Чистилище',
+    start: 'в Срединье', forest: 'в Ванолесье', glade: 'в Свартгорье', paradise: 'в Альвозерье', pandora: 'в Иотунград', labirint: 'в Ниддавелье',
+    maze: 'в Нифелье', desert: 'в Гиннунгу', tartar: 'в Хельград', hell: 'в Муспель', sea: 'в Асград', finish: 'в Гьялларброд',
 };
 
 
@@ -147,7 +147,7 @@ function describe(entry) {
         case 'sell':
             return {icon: '💰', color: COLORS.info, html: 'Продано: ' + item(d.item) + ' +' + d.price + ' 🪙'};
         case 'quests-new':
-            return {icon: '📜', color: COLORS.gold, html: 'Новые задания на день — у Профессора или Доктора'};
+            return {icon: '📜', color: COLORS.gold, html: 'Новые задания на день — у квестодателя'};
         case 'quest-done':
             return {icon: '✔', color: COLORS.good, html: 'Выполнено: ' + escape(d.text || '')};
         case 'quest-claim':
@@ -168,8 +168,8 @@ function describe(entry) {
             return {icon: '<img class="item-icon-inline" src="i/items/key-cemetery.png" alt="">', color: COLORS.gold, html: 'Найден ключ: открыто Старое кладбище'};
         case 'seal': {
             const icons = {hunt: '🔥', secret: '💎', shards: '<img class="item-icon-inline" src="i/items/shard.png" alt="">', guardian: '👑'},
-                names = {hunt: 'охоты', secret: 'тайны', shards: 'осколков', guardian: 'хранителя'};
-            return {icon: icons[d.seal] || '🔖', color: COLORS.gold, html: 'Печать ' + (names[d.seal] || '') + ': ' + room(d.room)};
+                names = {hunt: 'охоты', secret: 'тайны', shards: 'памяти', guardian: 'хранителя'};
+            return {icon: icons[d.seal] || '🔖', color: COLORS.gold, html: 'Руна ' + (names[d.seal] || '') + ': ' + room(d.room)};
         }
         case 'trophy':
             return {icon: '<img class="item-icon-inline" src="i/items/trophy-' + escape(d.mob) + '.png" alt="">', color: COLORS.gold, html: 'Трофей: ' + escape(d.name) + ' (' + room(d.room) + ')' +
@@ -181,7 +181,7 @@ function describe(entry) {
         case 'guardian-enter':
             return {icon: '⚔️', color: COLORS.info, html: 'Испытание предела: ' + room(d.room)};
         case 'guardian-win':
-            return {icon: '👑', color: COLORS.gold, html: 'Хранитель повержен (' + room(d.room) + '): ' + reward({exp: d.exp, coins: d.coins, item: d.item})};
+            return {icon: '👑', color: COLORS.gold, html: (d.room === 'sea' ? 'Хранитель Асграда повержен, новое Древо проросло (' + room(d.room) + ')' : 'Хранитель повержен (' + room(d.room) + ')') + ': ' + reward({exp: d.exp, coins: d.coins, item: d.item})};
         case 'teleport-refuse':
             return {icon: '🔒', color: COLORS.dim, html: (ROOM_TO[d.room] || room(d.room)) + ' — с ' + d.need + ' уровня'};
         case 'notice':

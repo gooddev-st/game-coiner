@@ -12,11 +12,11 @@ export const MOB_NAMES = {
     elf_ranger: 'Эльф-следопыт', darka_witch: 'Тёмная ведьма', dead_knight: 'Мёртвый рыцарь',
     comp_guard: 'Страж', comp_shooter: 'Стрелок', comp_healer: 'Лекарь', comp_wolf: 'Волк',
     // Хранители пределов (этап 22)
-    guardian_start: 'Хранитель Первых шагов', guardian_forest: 'Хранитель Леса',
-    guardian_glade: 'Хранитель Грибного Предела', guardian_paradise: 'Хранитель Лазурного Предела',
-    guardian_pandora: 'Хранитель Пандоры', guardian_labirint: 'Хранитель Лабиринта',
-    guardian_maze: 'Хранитель Путаницы', guardian_desert: 'Хранитель Пустыни',
-    guardian_tartar: 'Хранитель Тартара', guardian_hell: 'Хранитель Ада', guardian_sea: 'Хранитель Моря',
+    guardian_start: 'Хранитель Срединья', guardian_forest: 'Хранитель Ванолесья',
+    guardian_glade: 'Хранитель Свартгорья', guardian_paradise: 'Хранитель Альвозерья',
+    guardian_pandora: 'Хранитель Иотунграда', guardian_labirint: 'Хранитель Ниддавелья',
+    guardian_maze: 'Хранитель Нифелья', guardian_desert: 'Хранитель Гиннунги',
+    guardian_tartar: 'Хранитель Хельграда', guardian_hell: 'Хранитель Муспеля', guardian_sea: 'Хранитель Асграда',
 };
 
 // Навыки мобов (командиры и ранги): иконка в мире/рамке, короткое имя и подсказка
@@ -57,7 +57,32 @@ export function bossName(characterId, skill) {
 export const CLASS_NAMES = {warrior: 'Воин', mage: 'Маг', shooter: 'Стрелок'};
 
 // NPC, с которыми говорят (как в serversrc/server_engine/shop.js)
-export const NPC_NAMES = {prof: 'Профессор', doc: 'Доктор', mentor: 'Наставник'};
+export const NPC_NAMES = {prof: 'Сказитель', doc: 'Житель удела', mentor: 'Страж переправы'};
+
+// Имена квестодателей по уделу: [имя, кому, у кого, с кем]
+export const ROOM_NPCS = {
+    start: {prof: ['Яромир', 'Яромиру', 'Яромира', 'Яромиром']},
+    forest: {doc: ['Милана', 'Милане', 'Миланы', 'Миланой']},
+    glade: {doc: ['Гордей', 'Гордею', 'Гордея', 'Гордеем']},
+    paradise: {doc: ['Ярина', 'Ярине', 'Ярины', 'Яриной']},
+    pandora: {doc: ['Буряна', 'Буряне', 'Буряны', 'Буряной']},
+    labirint: {doc: ['Радим', 'Радиму', 'Радима', 'Радимом']},
+    maze: {doc: ['Любава', 'Любаве', 'Любавы', 'Любавой']},
+    desert: {doc: ['Буян', 'Буяну', 'Буяна', 'Буяном']},
+    tartar: {doc: ['Сновид', 'Сновиду', 'Сновида', 'Сновидом']},
+    hell: {doc: ['Огнеслав', 'Огнеславу', 'Огнеслава', 'Огнеславом']},
+    sea: {doc: ['Всеслав', 'Всеславу', 'Всеслава', 'Всеславом']},
+    finish: {mentor: ['Доброслав', 'Доброславу', 'Доброслава', 'Доброславом']},
+};
+
+export function npcName(roomId, id, form = 0) {
+    const forms = ROOM_NPCS[roomId] && ROOM_NPCS[roomId][id];
+    return forms ? forms[form] : (NPC_NAMES[id] || 'Житель');
+}
+
+export function questGiverName(roomId, form = 0) {
+    return npcName(roomId, roomId === 'start' ? 'prof' : 'doc', form);
+}
 
 
 // Умения героя

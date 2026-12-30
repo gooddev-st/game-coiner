@@ -191,7 +191,7 @@ class MapView {
             }
             if (chosen) this.ring(x, y, 6.5 * zoom + (cave ? 2 * zoom : 0), colors.text);
             this.label(locked ? '🔒' + target.min_level + (chosen ? ' ' + name : '') :
-                questLocked ? '🔒' + sealCount(teleport.room_id) + '/3' + (chosen ? ' ' + name + ': нужны печати' : '') :
+                questLocked ? '🔒' + sealCount(teleport.room_id) + '/3' + (chosen ? ' ' + name + ': нужны руны' : '') :
                 (gateQuest ? '🚪 ' : '') + name, x, y, (cave ? 9 : 4) * zoom, colors.text, chosen);
         }
 

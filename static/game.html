@@ -156,7 +156,7 @@
                 <div class="skill-icon shield"></div>
                 <div id="skill4-veko" class="veko value0"></div>
             </div>
-            <div id="potion-button" class="potion-button empty" title="Зелье лечения (Q). Купить — в лавке у Профессора или Доктора">
+            <div id="potion-button" class="potion-button empty" title="Зелье лечения (Q). Купить — в лавке у квестодателя">
                 <span class="potion-icon"><img src="i/items/potion-heal.png" alt=""></span>
                 <span id="potion-count" class="potion-count"></span>
                 <div id="potion-veko" class="potion-veko"></div>
@@ -253,7 +253,7 @@
             <button type="button" data-mobile-tab="sell">Вещи</button>
             <button type="button" data-mobile-tab="companion">Спутник</button>
         </div>
-        <p id="shop-away" class="inventory-warning shop-away" style="display: none">Торговец далеко — подойди к Профессору или Доктору.</p>
+        <p id="shop-away" class="inventory-warning shop-away" style="display: none">Торговец далеко — подойди к квестодателю.</p>
         <div class="shop-scroll">
         <div class="shop-body">
             <section class="shop-col shop-col-buy">
@@ -748,7 +748,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '3.27';
+    window.CLIENT_VERSION = '3.28';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

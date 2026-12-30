@@ -1172,8 +1172,8 @@ Npc.prototype.info = function(){
 
         effects: effects,
 
-        // Имя хранителя предела или спутника (обычные мобы берут имя из MOB_NAMES клиента)
-        name: this.guardianName || this.companionName || undefined,
+        // Имя квестодателя, хранителя предела или спутника (обычные мобы берут имя из MOB_NAMES клиента)
+        name: (shop.talker(this.room_id, this.character_id) || {}).name || this.guardianName || this.companionName || undefined,
         // Спутник героя: вид для клиента (стрелка, точка на миникарте)
         companion: this.kind === 'companion' ? this.companionKind : undefined,
 

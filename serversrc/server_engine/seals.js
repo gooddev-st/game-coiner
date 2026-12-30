@@ -133,7 +133,7 @@ function addShards(player, room_id, count) {
     }
 
     add(player, room_id, SHARDS);
-    player.notice('Осколки ключа собраны');
+    player.notice('Руна памяти собрана');
     player.journal('seal', {room: room_id, seal: SEAL_NAMES[SHARDS]});
 }
 
@@ -146,14 +146,14 @@ function onQuestClaim(player, quest) {
     if (quest.kind === 'kill' || quest.kind === 'commander' || quest.kind === 'rank') {
         if (add(player, giver, HUNT)) {
             grantExp(player, 0.20);
-            player.notice('Печать охоты получена');
+            player.notice('Руна охоты получена');
             player.journal('seal', {room: giver, seal: SEAL_NAMES[HUNT]});
         }
     }
     else if (quest.kind === 'dungeon') {
         if (add(player, giver, SECRET)) {
             grantExp(player, 0.35);
-            player.notice('Печать тайны получена');
+            player.notice('Руна тайны получена');
             player.journal('seal', {room: giver, seal: SEAL_NAMES[SECRET]});
         }
     }

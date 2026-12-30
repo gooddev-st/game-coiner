@@ -6,8 +6,8 @@ import unitInfo from './unitinfo';
 export default {show, stop};
 
 export const ROOM_NAMES = {
-    start: 'Первые шаги', forest: 'Лес', glade: 'Грибной Предел', paradise: 'Лазурный Предел', pandora: 'Пандора', labirint: 'Лабиринт',
-    maze: 'Путаница', desert: 'Пустыня', tartar: 'Тартар', hell: 'Ад', sea: 'Море', finish: 'Чистилище',
+    start: 'Срединье', forest: 'Ванолесье', glade: 'Свартгорье', paradise: 'Альвозерье', pandora: 'Иотунград', labirint: 'Ниддавелье',
+    maze: 'Нифелье', desert: 'Гиннунга', tartar: 'Хельград', hell: 'Муспель', sea: 'Асград', finish: 'Гьялларброд',
 };
 
 const BANNER_TIME = 2500; // мс до начала угасания

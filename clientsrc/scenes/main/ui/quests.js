@@ -5,6 +5,7 @@ import {drawPreview} from "./preview";
 import {getCurrentRoom} from "./world";
 import {roomName, ROOM_NAMES} from "./roomname";
 import gatePlan from "../gate_plan";
+import {questGiverName} from "../names";
 
 /**
  * Задания (этап 7б): вкладка панели героя показывает взятые и завершенные; новые берутся только в разговоре
@@ -246,10 +247,10 @@ function claimableHere(quest) {
 }
 
 
-// «Доктору (Лес)» - кому сдавать; null, если любому
+// «Яромиру (Срединье)» - кому сдавать; null, если любому
 function giverLabel(quest) {
     if (!quest.giver) return null;
-    return (quest.giver === 'start' ? 'Профессору' : 'Доктору') + ' (' + roomName(quest.giver) + ')';
+    return questGiverName(quest.giver, 1) + ' (' + roomName(quest.giver) + ')';
 }
 
 
@@ -362,7 +363,7 @@ function showDoneBanner(quest) {
         document.body.appendChild(banner);
     }
 
-    banner.innerHTML = '<b>✔ ' + (quest.week ? 'Недельное задание' : 'Задание') + ' выполнено</b><span>' + escape(quest.text) + '</span><em>Сдай ' + (giverLabel(quest) || 'Профессору или Доктору') + '</em>';
+    banner.innerHTML = '<b>✔ ' + (quest.week ? 'Недельное задание' : 'Задание') + ' выполнено</b><span>' + escape(quest.text) + '</span><em>Сдай ' + (giverLabel(quest) || 'квестодателю') + '</em>';
     // Клик по плашке закрывает ее сразу, не передавая событие в игру
     banner.onclick = (e) => {
         e.preventDefault();
@@ -512,7 +513,7 @@ function weekHtml() {
         list.filter((quest) => quest.weekNow).sort((a, b) => a.week - b.week).map((quest) => card(quest, quest.state === 'done' ? claimButton(quest, canClaim && !!quest.id) :
             quest.state === 'claimed' ? '<span class="quest-claimed">✔ Сдано</span>' : '')).join('') +
         '<p class="inventory-hint">' + (allDone ? '🏆 Все задания недели сданы, эпическая вещь получена.' :
-            '🏆 Сдай все три и получи эпическую вещь. Сдавать можно любому Профессору или Доктору.') + '</p>';
+            '🏆 Сдай все три и получи эпическую вещь. Сдавать можно любому квестодателю.') + '</p>';
 }
 
 
@@ -653,10 +654,10 @@ function render() {
         }
 
         if (canClaim && offers.length) {
-            html += '<p class="inventory-hint">Чтобы взять новое задание, поговори с Профессором или Доктором.</p>';
+            html += '<p class="inventory-hint">Чтобы взять новое задание, поговори с квестодателем.</p>';
         }
         else if (!canClaim) {
-            html += '<p class="inventory-hint">Задания выдают Профессор и Доктора. Подойди к одному из них. Начатое и не сделанное к концу суток считается проваленным.</p>';
+            html += '<p class="inventory-hint">Задания выдают квестодатели в уделах. Подойди к одному из них.</p>';
         }
 
         if (canClaim && offerCooldownText()) {
@@ -740,7 +741,7 @@ function renderTracker(changes) {
             '<div class="quest-line-head"><span class="quest-line-text">' + escape(quest.text) + '</span>' +
             (bumped.has(quest.id) ? '<i class="quest-line-delta">+' + bumped.get(quest.id) + '</i>' : '') +
             '<b>' + (done ? '✔' : quest.progress + '/' + quest.need) + '</b></div>' +
-            (done ? '<div class="quest-line-hint">Сдай ' + (giverLabel(quest) || 'Профессору или Доктору') + '</div>' :
+            (done ? '<div class="quest-line-hint">Сдай ' + (giverLabel(quest) || 'квестодателю') + '</div>' :
                 '<div class="quest-line-bar"><div style="width:' + percent + '%"></div></div>') +
         '</div>';
     }).join('') + (hidden > 0 ? '<div class="quest-line-more">и ещё ' + hidden + '</div>' : '');

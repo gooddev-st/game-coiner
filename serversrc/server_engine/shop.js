@@ -5,24 +5,24 @@
 
 // С кем можно поговорить (персонаж в комнате) и что он дает: задания, лавку, возвращение после смерти
 const TALKERS = [
-    {room: 'start', npc: 'prof', name: 'Профессор', options: ['quests', 'shop']},
-    {room: 'forest', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'glade', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'labirint', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'maze', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'desert', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'hell', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'paradise', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'pandora', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'tartar', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'sea', npc: 'doc', name: 'Доктор', options: ['quests', 'shop']},
-    {room: 'finish', npc: 'mentor', name: 'Наставник', options: ['return']},
+    {room: 'start', npc: 'prof', name: 'Яромир', options: ['quests', 'shop']},
+    {room: 'forest', npc: 'doc', name: 'Милана', options: ['quests', 'shop']},
+    {room: 'glade', npc: 'doc', name: 'Гордей', options: ['quests', 'shop']},
+    {room: 'paradise', npc: 'doc', name: 'Ярина', options: ['quests', 'shop']},
+    {room: 'pandora', npc: 'doc', name: 'Буряна', options: ['quests', 'shop']},
+    {room: 'labirint', npc: 'doc', name: 'Радим', options: ['quests', 'shop']},
+    {room: 'maze', npc: 'doc', name: 'Любава', options: ['quests', 'shop']},
+    {room: 'desert', npc: 'doc', name: 'Буян', options: ['quests', 'shop']},
+    {room: 'tartar', npc: 'doc', name: 'Сновид', options: ['quests', 'shop']},
+    {room: 'hell', npc: 'doc', name: 'Огнеслав', options: ['quests', 'shop']},
+    {room: 'sea', npc: 'doc', name: 'Всеслав', options: ['quests', 'shop']},
+    {room: 'finish', npc: 'mentor', name: 'Доброслав', options: ['return']},
 ];
 const TALK_DISTANCE = 150;
 // NPC бродит: начатый разговор обрывается, только когда отошли дальше этого
 const TALK_KEEP_DISTANCE = 250;
 
-// Проводник в Чистилище: вернуть к кругу предела, где погиб. Новичкам бесплатно
+// Проводник на Гьялларброде: вернуть к кругу предела, где погиб. Новичкам бесплатно
 const RETURN_PRICE_PER_LEVEL = 5,
     RETURN_FREE_BELOW = 3;
 
