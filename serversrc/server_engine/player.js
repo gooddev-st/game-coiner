@@ -138,6 +138,9 @@ function Player(id, name, socket, data) {
 
     this.targetOfAttack = null;
 
+    // Выбранная клиентом цель: пока она в комнате, жива и в радиусе, бьём её первой
+    this.selectedTarget = null;
+
     this.character_id = data.character_id || getRandomCharacter();
     this.state = 'default';
     this.direction = 'south';
@@ -488,6 +491,7 @@ Player.prototype.init = function () {
         this.target = null;
         this.path = [];
         this.targetOfAttack = null;
+        this.selectedTarget = null;
     });
 
     this.on('select-class', (data) => this.selectClass(data));
@@ -518,7 +522,10 @@ Player.prototype.init = function () {
     this.on('quest-accept', (kind) => quests.accept(this, kind));
     this.on('achievements', () => achievements.send(this));
     this.on('title-set', (code) => achievements.setTitle(this, code));
-    this.on('target-unit', (id) => this.sendTargetInfo(id));
+    this.on('target-unit', (id) => {
+        this.selectedTarget = id == null ? null : id;
+        this.sendTargetInfo(id);
+    });
 
     this.on('skill-change',(skill_id)=>{
         if(this.skills[skill_id] && !this.skills[skill_id].locked){
@@ -641,6 +648,7 @@ Player.prototype.reset = function (socket) {
     this.target = null;
     this.path = [];
     this.targetOfAttack = null;
+    this.selectedTarget = null;
 };
 
 
@@ -762,6 +770,7 @@ Player.prototype.selectClass = function (data) {
     this.recalcStats();
     this.health = Math.min(this.health, this.maxHealth);
     this.targetOfAttack = null;
+    this.selectedTarget = null;
 
     events.one(this.socket, "skills", "update", this.skills);
     // Оружие другого класса перестает действовать - клиент покажет его серым
@@ -1521,6 +1530,7 @@ Player.prototype.teleport = function (teleport) {
     this.target = null;
     this.path = [];
     this.targetOfAttack = null;
+    this.selectedTarget = null;
     this.dash = null;
 
     const from = this.room_id,
@@ -2311,6 +2321,14 @@ Player.prototype.targetOfAttackNpc = function() {
     // Из лагеря герой не атакует
     if (camps.contains(room, this)) return null;
 
+    // Выбранная цель в приоритете, если она в этой комнате, жива и в радиусе удара
+    const selected = this.selectedTargetNpc();
+    if (selected && Math.hypot(selected.x - this.x, selected.y - this.y) <= this.attackDistance) {
+        this.bah(selected);
+
+        return selected;
+    }
+
     let nearest = npcs.nearest(this.room_id, this.x, this.y, this.targetOfAttackNpcCondition, this);
 
     if(!nearest) return null;
@@ -2327,6 +2345,23 @@ Player.prototype.targetOfAttackNpc = function() {
 
     return null;
 
+};
+
+
+/**
+ * Выбранный клиентом моб, если он ещё годится в цель: та же комната, жив, враг
+ */
+Player.prototype.selectedTargetNpc = function() {
+    if (this.selectedTarget == null) return null;
+
+    const room = rooms.get(this.room_id);
+    if (!room) return null;
+
+    const npc = room.npcs.get(this.selectedTarget);
+    if (!npc || npc.room_id !== this.room_id || npc.isDie()) return null;
+    if (!this.targetOfAttackNpcCondition(npc, this)) return null;
+
+    return npc;
 };
 
 

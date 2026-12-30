@@ -49,10 +49,10 @@ function charge(player) {
     if (camps.contains(room, player)) return 'В лагере не сражаются';
     if (player.effects.freeze) return 'Заморожен';
 
-    const found = room.npcs.nearest(player.room_id, player.x, player.y, isEnemy, player);
-    if (!found || found.distance > CHARGE_RADIUS) return 'Рядом нет врага';
+    const target = enemiesNear(player, player, CHARGE_RADIUS, true)[0];
+    if (!target) return 'Рядом нет врага';
 
-    player.dash = {npc: room.npcs.get(found.id), room_id: player.room_id, left: CHARGE_TIME};
+    player.dash = {npc: target, room_id: player.room_id, left: CHARGE_TIME};
 
     events.room(player.room_id, 'entity', 'charge', {room_id: player.room_id, id: player.ID});
     sound_event.add('push-effect', player.room_id, player.x, player.y);
@@ -186,7 +186,7 @@ function lightning(player) {
     if (camps.contains(rooms.get(player.room_id), player)) return 'В лагере не сражаются';
 
     const chain = [];
-    let next = enemiesNear(player, player, LIGHTNING_RADIUS)[0];
+    let next = enemiesNear(player, player, LIGHTNING_RADIUS, true)[0];
 
     while (next) {
         chain.push(next);
@@ -218,7 +218,7 @@ function volley(player) {
 function shoot(player, radius, count, damage, source, kind) {
     if (camps.contains(rooms.get(player.room_id), player)) return 'В лагере не сражаются';
 
-    const enemies = enemiesNear(player, player, radius).slice(0, count);
+    const enemies = enemiesNear(player, player, radius, true).slice(0, count);
 
     if (!enemies.length) return 'Рядом нет врага';
 
@@ -229,14 +229,21 @@ function shoot(player, radius, count, damage, source, kind) {
 
 
 /**
- * Враги героя вокруг точки, ближние первыми
+ * Враги героя вокруг точки, ближние первыми; с preferSelected выбранная цель идёт первой
  */
-function enemiesNear(player, point, radius) {
-    const distance = (npc) => Math.hypot(npc.x - point.x, npc.y - point.y);
+function enemiesNear(player, point, radius, preferSelected) {
+    const distance = (npc) => Math.hypot(npc.x - point.x, npc.y - point.y),
+        selected = preferSelected && player.selectedTargetNpc ? player.selectedTargetNpc() : null;
 
     return rooms.get(player.room_id).npcs.toArray()
         .filter((npc) => npc.room_id === player.room_id && distance(npc) <= radius && isEnemy(npc, player))
-        .sort((a, b) => distance(a) - distance(b));
+        .sort((a, b) => {
+            if (selected) {
+                if (a === selected) return -1;
+                if (b === selected) return 1;
+            }
+            return distance(a) - distance(b);
+        });
 }
 
 

@@ -203,8 +203,19 @@ Companion.prototype.enemyTarget = function () {
     if (!owner || owner.die || owner.room_id !== this.room_id || !room) return null;
     if (this.orderMode === 'passive') return null;
 
+    const guarding = this.orderMode === 'guard' && this.guardPoint;
+
+    // Выбранная героем цель в приоритете, если она в пределах поста или поводка
+    const selected = owner.selectedTargetNpc ? owner.selectedTargetNpc() : null;
+    if (isEnemy(selected, this)) {
+        if (guarding) {
+            if (distance(selected, this.guardPoint) <= GUARD_RADIUS) return selected;
+        }
+        else if (distance(selected, owner) <= LEASH) return selected;
+    }
+
     // «Охраняй»: враги в радиусе 250 от поста, не от героя
-    if (this.orderMode === 'guard' && this.guardPoint) {
+    if (guarding) {
         let best = null,
             bestDistance = GUARD_RADIUS;
 
