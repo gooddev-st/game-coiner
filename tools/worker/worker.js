@@ -466,7 +466,9 @@ async function execute(run) {
     if (saved.risky.length) notes.push('⚠️ Посмотрите до того, как открывать или запускать ветку:\n' + saved.risky.slice(0, 30).join('\n'));
     if (saved.skipped.length) notes.push('⚠️ Не перенесены ссылки и слишком большие файлы:\n' + saved.skipped.slice(0, 10).join('\n'));
 
-    const problem = current.expired ? 'время захода вышло' : result.error,
+    // Молчаливый конец - обрыв, а не готовая работа
+    const silent = !result.text.trim() && !saved.changes.length,
+        problem = current.expired ? 'время захода вышло' : result.error || silent && 'исполнитель оборвался, не написав ответа и не сделав правок',
         state = problem ? 'failed' : QUESTION_MARK.test(result.text) ? 'waiting' : !saved.changes.length && inMaster(run.branch) ? 'published' : 'check';
     return Object.assign(out, {state, shots: reportShots(place.report), text: [problem && 'Не закончил: ' + problem, shorten(result.text), ...notes].filter(Boolean).join('\n\n')});
 }

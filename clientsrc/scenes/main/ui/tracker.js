@@ -10,6 +10,7 @@ import {register} from "./modal";
 export default {start, getState, setState};
 
 const TABS = {new: 'Сообщить', check: 'Проверить', now: 'Сейчас'},
+    NO_CHANGES = {answer: '💬 ответ, без правок', empty: '⚠️ без правок'},
     KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
     STATUSES = {new: 'Новая', queued: 'В очереди', work: 'В работе', check: 'Проверить', done: 'Готово', declined: 'Отклонена'},
     MACHINES = {A: 'Машина A', B: 'Машина B'},
@@ -790,7 +791,7 @@ function taskHead(task, withStatus) {
     const head = element('div', 'tracker-top'),
         mark = badge(task);
     head.appendChild(element('b', 'tracker-number', '№' + task.id));
-    head.appendChild(element('small', '', [withStatus && statusLabel(task), task.updated, task.foreign && 'чужая: ' + task.author].filter(Boolean).join(' · ')));
+    head.appendChild(element('small', '', [withStatus && statusLabel(task), NO_CHANGES[noChanges(task)], task.updated, task.foreign && 'чужая: ' + task.author].filter(Boolean).join(' · ')));
     if (mark) head.appendChild(mark);
     return head;
 }
@@ -835,8 +836,10 @@ function checkNode(task) {
     if (!opened) return node;
 
     if (task.shots.length) node.appendChild(savedShots(task.shots));
-    const report = lastReport(task);
-    if (report) {
+    const report = lastReport(task),
+        nothing = noChanges(task);
+    if (nothing === 'empty') node.appendChild(element('div', 'tracker-warning', 'Исполнитель ничего не сделал и не ответил. Верните задачу'));
+    else if (report) {
         const box = element('div', 'tracker-report');
         if (report.check) {
             box.appendChild(element('b', '', 'Как проверить'));
@@ -845,7 +848,7 @@ function checkNode(task) {
         if (report.done) {
             const details = element('details');
             details.open = !report.check;
-            details.appendChild(element('summary', '', 'Что сделано'));
+            details.appendChild(element('summary', '', nothing ? 'Ответ исполнителя' : 'Что сделано'));
             details.appendChild(element('div', 'tracker-comment-body', report.done));
             box.appendChild(details);
         }
@@ -854,7 +857,7 @@ function checkNode(task) {
     }
 
     const row = element('div', 'tracker-row');
-    row.appendChild(control('✓ Принять', () => accept(task), 'tracker-send'));
+    if (nothing !== 'empty') row.appendChild(control('✓ Принять', () => accept(task), 'tracker-send'));
     // Снимок, сделанный при открытии трекера, уйдёт вместе с замечанием
     row.appendChild(control('✗ Вернуть', () => {
         tab = 'new';
@@ -904,8 +907,17 @@ function lastReport(task) {
         note = lines.findIndex((line) => BRANCH_NOTE.test(line)),
         own = note < 0 ? lines : lines.slice(0, note),
         start = own.findIndex((line) => CHECK_TITLE.test(line));
-    return {shots: item.shots || [], done: (start < 0 ? own : own.slice(0, start)).join('\n').trim(),
+    return {author: item.author, shots: item.shots || [], done: (start < 0 ? own : own.slice(0, start)).join('\n').trim(),
         check: start < 0 ? '' : [own[start].replace(CHECK_TITLE, '')].concat(own.slice(start + 1)).join('\n').trim()};
+}
+
+
+// Заход закончился без правок: 'answer' - исполнитель только ответил, 'empty' - не написал и этого. Повторено в static/tracker.js
+function noChanges(task) {
+    if (task.status !== 'check' || !task.run || task.run.state !== 'check' || task.run.branch) return '';
+    const report = lastReport(task);
+    if (!report || !/^DeepSeek/.test(report.author)) return '';
+    return report.done || report.check ? 'answer' : 'empty';
 }
 
 

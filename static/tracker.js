@@ -10,6 +10,7 @@
         SORTS = {priority: 'По приоритету', updated: 'По обновлению', status: 'По статусу', id: 'По номеру (дате)',
             comments: 'По комментариям', group: 'По пакету', cost: 'По цене'},
         STATUS_ORDER = {deploy: 0, check: 1, work: 2, queued: 3, new: 4, done: 5, declined: 6},
+        NO_CHANGES = {answer: '💬 ответ, без правок', empty: '⚠️ без правок'},
         NO_FILTER = {status: 'todo', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
         VIEW_KEY = 'coiner_tracker_view',
         DRAFTS_KEY = 'coiner_tracker_drafts',
@@ -535,7 +536,7 @@
             (!task.run || ['failed', 'stopped'].includes(task.run.state)),
         // Вернуть можно любую проверяемую, принять - только то, что уже не ждёт деплоя
         canReturn = (task) => task.status === 'check' && (!task.run || !['publishing', 'deploy', 'undeploy'].includes(task.run.state)),
-        canAccept = (task) => canReturn(task) && !readyDeploy(task);
+        canAccept = (task) => canReturn(task) && !readyDeploy(task) && noChanges(task) !== 'empty';
 
     function passes(task, status = view.filter.status) {
         const filter = view.filter,
@@ -1221,7 +1222,7 @@
                     queue = rows.map((row) => row.id);
                     openTask(task.id);
                 }, 'title'),
-                marks = [task.run && !closed(task) && (task.run.state === 'publishing' && task.run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[task.run.state]), task.group,
+                marks = [task.run && !closed(task) && (task.run.state === 'publishing' && task.run.deployAction === 'rollback' ? '🚀 Откатывает' : NO_CHANGES[noChanges(task)] || RUN_STATES[task.run.state]), task.group,
                     task.notBefore && !closed(task) && '📅 ' + (task.later ? 'не раньше ' : 'срок наступил ') + dayText(task.notBefore),
                     task.duplicateOf && 'дубль №' + task.duplicateOf, task.shots.length && '🖼 ' + task.shots.length,
                     task.comments.length && '💬 ' + task.comments.length, task.foreign && 'чужая: ' + task.author].filter(Boolean),
@@ -1549,8 +1550,20 @@
             check: start < 0 ? '' : [own[start].replace(CHECK_TITLE, '')].concat(own.slice(start + 1)).join('\n').trim()};
     }
 
+    // Заход закончился без правок: 'answer' - исполнитель только ответил, 'empty' - не написал и этого. Повторено в clientsrc/scenes/main/ui/tracker.js
+    function noChanges(task) {
+        if (task.status !== 'check' || !task.run || task.run.state !== 'check' || task.run.branch) return '';
+        const report = lastReport(task);
+        if (!report || !/^DeepSeek/.test(report.author)) return '';
+        return report.done || report.check ? 'answer' : 'empty';
+    }
+
     function reportBlock(draft, task) {
-        const report = task.status === 'check' && lastReport(task);
+        const report = task.status === 'check' && lastReport(task),
+            nothing = noChanges(task);
+        if (nothing === 'empty') {
+            return block('Что проверить', element('div', 'nochange', NO_CHANGES.empty + ': исполнитель ничего не сделал и не ответил. Верните задачу'));
+        }
         if (!report || !report.done && !report.check) return null;
 
         const box = element('div', 'report'),
@@ -1559,8 +1572,8 @@
             report.check && element('b', '', 'Как проверить'),
             report.check && element('div', 'comment-body', report.check),
             reportShots(report.shots));
-        if (report.done) add(box, add(done, element('summary', '', 'Что сделано'), element('div', 'comment-body', report.done)));
-        return block('Что проверить', box);
+        if (report.done) add(box, add(done, element('summary', '', nothing ? 'Ответ' : 'Что сделано'), element('div', 'comment-body', report.done)));
+        return block(nothing ? 'Ответ исполнителя, правок нет' : 'Что проверить', box);
     }
 
     function block(title, ...children) {
