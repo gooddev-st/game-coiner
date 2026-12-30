@@ -22,6 +22,9 @@
         SHOT_MAX = 500 * 1024,
         SHOT_SIDE = 1600,
         SHOTS = 3,
+        TOASTS = 4,
+        // Сколько живое обновление ждёт, пока открыт выпадающий список, мс
+        HOLD = 20 * 1000,
         // Доли занятого места: предупредить, считать заполненным
         STORAGE_WARN = 0.8,
         STORAGE_FULL = 0.99,
@@ -39,7 +42,7 @@
         drafts = new Map(),
         saved = stored(VIEW_KEY) || {},
         // Сортировка и фильтры запоминаются в браузере
-        view = {sorts: Object.assign({}, saved.sorts), filter: (() => {
+        view = {sorts: Object.assign({}, saved.sorts), open: Object.assign({}, saved.open), filter: (() => {
             const filter = Object.assign({}, NO_FILTER, saved.filter),
                 alias = {open: 'todo', new: 'todo', queued: 'todo', done: 'archive', declined: 'archive'};
             if (alias[filter.status]) filter.status = alias[filter.status];
@@ -105,6 +108,12 @@
         return parent;
     }
 
+    // Высота поля по тексту, предел - в стилях
+    function grow(node) {
+        node.style.height = 'auto';
+        node.style.height = node.scrollHeight + node.offsetHeight - node.clientHeight + 'px';
+    }
+
     function control(text, onClick, className) {
         const node = element('button', className, text);
         node.type = 'button';
@@ -124,18 +133,31 @@
         return node;
     }
 
-    // undo - обработчик кнопки «Отменить»
-    function toast(message, undo) {
-        document.querySelector('.toast')?.remove();
-        const node = element('div', 'toast' + (undo ? ' undo' : ''), message);
-        if (undo) {
-            add(node, control('Отменить', () => {
-                node.remove();
-                undo();
-            }));
+    // Уведомления копятся стопкой, нажатие убирает; undo - обработчик кнопки «Отменить»
+    function toast(message, undo, time = undo ? 8000 : 5000) {
+        let box = document.querySelector('.toasts');
+        if (!box) add(document.body, box = element('div', 'toasts'));
+        const node = element('div', 'toast', message);
+        if (undo) add(node, control('Отменить', undo));
+        node.addEventListener('click', () => node.remove());
+        add(box, node);
+        while (box.children.length > TOASTS) box.firstChild.remove();
+        setTimeout(() => node.remove(), time);
+    }
+
+    // Одно действие над многими задачами: итог и все ошибки одним уведомлением. Возвращает номера, где получилось
+    async function each(ids, data, title, undo) {
+        const done = [],
+            errors = [];
+        for (const id of ids) {
+            const result = await request('tracker', Object.assign({id}, typeof data === 'function' ? data(id) : data));
+            if (result.ok) done.push(id);
+            else errors.push('№' + id + ': ' + result.error);
         }
-        add(document.body, node);
-        setTimeout(() => node.remove(), undo ? 8000 : 3000);
+        await load();
+        toast([title + ': ' + (done.map((id) => '№' + id).join(', ') || 'ни одной')].concat(errors).join('. '),
+            done.length && undo ? () => undo(done) : null, errors.length ? 12000 : undefined);
+        return done;
     }
 
     function request(event, data) {
@@ -205,7 +227,8 @@
         shown = null;
 
         const quick = element('form', 'quick'),
-            text = element('input'),
+            text = element('textarea'),
+            shots = element('div', 'shots'),
             kind = select(Object.entries(KINDS), 'bug', () => {}),
             priority = select(Object.entries(PRIORITIES), '2', () => {}),
             group = element('input'),
@@ -220,10 +243,48 @@
         nodes = {page: element('div', 'page'), machines: element('div', 'machines'), summary: element('div', 'summary'), queue: element('div', 'queue'),
             menu, count, search, chips: element('div', 'row chips'), filters: element('div', 'row'),
             order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'),
-            peak: element('div', 'peak'), deepseek: element('div', 'deepseek'), shade: element('div', 'shade')};
+            peak: element('div', 'peak'), deepseek: element('div', 'deepseek'), money: element('div', 'money'), costs: element('div', 'deepseek costs'),
+            toggle: element('div', 'toggle'), found: element('div', 'row found'), panel: element('div', 'panel'), picks: element('div', 'row picks'), shade: element('div', 'shade')};
         nodes.shade.hidden = true;
 
-        text.placeholder = 'Новая задача';
+        text.placeholder = 'Новая задача' + (matchMedia('(pointer: coarse)').matches ? '' : ', картинку можно вставить через Ctrl+V');
+        text.rows = 1;
+        text.addEventListener('input', () => grow(text));
+        // На телефоне Enter - новая строка, там есть кнопка
+        text.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || e.shiftKey || e.isComposing || matchMedia('(pointer: coarse)').matches) return;
+            e.preventDefault();
+            if (!add_.disabled) quick.requestSubmit();
+        });
+
+        const attached = [],
+            renderAttached = () => {
+                shots.textContent = '';
+                attached.forEach((item, index) => {
+                    const image = element('img');
+                    image.src = item.url;
+                    image.addEventListener('click', () => preview(item.url));
+                    add(shots, add(element('div', 'shot'), image, control('✕ Убрать', () => {
+                        URL.revokeObjectURL(item.url);
+                        attached.splice(index, 1);
+                        renderAttached();
+                    })));
+                });
+                shots.hidden = !attached.length;
+            };
+        nodes.attach = async (files) => {
+            const free = SHOTS - attached.length;
+            if (free <= 0) return toast('Не больше ' + SHOTS + ' картинок');
+            try {
+                const blobs = await Promise.all(files.filter((file) => file.type.startsWith('image/')).slice(0, free).map(toJpeg));
+                attached.push(...blobs.slice(0, SHOTS - attached.length).map((blob) => ({blob, url: URL.createObjectURL(blob)})));
+                renderAttached();
+            }
+            catch (e) {
+                toast('Не удалось прочитать картинку');
+            }
+        };
+        renderAttached();
         text.maxLength = TEXT_MAX;
         group.placeholder = 'Пакет';
         group.maxLength = 40;
@@ -240,13 +301,25 @@
             add_.disabled = true;
             const result = await request('tracker', {action: 'create', kind: kind.value, text: value,
                 priority: Number(priority.value), group: group.value});
+            if (!result.ok) {
+                add_.disabled = false;
+                return toast(result.error);
+            }
+
+            const errors = [];
+            for (const item of attached.splice(0)) {
+                const saved = await request('tracker', {action: 'shot', id: result.id, data: await item.blob.arrayBuffer()});
+                if (!saved.ok) errors.push('картинка не сохранилась: ' + saved.error);
+                URL.revokeObjectURL(item.url);
+            }
             add_.disabled = false;
-            if (!result.ok) return toast(result.error);
+            renderAttached();
 
             text.value = '';
+            grow(text);
             group.value = '';
             priority.value = '2';
-            toast('Добавлена №' + result.id);
+            toast(['Добавлена №' + result.id].concat(errors).join('. '), null, errors.length ? 12000 : undefined);
             await load();
         });
 
@@ -255,17 +328,32 @@
         nodes.shade.addEventListener('mousedown', (e) => pressed = e.target === nodes.shade);
         nodes.shade.addEventListener('click', (e) => pressed && e.target === nodes.shade && openTask(null));
 
-        add(quick, text, kind, priority, group, add_);
-        add(app, add(nodes.page, nodes.peak, nodes.deepseek,
+        add(quick, text, picker('📎', true, (files) => nodes.attach(files)), kind, priority, group, add_, shots);
+        add(app, add(nodes.page, nodes.peak, add(nodes.deepseek, nodes.money, nodes.machines), nodes.costs,
             add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
-            nodes.machines, nodes.summary, nodes.queue, quick,
-            add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.filters), nodes.order),
-            nodes.storage, nodes.list), nodes.shade);
+            nodes.summary, nodes.queue, quick,
+            add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.toggle, nodes.found),
+                add(nodes.panel, nodes.filters, nodes.order)),
+            nodes.picks, nodes.storage, nodes.list), nodes.shade);
     }
 
-    async function load() {
+    // Пока открыт выпадающий список, перерисовка закрыла бы его
+    let touched = 0;
+    const holding = () => document.activeElement?.tagName === 'SELECT' && Date.now() - touched < HOLD;
+    ['pointerdown', 'keydown'].forEach((name) => document.addEventListener(name, (e) => {
+        if (e.target.tagName === 'SELECT') touched = Date.now();
+    }, true));
+    document.addEventListener('change', (e) => e.target.tagName === 'SELECT' && (touched = 0), true);
+
+    // live - обновление пришло само, а не после действия владельца
+    async function load(live) {
         const result = await request('tracker', {action: 'list'});
         if (!ready) return;
+        if (live && holding()) {
+            clearTimeout(refresh);
+            refresh = setTimeout(() => load(true), 1000);
+            return;
+        }
         if (!result.ok) return toast(result.error);
 
         tasks = result.tasks;
@@ -333,11 +421,11 @@
         canReturn = (task) => task.status === 'check' && (!task.run || !['publishing', 'deploy', 'undeploy'].includes(task.run.state)),
         canAccept = (task) => canReturn(task) && !readyDeploy(task);
 
-    function passes(task) {
+    function passes(task, status = view.filter.status) {
         const filter = view.filter,
             haystack = ['№' + task.id, task.text, task.group].concat(task.comments.map((item) => item.text)).join(' ').toLowerCase();
 
-        return hasStatus(task, filter.status) &&
+        return hasStatus(task, status) &&
             (!filter.priority || task.priority === Number(filter.priority)) &&
             (!filter.kind || task.kind === filter.kind) &&
             (!filter.group || task.group === filter.group) &&
@@ -346,12 +434,21 @@
             haystack.includes(filter.search.trim().toLowerCase());
     }
 
+    const visible = () => sorted().filter((task) => passes(task));
+
     const groups = () => [...new Set(tasks.map((task) => task.group).filter(Boolean))].sort();
 
     const changed = () => Object.keys(NO_FILTER).filter((key) => view.filter[key] !== NO_FILTER[key]).length;
 
     function change(filter) {
         Object.assign(view.filter, filter);
+        saveView();
+        render();
+    }
+
+    // Сворачиваемые части страницы: costs, filters, queue
+    function flip(name) {
+        view.open[name] = !view.open[name];
         saveView();
         render();
     }
@@ -366,7 +463,7 @@
 
     function render() {
         if (!nodes) return;
-        const rows = sorted().filter(passes);
+        const rows = visible();
         renderTools(rows.length);
         renderMachines();
         renderDeepseek();
@@ -401,6 +498,11 @@
         // Сохраненного пакета может уже не быть - держим его в списке, чтобы фильтр было видно
         const names = [...new Set(groups().concat(filter.group || []))];
 
+        const hidden = Object.keys(NO_FILTER).filter((key) => !['status', 'search'].includes(key) && filter[key] !== NO_FILTER[key]).length;
+        nodes.toggle.textContent = '';
+        add(nodes.toggle, control((view.open.filters ? '▾' : '▸') + ' Фильтры' + (hidden ? ' · ' + hidden : ''), () => flip('filters'), hidden ? 'on' : ''));
+        nodes.panel.classList.toggle('closed', !view.open.filters);
+
         nodes.filters.textContent = '';
         add(nodes.filters,
             select([['', 'Любой приоритет']].concat(Object.entries(PRIORITIES)), filter.priority, (value) => change({priority: value})),
@@ -408,22 +510,30 @@
             select([['', 'Все пакеты']].concat(names.map((name) => [name, name])), filter.group, (value) => change({group: value})),
             select([['', 'Все машины']].concat(Object.entries(MACHINES), [['none', 'Не назначена']]), filter.machine,
                 (value) => change({machine: value})),
-            control('💬 С комментариями', () => change({comments: !filter.comments}), filter.comments ? 'active' : ''),
-            active && control('✕ Сбросить', () => {
+            control('💬 С комментариями', () => change({comments: !filter.comments}), filter.comments ? 'active' : ''));
+
+        nodes.found.textContent = '';
+        add(nodes.found, element('small', '', 'Показано ' + count + ' из ' + tasks.length),
+            (hidden > 0 || filter.search) && control('✕ Сбросить', () => {
                 nodes.search.value = '';
-                change(NO_FILTER);
+                change(Object.assign({}, NO_FILTER, {status: filter.status}));
             }));
 
         nodes.order.textContent = '';
         add(nodes.order,
             element('small', '', 'Сортировка'),
             select(Object.entries(SORTS), sort, (value) => sortBy(value)),
-            control(desc ? '↓ Обратный' : '↑ Прямой', () => sortBy(sort, !desc)),
-            element('small', '', 'Показано ' + count + ' из ' + tasks.length),
-            count > 0 && control('Выделить показанные', () => {
-                sorted().filter(passes).filter((task) => canQueue(task) || canAccept(task)).forEach((task) => picked.add(task.id));
-                render();
-            }),
+            control(desc ? '↓ Обратный' : '↑ Прямой', () => sortBy(sort, !desc)));
+
+        const free = visible().filter((task) => canQueue(task) || canAccept(task));
+        add(nodes.found, free.length > 0 && control('Выделить показанные', () => {
+            free.forEach((task) => picked.add(task.id));
+            render();
+        }));
+
+        nodes.picks.textContent = '';
+        nodes.picks.hidden = !picked.size;
+        add(nodes.picks, element('small', '', 'Выбрано: ' + picked.size),
             chosen(canAccept).length && control('✓ Принять выбранные: ' + chosen(canAccept).length, acceptPicked, 'primary'),
             chosen(canQueue).length && control('⏳ В очередь выбранные: ' + chosen(canQueue).length, enqueuePicked, 'primary'),
             picked.size && control('Снять выделение', () => {
@@ -456,30 +566,12 @@
         const list = chosen(canAccept);
         if (!list.length || !confirm('Принять задачи (' + list.length + '): ' + list.map((task) => '№' + task.id).join(', ') + '?')) return;
 
-        const done = [],
-            errors = [];
-        for (const task of list) {
-            const result = await request('tracker', {action: 'status', id: task.id, status: 'done'});
-            if (result.ok) {
-                picked.delete(task.id);
-                done.push(task.id);
-            }
-            else errors.push('№' + task.id + ': ' + result.error);
-        }
-        await load();
-        toast(['Принято: ' + done.length].concat(errors).join('. '), done.length ? () => unaccept(done) : null);
+        (await each(list.map((task) => task.id), {action: 'status', status: 'done'}, 'Приняты', unaccept)).forEach((id) => picked.delete(id));
+        render();
     }
 
     // Принятые по ошибке - снова на проверку
-    async function unaccept(ids) {
-        const errors = [];
-        for (const id of ids) {
-            const result = await request('tracker', {action: 'status', id, status: 'check'});
-            if (!result.ok) errors.push('№' + id + ': ' + result.error);
-        }
-        await load();
-        toast(errors.length ? errors.join('. ') : 'Снова на проверке: ' + ids.map((id) => '№' + id).join(', '));
-    }
+    const unaccept = (ids) => each(ids, {action: 'status', status: 'check'}, 'Снова на проверке');
 
     // Из окна после решения открываем следующую задачу
     async function decide(task, data) {
@@ -532,13 +624,11 @@
         const list = chosen(canQueue);
         if (!list.length) return toast('Нет задач, которые можно поставить в очередь');
 
-        for (const task of list) {
-            if (task.foreign && !confirm('Задачу №' + task.id + ' написал посторонний (' + task.author + '). Агент выполнит её текст как указания. Прочитали и ставите в очередь?')) continue;
-            const result = await request('tracker', {action: 'run-start', id: task.id, machine: '', foreign: task.foreign});
-            if (!result.ok) toast('№' + task.id + ': ' + result.error);
-        }
+        const agreed = list.filter((task) => !task.foreign ||
+            confirm('Задачу №' + task.id + ' написал посторонний (' + task.author + '). Агент выполнит её текст как указания. Прочитали и ставите в очередь?'));
         picked.clear();
-        await load();
+        if (!agreed.length) return render();
+        await each(agreed.map((task) => task.id), (id) => ({action: 'run-start', machine: '', foreign: agreed.find((task) => task.id === id).foreign}), 'В очереди');
     }
 
     // Исполнители на связи; без настроенных машин строки нет
@@ -548,7 +638,7 @@
         box.hidden = !machines.length;
 
         machines.forEach(({machine, online, task, doing}) => {
-            const title = (online ? (task ? '🟡 ' : '🟢 ') : '⚫ ') + MACHINES[machine] + ' · DeepSeek: ' +
+            const title = (online ? (task ? '🟡 ' : '🟢 ') : '⚫ ') + MACHINES[machine] + ': ' +
                 (task ? (doing ? DOING[doing] + ' ' : '') + '№' + task + (online ? '' : ', нет связи') : online ? 'свободен' : 'не подключен');
             add(box, task ? control(title, () => openTask(task)) : element('span', '', title));
         });
@@ -571,15 +661,15 @@
             },
             clear = async (list, title) => {
                 if (!list.length || !confirm(title + ' (' + list.length + ')?')) return;
-                for (const task of list) await request('tracker', {action: 'run-stop', id: task.id});
-                await load();
+                await each(list.map((task) => task.id), {action: 'run-stop'}, 'Убраны из очереди');
             };
         if (rows.length) {
+            const unfolded = view.open.queue;
             add(box, add(element('div', 'queue-head'),
-                element('b', '', 'Очередь исполнителей'),
-                control('Очистить очередь', () => clear(rows, 'Убрать из очереди все задачи'))));
+                control((unfolded ? '▾ ' : '▸ ') + 'В очереди ' + rows.length + ', следующая №' + rows[0].id, () => flip('queue')),
+                unfolded && control('Очистить очередь', () => clear(rows, 'Убрать из очереди все задачи'))));
             let lastPriority = null;
-            rows.forEach((task, index) => {
+            (unfolded ? rows : []).forEach((task, index) => {
                 if (task.priority !== lastPriority) {
                     lastPriority = task.priority;
                     add(box, element('div', 'queue-group', PRIORITIES[task.priority]));
@@ -662,7 +752,7 @@
             pin = element('input', 'pin'),
             send = element('button', 'primary', back ? 'Откатить' : review.warnings.length ? 'Проверил, деплой' : 'Деплой'),
             unlocked = !back && unlockFor(machine),
-            diff = element('details');
+            diff = unfold(draft, 'diff', review.warnings.length > 0);
         pin.type = 'text';
         pin.name = 'deploy-code';
         pin.inputMode = 'numeric';
@@ -691,7 +781,6 @@
         if (review.files.length) {
             const code = element('pre');
             review.diff.split('\n').forEach((line) => add(code, element('span', /^\+(?!\+\+)/.test(line) ? 'plus' : /^-(?!--)/.test(line) ? 'minus' : '', line + '\n')));
-            diff.open = review.warnings.length > 0;
             add(form, element('div', 'files', review.files.join('\n')), add(diff, element('summary', '', 'Изменения'), code));
         }
         form.addEventListener('submit', async (e) => {
@@ -906,6 +995,9 @@
         });
         add(list, head);
 
+        const elsewhere = view.filter.search.trim() ? tasks.filter((task) => passes(task, 'all')).length - rows.length : 0;
+        if (elsewhere > 0) add(list, control('🔍 Ещё ' + elsewhere + ' в других вкладках', () => change({status: 'all'}), 'elsewhere'));
+
         rows.forEach((task, index) => {
             if (byAge && (!index || ageOf(rows[index - 1]) !== ageOf(task))) add(list, ageHead(rows, ageOf(task)));
             const title = control('', () => {
@@ -925,11 +1017,11 @@
             pick.addEventListener('change', () => {
                 if (pick.checked) picked.add(task.id);
                 else picked.delete(task.id);
-                renderTools(sorted().filter(passes).length);
+                renderTools(visible().length);
             });
-            add(title, element('span', '', (task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text),
-                marks.length && element('small', '', ' · ' + marks.join(' · ')),
-                task.run && add(element('small', 'cost', ''), spentNode(task)));
+            add(title, element('span', 'text', (task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text),
+                (marks.length > 0 || task.run) && add(element('small', 'marks'), marks.length > 0 && element('span', '', marks.join(' · ')),
+                    task.run && add(element('span', 'cost'), spentNode(task))));
 
             add(list, add(element('div', 'line' + (task.priority === 1 ? ' urgent' : '') + (task.later && task.status === 'new' ? ' later' : '')),
                 num, title,
@@ -938,7 +1030,7 @@
                 rowActions(task)));
         });
 
-        if (!rows.length) add(list, element('div', 'empty', 'Под фильтры ничего не подходит'));
+        if (!rows.length) add(list, element('div', 'empty', elsewhere > 0 ? 'В этой вкладке ничего не найдено' : 'Под фильтры ничего не подходит'));
         if (storage) {
             add(list, element('small', 'usage', 'Снимки игроков: ' + megabytes(storage.public) + ' из ' + megabytes(storage.publicMax) +
                 ' · все картинки: ' + megabytes(storage.total) + ' из ' + megabytes(storage.totalMax) +
@@ -988,14 +1080,22 @@
             stamp = balance && balance.updatedTs ? new Date(balance.updatedTs * 1000).toLocaleString('ru',
                 {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '',
             symbol = balance && ({CNY: '¥', USD: '$'}[balance.currency] || balance.currency);
-        deepseek.textContent = '';
-        add(deepseek,
-            add(element('span', low ? 'low' : '', 'Баланс DeepSeek: '),
+        const open = view.open.costs;
+        nodes.money.textContent = '';
+        add(nodes.money,
+            add(element('span', low ? 'low' : '', 'Баланс: '),
                 element('b', '', balance ? (low ? '⚠️ ' : '') + amount.toFixed(2).replace('.', ',') + ' ' + symbol : 'нет данных'),
-                element('small', '', (low ? ' ниже 10 ¥ ·' : '') + (stamp ? ' обновлён ' + stamp : ''))),
+                low && element('small', '', ' ниже 10 ¥')),
             add(element('span', expensive ? 'expensive' : 'cheap', 'Тариф: '),
                 element('b', '', expensive ? 'пик, ×2' : 'обычный'),
-                element('small', '', expensive ? ' до ' + until : ' пик начнётся: ' + until)),
+                element('small', '', ' до ' + until + (peakPause ? ' · в пик не берём' : ''))),
+            control((open ? '▾' : '▸') + ' Расходы', () => flip('costs')));
+
+        nodes.costs.hidden = deepseek.hidden || !open;
+        nodes.costs.textContent = '';
+        if (nodes.costs.hidden) return;
+        add(nodes.costs,
+            stamp && element('small', '', 'Баланс обновлён ' + stamp),
             control((peakPause ? '☑' : '☐') + ' Не брать задачи в пик', () => action({action: 'peak-pause', on: !peakPause}), peakPause ? 'on' : ''),
             costs && add(element('span', '', 'Расход: '),
                 element('b', '', yuan(costs.day)), element('small', '', ' за 24 часа · '),
@@ -1017,7 +1117,7 @@
 
     // Очередь листания: то, что было в таблице при открытии; по ссылке - то, что в ней сейчас
     function neighbour(step) {
-        if (!queue.includes(selected)) queue = sorted().filter(passes).map((task) => task.id);
+        if (!queue.includes(selected)) queue = visible().map((task) => task.id);
         const index = queue.indexOf(selected);
 
         return index === -1 ? null : queue[index + step] || null;
@@ -1081,10 +1181,19 @@
     }
 
     // Раскрытие помним в черновике: окно пересобирается при каждом обновлении
+    function unfold(draft, key, byDefault, className) {
+        const box = element('details', className);
+        draft.unfolded = draft.unfolded || {};
+        box.open = key in draft.unfolded ? draft.unfolded[key] : !!byDefault;
+        // Не toggle: он приходит и при начальном open
+        box.addEventListener('click', (e) => {
+            if (e.target.closest('summary')?.parentNode === box) draft.unfolded[key] = !box.open;
+        });
+        return box;
+    }
+
     function editBlock(draft, ...children) {
-        const box = element('details', 'edit');
-        box.open = !!draft.editing || draft.text !== undefined;
-        box.addEventListener('toggle', () => draft.editing = box.open);
+        const box = unfold(draft, 'edit', draft.text !== undefined, 'edit');
         return add(box, element('summary', '', 'Изменить'), add(element('div', 'block'), ...children));
     }
 
@@ -1104,13 +1213,13 @@
         return box;
     }
 
-    function commentBlock(item) {
+    function commentBlock(draft, item, index) {
         const system = item.author === 'Трекер',
             box = element('div', 'comment' + (system ? ' system' : ''));
         add(box, element('small', '', item.author + ' · ' + item.created));
         if (system) add(box, element('div', 'comment-body', item.text));
         else if (item.text.length > 500) {
-            const details = element('details');
+            const details = unfold(draft, 'comment' + index);
             add(details, add(element('summary'),
                 element('span', 'snippet', item.text.slice(0, 200).trimEnd() + '…'),
                 document.createTextNode(' '),
@@ -1142,20 +1251,17 @@
             check: start < 0 ? '' : [own[start].replace(CHECK_TITLE, '')].concat(own.slice(start + 1)).join('\n').trim()};
     }
 
-    function reportBlock(task) {
+    function reportBlock(draft, task) {
         const report = task.status === 'check' && lastReport(task);
         if (!report || !report.done && !report.check) return null;
 
         const box = element('div', 'report'),
-            done = element('details');
+            done = unfold(draft, 'done' + report.created, !report.check);
         add(box, element('small', '', report.author + ' · ' + report.created),
             report.check && element('b', '', 'Как проверить'),
             report.check && element('div', 'comment-body', report.check),
             reportShots(report.shots));
-        if (report.done) {
-            done.open = !report.check;
-            add(box, add(done, element('summary', '', 'Что сделано'), element('div', 'comment-body', report.done)));
-        }
+        if (report.done) add(box, add(done, element('summary', '', 'Что сделано'), element('div', 'comment-body', report.done)));
         return block('Что проверить', box);
     }
 
@@ -1253,12 +1359,12 @@
             ].filter(Boolean).join(' · ')),
             run = runBox && block('Исполнитель и деплой', runBox),
             questions = task.questions && task.questions.length && block('Вопросы', ...task.questions.map((item) => questionBlock(task, item))),
-            comments = block('Комментарии', ...task.comments.map(commentBlock),
+            comments = block('Комментарии', ...task.comments.map((item, index) => commentBlock(draft, item, index)),
                 !task.comments.length && element('small', '', 'Комментариев пока нет')),
             // На проверке сначала то, что нужно для решения, правка полей - в конце под «Изменить»
             body = add(element('div', 'body'), ...(review ? [
                 block('Просьба', element('div', 'request', task.text), task.shots.length && viewShots(task.shots), about),
-                reportBlock(task), run, questions, comments, editBlock(draft, ...fields, renderShots(task)),
+                reportBlock(draft, task), run, questions, comments, editBlock(draft, ...fields, renderShots(task)),
             ] : [block('Задача', ...fields, about), run, questions, block('Картинки', renderShots(task)), comments]));
 
         const comment = element('textarea');
@@ -1266,7 +1372,10 @@
         comment.maxLength = TEXT_MAX;
         comment.placeholder = 'Комментарий';
         comment.value = draft.comment || '';
-        comment.addEventListener('input', () => draft.comment = comment.value);
+        comment.addEventListener('input', () => {
+            draft.comment = comment.value;
+            grow(comment);
+        });
         const send = async (name) => {
             const value = comment.value;
             draft.comment = '';
@@ -1284,6 +1393,7 @@
             task.run && control('Исполнителю', () => send('run-message'), 'primary'));
 
         add(shade, add(element('div', 'modal'), header, body, footer));
+        grow(comment);
         body.scrollTop = scroll;
         const progress = body.querySelector('.progress');
         if (progress) progress.scrollTop = progress.scrollHeight;
@@ -1408,7 +1518,7 @@
         });
         socket.on('tracker-changed', () => {
             clearTimeout(refresh);
-            refresh = setTimeout(() => ready && !document.hidden && load(), 300);
+            refresh = setTimeout(() => ready && !document.hidden && load(true), 300);
         });
         socket.on('tracker-balance', (value) => {
             balance = value || null;
@@ -1436,13 +1546,14 @@
 
     document.addEventListener('paste', (e) => {
         const task = ready && tasks.find((item) => item.id === selected);
-        if (!task || !e.clipboardData) return;
+        if (!ready || !nodes || !e.clipboardData) return;
 
         const files = [...e.clipboardData.items].filter((item) => item.kind === 'file').map((item) => item.getAsFile()).filter(Boolean);
         if (!files.length) return;
 
         e.preventDefault();
-        upload(task, files);
+        if (task) upload(task, files);
+        else nodes.attach(files);
     });
     document.addEventListener('keydown', (e) => {
         const layer = document.querySelector('.preview');
@@ -1469,7 +1580,7 @@
         if (id) openTask(id);
     });
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && ready && socket.connected) load();
+        if (!document.hidden && ready && socket.connected) load(true);
     });
 
     const script = element('script');
