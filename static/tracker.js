@@ -367,6 +367,12 @@
         search.placeholder = 'Поиск по тексту и номеру';
         search.value = view.filter.search;
         search.addEventListener('input', () => change({search: search.value}));
+        nodes.clear = control('✕', () => {
+            search.value = '';
+            change({search: ''});
+            search.focus();
+        });
+        nodes.clear.title = 'Очистить поиск';
         quick.addEventListener('submit', async (e) => {
             e.preventDefault();
             const value = text.value.trim();
@@ -408,7 +414,7 @@
         add(app, add(nodes.page, nodes.peak, nodes.offline, add(nodes.deepseek, nodes.money, nodes.machines), nodes.servers, nodes.costs,
             add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
             nodes.summary, nodes.queue, quick,
-            add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.toggle, nodes.found),
+            add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), add(element('div', 'search'), search, nodes.clear), nodes.toggle, nodes.found),
                 add(nodes.panel, nodes.filters, nodes.order)),
             nodes.picks, nodes.storage, nodes.list), nodes.shade);
         grow(text);
@@ -563,6 +569,12 @@
         render();
     }
 
+    // Открыть вкладку целиком, без поиска и фильтров
+    function showAll(status) {
+        nodes.search.value = '';
+        change(Object.assign({}, NO_FILTER, {status}));
+    }
+
     // Сворачиваемые части страницы: costs, filters, queue
     function flip(name) {
         view.open[name] = !view.open[name];
@@ -598,6 +610,8 @@
             active = changed();
 
         nodes.menu.textContent = active ? '☰ ' + active : '☰';
+        nodes.search.classList.toggle('on', !!filter.search.trim());
+        nodes.clear.hidden = !filter.search;
         nodes.menu.classList.toggle('active', active > 0 || nodes.page.classList.contains('menu-open'));
         nodes.count.textContent = count + ' из ' + tasks.length;
 
@@ -626,15 +640,14 @@
             select([['', 'Все типы']].concat(Object.entries(KINDS)), filter.kind, (value) => change({kind: value})),
             select([['', 'Все пакеты']].concat(names.map((name) => [name, name])), filter.group, (value) => change({group: value})),
             select([['', 'Все машины']].concat(Object.entries(MACHINES), [['none', 'Не назначена']]), filter.machine,
-                (value) => change({machine: value})),
+                (value) => change({machine: value})));
+        ['priority', 'kind', 'group', 'machine'].forEach((key, i) => nodes.filters.children[i].classList.toggle('on', !!filter[key]));
+        add(nodes.filters,
             control('💬 С комментариями', () => change({comments: !filter.comments}), filter.comments ? 'active' : ''));
 
         nodes.found.textContent = '';
         add(nodes.found, element('small', '', 'Показано ' + count + ' из ' + tasks.length),
-            (hidden > 0 || filter.search) && control('✕ Сбросить', () => {
-                nodes.search.value = '';
-                change(Object.assign({}, NO_FILTER, {status: filter.status}));
-            }));
+            (hidden > 0 || filter.search) && control('✕ Сбросить', () => showAll(filter.status)));
 
         nodes.order.textContent = '';
         add(nodes.order,
@@ -674,7 +687,7 @@
 
         add(box, element('small', '', 'Требуют внимания:'));
         items.forEach(([key, title, count]) => add(box, control(title + ': ' + count,
-            () => change({status: key}), view.filter.status === key ? 'active' : '')));
+            () => showAll(key), view.filter.status === key ? 'active' : '')));
     }
 
     const chosen = (fits) => tasks.filter((task) => picked.has(task.id) && fits(task));
@@ -1228,6 +1241,11 @@
         });
         add(list, head);
 
+        const status = view.filter.status,
+            covered = tasks.filter((task) => hasStatus(task, status)).length - rows.length;
+        if (covered > 0) add(list, add(element('div', 'covered'), element('span', '', 'Скрыто поиском и фильтрами: ' + covered),
+            control('Показать все', () => showAll(status))));
+
         const elsewhere = view.filter.search.trim() ? tasks.filter((task) => passes(task, 'all')).length - rows.length : 0;
         if (elsewhere > 0) add(list, control('🔍 Ещё ' + elsewhere + ' в других вкладках', () => change({status: 'all'}), 'elsewhere'));
 
@@ -1336,8 +1354,7 @@
                 element('b', '', yuan(costs.total)), element('small', '', ' всего')),
             costs && costs.total > 0 && control('Самые дорогие', () => {
                 view.sorts.all = {sort: 'cost', desc: false};
-                nodes.search.value = '';
-                change(Object.assign({}, NO_FILTER, {status: 'all'}));
+                showAll('all');
             }));
     }
 

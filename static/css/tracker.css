@@ -23,7 +23,12 @@ a { color: #ffb800; }
 .topbar { display: none; gap: 10px; align-items: center; padding: 10px; border-bottom: 1px solid #3d3620; }
 .tools { display: grid; gap: 8px; padding: 10px; border-bottom: 1px solid #3d3620; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.row > input { flex: 1 1 140px; width: auto; }
+.row > input, .search { flex: 1 1 140px; width: auto; }
+.search { position: relative; display: flex; }
+.search input { flex: 1; min-width: 0; padding-right: 34px; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search button { position: absolute; right: 0; top: 0; bottom: 0; padding: 0 11px; background: none; border: 0; color: #ffb800; }
+.search input.on, .tools select.on { border-color: #ffb800; background: #3a3112; color: #ffd45c; }
 .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
 .chips button { white-space: nowrap; }
 .summary { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid #3d3620; }
@@ -39,6 +44,8 @@ a { color: #ffb800; }
 .panel { display: grid; gap: 8px; }
 .panel.closed { display: none; }
 .picks { padding: 8px 10px; border-bottom: 1px solid #3d3620; background: #17160f; }
+.covered { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 10px; color: #ffb800; }
+.covered button { padding: 4px 10px; }
 .elsewhere { display: block; margin: 10px; color: #ffb800; }
 .deepseek b { color: #ffb800; }
 .deepseek .low b, .deepseek .expensive b { color: #ff6b5a; }
