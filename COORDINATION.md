@@ -105,6 +105,7 @@
 | Трекер: исполнители DeepSeek, этапы 1 и 2 | `task/tracker-worker` | B | в master | `worker.sh`, `preview.sh`, `run.sh`, `tools/worker/`, `tools/tracker.js`; `serversrc/server_engine/{tracker_worker,tracker,game}.js`; `static/tracker.{html,js}`, `static/css/tracker.css`; `docker-compose.local.yml`; `deploy/game-coiner.env.example`; `local/init.sql`; `readme.MD`, `AGENTS.md`, `TODO.md` | миграция `048` (`tracker_run`); `TRACKER_WORKERS`; события `worker-*`, `tracker-changed`, `tracker-progress`, действия трекера `run-start`, `run-stop`, `run-message`, `run-review`, `run-publish`, `run-rollback` |
 | Трекер: блоки окна задачи, мобильные карточки, сортировка по обновлению | `task/tracker-ui-2` | A | в master | `serversrc/server_engine/tracker.js`; `static/tracker.js`, `static/css/tracker.css`, `static/tracker.html`; `TODO.md` | миграций нет; поля задачи `updated`, `updatedTs`; создание с `priority`/`group` |
 | Трекер: вкладки, сводка, быстрые действия, live-обновление | `task/tracker-ui` | A | в master | `serversrc/server_engine/{tracker,tracker_worker}.js`; `static/tracker.js`, `static/css/tracker.css`, `static/tracker.html`; `TODO.md` | миграций нет; экспорт `changed` из `tracker_worker` |
+| №130: вопросы исполнителя | `task/tracker-questions` | B | в master | `serversrc/server_engine/tracker.js`, `tracker_worker.js`; `static/tracker.js`, `static/tracker.html`, `static/css/tracker.css`; `local/init.sql`; `TODO.md` | `answer` принимает `text`; миграции `065`-`068` |
 | Что делает машина в трекере | `task/machine-status` | A | в master | `serversrc/server_engine/tracker_worker.js`; `static/tracker.js`, `static/tracker.html`; `TODO.md` | миграций нет; поле `doing` у машин, `deployAction` у запуска |
 | Очередь деплоев исполнителей в трекере | `task/deploy-queue` | A | в master | `serversrc/server_engine/{tracker,tracker_worker}.js`; `static/tracker.js`, `static/css/tracker.css`, `static/tracker.html`; `readme.MD`, `TODO.md` | миграций нет; состояния `deploy`/`undeploy`; PIN очереди деплоя только в памяти сервера |
 | Вкладка «К деплою» в трекере | `task/tracker-deploy-tab` | A | в master | `static/tracker.js`, `static/tracker.html`; `TODO.md` | миграций нет; вкладка `deploy` (готовая правка исполнителя к выкладке) |
@@ -134,7 +135,7 @@
 ## Зарезервированные номера миграций
 
 - Машина A (основной ноутбук): `030–039`, затем `050–059` (последняя применённая в master — `035-tracker-queue.sql`)
-- Машина B (второй компьютер): `060–069` (`040–049` закончились, последняя — `049-tracker-question.sql`)
+- Машина B (второй компьютер): `060–069`, затем `070–079` (`040–049` закончились)
 
 Worker берёт диапазоны своей машины из этих строк и сообщает агенту свободные номера: формат `NNN–NNN` в обратных кавычках не менять.
 

@@ -79,6 +79,10 @@ label select { width: 100%; }
 small, .note { color: #a99c73; font-size: 13px; }
 .question { display: grid; gap: 6px; padding: 8px 10px; margin-bottom: 8px; border: 1px solid #6b5a22; border-radius: 6px; }
 .question.open { border-color: #ffb800; }
+.question .own { max-height: 40vh; resize: none; overflow-y: auto; }
+.question > button { justify-self: start; }
+.question summary, .decisions summary { cursor: pointer; color: #ffb800; }
+.decisions .question { margin: 8px 0 0; }
 .question-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .question-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .question-options button { text-align: left; white-space: normal; }

@@ -125,7 +125,7 @@ function handle(user, socket, data, ack) {
             if (data.action === 'run-publish') return worker.publish(data, 'publish');
             if (data.action === 'run-rollback') return worker.publish(data, 'rollback');
             if (data.action === 'run-lock') return worker.lock(data);
-            if (data.action === 'run-message') return addComment(user, data).then(() => worker.message(data));
+            if (data.action === 'run-message') return addComment(user, data).then(() => worker.message(user, data));
             if (data.action === 'shot-get') return getShot(data);
             if (data.action === 'report-shot-get') return worker.getReportShot(data);
             if (data.action === 'status') return setStatus(user, data);
@@ -293,7 +293,7 @@ function list() {
             "t.id DESC LIMIT ?", [LIST_MAX]),
         db.query("SELECT id, task_id, author, text, DATE_FORMAT(created_at, '%d.%m %H:%i') AS created " +
             "FROM tracker_comment ORDER BY id"),
-        db.query("SELECT id, task_id, text, options, answer, answer_text, answered_by, " +
+        db.query("SELECT id, task_id, text, options, answer, answer_text, answered_by, closed, " +
             "DATE_FORMAT(created_at, '%d.%m %H:%i') AS created, DATE_FORMAT(answered_at, '%d.%m %H:%i') AS answered " +
             "FROM tracker_question ORDER BY id"),
         storage(),
@@ -312,7 +312,8 @@ function list() {
                     id: item.id,
                     text: item.text,
                     options: questionOptions(item.options),
-                    answer: item.answer === null || item.answer === undefined ? null : Number(item.answer),
+                    // null - открыт, -1 - закрыт без выбора варианта
+                    answer: item.answer !== null ? Number(item.answer) : Number(item.closed) ? -1 : null,
                     answerText: item.answer_text || '',
                     answeredBy: item.answered_by || '',
                     created: item.created,
@@ -430,6 +431,7 @@ async function setStatus(user, data) {
     const comment = trimmed(data.comment, TEXT_MAX);
 
     await update(data.id, {status: data.status});
+    if (['done', 'declined'].includes(data.status)) await worker.closeQuestions(data.id);
     if (comment) await insertComment(user, data.id, comment);
     worker.changed();
 

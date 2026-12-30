@@ -942,7 +942,7 @@
         }
         if (run && run.state === 'waiting') {
             list.push(control('Ответить', () => {
-                focusComment = true;
+                focusComment = !openQuestion(task);
                 openTask(task.id);
             }, 'primary'));
         }
@@ -1123,9 +1123,11 @@
         return index === -1 ? null : queue[index + step] || null;
     }
 
-    async function answerQuestion(taskId, question, option) {
-        const result = await request('tracker', {action: 'answer', id: taskId, question: Number(question), option: Number(option)});
-        if (!result.ok) toast(result.error);
+    // option - номер варианта или null, text - свой ответ или уточнение
+    async function answerQuestion(taskId, question, option, text) {
+        const result = await request('tracker', {action: 'answer', id: taskId, question: Number(question), option, text});
+        if (result.ok) delete drafts.get(taskId)?.answer;
+        else toast(result.error);
         if (!queue.includes(taskId)) queue = [];
         openTask(taskId);
         await load();
@@ -1145,23 +1147,74 @@
         if (taskId && Number.isInteger(question) && Number.isInteger(option)) await answerQuestion(taskId, question, option);
     }
 
-    function questionBlock(task, item) {
-        const pending = item.answer === null && task.run && task.run.state === 'waiting',
-            box = element('div', 'question' + (pending ? ' open' : ''));
-        add(box, element('small', '', 'Вопрос · ' + item.created), element('div', 'question-text', item.text));
-        const options = element('div', 'question-options');
-        item.options.forEach((option, index) => {
-            const chosen = item.answer === index,
-                button = control(option, () => pending && answerQuestion(task.id, item.id, index),
-                    chosen ? 'active' : pending ? 'primary' : '');
-            button.disabled = !pending;
-            add(options, button);
+    const openQuestion = (task) => !closed(task) && task.run && task.run.state === 'waiting' && (task.questions || []).find((item) => item.answer === null);
+
+    // Открытый вопрос вверху окна: варианты, свой ответ и последнее сообщение исполнителя
+    function questionBlock(draft, task) {
+        const item = openQuestion(task);
+        if (!item) return null;
+        if (draft.answer?.id !== item.id) draft.answer = {id: item.id, option: null, text: ''};
+
+        const answer = draft.answer,
+            box = element('div', 'question open'),
+            options = element('div', 'question-options'),
+            own = element('textarea'),
+            send = control('Ответить', () => {
+                send.disabled = true;
+                own.blur();
+                answerQuestion(task.id, item.id, answer.option, answer.text).finally(() => send.disabled = false);
+            }, 'primary'),
+            update = () => {
+                [...options.children].forEach((button, index) => {
+                    button.classList.toggle('active', index === answer.option);
+                    button.setAttribute('aria-pressed', index === answer.option);
+                });
+                send.disabled = answer.option === null && !answer.text.trim();
+            };
+        item.options.forEach((option, index) => add(options, control(option, () => {
+            answer.option = answer.option === index ? null : index;
+            update();
+        })));
+        own.className = 'own';
+        own.rows = 1;
+        own.maxLength = TEXT_MAX;
+        own.placeholder = 'Свой ответ или уточнение к варианту';
+        own.value = answer.text;
+        own.addEventListener('input', () => {
+            answer.text = own.value;
+            grow(own);
+            update();
         });
-        add(box, options);
-        if (item.answer !== null && item.answerText) {
-            add(box, element('small', '', 'Ответ: ' + item.answerText + (item.answeredBy ? ' · ' + item.answeredBy : '') +
-                (item.answered ? ' · ' + item.answered : '')));
+        own.addEventListener('keydown', (e) => {
+            if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (!send.disabled) send.click();
+        });
+        update();
+        add(box, element('div', 'question-text', item.text), options, own, send);
+
+        // Сам вопрос с вариантами уже показан выше
+        const last = [...task.comments].reverse().find(({author}) => /^DeepSeek/.test(author)),
+            context = last ? last.text.split(/^[\s*_#>-]*ВОПРОС:/m)[0].trim() : '';
+        if (context) {
+            add(box, add(unfold(draft, 'context' + item.id, true), element('summary', '', 'Сообщение исполнителя · ' + last.created),
+                element('div', 'comment-body', context)));
         }
+        return block('Исполнитель ждёт ответа', box);
+    }
+
+    // Прошлые вопросы: что решили
+    function decisionsBlock(draft, task) {
+        const open = openQuestion(task),
+            list = (task.questions || []).filter((item) => item !== open);
+        if (!list.length) return null;
+
+        const box = unfold(draft, 'decisions', false, 'decisions');
+        add(box, element('summary', '', 'Решения · ' + list.length));
+        list.forEach((item) => add(box, add(element('div', 'question'), element('small', '', item.text),
+            element('div', 'question-text', item.answerText || 'Снят без ответа'),
+            item.answerText && element('small', '', [item.answeredBy, item.answered].filter(Boolean).join(' · ')))));
         return box;
     }
 
@@ -1358,14 +1411,15 @@
                 context.device, context.screen, context.browser,
             ].filter(Boolean).join(' · ')),
             run = runBox && block('Исполнитель и деплой', runBox),
-            questions = task.questions && task.questions.length && block('Вопросы', ...task.questions.map((item) => questionBlock(task, item))),
+            question = questionBlock(draft, task),
+            decisions = decisionsBlock(draft, task),
             comments = block('Комментарии', ...task.comments.map((item, index) => commentBlock(draft, item, index)),
                 !task.comments.length && element('small', '', 'Комментариев пока нет')),
             // На проверке сначала то, что нужно для решения, правка полей - в конце под «Изменить»
-            body = add(element('div', 'body'), ...(review ? [
+            body = add(element('div', 'body'), question, ...(review ? [
                 block('Просьба', element('div', 'request', task.text), task.shots.length && viewShots(task.shots), about),
-                reportBlock(draft, task), run, questions, comments, editBlock(draft, ...fields, renderShots(task)),
-            ] : [block('Задача', ...fields, about), run, questions, block('Картинки', renderShots(task)), comments]));
+                reportBlock(draft, task), run, decisions, comments, editBlock(draft, ...fields, renderShots(task)),
+            ] : [block('Задача', ...fields, about), decisions, run, block('Картинки', renderShots(task)), comments]));
 
         const comment = element('textarea');
         comment.rows = 1;
@@ -1393,6 +1447,7 @@
             task.run && control('Исполнителю', () => send('run-message'), 'primary'));
 
         add(shade, add(element('div', 'modal'), header, body, footer));
+        shade.querySelectorAll('textarea.own').forEach(grow);
         grow(comment);
         body.scrollTop = scroll;
         const progress = body.querySelector('.progress');

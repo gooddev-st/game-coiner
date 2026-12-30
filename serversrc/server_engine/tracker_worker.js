@@ -14,7 +14,7 @@ const jpeg = require('./tracker_jpeg.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, publish, lock, view, balanceView, isActive, author, recover, changed, wake, watchHold, setPeakPause,
+module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, closeQuestions, publish, lock, view, balanceView, isActive, author, recover, changed, wake, watchHold, setPeakPause,
     reportShots, getReportShot, cleanupShots};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
@@ -38,6 +38,7 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
     REPORT_KEEP_DAYS = 7,
     CAPTION_MAX = 120,
     QUESTION_MAX = 2000,
+    ANSWER_MAX = 2000,
     OPTION_MAX = 200,
     OPTIONS_MIN = 2,
     OPTIONS_MAX = 5;
@@ -436,13 +437,24 @@ function stop(data) {
 
 
 async function finish(run, state) {
+    await closeQuestions(run.task_id);
     await db.query("UPDATE tracker_run SET state=?, again=0, updated_at=NOW() WHERE id=?", [state, run.id]);
     await db.query("UPDATE tracker_task SET status=?, updated_at=NOW() WHERE id=?", [TASK_STATUS[state], run.task_id]);
 }
 
 
+// Открытые вопросы задачи: с ответом владельца текстом или просто устарели
+function closeQuestions(taskId, user, value) {
+    const id = Number(taskId) || 0;
+    if (!value) return db.query("UPDATE tracker_question SET closed=1 WHERE task_id=? AND closed=0", [id]);
+
+    return db.query("UPDATE tracker_question SET closed=1, answer_text=?, answered_by=?, answered_at=NOW() WHERE task_id=? AND closed=0",
+        [value, user.login, id]);
+}
+
+
 // Комментарий уже записан: отдать его агенту сейчас или сразу после текущего захода
-function message(data) {
+function message(user, data) {
     return serial(async () => {
         const run = await getRun(data.id);
         if (!run) throw fail('Исполнитель эту задачу не брал');
@@ -453,6 +465,7 @@ function message(data) {
             await db.query("UPDATE tracker_run SET again=1 WHERE id=?", [run.id]);
         }
         else if (run.state !== 'queued') {
+            if (run.state === 'waiting') await closeQuestions(run.task_id, user, text(data.text, ANSWER_MAX).trim());
             const pos = await nextQueuePos();
             await db.query("UPDATE tracker_run SET state='queued', queue_pos=?, updated_at=NOW() WHERE id=?", [pos, run.id]);
             await db.query("UPDATE tracker_task SET status='queued', updated_at=NOW() WHERE id=?", [run.task_id]);
@@ -465,14 +478,15 @@ function message(data) {
 }
 
 
-// Ответ владельца на вопрос с вариантами: запись в переписку и продолжение задачи
+// Ответ владельца на вопрос: вариант, свой текст или вариант с уточнением. Запись в переписку и продолжение задачи
 function answer(user, data) {
     return serial(async () => {
         const id = Number(data.id) || 0,
             qid = Number(data.question) || 0,
-            [question] = await db.query("SELECT id, task_id, text, options, answer FROM tracker_question WHERE id=? AND task_id=?", [qid, id]);
+            [question] = await db.query("SELECT id, task_id, text, options, answer, closed FROM tracker_question WHERE id=? AND task_id=?", [qid, id]);
         if (!question) throw fail('Вопрос не найден');
         if (question.answer !== null) throw fail('На этот вопрос уже ответили');
+        if (Number(question.closed)) throw fail('Вопрос уже закрыт, откройте задачу');
 
         let options = [];
         try {
@@ -481,18 +495,21 @@ function answer(user, data) {
         catch (e) {
             options = [];
         }
-        const option = Number(data.option);
-        if (!Array.isArray(options) || !Number.isInteger(option) || option < 0 || option >= options.length) throw fail('Нет такого варианта');
+        const note = text(data.text, ANSWER_MAX).trim(),
+            option = data.option === null || data.option === undefined ? null : Number(data.option);
+        if (option === null && !note) throw fail('Выберите вариант или напишите ответ');
+        if (option !== null && (!Array.isArray(options) || !Number.isInteger(option) || option < 0 || option >= options.length)) throw fail('Нет такого варианта');
+        const full = [option === null ? '' : options[option], note].filter(Boolean).join('\n');
 
         const run = await getRun(id);
         if (!run || run.state !== 'waiting') throw fail('Исполнитель уже не ждёт ответа');
 
-        const updated = await db.query("UPDATE tracker_question SET answer=?, answer_text=?, answered_by=?, answered_at=NOW() " +
-            "WHERE id=? AND task_id=? AND answer IS NULL", [option, options[option], user.login, qid, id]);
+        const updated = await db.query("UPDATE tracker_question SET answer=?, answer_text=?, answered_by=?, answered_at=NOW(), closed=1 " +
+            "WHERE id=? AND task_id=? AND closed=0", [option, full, user.login, qid, id]);
         if (!updated.affectedRows) throw fail('На этот вопрос уже ответили');
 
         await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",
-            [id, user.login, 'Ответ: ' + options[option]]);
+            [id, user.login, 'Ответ: ' + full]);
 
         const pos = await nextQueuePos();
         await db.query("UPDATE tracker_run SET state='queued', queue_pos=?, updated_at=NOW() WHERE id=?", [pos, run.id]);
