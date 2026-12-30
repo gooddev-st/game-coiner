@@ -236,6 +236,9 @@ function migrationNumbers() {
         'Свободных номеров миграций у этой машины нет: если нужна новая миграция, задай владельцу вопрос.';
 }
 
+// Код, с которым worker запущен, а не тот, что лежит на диске сейчас
+const VERSION = require('./version.js')();
+
 // Начало вопроса владельцу; разбирает вопросы сервер (tracker_worker.js)
 const QUESTION_MARK = /^[^\p{L}\n]*ВОПРОС(?:\s*№?\s*\d+)?[\s*_]*:/mu;
 
@@ -915,7 +918,7 @@ function connect() {
     socket = require('socket.io-client').io(SERVER, {transports: ['websocket']});
 
     socket.on('connect', async () => {
-        const result = await request('worker-login', {machine: machine(), token: token(), run: current ? current.id : 0});
+        const result = await request('worker-login', {machine: machine(), token: token(), run: current ? current.id : 0, version: VERSION});
         if (!result.ok) {
             say('Вход не принят: ' + (result.error || 'сервер не отвечает исполнителям, возможно, на нём старая версия игры'));
             if (!result.lost) {

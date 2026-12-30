@@ -63,6 +63,7 @@ function start() {
 
     cleanup();
     worker.watchHold();
+    worker.watchOffline();
     worker.recover().catch((err) => log('[tracker] очередь деплоя: ' + (err.message || err)));
     setInterval(cleanup, 24 * HOUR).unref();
 }
@@ -343,6 +344,7 @@ function list() {
     ]).then(([rows, comments, questions, storage, workers, reports, attached]) => ({
         storage: Object.assign(storage, {reports: reports.size, reportsMax: reports.max}),
         machines: workers.machines,
+        stuck: workers.stuck,
         balance: workers.balance,
         costs: workers.costs,
         peakPause: workers.peakPause,

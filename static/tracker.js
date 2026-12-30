@@ -59,6 +59,8 @@
         // Разблокировки деплоя: машина -> {token, until}; только в памяти вкладки, при перезагрузке пропадают
         unlocks = new Map(),
         machines = [],
+        // Сколько задач стоит без исполнителя на связи
+        stuck = 0,
         refresh = null,
         session = stored(KEY),
         tasks = [],
@@ -267,6 +269,7 @@
         ready = true;
         await load();
         await processPendingAnswer();
+        await processPendingDeploy();
     }
 
     function logout() {
@@ -303,7 +306,7 @@
         nodes = {page: element('div', 'page'), machines: element('div', 'machines'), summary: element('div', 'summary'), queue: element('div', 'queue'),
             menu, count, search, chips: element('div', 'row chips'), filters: element('div', 'row'),
             order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'),
-            peak: element('div', 'peak'), deepseek: element('div', 'deepseek'), money: element('div', 'money'), costs: element('div', 'deepseek costs'),
+            peak: element('div', 'peak'), offline: element('div', 'offline'), deepseek: element('div', 'deepseek'), money: element('div', 'money'), costs: element('div', 'deepseek costs'),
             toggle: element('div', 'toggle'), found: element('div', 'row found'), panel: element('div', 'panel'), picks: element('div', 'row picks'), shade: element('div', 'shade')};
         nodes.shade.hidden = true;
 
@@ -398,7 +401,7 @@
         nodes.shade.addEventListener('click', (e) => pressed && e.target === nodes.shade && openTask(null));
 
         add(quick, text, picker('📎', true, (files) => nodes.attach(files)), kind, priority, group, add_, shots);
-        add(app, add(nodes.page, nodes.peak, add(nodes.deepseek, nodes.money, nodes.machines), nodes.costs,
+        add(app, add(nodes.page, nodes.peak, nodes.offline, add(nodes.deepseek, nodes.money, nodes.machines), nodes.costs,
             add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
             nodes.summary, nodes.queue, quick,
             add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), search, nodes.toggle, nodes.found),
@@ -432,6 +435,7 @@
         costs = result.costs || null;
         peakPause = !!result.peakPause;
         machines = result.machines || [];
+        stuck = result.stuck || 0;
         for (const id of [...picked]) if (!tasks.some((task) => task.id === id)) picked.delete(id);
         cleanDrafts();
         render();
@@ -790,10 +794,16 @@
         box.textContent = '';
         box.hidden = !machines.length;
 
-        machines.forEach(({machine, online, task, doing}) => {
+        nodes.offline.hidden = !stuck;
+        nodes.offline.textContent = '⚫ Без исполнителя стоят задачи: ' + stuck + '. Запустите ./worker.sh на машине ' +
+            machines.filter(({online}) => !online).map(({machine}) => machine).join(' или ');
+
+        machines.forEach(({machine, online, task, doing, seen, outdated}) => {
             const title = (online ? (task ? '🟡 ' : '🟢 ') : '⚫ ') + MACHINES[machine] + ': ' +
-                (task ? (doing ? DOING[doing] + ' ' : '') + '№' + task + (online ? '' : ', нет связи') : online ? 'свободен' : 'не подключен');
-            add(box, task ? control(title, () => openTask(task)) : element('span', '', title));
+                (task ? (doing ? DOING[doing] + ' ' : '') + '№' + task + (online ? '' : ', нет связи') : online ? 'свободен' : 'не на связи' + (seen ? ' с ' + stampOf(seen) : '')) + (outdated ? ' · ⚠️ старый код' : ''),
+                node = task ? control(title, () => openTask(task)) : element('span', '', title);
+            if (outdated) node.title = 'На машине обновите master и перезапустите ./worker.sh';
+            add(box, node);
         });
     }
 
@@ -883,6 +893,10 @@
         }
         return item;
     };
+
+    // Время, а для прошлых дней и дата
+    const stampOf = (ms) => new Date(ms).toLocaleString('ru', Object.assign({hour: '2-digit', minute: '2-digit'},
+        new Date(ms).toDateString() === new Date().toDateString() ? {} : {day: '2-digit', month: '2-digit'}));
 
     const timeOf = (ms) => new Date(ms).toLocaleTimeString('ru', {hour: '2-digit', minute: '2-digit'});
 
@@ -1297,6 +1311,15 @@
         const query = params.toString();
         history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + (taskId ? '#' + taskId : ''));
         if (taskId && Number.isInteger(question) && Number.isInteger(option)) await answerQuestion(taskId, question, option);
+    }
+
+    // Кнопка «Деплой» из игры: tracker.html?deploy=1#задача
+    async function processPendingDeploy() {
+        if (!new URLSearchParams(location.search).has('deploy')) return;
+        history.replaceState(null, '', location.pathname + location.hash);
+
+        const task = tasks.find((item) => item.id === selected);
+        if (task && readyDeploy(task) && await prepareDeploy(task)) renderModal();
     }
 
     const openQuestions = (task) => !closed(task) && task.run && task.run.state === 'waiting' ?

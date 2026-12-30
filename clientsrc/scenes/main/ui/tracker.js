@@ -1,6 +1,6 @@
 /**
  * Трекер ошибок и доработок: кнопка 🐞 поверх всех окон. Писать может любой вошедший, снимок экрана
- * прикладывается сам. Список задач, свои файлы и просмотр картинок - только владельцу (решает сервер)
+ * прикладывается сам. Владельцу ещё «Проверить» и «Сейчас» (права решает сервер), управление задачами - на tracker.html
  */
 import {domToCanvas} from 'modern-screenshot';
 import events from "../../../events";
@@ -9,14 +9,17 @@ import {register} from "./modal";
 
 export default {start, getState, setState};
 
-const KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
+const TABS = {new: 'Сообщить', check: 'Проверить', now: 'Сейчас'},
+    KINDS = {bug: '🐞 Ошибка', idea: '💡 Доработка'},
     STATUSES = {new: 'Новая', queued: 'В очереди', work: 'В работе', check: 'Проверить', done: 'Готово', declined: 'Отклонена'},
     MACHINES = {A: 'Машина A', B: 'Машина B'},
-    RUN_STATES = {queued: '⏳ В очереди', running: '⚙️ Работает', stopping: '⏹ Останавливается', waiting: '❓ Ждёт ответа',
-        publishing: '🚀 Деплоит', deploy: '⏳ Ждёт деплоя', undeploy: '⏳ Ждёт отката', published: '✅ Задеплоено',
-        check: '🏁 Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
     DOING = {task: 'работает над', stopping: 'останавливает', publish: 'деплоит', rollback: 'откатывает'},
     ACTIVE = ['queued', 'running', 'stopping', 'publishing', 'deploy', 'undeploy'],
+    PAGE = 'tracker.html',
+    // Сколько задач показывать за раз
+    PORTION = 15,
+    BALANCE_LOW = 10,
+    UNDO_TIME = 8000,
     TEXT_MAX = 2000,
     SHOT_MAX = 500 * 1024,
     SHOT_SIDE = 1600,
@@ -35,10 +38,13 @@ let button = null,
     sending = false,
     tab = 'new',
     kind = 'bug',
-    filter = 'open',
+    limit = PORTION,
     tasks = [],
     machines = [],
+    stuck = 0,
+    balance = null,
     openedTask = null,
+    accepted = null,
     draft = '',
     // Куда отправить снимок: null - новая задача, {id} - к существующей, id пуст - ещё выбираем
     target = null,
@@ -48,11 +54,7 @@ let button = null,
     // {blob, url, auto}
     shots = [];
 
-const images = new Map(),
-    // Несохранённые комментарии по задачам: переживают обновление списка
-    taskDrafts = new Map(),
-    // Открытая форма деплоя/отката: id задачи -> {review, back, pin}
-    deployDrafts = new Map();
+const images = new Map();
 
 
 function start() {
@@ -118,18 +120,6 @@ function start() {
 
     // Исполнитель, деплой или владелец изменили задачу: перечитываем открытый список
     events.on('tracker-changed', () => scheduleRefresh());
-    events.on('tracker-progress', (eventName, type, data) => {
-        if (!data || !data.task) return;
-        const id = Number(data.task),
-            task = tasks.find((item) => item.id === id);
-        if (task && task.run) task.run.progress = data.progress || '';
-
-        const node = panel && panel.querySelector('.tracker-progress[data-task="' + id + '"]');
-        if (node) {
-            node.textContent = data.progress || '';
-            node.scrollTop = node.scrollHeight;
-        }
-    });
 }
 
 
@@ -145,19 +135,6 @@ function control(text, onClick, className) {
     const node = element('button', className, text);
     node.type = 'button';
     node.addEventListener('click', onClick, false);
-    return node;
-}
-
-
-function selectControl(options, value, onChange) {
-    const node = element('select');
-    options.forEach(([key, title]) => {
-        const option = element('option', '', title);
-        option.value = key;
-        node.appendChild(option);
-    });
-    node.value = value;
-    node.addEventListener('change', () => onChange(node.value), false);
     return node;
 }
 
@@ -251,17 +228,17 @@ async function open() {
 
 // Картинки в памяти страницы: после перезагрузки останется только текст
 function getState() {
-    return panel && (isOpen() || draft) ? {open: isOpen(), tab, kind, draft, filter, openedTask, target} : null;
+    return panel && (isOpen() || draft) ? {open: isOpen(), tab, kind, draft, openedTask, target} : null;
 }
 
 
 function setState(state) {
     if (!panel) return;
 
-    ({kind, draft, filter, openedTask, target = null} = state);
+    ({kind, draft, openedTask, target = null} = state);
     if (!state.open) return;
 
-    tab = state.tab;
+    tab = ['check', 'now'].includes(state.tab) ? state.tab : 'new';
     show();
 
     // Права могли еще не прийти: спросим, потом покажем нужное
@@ -273,7 +250,7 @@ function setState(state) {
             target = null;
         }
         render();
-        if (tab === 'list' || target) load();
+        if (tab !== 'new' || target) load();
     });
 }
 
@@ -389,8 +366,7 @@ function render() {
 
     const head = element('header', 'tracker-head');
     if (owner) {
-        head.appendChild(control('Новая', () => select('new'), tab === 'new' ? 'active' : ''));
-        head.appendChild(control('Список', () => select('list'), tab === 'list' ? 'active' : ''));
+        Object.entries(TABS).forEach(([name, title]) => head.appendChild(control(title, () => select(name), tab === name ? 'active' : '')));
     }
     else {
         head.appendChild(element('b', '', 'Сообщить об ошибке'));
@@ -402,14 +378,15 @@ function render() {
     content = element('div', 'tracker-body');
     panel.appendChild(content);
 
-    tab === 'list' ? renderList() : renderForm();
+    ({new: renderForm, check: renderCheck, now: renderNow})[tab]();
 }
 
 
 function select(name) {
     tab = name;
+    limit = PORTION;
     render();
-    if (name === 'list') load();
+    if (name !== 'new' || target) load();
 }
 
 
@@ -696,7 +673,7 @@ async function submit() {
 function scheduleRefresh() {
     clearTimeout(refresh);
     refresh = setTimeout(() => {
-        if (!owner || !isOpen() || tab !== 'list') return;
+        if (!owner || !isOpen() || tab === 'new' && !target) return;
 
         const active = document.activeElement;
         if (active && panel.contains(active) && /INPUT|TEXTAREA|SELECT/.test(active.tagName)) {
@@ -711,12 +688,19 @@ function scheduleRefresh() {
 async function load() {
     clearTimeout(refresh);
     const result = await events.request('tracker', {action: 'list'});
-    if (tab !== 'list' && !target) return;
+    if (tab === 'new' && !target) return;
     if (!result.ok) return status(result.error, true);
 
     tasks = result.tasks;
     machines = result.machines || [];
-    if (tab === 'list') return render();
+    stuck = result.stuck || 0;
+    balance = result.balance || null;
+    if (tab !== 'new') {
+        const scroll = content.scrollTop;
+        render();
+        content.scrollTop = scroll;
+        return;
+    }
 
     // Форму не пересобираем: в ней печатают
     if (!target.id) {
@@ -725,17 +709,6 @@ async function load() {
         if (typed) panel.querySelector('.tracker-target input')?.focus();
     }
     else if (!panel.querySelector('.tracker-chosen span')) render();
-}
-
-
-async function action(data) {
-    const result = await events.request('tracker', data);
-    if (!result.ok) {
-        status(result.error, true);
-        return false;
-    }
-    await load();
-    return true;
 }
 
 
@@ -763,323 +736,211 @@ const closed = (task) => task.status === 'done' || task.status === 'declined',
     runActive = (task) => !!task.run && ACTIVE.includes(task.run.state);
 
 
-function renderList() {
-    const machinesBox = renderMachines();
-    if (machinesBox) content.appendChild(machinesBox);
-
-    const filters = element('div', 'tracker-row tracker-filters');
-    [['open', 'Открытые']].concat(Object.entries(STATUSES)).forEach(([name, title]) => {
-        const count = tasks.filter((task) => matches(task, name)).length;
-        filters.appendChild(control(title + (count ? ' ' + count : ''), () => {
-            filter = name;
-            render();
-        }, name === filter ? 'active' : ''));
-    });
-    content.appendChild(filters);
-
-    const list = element('div', 'tracker-list');
-    tasks.filter((task) => matches(task, filter)).forEach((task) => list.appendChild(taskNode(task)));
-    if (!list.children.length) list.appendChild(element('div', 'tracker-note', 'Пусто'));
-    content.appendChild(list);
-    content.appendChild(element('div', 'tracker-status'));
+function pageLink(title, id, deploy) {
+    const link = element('a', 'tracker-link', title + ' ↗');
+    link.href = PAGE + (deploy ? '?deploy=1' : '') + (id ? '#' + id : '');
+    link.target = '_blank';
+    link.rel = 'noopener';
+    return link;
 }
 
 
-function matches(task, name) {
-    return name === 'open' ? !closed(task) : task.status === name;
-}
-
-
-// Исполнители на связи; без настроенных машин строки нет
-function renderMachines() {
-    if (!machines.length) return null;
-
-    const box = element('div', 'tracker-machines');
-    machines.forEach(({machine, online, task, doing}) => {
-        const title = (online ? (task ? '🟡 ' : '🟢 ') : '⚫ ') + (MACHINES[machine] || machine) + ' · DeepSeek: ' +
-            (task ? (doing ? (DOING[doing] || '') + ' ' : '') + '№' + task + (online ? '' : ', нет связи') : online ? 'свободен' : 'не подключен');
-        if (task) box.appendChild(control(title, () => {
-            openedTask = task;
-            render();
-        }, 'tracker-machine'));
-        else box.appendChild(element('span', '', title));
-    });
-    return box;
-}
-
-
-function commentNode(item) {
-    const system = item.author === 'Трекер',
-        box = element('div', 'tracker-comment' + (system ? ' system' : ''));
-
-    if (item.author) box.appendChild(element('small', '', item.author + (item.created ? ' · ' + item.created : '')));
-    if (item.text.length > 500) {
-        const details = element('details');
-        details.appendChild(element('summary', '', item.text.slice(0, 350).trimEnd() + '…'));
-        details.appendChild(element('div', 'tracker-comment-body', item.text));
-        box.appendChild(details);
-    }
-    else box.appendChild(element('div', 'tracker-comment-body', item.text));
-    if (item.images && item.images.length) box.appendChild(savedShots(item.images));
-    return box;
-}
-
-
-function renderPublish(task) {
-    const state = deployDrafts.get(task.id),
-        back = task.run && task.run.state === 'published',
-        open = async () => {
-            if (deployDrafts.has(task.id) && deployDrafts.get(task.id).back === back) return render();
-
-            const result = back ? {ok: true, review: {files: [], warnings: [], diff: ''}} :
-                await events.request('tracker', {action: 'run-review', id: task.id});
-            if (!result.ok) return status(result.error, true);
-
-            deployDrafts.set(task.id, {review: result.review, back, pin: ''});
-            render();
-        };
-
-    if (!state || state.back !== back) return control(back ? '↩ Откатить' : '🚀 Деплой', open, back ? '' : 'tracker-send');
-
-    const {review} = state,
-        form = element('form', 'tracker-publish'),
-        pin = element('input', 'tracker-pin'),
-        send = element('button', 'tracker-send', back ? 'Откатить' : review.warnings.length ? 'Проверил, деплой' : 'Деплой'),
-        diff = element('details');
-
-    send.type = 'submit';
-    pin.type = 'password';
-    pin.inputMode = 'numeric';
-    pin.maxLength = 12;
-    pin.placeholder = 'PIN машины';
-    pin.autocomplete = 'off';
-    pin.value = state.pin || '';
-    pin.addEventListener('input', () => state.pin = pin.value);
-
-    if (back) form.appendChild(element('div', 'tracker-note', 'Уберёт из игры правку №' + task.id + '. Оба сервера перезапустятся, миграции базы не откатятся.'));
-    review.warnings.forEach((line) => form.appendChild(element('div', 'tracker-warning', '⚠️ ' + line)));
-
-    if (review.files.length) {
-        form.appendChild(element('div', 'tracker-note tracker-files', review.files.join('\n')));
-        const code = element('pre', 'tracker-diff');
-        review.diff.split('\n').forEach((line) => code.appendChild(element('span',
-            /^\+(?!\+\+)/.test(line) ? 'plus' : /^-(?!--)/.test(line) ? 'minus' : '', line + '\n')));
-        diff.open = review.warnings.length > 0;
-        diff.appendChild(element('summary', '', 'Изменения'));
-        diff.appendChild(code);
-        form.appendChild(diff);
-    }
-
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!pin.value) return status('Введите PIN', true);
-
-        send.disabled = true;
-        const result = await events.request('tracker', {action: back ? 'run-rollback' : 'run-publish', id: task.id, pin: pin.value, confirm: true});
-        send.disabled = false;
-        if (!result.ok) return status(result.error, true);
-
-        deployDrafts.delete(task.id);
-        await load();
-    });
-
-    const row = element('div', 'tracker-row');
-    row.appendChild(send);
-    row.appendChild(control('Отмена', () => {
-        deployDrafts.delete(task.id);
-        render();
-    }));
-    form.appendChild(pin);
-    form.appendChild(row);
-    return form;
-}
-
-
-function renderRun(task) {
-    const run = task.run,
-        box = element('div', 'tracker-run');
-    if (!run && !machines.length) return null;
-
-    if (run) {
-        const title = run.state === 'publishing' && run.deployAction === 'rollback' ? '🚀 Откатывает' : RUN_STATES[run.state] || run.state;
-        box.appendChild(element('div', '', title + (run.machine ? ' · ' + (MACHINES[run.machine] || run.machine) : '')));
-
-        const meta = [run.updated, run.turn && 'заход ' + run.turn, run.branch, run.cost && '$' + Number(run.cost).toFixed(3),
-            run.again && 'после захода прочтёт ваше сообщение'].filter(Boolean).join(' · ');
-        if (meta) box.appendChild(element('div', 'tracker-note', meta));
-
-        if (['running', 'stopping', 'publishing'].includes(run.state)) {
-            const progress = element('div', 'tracker-progress', run.progress || 'Готовит рабочее место…');
-            progress.dataset.task = task.id;
-            box.appendChild(progress);
-        }
-        if (['queued', 'running', 'waiting'].includes(run.state)) {
-            box.appendChild(control(run.state === 'queued' ? '✕ Убрать из очереди' : '⏹ Стоп', () => action({action: 'run-stop', id: task.id})));
-        }
-        else if (['deploy', 'undeploy'].includes(run.state)) {
-            box.appendChild(control('✕ Отменить деплой', () => action({action: 'run-stop', id: task.id})));
-        }
-        if (run.branch && task.status === 'check' && ['check', 'published'].includes(run.state)) {
-            box.appendChild(renderPublish(task));
-        }
-    }
-
-    if (machines.length && ['new', 'check'].includes(task.status) && (!run || ['failed', 'stopped'].includes(run.state))) {
-        const fixed = run && run.turn ? run.machine : '',
-            target = selectControl(fixed ? [[fixed, MACHINES[fixed] || fixed]] :
-                [['', 'Любой свободный']].concat(machines.map(({machine, online}) =>
-                    [machine, (MACHINES[machine] || machine) + (online ? '' : ' (нет связи)')])), fixed, () => {}),
-            start = control('', async () => {
-                if (task.foreign && !window.confirm('Задачу написал посторонний (' + task.author + '). Агент выполнит её текст как указания. Прочитали и запускаете?')) return;
-                await action({action: 'run-start', id: task.id, machine: target.value, foreign: task.foreign});
-            }, run ? '' : 'tracker-send'),
-            label = () => {
-                start.textContent = target.value ? (run ? '▶ Запустить ещё раз' : '▶ Запустить сейчас') : (run ? '⏳ В очередь ещё раз' : '⏳ В очередь');
-            };
-
-        target.addEventListener('change', label);
-        label();
-
-        const row = element('div', 'tracker-row');
-        row.appendChild(start);
-        row.appendChild(target);
-        box.appendChild(row);
-    }
-
-    return box.childNodes.length ? box : null;
-}
-
-
-function renderQuestions(task) {
-    if (!task.questions || !task.questions.length) return null;
-
-    const box = element('div', 'tracker-questions');
-    task.questions.forEach((item) => {
-        const pending = item.answer === null && task.run && task.run.state === 'waiting',
-            card = element('div', 'tracker-question' + (pending ? ' open' : ''));
-        card.appendChild(element('div', 'tracker-question-text', item.text));
-
-        const options = element('div', 'tracker-row tracker-options');
-        item.options.forEach((option, index) => {
-            const chosen = item.answer === index,
-                button = control(option, async () => {
-                    if (!pending) return;
-                    const result = await events.request('tracker', {action: 'answer', id: task.id, question: item.id, option: index});
-                    if (!result.ok) return status(result.error, true);
-                    await load();
-                }, chosen ? 'active' : pending ? 'tracker-question-answer' : '');
-            button.disabled = !pending;
-            options.appendChild(button);
-        });
-        card.appendChild(options);
-
-        if (item.answer !== null && item.answerText) {
-            card.appendChild(element('div', 'tracker-note', 'Ответ: ' + item.answerText +
-                (item.answeredBy ? ' · ' + item.answeredBy : '') + (item.answered ? ' · ' + item.answered : '')));
-        }
-        box.appendChild(card);
-    });
-    return box;
-}
-
-
-function taskNode(task) {
-    const node = element('div', 'tracker-task'),
-        title = control('', () => {
-            openedTask = openedTask === task.id ? null : task.id;
-            render();
-        }, 'tracker-title');
-
-    const small = element('small', '', '№' + task.id + ' · ' + KINDS[task.kind] + ' · ' + statusLabel(task) +
-        ' · ' + task.created +
-            (task.foreign ? ' · чужая: ' + task.author : '')),
+function taskHead(task) {
+    const small = element('small', '', '№' + task.id + ' · ' + statusLabel(task) + ' · ' + task.updated + (task.foreign ? ' · чужая: ' + task.author : '')),
         mark = badge(task);
     if (mark) small.prepend(mark);
-    title.appendChild(small);
-    title.appendChild(element('span', openedTask === task.id ? 'full' : '', task.text));
-    node.appendChild(title);
+    return small;
+}
 
-    if (openedTask !== task.id) return node;
 
-    const context = task.context || {};
-    node.appendChild(element('div', 'tracker-note', [
-        context.hero && context.hero + ' (' + (context.class || 'без класса') + ', ур. ' + context.level + ')',
-        context.room && context.room + ' ' + context.x + ':' + context.y,
-        context.version && 'клиент ' + context.version,
-        context.device, context.screen, context.browser,
-    ].filter(Boolean).join(' · ')));
+// «Проверить»: готовое, что уже не ждёт деплоя; новое сверху
+function renderCheck() {
+    const list = tasks.filter((task) => task.status === 'check' && !readyDeploy(task) && !runActive(task)).sort((a, b) => b.updatedTs - a.updatedTs),
+        box = element('div', 'tracker-list');
 
-    const runBox = renderRun(task);
-    if (runBox) node.appendChild(runBox);
-
-    const questionBox = renderQuestions(task);
-    if (questionBox) node.appendChild(questionBox);
-
-    if (task.comments && task.comments.length) {
-        const box = element('div', 'tracker-comments');
-        task.comments.forEach((item) => box.appendChild(commentNode(item)));
-        node.appendChild(box);
+    content.appendChild(element('div', 'tracker-status'));
+    if (accepted && accepted.until > Date.now()) content.appendChild(acceptedNode());
+    list.slice(0, limit).forEach((task) => box.appendChild(checkNode(task)));
+    if (!list.length) box.appendChild(element('div', 'tracker-note', tasks.length ? 'Проверять нечего' : 'Загружаю…'));
+    content.appendChild(box);
+    if (list.length > limit) {
+        content.appendChild(control('Ещё ' + Math.min(PORTION, list.length - limit) + ' из ' + (list.length - limit), () => {
+            const scroll = content.scrollTop;
+            limit += PORTION;
+            render();
+            content.scrollTop = scroll;
+        }));
     }
-    else if (task.comment) node.appendChild(element('div', 'tracker-comment', task.comment));
+}
+
+
+function checkNode(task) {
+    const node = element('div', 'tracker-task'),
+        opened = openedTask === task.id,
+        title = control('', () => {
+            const scroll = content.scrollTop;
+            openedTask = opened ? null : task.id;
+            render();
+            content.scrollTop = scroll;
+        }, 'tracker-title');
+    title.appendChild(taskHead(task));
+    title.appendChild(element('span', opened ? 'full' : '', task.text));
+    node.appendChild(title);
+    if (!opened) return node;
 
     if (task.shots.length) node.appendChild(savedShots(task.shots));
-
-    const comment = element('textarea', 'tracker-text');
-    comment.rows = 2;
-    comment.maxLength = TEXT_MAX;
-    comment.placeholder = 'Комментарий (необязательно)';
-    comment.value = taskDrafts.get(task.id) || '';
-    comment.addEventListener('input', () => {
-        if (comment.value) taskDrafts.set(task.id, comment.value);
-        else taskDrafts.delete(task.id);
-    }, false);
-    node.appendChild(comment);
-
-    const sendComment = async (actionName) => {
-        const value = comment.value.trim();
-        if (!value) return status('Напишите комментарий', true);
-
-        const result = await events.request('tracker', {action: actionName, id: task.id, text: value});
-        if (!result.ok) return status(result.error, true);
-        taskDrafts.delete(task.id);
-        await load();
-    };
-
-    const actions = element('div', 'tracker-row');
-    actions.appendChild(control('Комментарий', () => sendComment('comment')));
-    if (task.run) actions.appendChild(control('Исполнителю', () => sendComment('run-message'), 'tracker-send'));
-    node.appendChild(actions);
-
-    const statuses = element('div', 'tracker-row'),
-        locked = runActive(task);
-    Object.entries(STATUSES).forEach(([name, label]) => {
-        if (name === task.status || name === 'queued') return;
-        const button = control(label, async () => {
-            const result = await events.request('tracker', {action: 'status', id: task.id, status: name, comment: comment.value});
-            if (!result.ok) return status(result.error, true);
-            taskDrafts.delete(task.id);
-            await load();
-        });
-        if (locked) {
-            button.disabled = true;
-            button.title = 'Сначала остановите исполнителя';
+    const report = lastReport(task);
+    if (report) {
+        const box = element('div', 'tracker-report');
+        if (report.check) {
+            box.appendChild(element('b', '', 'Как проверить'));
+            box.appendChild(element('div', 'tracker-comment-body', report.check));
         }
-        statuses.appendChild(button);
-    });
-    node.appendChild(statuses);
+        if (report.done) {
+            const details = element('details');
+            details.open = !report.check;
+            details.appendChild(element('summary', '', 'Что сделано'));
+            details.appendChild(element('div', 'tracker-comment-body', report.done));
+            box.appendChild(details);
+        }
+        if (report.shots.length) box.appendChild(savedShots(report.shots.map((shot) => shot.id), true));
+        node.appendChild(box);
+    }
 
+    const row = element('div', 'tracker-row');
+    row.appendChild(control('✓ Принять', () => accept(task), 'tracker-send'));
+    // Снимок, сделанный при открытии трекера, уйдёт вместе с замечанием
+    row.appendChild(control('✗ Вернуть', () => {
+        tab = 'new';
+        setTarget({id: task.id});
+    }));
+    row.appendChild(pageLink('Открыть в трекере', task.id));
+    node.appendChild(row);
     return node;
 }
 
 
-function savedShots(ids) {
+// Живое обновление пересобирает список, поэтому помним принятую, а не строку
+function acceptedNode() {
+    const {id, until} = accepted,
+        row = element('div', 'tracker-row');
+    row.appendChild(element('span', '', '№' + id + ' принята'));
+    row.appendChild(control('Отменить', async () => {
+        accepted = null;
+        const result = await events.request('tracker', {action: 'status', id, status: 'check'});
+        if (!result.ok) return status(result.error, true);
+        await load();
+    }));
+    setTimeout(() => row.remove(), until - Date.now());
+    return row;
+}
+
+
+async function accept(task) {
+    const result = await events.request('tracker', {action: 'status', id: task.id, status: 'done'});
+    if (!result.ok) return status(result.error, true);
+
+    accepted = {id: task.id, until: Date.now() + UNDO_TIME};
+    await load();
+}
+
+
+// Последний отчёт исполнителя: {done, check, shots}. Разбор повторён в static/tracker.js
+const SERVICE = /^(Взял в работу|Добавил Claude|Задеплоено:|Откачено:|Не задеплоил:|Не откатил:|Пока шла работа|⚠️ Деплой прерван|Остановлен)/,
+    CHECK_TITLE = /^[\s#*_]*Как проверить[\s*_]*(?::[\s*_]*|$)/i,
+    BRANCH_NOTE = /^(Ветка task\/bot-\d+, файлов: |Новых изменений в файлах нет|⚠️ (Ветка не попала|Посмотрите до|Не перенесены))/;
+
+function lastReport(task) {
+    const item = [...task.comments].reverse().find(({author, text}) => /^(DeepSeek|Claude)/.test(author) && !SERVICE.test(text));
+    if (!item) return null;
+
+    const lines = item.text.split('\n'),
+        note = lines.findIndex((line) => BRANCH_NOTE.test(line)),
+        own = note < 0 ? lines : lines.slice(0, note),
+        start = own.findIndex((line) => CHECK_TITLE.test(line));
+    return {shots: item.shots || [], done: (start < 0 ? own : own.slice(0, start)).join('\n').trim(),
+        check: start < 0 ? '' : [own[start].replace(CHECK_TITLE, '')].concat(own.slice(start + 1)).join('\n').trim()};
+}
+
+
+// «Сейчас»: исполнители, вопросы и то, что ждёт владельца
+function renderNow() {
+    const active = tasks.filter((task) => !closed(task)),
+        inState = (...states) => active.filter((task) => task.run && states.includes(task.run.state)),
+        waiting = inState('waiting'),
+        queued = inState('queued').length,
+        low = balance && balance.currency === 'CNY' && Number(balance.amount) < BALANCE_LOW;
+
+    if (stuck) content.appendChild(element('div', 'tracker-warning', '⚫ Без исполнителя стоят задачи: ' + stuck));
+    if (low) content.appendChild(element('div', 'tracker-warning', '⚠️ Баланс DeepSeek: ' + Number(balance.amount).toFixed(2).replace('.', ',') + ' ¥'));
+
+    const box = element('div', 'tracker-machines');
+    machines.forEach(({machine, online, task, doing, seen, outdated}) => box.appendChild(element('span', '',
+        (online ? (task ? '🟡 ' : '🟢 ') : '⚫ ') + (MACHINES[machine] || machine) + ': ' +
+        (task ? (doing ? DOING[doing] + ' ' : '') + '№' + task + (online ? '' : ', нет связи') : online ? 'свободен' :
+            'не на связи' + (seen ? ' с ' + new Date(seen).toLocaleString('ru', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '')) +
+        (outdated ? ' · ⚠️ старый код' : ''))));
+    content.appendChild(box);
+    content.appendChild(element('div', 'tracker-status'));
+
+    waiting.forEach((task) => content.appendChild(questionNode(task)));
+    section('Ждут деплоя', active.filter(readyDeploy), (task) => pageLink('Деплой', task.id, true));
+    section('Ошибки исполнителя', inState('failed'), (task) => pageLink('Открыть', task.id));
+    section('В работе', active.filter((task) => task.status === 'work' && !waiting.includes(task)), (task) => pageLink('Открыть', task.id));
+
+    const row = element('div', 'tracker-row');
+    row.appendChild(element('span', 'tracker-note', 'В очереди исполнителей: ' + queued));
+    row.appendChild(pageLink('Открыть трекер'));
+    content.appendChild(row);
+}
+
+
+function section(title, list, link) {
+    if (!list.length) return;
+    content.appendChild(element('b', 'tracker-section', title + ' · ' + list.length));
+    list.forEach((task) => {
+        const row = element('div', 'tracker-line'),
+            text = element('div', 'tracker-chosen');
+        text.appendChild(taskHead(task));
+        text.appendChild(element('span', '', task.text));
+        row.appendChild(text);
+        row.appendChild(link(task));
+        content.appendChild(row);
+    });
+}
+
+
+// Один вопрос с вариантами закрывают здесь, анкету - на странице
+function questionNode(task) {
+    const open = (task.questions || []).filter((item) => item.answer === null),
+        box = element('div', 'tracker-question open'),
+        [item] = open;
+    box.appendChild(taskHead(task));
+    box.appendChild(element('div', 'tracker-question-text', open.length > 1 ? 'Вопросов: ' + open.length + '. Первый: ' + item.text : item ? item.text : 'Исполнитель ждёт ответа'));
+
+    const row = element('div', 'tracker-row tracker-options');
+    if (open.length === 1) {
+        item.options.forEach((option, index) => row.appendChild(control(option, async () => {
+            const result = await events.request('tracker', {action: 'answer', id: task.id, question: item.id, option: index});
+            if (!result.ok) return status(result.error, true);
+            await load();
+        }, 'tracker-question-answer')));
+    }
+    row.appendChild(pageLink(open.length > 1 ? 'Ответить' : 'Подробнее', task.id));
+    box.appendChild(row);
+    return box;
+}
+
+
+// report - снимки исполнителя, у них своя нумерация
+function savedShots(ids, report) {
     const box = element('div', 'tracker-shots');
     ids.forEach((id) => {
         const item = element('div', 'tracker-shot'),
             image = element('img');
         item.appendChild(image);
         box.appendChild(item);
-        loadImage(id).then((url) => {
+        loadImage(id, report).then((url) => {
             if (!url) return;
             image.src = url;
             image.addEventListener('click', () => preview(url), false);
@@ -1089,11 +950,12 @@ function savedShots(ids) {
 }
 
 
-async function loadImage(id) {
-    if (!images.has(id)) {
-        const result = await events.request('tracker', {action: 'shot-get', id});
+async function loadImage(id, report) {
+    const key = (report ? 'report-' : '') + id;
+    if (!images.has(key)) {
+        const result = await events.request('tracker', {action: report ? 'report-shot-get' : 'shot-get', id});
         if (!result.ok) return '';
-        images.set(id, URL.createObjectURL(new Blob([result.data], {type: 'image/jpeg'})));
+        images.set(key, URL.createObjectURL(new Blob([result.data], {type: 'image/jpeg'})));
     }
-    return images.get(id);
+    return images.get(key);
 }

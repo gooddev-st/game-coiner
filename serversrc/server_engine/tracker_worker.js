@@ -14,7 +14,7 @@ const jpeg = require('./tracker_jpeg.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, closeQuestions, canMessage, hasSession, publish, lock, view, balanceView, isActive, author, recover, changed, wake, watchHold, setPeakPause,
+module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, closeQuestions, canMessage, hasSession, publish, lock, view, balanceView, isActive, author, recover, changed, wake, watchHold, watchOffline, setPeakPause,
     reportShots, getReportShot, cleanupShots};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
@@ -43,6 +43,10 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
     OPTIONS_MIN = 2,
     OPTIONS_MAX = 5,
     QUESTIONS_MAX = 10,
+    // Сколько задачи ждут исполнителей не на связи, прежде чем предупредить владельца
+    OFFLINE_ALERT = 10 * 60 * 1000,
+    OFFLINE_CHECK = 60 * 1000,
+    BOOT = Date.now(),
     // Начало вопроса исполнителя; повторено в tools/worker/worker.js и static/tracker.js
     QUESTION_MARK = /^[^\p{L}\n]*ВОПРОС(?:\s*№?\s*\d+)?[\s*_]*:[\s*_]*/u;
 
@@ -132,6 +136,71 @@ async function setPeakPause(data) {
     wake();
     changed();
     return {};
+}
+
+
+async function saveSetting(name, value) {
+    await db.query("INSERT INTO tracker_setting (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [name, value]);
+}
+
+
+// Код worker'а рядом с сервером; локально в контейнере его нет, тогда не сравниваем
+const workerVersion = (() => {
+    try {
+        return require('../../tools/worker/version.js')();
+    }
+    catch (e) {
+        return '';
+    }
+})();
+
+
+// Когда машина была на связи, хранится в базе и переживает перезапуск сервера
+const saveSeen = (machine) => saveSetting('seen_' + machine, String(Date.now())).catch((err) => log('[worker] связь: ' + err.message));
+
+
+async function lastSeen() {
+    const rows = await db.query("SELECT name, value FROM tracker_setting WHERE name LIKE 'seen%'");
+    return new Map(rows.map(({name, value}) => [name.slice(5), Number(value) || 0]));
+}
+
+
+// Задачи, которые начались бы сейчас, будь их исполнитель на связи
+async function stuckTasks() {
+    const urgentOnly = isPeak(new Date()) && await peakPause(),
+        rows = await db.query("SELECT r.task_id, r.machine FROM tracker_run r JOIN tracker_task t ON t.id=r.task_id " +
+            "WHERE r.state='queued' AND (t.not_before IS NULL OR t.not_before <= CURDATE())" + (urgentOnly ? " AND t.priority=1" : ""));
+    return rows.filter(({machine}) => machine ? !online.has(machine) : !online.size);
+}
+
+
+async function checkOffline() {
+    for (const machine of online.keys()) await saveSeen(machine);
+
+    const stuck = await stuckTasks(),
+        [flag] = await db.query("SELECT value FROM tracker_setting WHERE name='offline_alert'"),
+        alerted = !!flag && flag.value === '1';
+    if (!stuck.length) {
+        if (alerted) await saveSetting('offline_alert', '0');
+        return;
+    }
+    if (alerted) return;
+
+    const seen = await lastSeen(),
+        since = (machine) => seen.get(machine) || BOOT,
+        late = stuck.filter(({machine}) => Date.now() - Math.max(...(machine ? [machine] : [...WORKERS.keys()]).map(since)) >= OFFLINE_ALERT);
+    if (!late.length) return;
+
+    await saveSetting('offline_alert', '1');
+    push.notify([...OWNERS], {title: 'Исполнители не на связи ⚫', body: 'Ждут задач: ' + late.length + ' (' + late.slice(0, 5).map((row) => '№' + row.task_id).join(', ') +
+        '). Запустите ./worker.sh', url: '/tracker.html', tag: 'worker-offline'})
+        .catch((err) => log('[worker] пуш: ' + err.message));
+    changed();
+}
+
+
+function watchOffline() {
+    if (WORKERS.size) setInterval(() => checkOffline().catch((err) => log('[worker] связь: ' + (err.message || err))), OFFLINE_CHECK).unref();
 }
 
 
@@ -247,9 +316,12 @@ async function view() {
             updatedTs: Number(run.updated_ts), deployAction: deployActions.get(Number(run.id)) || '',
         }]));
 
+    const seen = await lastSeen();
+
     return {
         byTask,
         balance,
+        stuck: WORKERS.size ? (await stuckTasks()).length : 0,
         costs: await costs(),
         peakPause: await peakPause(),
         machines: [...WORKERS.keys()].sort().map((machine) => {
@@ -257,7 +329,9 @@ async function view() {
                 doing = !busy ? null : busy.state === 'publishing' ?
                     (deployActions.get(Number(busy.id)) === 'rollback' ? 'rollback' : 'publish') :
                     busy.state === 'stopping' ? 'stopping' : 'task';
-            return {machine, online: online.has(machine), task: busy ? busy.task_id : null, doing};
+            const link = online.get(machine);
+            return {machine, online: !!link, task: busy ? busy.task_id : null, doing, seen: seen.get(machine) || 0,
+                outdated: !!link && !!workerVersion && link.version !== workerVersion};
         }),
     };
 }
@@ -764,7 +838,8 @@ function connect(socket) {
 
         const previous = online.get(name);
         machine = name;
-        online.set(name, {socket, since: Date.now()});
+        online.set(name, {socket, since: Date.now(), version: text(data.version, 20)});
+        saveSeen(name);
         if (previous) previous.socket.emit('worker-replaced');
         log('[worker] машина ' + name + ' на связи');
 
@@ -902,6 +977,7 @@ function connect(socket) {
     socket.on('disconnect', () => {
         if (!machine || !online.has(machine) || online.get(machine).socket !== socket) return;
         online.delete(machine);
+        saveSeen(machine);
         log('[worker] машина ' + machine + ' отключилась');
         changed();
     });

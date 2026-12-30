@@ -32,6 +32,7 @@ a { color: #ffb800; }
 .storage.full { border-color: #ff6b5a; background: #3a1712; }
 .usage { display: block; margin-top: 16px; padding: 0 10px; text-align: center; }
 .peak { padding: 10px 14px; background: #a3271a; color: #fff; font-weight: 600; text-align: center; }
+.offline { padding: 10px 14px; background: #33290c; border-bottom: 1px solid #ffb800; font-weight: 600; text-align: center; }
 .deepseek { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; padding: 8px 10px; border-bottom: 1px solid #3d3620; }
 .money { display: contents; }
 .toggle button.on { border-color: #ffb800; color: #ffb800; }

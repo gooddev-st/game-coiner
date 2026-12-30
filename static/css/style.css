@@ -5840,6 +5840,33 @@ body.hover-unit canvas{
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+.tracker-link{
+    padding: 6px 4px;
+    color: #ffb800;
+    white-space: nowrap;
+}
+.tracker-report{
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    border: 1px solid #8fd17a;
+    border-radius: 6px;
+}
+.tracker-report summary{
+    cursor: pointer;
+    color: #ffb800;
+}
+.tracker-section{
+    display: block;
+    margin: 8px 0 4px;
+    color: #ffb800;
+}
+.tracker-line{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border-top: 1px solid rgba(255,184,0,.25);
+}
 .tracker-badge{
     display: inline-block;
     margin-right: 6px;
@@ -5903,52 +5930,9 @@ body.hover-unit canvas{
     color: #a89770;
     font-size: 12px;
 }
-.tracker-panel button.tracker-machine{
-    padding: 2px 4px;
-    border: 0;
-    color: #a89770;
-    font-size: 12px;
-    text-align: left;
-}
-.tracker-comment{
-    margin-bottom: 8px;
-    padding-left: 8px;
-    border-left: 2px solid #ffb800;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-.tracker-comments{
-    margin-bottom: 8px;
-}
-.tracker-comment small{
-    display: block;
-    color: #a89770;
-    font-size: 11px;
-}
-.tracker-comment.system{
-    border-left-color: rgba(255,184,0,.25);
-    color: #a89770;
-}
-.tracker-comment summary{
-    cursor: pointer;
-}
 .tracker-comment-body{
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-}
-.tracker-run{
-    display: grid;
-    justify-items: start;
-    gap: 5px;
-    margin-bottom: 8px;
-    padding: 6px 8px;
-    border: 1px solid rgba(255,184,0,.25);
-    border-radius: 5px;
-}
-.tracker-questions{
-    display: grid;
-    gap: 6px;
-    margin-bottom: 8px;
 }
 .tracker-question{
     padding: 6px 8px;
@@ -5970,59 +5954,11 @@ body.hover-unit canvas{
     border-color: rgba(255,184,0,.85);
     background: rgba(255,184,0,.12);
 }
-.tracker-run .tracker-row{
-    margin-bottom: 0;
-}
-.tracker-progress{
-    width: 100%;
-    max-height: 140px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font: 11px/1.4 ui-monospace, monospace;
-    color: #cfc296;
-}
-.tracker-publish{
-    display: grid;
-    gap: 6px;
-    width: 100%;
-}
-.tracker-panel input.tracker-pin{
-    width: 100%;
-    padding: 6px 8px;
-    background: #1d180a;
-    color: #f0e2b8;
-    border: 1px solid rgba(255,184,0,.35);
-    border-radius: 5px;
-    font: 16px sans-serif;
-}
-.tracker-publish .tracker-row{
-    margin-bottom: 0;
-}
 .tracker-warning{
     padding: 4px 8px;
     border-left: 2px solid #ff8a70;
     background: rgba(255,138,112,.1);
     overflow-wrap: anywhere;
-}
-.tracker-files{
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font: 11px/1.4 ui-monospace, monospace;
-}
-.tracker-diff{
-    max-height: 220px;
-    margin: 4px 0 0;
-    padding: 6px;
-    overflow: auto;
-    background: #100f0a;
-    font: 11px/1.4 ui-monospace, monospace;
-}
-.tracker-diff .plus{
-    color: #8fd17a;
-}
-.tracker-diff .minus{
-    color: #ff8a7a;
 }
 /* на ПК слева умения - кнопка внизу по центру */
 html:not(.touch) .tracker-button{
