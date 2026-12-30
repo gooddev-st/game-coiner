@@ -41,6 +41,20 @@ const VARIANTS = {
     shield: {tint: 'rgba(60, 130, 255, 0.40)', icon: COMMANDERS.shield.icon},
     berserk: {tint: 'rgba(230, 40, 40, 0.40)', icon: COMMANDERS.berserk.icon},
     charge: {tint: 'rgba(255, 150, 20, 0.40)', icon: COMMANDERS.charge.icon},
+    volley: {tint: 'rgba(80, 200, 120, 0.40)', icon: COMMANDERS.volley.icon},
+    push: {tint: 'rgba(120, 200, 255, 0.35)', icon: COMMANDERS.push.icon},
+    vampire: {tint: 'rgba(170, 20, 60, 0.40)', icon: COMMANDERS.vampire.icon},
+    holera: {tint: 'rgba(170, 20, 60, 0.40)', icon: COMMANDERS.holera.icon},
+    freeze: {tint: 'rgba(90, 200, 255, 0.40)', icon: COMMANDERS.freeze.icon},
+    blink: {tint: 'rgba(170, 110, 255, 0.40)', icon: COMMANDERS.blink.icon},
+    summon: {tint: 'rgba(120, 90, 160, 0.40)', icon: COMMANDERS.summon.icon},
+    buff: {tint: 'rgba(255, 210, 60, 0.35)', icon: COMMANDERS.buff.icon},
+    explode: {tint: 'rgba(255, 80, 20, 0.40)', icon: COMMANDERS.explode.icon},
+    mines: {tint: 'rgba(120, 120, 120, 0.40)', icon: COMMANDERS.mines.icon},
+    leader_rage: {tint: 'rgba(255, 190, 30, 0.40)', icon: COMMANDERS.leader_rage.icon},
+    warcry: {tint: 'rgba(255, 190, 30, 0.40)', icon: COMMANDERS.warcry.icon},
+    sweep: {tint: 'rgba(255, 100, 20, 0.40)', icon: COMMANDERS.sweep.icon},
+    frostbreath: {tint: 'rgba(90, 200, 255, 0.40)', icon: COMMANDERS.frostbreath.icon},
 };
 
 

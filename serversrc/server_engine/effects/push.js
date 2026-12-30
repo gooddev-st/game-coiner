@@ -20,6 +20,7 @@ function Push(from, author, options) {
     this.duration = 0.1;
     this.distance = options.distance || 150;
     this.damage = options.damage || 50;
+    this.playersOnly = !!options.playersOnly;
     this.entity = 'push-effect';
     this.sound = 'push-effect';
     this.author = author;
@@ -39,6 +40,9 @@ Push.prototype.attach = function(targets){
         //На себя и своего спутника не применяем вообще
         if(control.isOwn(targets[id], this.author)) continue;
 
+        // Толчок командира отбрасывает только игроков
+        if(this.playersOnly && targets[id].type !== 'player') continue;
+
         //TODO: Проверка условий эффекта (например расстояние до источника)
 
         //Если этот эффект ещё не применен
@@ -54,7 +58,11 @@ Push.prototype.attach = function(targets){
             if(distance <= this.distance) {
 
                 //Применим
-                targets[id].effects.push = new Push(this.from, this.author, {damage: this.damage});
+                targets[id].effects.push = new Push(this.from, this.author, {
+                    distance: this.distance,
+                    damage: this.damage,
+                    playersOnly: this.playersOnly,
+                });
             }
         }
     }

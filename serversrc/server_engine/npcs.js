@@ -48,8 +48,19 @@ function NpcsList(mobLevel, mobs) {
 
 
 // Выбрать вариант рождения: базовый тип или один из рангов комнаты по весам
-function pickSpawn(family, tuned) {
+function pickSpawn(family, tuned, options) {
     const direct = ranks.get(family);
+
+    // Призыв: всегда базовый вид, без рангов и командиров
+    if (options && options.base) {
+        return {
+            kind: family,
+            family: direct ? direct.family : family,
+            rank: null,
+            level: options.level != null ? options.level : (tuned && tuned.level),
+        };
+    }
+
     if (direct) return {kind: family, family: direct.family, rank: direct, level: tuned && tuned.level};
 
     if (tuned && Array.isArray(tuned.ranks) && tuned.ranks.length) {
@@ -84,7 +95,7 @@ NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id, options
 
     let ID = getName();
     const tuned = this.mobs[npc_id],
-        spawn = pickSpawn(npc_id, tuned),
+        spawn = pickSpawn(npc_id, tuned, options),
         family = spawn.family;
 
     switch(family){
@@ -157,12 +168,23 @@ NpcsList.prototype.add = function (room_id, population_id, x, y, npc_id, options
 
     // Командир: часть рождений базового типа, но не больше одного живого на тип в комнате.
     // На рангах командиров пока не делаем.
-    if (!spawn.rank && tuned && tuned.variant && Math.random() < (tuned.variant.chance || 0) &&
+    if (!(options && options.summon) && !spawn.rank && tuned && tuned.variant && Math.random() < (tuned.variant.chance || 0) &&
         !Object.values(this.npcs).some((other) => other !== npc && !other.rank && other.family === family && other.variant && !other.die)) {
         commander.make(npc, tuned.variant.skill);
     }
 
     if (options && options.commander && !npc.variant) commander.make(npc, options.commander);
+
+    // Призванный моб слабее обычного и не даёт полного опыта
+    if (options && options.summon) {
+        npc.dropTough();
+        npc.maxHealth = Math.max(1, Math.round(npc.maxHealth * 0.35));
+        npc.health = npc.maxHealth;
+        npc.damageMultiplier = (npc.damageMultiplier || 1) * 0.5;
+        npc.exp = Math.round((npc.exp || 0) * 0.25);
+        npc.summon = true;
+        npc.summonedBy = options.summonedBy || null;
+    }
 
     return npc;
 };

@@ -8,8 +8,9 @@ const
     HEALTH_X = 2,
     DAMAGE_X = 1.3,
     EXP_X = 2,
-    // Командирам доступны только старые навыки; навыки рангов свои
-    SKILLS = ['shield', 'berserk', 'charge'];
+    // Командирам доступны все навыки из общего реестра skills.js
+    SKILLS = ['shield', 'berserk', 'charge', 'leader_rage', 'sweep', 'warcry', 'volley', 'frostbreath',
+        'freeze', 'push', 'vampire', 'holera', 'blink', 'summon', 'buff', 'explode', 'mines'];
 
 module.exports = {make, control, SKILLS, EXP_X};
 

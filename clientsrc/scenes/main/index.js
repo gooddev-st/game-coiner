@@ -788,6 +788,21 @@ function onEntity(eventName, type, data){
         entities.add(null, data.x, data.y, 'push1', 0.15);
     }
 
+    if(type==="explode" && data.room_id===room_id){
+
+        entities.add(null, data.x, data.y, 'boom1', 0.65);
+    }
+
+    if(type==="mine" && data.room_id===room_id && data.id){
+
+        entities.add(data.id, data.x, data.y, 'blackboom', data.life || 8);
+    }
+
+    if(type==="mine-remove" && data.room_id===room_id && data.id){
+
+        entities.removeByID(data.id);
+    }
+
     if((type==="charge" || type==="whirl" || type==="blink") && data.room_id===room_id){
         skillfx.add(findUnit(data.id), type, data);
     }

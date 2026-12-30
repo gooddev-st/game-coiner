@@ -10,12 +10,16 @@ module.exports = Holera;
  * @param author
  * @constructor
  */
-function Holera(from, author) {
+function Holera(from, author, options) {
+    options = options || {};
+
     this.name = 'holera';
 
     this.from = from;
-    this.duration = 3.0;
-    this.distance = 200;
+    this.duration = options.duration || 3.0;
+    this.distance = options.distance || 200;
+    this.playersOnly = !!options.playersOnly;
+    this.heal = options.heal || 0;
     this.entity = 'holera-effect';
     this.sound = 'holera-effect';
     this.author = author;
@@ -35,6 +39,9 @@ Holera.prototype.attach = function(targets){
         //На себя и своего спутника не применяем вообще
         if(control.isOwn(targets[id], this.author)) continue;
 
+        // Вампиризм командира заражает только игроков, не союзных мобов
+        if(this.playersOnly && targets[id].type !== 'player') continue;
+
         //Если этот эффект ещё не применен
         if (this.name in targets[id].effects===false) {
 
@@ -48,7 +55,7 @@ Holera.prototype.attach = function(targets){
             if(distance <= this.distance) {
 
                 //Применим
-                targets[id].effects[this.name] = new Holera(this.from, this.author);
+                targets[id].effects[this.name] = new Holera(this.from, this.author, this);
                 targets[id].changed = true;
             }
         }
@@ -73,7 +80,14 @@ Holera.prototype.run = function (target) {
         this.faza += STEP;
 
         //Отнимем здоровья
-        target.hit(1 * damageMultiplier(this.author), this.author, 'holera');
+        const damage = 1 * damageMultiplier(this.author);
+        target.hit(damage, this.author, 'holera');
+
+        // Вампиризм: автор лечится долей урона, пока жив
+        if (this.heal > 0 && this.author && !this.author.die && this.author.health > 0 && this.author.health < this.author.maxHealth) {
+            this.author.health = Math.min(this.author.maxHealth, this.author.health + damage * this.heal);
+            this.author.changed = true;
+        }
 
         return null;
         /*return {

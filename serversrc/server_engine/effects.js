@@ -19,7 +19,7 @@ module.exports.push = function (name, properties) {
     }
     if(name==="holera"){
         effects.push(
-            new Holera(properties.from, properties.author)
+            new Holera(properties.from, properties.author, properties)
         );
     }
     if(name==="shield"){

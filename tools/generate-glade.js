@@ -74,7 +74,7 @@ const lairs = [
     {name: 'pirate2', x: 45, y: 20.5, w: 8, h: 7, monster: 'pirat', maxNum: 2, lair: 'village'},
     {
         name: 'pirate_boss', x: 45, y: 31, w: 8, h: 6, monster: 'pirat', maxNum: 1, lair: 'hut',
-        level: 6, commander: 'charge', spawnTime: 120,
+        level: 6, commander: 'volley', spawnTime: 120,
     },
 ];
 

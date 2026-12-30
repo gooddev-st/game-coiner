@@ -88,7 +88,7 @@ const roomsSettings = [
         mob_level: 6,
         // Уровни мобов по типам (этап 21): уровень, элита, здоровье и число задаются здесь
         mobs: {
-            koil: {ranks: [{kind: 'koil_flame', weight: 1, level: 18}]},
+            koil: {ranks: [{kind: 'koil', weight: 2, level: 18}, {kind: 'koil_flame', weight: 1, level: 18}], variant: {skill: 'vampire', chance: 0.3}},
             kroko: {ranks: [{kind: 'kroko_devourer', weight: 1, level: 19}]},
         },
         min_level: 18,
@@ -126,7 +126,7 @@ const roomsSettings = [
         cave: true,
         mob_level: 2,
         // Уровни мобов по типам (этап 21)
-        mobs: {koil: {level: 6}, juk: {level: 7, variant: {skill: 'shield', chance: 0.3}}},
+        mobs: {koil: {level: 6}, juk: {level: 7, variant: {skill: 'push', chance: 0.3}}},
         min_level: 6,
         type: 'random',
         width: 1000,
@@ -163,7 +163,7 @@ const roomsSettings = [
         cave: true,
         mob_level: 2,
         // Уровни мобов по типам (этап 21)
-        mobs: {koil: {level: 8}, gunner: {level: 9, variant: {skill: 'shield', chance: 0.3}}},
+        mobs: {koil: {level: 8}, gunner: {level: 9, variant: {skill: 'volley', chance: 0.3}}},
         min_level: 8,
         type: 'random',
         width: 3000,
@@ -206,7 +206,7 @@ const roomsSettings = [
                 {kind: 'skeleton_reaper', weight: 2, level: 17},
                 {kind: 'bone_guard', weight: 1, level: 18},
             ]},
-            mag: {ranks: [{kind: 'mag_archmage', weight: 1, level: 16}]},
+            mag: {ranks: [{kind: 'mag', weight: 2, level: 16}, {kind: 'mag_archmage', weight: 1, level: 16}], variant: {skill: 'summon', chance: 0.3}},
             dead: {level: 19, elite: true, health: 1110, maxNum: 2},
         },
         min_level: 16,
@@ -247,8 +247,8 @@ const roomsSettings = [
         mob_level: 6,
         // Уровни мобов по типам (этап 21)
         mobs: {
-            darka: {ranks: [{kind: 'darka_witch', weight: 1, level: 20}]},
-            ork: {ranks: [{kind: 'ork_warlord', weight: 1, level: 21}]},
+            darka: {ranks: [{kind: 'darka', weight: 2, level: 20}, {kind: 'darka_witch', weight: 1, level: 20}], variant: {skill: 'shield', chance: 0.3}},
+            ork: {ranks: [{kind: 'ork', weight: 2, level: 21}, {kind: 'ork_warlord', weight: 1, level: 21}], variant: {skill: 'buff', chance: 0.3}},
             pirat: {ranks: [{kind: 'flibuster', weight: 2, level: 21}, {kind: 'corsair', weight: 1, level: 22}]},
             elf: {ranks: [{kind: 'elf_ranger', weight: 1, level: 22}]},
         },
@@ -327,7 +327,7 @@ const roomsSettings = [
         camp: true,
         mob_level: 1,
         // Уровни мобов по типам (этап 21)
-        mobs: {gob: {level: 4}, pirat: {level: 5, variant: {skill: 'charge', chance: 0.3}}},
+        mobs: {gob: {level: 4}, pirat: {level: 5, variant: {skill: 'volley', chance: 0.3}}},
         min_level: 4,
         type: 'loaded',
 
@@ -412,7 +412,7 @@ const roomsSettings = [
             gunner: {ranks: [{kind: 'gunner_sniper', weight: 1, level: 13}]},
             kroko: {ranks: [{kind: 'kroko_devourer', weight: 1, level: 13}]},
             skeleton: {ranks: [{kind: 'skeleton_reaper', weight: 1, level: 14}]},
-            mag: {ranks: [{kind: 'mag_archmage', weight: 1, level: 13}]},
+            mag: {ranks: [{kind: 'mag', weight: 2, level: 13}, {kind: 'mag_archmage', weight: 1, level: 13}], variant: {skill: 'shield', chance: 0.3}},
             ork: {ranks: [{kind: 'ork_warlord', weight: 1, level: 13}]},
             pirat: {ranks: [{kind: 'flibuster', weight: 1, level: 13}]},
             elf: {ranks: [{kind: 'elf_ranger', weight: 1, level: 14}]},
