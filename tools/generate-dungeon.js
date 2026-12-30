@@ -3,7 +3,7 @@
  *
  * Запуск:
  *   node tools/generate-dungeon.js --depth 2 --seed 7 [--out файл] [--ascii]   одна карта
- *   node tools/generate-dungeon.js --pool [--per-depth 5] [--out-dir каталог]    пул по всем глубинам
+ *   node tools/generate-dungeon.js --pool [--per-depth 10] [--out-dir каталог]    пул по всем глубинам
  *
  * Форма: цепочка залов, соединенных коридорами шириной 3 тайла, плюс 1-2 тупика с маленькой камерой. Карта собирается
  * как функция от зерна (`generate(depth, seed)`), каждая карта проходит валидатор (`tools/validate-dungeon.js`);
@@ -732,7 +732,7 @@ function cli() {
         option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 
     if (args.includes('--pool')) {
-        const perDepth = Number(option('--per-depth', 5)),
+        const perDepth = Number(option('--per-depth', 10)),
             dir = option('--out-dir', path.join(__dirname, '../static/maps/dungeons'));
 
         fs.mkdirSync(dir, {recursive: true});
