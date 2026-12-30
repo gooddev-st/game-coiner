@@ -14,6 +14,7 @@
         NO_FILTER = {status: 'todo', priority: '', kind: '', group: '', machine: '', comments: false, search: ''},
         VIEW_KEY = 'coiner_tracker_view',
         DRAFTS_KEY = 'coiner_tracker_drafts',
+        UNLOCKS_KEY = 'coiner_tracker_unlocks',
         MACHINES = {A: 'Машина A', B: 'Машина B'},
         RUN_STATES = {queued: '⏳ В очереди', running: '⚙️ Работает', stopping: '⏹ Останавливается', waiting: '❓ Ждёт ответа',
             publishing: '🚀 Деплоит', deploy: '⏳ Ждёт деплоя', undeploy: '⏳ Ждёт отката', published: '✅ Задеплоено',
@@ -57,8 +58,6 @@
         })()};
 
     let socket = null,
-        // Разблокировки деплоя: машина -> {token, until}; только в памяти вкладки, при перезагрузке пропадают
-        unlocks = new Map(),
         machines = [],
         // Полученные комментарии: номер -> комментарий
         comments = new Map(),
@@ -90,8 +89,31 @@
         }
     }
 
+    // Разблокировки деплоя: машина -> {token, until}. Общие для вкладок, поэтому читаем каждый раз; без хранилища - только в памяти
+    const unlocks = {
+        memory: {},
+        all: () => Object.assign({}, unlocks.memory, stored(UNLOCKS_KEY)),
+        get: (machine) => unlocks.all()[machine],
+        save(all) {
+            unlocks.memory = {};
+            try {
+                Object.keys(all).length ? localStorage.setItem(UNLOCKS_KEY, JSON.stringify(all)) : localStorage.removeItem(UNLOCKS_KEY);
+            }
+            catch (e) {
+                unlocks.memory = all;
+            }
+        },
+        set: (machine, item) => unlocks.save(Object.assign(unlocks.all(), {[machine]: item})),
+        delete(machine) {
+            const all = unlocks.all();
+            delete all[machine];
+            unlocks.save(all);
+        },
+    };
+
     function write(value) {
         session = value;
+        if (!value) unlocks.save({});
         try {
             value ? localStorage.setItem(KEY, JSON.stringify(value)) : localStorage.removeItem(KEY);
         }
@@ -277,7 +299,8 @@
     }
 
     function logout() {
-        unlocks.clear();
+        // Забыть разблокировки и на машинах; ответа не ждём
+        Object.entries(unlocks.all()).forEach(([machine, {token}]) => request('tracker', {action: 'run-lock', machine, unlock: token}));
         try {
             localStorage.removeItem(DRAFTS_KEY);
         }
@@ -967,7 +990,7 @@
     const timeOf = (ms) => new Date(ms).toLocaleTimeString('ru', {hour: '2-digit', minute: '2-digit'});
 
     // «Деплой» и «Откатить»: сначала что изменится, потом PIN этой машины.
-    // Деплой после верного PIN разблокируется до закрытия вкладки или 30 минут простоя; откат всегда спрашивает PIN
+    // Деплой после верного PIN разблокируется, пока не пройдёт 30 минут без деплоев; откат всегда спрашивает PIN
     function renderPublish(task) {
         const draft = drafts.get(task.id),
             back = task.run.state === 'published',
@@ -1924,6 +1947,8 @@
         const id = e.key === 'ArrowLeft' ? neighbour(-1) : e.key === 'ArrowRight' ? neighbour(1) : null;
         if (id) openTask(id);
     });
+    // Другая вкладка разблокировала или заперла деплой
+    window.addEventListener('storage', ({key}) => key === UNLOCKS_KEY && ready && nodes && !typing() && renderModal());
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden && ready && socket.connected) load(true);
     });
