@@ -59,6 +59,8 @@
         // Разблокировки деплоя: машина -> {token, until}; только в памяти вкладки, при перезагрузке пропадают
         unlocks = new Map(),
         machines = [],
+        // Полученные комментарии: номер -> комментарий
+        comments = new Map(),
         servers = null,
         // Сколько задач стоит без исполнителя на связи
         stuck = 0,
@@ -419,9 +421,27 @@
     }, true));
     document.addEventListener('change', (e) => e.target.tagName === 'SELECT' && (touched = 0), true);
 
+    // Раскладывает комментарии по задачам. Сервер присылает только новые, прежние помним. Повторено в clientsrc/scenes/main/ui/tracker.js
+    function mergeComments(result) {
+        // Пока сервер не перезапущен после выкладки, он отвечает по-старому
+        if (!result.comments) return result.tasks;
+
+        result.comments.forEach((item) => comments.set(item.id, item));
+        const shots = new Map(result.commentShots.map(([id, images, reports]) => [id, {images, shots: reports}])),
+            byTask = new Map();
+        [...comments.values()].sort((a, b) => a.id - b.id).forEach((item) => {
+            if (!byTask.has(item.task)) byTask.set(item.task, []);
+            byTask.get(item.task).push(Object.assign({}, item, shots.get(item.id) || {images: [], shots: []}));
+        });
+        result.tasks.forEach((task) => task.comments = byTask.get(task.id) || []);
+        return result.tasks;
+    }
+
+    const lastComment = () => Math.max(0, ...comments.keys());
+
     // live - обновление пришло само, а не после действия владельца
     async function load(live) {
-        const result = await request('tracker', {action: 'list'});
+        const result = await request('tracker', {action: 'list', since: lastComment()});
         if (!ready) return;
         if (live && holding()) {
             clearTimeout(refresh);
@@ -430,7 +450,7 @@
         }
         if (!result.ok) return toast(result.error);
 
-        tasks = result.tasks;
+        tasks = mergeComments(result);
         storage = result.storage;
         balance = result.balance || null;
         costs = result.costs || null;

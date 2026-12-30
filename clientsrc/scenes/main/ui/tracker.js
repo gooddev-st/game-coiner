@@ -54,7 +54,9 @@ let button = null,
     // {blob, url, auto}
     shots = [];
 
-const images = new Map();
+const images = new Map(),
+    // Полученные комментарии: номер -> комментарий
+    comments = new Map();
 
 
 function start() {
@@ -685,13 +687,32 @@ function scheduleRefresh() {
 }
 
 
+// Раскладывает комментарии по задачам. Сервер присылает только новые, прежние помним. Повторено в static/tracker.js
+function mergeComments(result) {
+    // Пока сервер не перезапущен после выкладки, он отвечает по-старому
+    if (!result.comments) return result.tasks;
+
+    result.comments.forEach((item) => comments.set(item.id, item));
+    const shots = new Map(result.commentShots.map(([id, images, reports]) => [id, {images, shots: reports}])),
+        byTask = new Map();
+    [...comments.values()].sort((a, b) => a.id - b.id).forEach((item) => {
+        if (!byTask.has(item.task)) byTask.set(item.task, []);
+        byTask.get(item.task).push(Object.assign({}, item, shots.get(item.id) || {images: [], shots: []}));
+    });
+    result.tasks.forEach((task) => task.comments = byTask.get(task.id) || []);
+    return result.tasks;
+}
+
+const lastComment = () => Math.max(0, ...comments.keys());
+
+
 async function load() {
     clearTimeout(refresh);
-    const result = await events.request('tracker', {action: 'list'});
+    const result = await events.request('tracker', {action: 'list', since: lastComment()});
+    if (result.ok) tasks = mergeComments(result);
     if (tab === 'new' && !target) return;
     if (!result.ok) return status(result.error, true);
 
-    tasks = result.tasks;
     machines = result.machines || [];
     stuck = result.stuck || 0;
     balance = result.balance || null;

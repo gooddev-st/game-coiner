@@ -42,6 +42,8 @@ const ENABLED = process.env.TRACKER !== 'off',
     // Пусто - любая
     MACHINES = ['', 'A', 'B'],
     HOUR = 60 * 60 * 1000,
+    // Соседние номера могут записаться не по порядку, поэтому последние повторяем
+    COMMENT_OVERLAP = 20,
     // Лимиты чужих задач: [штук, окно]
     LIMITS = {user: [10, HOUR], ip: [10, HOUR], all: [100, 24 * HOUR]};
 
@@ -129,7 +131,7 @@ function handle(user, socket, data, ack) {
             if (data.action === 'shot-hold') return holdShot(user, data);
             if (data.action === 'list') {
                 worker.watch(socket);
-                return list();
+                return list(data);
             }
             if (data.action === 'run-start') return worker.start(data);
             if (data.action === 'run-stop') return worker.stop(data);
@@ -324,7 +326,10 @@ function heldShots(user, ids) {
 }
 
 
-function list() {
+// since - номер последнего известного клиенту комментария: старые заново не отправляем
+function list(data) {
+    const since = Number.isInteger(data.since) && data.since >= 0 ? data.since : null;
+
     return Promise.all([
         db.query("SELECT t.id, t.kind, t.status, t.text, t.context, t.is_owner, u.login, t.priority, " +
             "t.group_name, t.duplicate_of, t.machine, DATE_FORMAT(t.created_at, '%d.%m %H:%i') AS created, " +
@@ -335,7 +340,7 @@ function list() {
             "ORDER BY t.status IN ('done','declined'), FIELD(t.status, 'check', 'work', 'queued', 'new', 'done', 'declined'), " +
             "t.id DESC LIMIT ?", [LIST_MAX]),
         db.query("SELECT id, task_id, author, text, DATE_FORMAT(created_at, '%d.%m %H:%i') AS created " +
-            "FROM tracker_comment ORDER BY id"),
+            "FROM tracker_comment WHERE id>? ORDER BY id", [Math.max((since || 0) - COMMENT_OVERLAP, 0)]),
         db.query("SELECT id, task_id, text, options, answer, answer_text, answered_by, closed, " +
             "DATE_FORMAT(created_at, '%d.%m %H:%i') AS created, DATE_FORMAT(answered_at, '%d.%m %H:%i') AS answered " +
             "FROM tracker_question ORDER BY id"),
@@ -346,6 +351,9 @@ function list() {
         db.query("SELECT id, comment_id FROM tracker_shot WHERE comment_id IS NOT NULL ORDER BY id"),
     ]).then(([rows, comments, questions, storage, workers, reports, servers, attached]) => ({
         servers,
+        comments: since === null ? undefined : comments.map((item) => ({id: item.id, task: item.task_id, author: item.author, text: item.text, created: item.created})),
+        // Снимки со временем удаляются, поэтому их номера приходят целиком
+        commentShots: since === null ? undefined : commentShots(reports.byComment, attached),
         storage: Object.assign(storage, {reports: reports.size, reportsMax: reports.max}),
         machines: workers.machines,
         stuck: workers.stuck,
@@ -353,7 +361,7 @@ function list() {
         costs: workers.costs,
         peakPause: workers.peakPause,
         tasks: rows.map((row) => {
-            const thread = comments.filter((item) => item.task_id === row.id)
+            const thread = since !== null ? [] : comments.filter((item) => item.task_id === row.id)
                 .map(({id, author, text, created}) => ({author, text, created, shots: reports.byComment.get(id) || [],
                     images: attached.filter((shot) => shot.comment_id === id).map((shot) => shot.id)})),
                 asked = questions.filter((item) => item.task_id === row.id).map((item) => ({
@@ -393,6 +401,14 @@ function list() {
             };
         }),
     }));
+}
+
+
+// Номера снимков у комментариев: [комментарий, приложенные владельцем, из отчёта исполнителя]
+function commentShots(reports, attached) {
+    const images = new Map();
+    attached.forEach(({id, comment_id}) => images.set(comment_id, (images.get(comment_id) || []).concat(id)));
+    return [...new Set([...images.keys(), ...reports.keys()])].map((id) => [id, images.get(id) || [], reports.get(id) || []]);
 }
 
 
