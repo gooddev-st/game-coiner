@@ -307,7 +307,7 @@ DungeonRoom.prototype.openGate = function (gate) {
     findpath.invalidate(this);
 
     events.room(this.ID, 'room', 'gate-open', {id: gate.id});
-    sound_event.add('teleport', this.ID, (gate.rect.left + gate.rect.right) / 2, (gate.rect.top + gate.rect.bottom) / 2);
+    sound_event.add('cave_gate', this.ID, (gate.rect.left + gate.rect.right) / 2, (gate.rect.top + gate.rect.bottom) / 2);
 };
 
 
@@ -355,6 +355,8 @@ DungeonRoom.prototype.finish = function () {
     // С боссом подземелья - ещё одна редкая вещь и больше монет
     if (this.bossDungeon) this.dropItem({x: chest.x - 30, y: chest.y + 16}, 1);
     this.scatterCoins(chest, 8 + 4 * this.depth + (this.bossDungeon ? 4 : 0), 70);
+
+    sound_event.add('cave_win', this.ID, chest.x, chest.y);
 
     const spot = center(this.template.markers.exit),
         target = this.exitTarget();

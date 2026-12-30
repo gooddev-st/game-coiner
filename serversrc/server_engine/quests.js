@@ -563,7 +563,7 @@ function progress(player, event, data) {
             quest.state = 'done';
             player.notice(daily ? 'Задание выполнено' : 'Недельное задание выполнено');
             journal.add(player, 'quest-done', {text: text(quest)});
-            sound_event.add('level_up', player.room_id, player.x, player.y);
+            if (quest.kind !== 'dungeon') sound_event.add('level_up', player.room_id, player.x, player.y);
         }
 
         // Монеты идут часто: пишем пачкой в update, остальное - сразу

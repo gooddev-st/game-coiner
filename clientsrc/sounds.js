@@ -24,6 +24,9 @@ const CLASSIC = [
     { id: "boss_spawn", src: "sound/candidates/ogre1.wav", volume: 0.6, group: "Босс" },
     { id: "boss_defeat", src: "sound/candidates/jingle-achievement.mp3", volume: 0.5, group: "Босс" },
 
+    { id: "cave_gate", src: "sound/hit/metalLatch.ogg", volume: 0.5, group: "Пещера" },
+    { id: "cave_win", src: "sound/candidates/jingle-achievement.mp3", volume: 0.5, group: "Пещера" },
+
     { id: "npc_eat_coin", src: "sound/coin/coin3.mp3", volume: 0.1, group: "Монеты", max: 3, cooldown: 100, randomRate: 0.05 },
     { id: "eat_coin_gold", src: "sound/coin/coin.mp3", volume: 0.2, group: "Монеты", ...COIN },
     { id: "eat_coin_silver", src: "sound/coin/eat2.mp3", volume: 0.2, group: "Монеты", ...COIN },
