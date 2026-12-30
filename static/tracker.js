@@ -919,7 +919,9 @@
 
     function startRun(task, machine) {
         if (task.foreign && !confirm('Задачу написал посторонний (' + task.author + '). Агент выполнит её текст как указания. Прочитали его и запускаете?')) return;
-        action({action: 'run-start', id: task.id, machine, foreign: task.foreign});
+        const moving = !!task.run && !!task.run.turn && !!machine && machine !== task.run.machine;
+        if (moving && !confirm('Машина ' + machine + ' начнёт задачу с нуля: файлы и ветка остались на машине ' + task.run.machine + ', незаконченное там пропадёт. Запустить?')) return;
+        action({action: 'run-start', id: task.id, machine, foreign: task.foreign, fresh: moving});
     }
 
     async function prepareDeploy(task) {
@@ -1074,6 +1076,17 @@
                 progress.dataset.task = task.id;
                 add(box, progress);
             }
+            const host = machines.find(({machine}) => machine === run.machine),
+                offline = !!host && !host.online;
+            if (offline && ['running', 'stopping', 'publishing'].includes(run.state)) {
+                add(box, element('div', 'nochange', '⚫ Машина ' + run.machine + ' не на связи. Когда она вернётся, ' +
+                    (run.state === 'publishing' ? 'деплой отметится прерванным' : run.state === 'stopping' ? 'задача остановится' : 'работа продолжится с этого места')));
+            }
+            if (offline && run.state === 'stopping') return add(box, control('⏹ Остановить сейчас', () => action({action: 'run-stop', id: task.id})));
+            if (offline && host.lost && run.state === 'publishing') {
+                return add(box, control('✕ Снять зависший деплой', () => confirm('Правка могла выложиться не до конца. Проверьте игру и строку «Идущий деплой» в COORDINATION.md. Снять деплой, чтобы не держал остальные?') &&
+                    action({action: 'run-release', id: task.id})));
+            }
             if (['queued', 'running', 'waiting'].includes(run.state)) {
                 return add(box, control(run.state === 'queued' ? '✕ Убрать из очереди' : '⏹ Стоп', () => action({action: 'run-stop', id: task.id})));
             }
@@ -1085,7 +1098,9 @@
         if (!machines.length || !['new', 'check'].includes(task.status) || run && !['failed', 'stopped'].includes(run.state)) return run ? box : null;
 
         const fixed = run && run.turn ? run.machine : '',
-            target = select(fixed ? [[fixed, MACHINES[fixed]]] :
+            away = machines.some(({machine, online}) => machine === fixed && !online),
+            target = select(fixed ? [[fixed, MACHINES[fixed] + (away ? ' (нет связи)' : '')]].concat(away ?
+                machines.filter(({machine}) => machine !== fixed).map(({machine}) => [machine, MACHINES[machine] + ', с нуля']) : []) :
                 [['', 'Любой свободный']].concat(machines.map(({machine, online}) => [machine, MACHINES[machine] + (online ? '' : ' (нет связи)')])), fixed, () => {}),
             start = control('', () => startRun(task, target.value), run ? '' : 'primary'),
             label = () => {

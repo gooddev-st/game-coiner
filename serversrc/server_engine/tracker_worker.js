@@ -14,7 +14,7 @@ const jpeg = require('./tracker_jpeg.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, closeQuestions, canMessage, hasSession, publish, lock, view, balanceView, isActive, author, recover, changed, wake, watchHold, watchOffline, setPeakPause,
+module.exports = {OWNERS, connect, watch, start, stop, release, move, message, answer, closeQuestions, canMessage, hasSession, publish, lock, view, balanceView, isActive, author, recover, changed, wake, watchHold, watchOffline, setPeakPause,
     reportShots, getReportShot, cleanupShots};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
@@ -46,6 +46,10 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
     // Сколько задачи ждут исполнителей не на связи, прежде чем предупредить владельца
     OFFLINE_ALERT = 10 * 60 * 1000,
     OFFLINE_CHECK = 60 * 1000,
+    // Короткий обрыв связи начатой работе не мешает
+    OFFLINE_GRACE = 2 * 60 * 1000,
+    // Сколько раз выдаём прерванный заход, прежде чем признать его ошибкой
+    REISSUE_MAX = 3,
     BOOT = Date.now(),
     // Начало вопроса исполнителя; повторено в tools/worker/worker.js и static/tracker.js
     QUESTION_MARK = /^[^\p{L}\n]*ВОПРОС(?:\s*№?\s*\d+)?[\s*_]*:[\s*_]*/u;
@@ -58,6 +62,8 @@ const online = new Map(),
     deployActions = new Map(),
     // Расход идущих заходов: id запуска -> {turn, cost, input, cached, output}; в базу попадает по окончании
     live = new Map(),
+    // Прерванные заходы: «запуск:заход» -> сколько раз выдан снова
+    reissued = new Map(),
     // Открытые страницы трекера
     pages = new Set();
 
@@ -65,7 +71,8 @@ const online = new Map(),
 let queue = Promise.resolve(),
     // Последний остаток DeepSeek: {amount, currency, machine, updatedTs}
     balance = null,
-    balanceLow = false;
+    balanceLow = false,
+    lostBefore = '';
 
 
 function serial(action) {
@@ -165,19 +172,33 @@ async function lastSeen() {
 }
 
 
-// Задачи, которые начались бы сейчас, будь их исполнитель на связи
-async function stuckTasks() {
+// Сколько машины нет на связи
+const away = (seen, machine) => online.has(machine) ? 0 : Date.now() - (seen.get(machine) || BOOT),
+    isLost = (seen, machine) => away(seen, machine) >= OFFLINE_ALERT;
+
+
+// Задачи, которые стоят, потому что их исполнитель не на связи: ждут начала или уже начаты
+async function stuckTasks(seen) {
     const urgentOnly = isPeak(new Date()) && await peakPause(),
         rows = await db.query("SELECT r.task_id, r.machine FROM tracker_run r JOIN tracker_task t ON t.id=r.task_id " +
             "WHERE r.state='queued' AND (t.not_before IS NULL OR t.not_before <= CURDATE())" + (urgentOnly ? " AND t.priority=1" : ""));
-    return rows.filter(({machine}) => machine ? !online.has(machine) : !online.size);
+    const begun = await db.query("SELECT task_id, machine FROM tracker_run WHERE state IN ('running','stopping','publishing')");
+    return rows.filter(({machine}) => machine ? !online.has(machine) : !online.size)
+        .concat(begun.filter(({machine}) => away(seen, machine) >= OFFLINE_GRACE));
 }
 
 
 async function checkOffline() {
     for (const machine of online.keys()) await saveSeen(machine);
 
-    const stuck = await stuckTasks(),
+    const seen = await lastSeen(),
+        lost = [...WORKERS.keys()].filter((machine) => isLost(seen, machine)).join();
+    if (lost !== lostBefore) {
+        lostBefore = lost;
+        changed();
+    }
+
+    const stuck = await stuckTasks(seen),
         [flag] = await db.query("SELECT value FROM tracker_setting WHERE name='offline_alert'"),
         alerted = !!flag && flag.value === '1';
     if (!stuck.length) {
@@ -186,13 +207,11 @@ async function checkOffline() {
     }
     if (alerted) return;
 
-    const seen = await lastSeen(),
-        since = (machine) => seen.get(machine) || BOOT,
-        late = stuck.filter(({machine}) => Date.now() - Math.max(...(machine ? [machine] : [...WORKERS.keys()]).map(since)) >= OFFLINE_ALERT);
+    const late = stuck.filter(({machine}) => (machine ? [machine] : [...WORKERS.keys()]).every((name) => isLost(seen, name)));
     if (!late.length) return;
 
     await saveSetting('offline_alert', '1');
-    push.notify([...OWNERS], {title: 'Исполнители не на связи ⚫', body: 'Ждут задач: ' + late.length + ' (' + late.slice(0, 5).map((row) => '№' + row.task_id).join(', ') +
+    push.notify([...OWNERS], {title: 'Исполнители не на связи ⚫', body: 'Стоят задачи: ' + late.length + ' (' + late.slice(0, 5).map((row) => '№' + row.task_id).join(', ') +
         '). Запустите ./worker.sh', url: '/tracker.html', tag: 'worker-offline'})
         .catch((err) => log('[worker] пуш: ' + err.message));
     changed();
@@ -321,7 +340,7 @@ async function view() {
     return {
         byTask,
         balance,
-        stuck: WORKERS.size ? (await stuckTasks()).length : 0,
+        stuck: WORKERS.size ? (await stuckTasks(seen)).length : 0,
         costs: await costs(),
         peakPause: await peakPause(),
         machines: [...WORKERS.keys()].sort().map((machine) => {
@@ -330,7 +349,7 @@ async function view() {
                     (deployActions.get(Number(busy.id)) === 'rollback' ? 'rollback' : 'publish') :
                     busy.state === 'stopping' ? 'stopping' : 'task';
             const link = online.get(machine);
-            return {machine, online: !!link, task: busy ? busy.task_id : null, doing, seen: seen.get(machine) || 0,
+            return {machine, online: !!link, lost: isLost(seen, machine), task: busy ? busy.task_id : null, doing, seen: seen.get(machine) || 0,
                 outdated: !!link && !!workerVersion && link.version !== workerVersion};
         }),
     };
@@ -448,10 +467,12 @@ function start(data) {
         if (task.status === 'work') throw fail('Задача уже в работе вручную');
         if (!['new', 'check'].includes(task.status)) throw fail('Задача закрыта');
         if (!task.is_owner && data.foreign !== true) throw fail('Чужая задача: нужно подтверждение');
-        // Сессия и файлы захода лежат на той машине, где он был
-        if (run && run.turn && machine && machine !== run.machine) throw fail('Эту задачу продолжает только машина ' + run.machine);
+        // Сессия и файлы захода лежат на той машине, где он был: другая начинает с нуля
+        const moving = !!run && !!run.turn && !!machine && machine !== run.machine;
+        if (moving && (online.has(run.machine) || data.fresh !== true)) throw fail('Эту задачу продолжает только машина ' + run.machine);
+        if (moving) await db.query("UPDATE tracker_run SET session_id='', branch='', comment_id=0, progress='' WHERE id=?", [run.id]);
 
-        const target = run && run.turn ? run.machine : machine,
+        const target = run && run.turn && !moving ? run.machine : machine,
             pos = await nextQueuePos();
         if (run) await db.query("UPDATE tracker_run SET state='queued', machine=?, queue_pos=?, updated_at=NOW() WHERE id=?", [target, pos, run.id]);
         else await db.query("INSERT INTO tracker_run (task_id, machine, queue_pos, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())", [id, target, pos]);
@@ -501,9 +522,11 @@ function stop(data) {
             changed();
             return {};
         }
-        if (!run || !['queued', 'running', 'waiting'].includes(run.state)) throw fail('Останавливать нечего');
+        const offline = !!run && !online.has(run.machine);
+        if (!run || !['queued', 'running', 'waiting'].includes(run.state) && !(offline && run.state === 'stopping')) throw fail('Останавливать нечего');
 
-        if (run.state === 'running') {
+        // Без связи ждать некого; вернувшейся машине сервер велит остановиться при входе
+        if (run.state === 'running' && !offline) {
             await db.query("UPDATE tracker_run SET state='stopping', again=0, updated_at=NOW() WHERE id=?", [run.id]);
             const worker = online.get(run.machine);
             if (worker) worker.socket.emit('worker-stop', {run: run.id});
@@ -696,6 +719,25 @@ async function startNextDeploy() {
 }
 
 
+// Снять деплой пропавшей машины: он держит очередь деплоев
+function release(data) {
+    return serial(async () => {
+        const run = await getRun(data.id);
+        if (!run || run.state !== 'publishing') throw fail('Задача не в деплое');
+        if (online.has(run.machine)) throw fail('Машина ' + run.machine + ' на связи и ещё выкладывает');
+        if (!isLost(await lastSeen(), run.machine)) throw fail('Машина пропала недавно, подождите 10 минут: деплой может ещё идти');
+
+        await db.query("UPDATE tracker_run SET state=?, updated_at=NOW() WHERE id=?", [fromState(deployActions.get(Number(run.id))), run.id]);
+        deployActions.delete(Number(run.id));
+        await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, 'Трекер', ?, NOW())",
+            [run.task_id, 'Зависший деплой снят: машина ' + run.machine + ' пропала. Правка могла выложиться не до конца: проверьте игру и строку «Идущий деплой» в COORDINATION.md.']);
+        changed();
+        retryDeploys(100);
+        return {};
+    });
+}
+
+
 function recover() {
     return serial(async () => {
         const runs = await db.query("SELECT id, task_id, state FROM tracker_run WHERE state IN ('deploy','undeploy')");
@@ -884,6 +926,21 @@ function connect(socket) {
 
         let [run] = await db.query("SELECT * FROM tracker_run WHERE machine=? AND state='running' ORDER BY id LIMIT 1", [machine]);
 
+        // Worker уже брал этот заход и не сдал: падает на нём или его перезапустили
+        if (run) {
+            const key = run.id + ':' + run.turn,
+                times = (reissued.get(key) || 0) + 1;
+            reissued.set(key, times);
+            if (times >= REISSUE_MAX) {
+                const comment = 'Исполнитель прерывался на этой задаче ' + times + ' раза подряд, больше не выдаю. Посмотрите окно worker.sh на машине ' + machine + ' и запустите ещё раз: он продолжит с того же места.';
+                reissued.delete(key);
+                await finish(run, 'failed');
+                await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, 'Трекер', ?, NOW())", [run.task_id, comment]);
+                notify(run, 'failed', comment, []);
+                run = null;
+            }
+        }
+
         if (!run) {
             const pending = await db.query("SELECT id FROM tracker_run WHERE machine=? AND state IN ('deploy','undeploy') ORDER BY updated_at, id", [machine]),
                 [activeDeploy] = await db.query("SELECT id FROM tracker_run WHERE state='publishing' LIMIT 1");
@@ -947,6 +1004,7 @@ function connect(socket) {
             {cost} = usage;
 
         live.delete(Number(run.id));
+        reissued.delete(run.id + ':' + run.turn);
         await finish(run, data.state);
         await db.query("UPDATE tracker_run SET session_id=?, branch=?, cost=cost+?, tokens_in=tokens_in+?, tokens_cached=tokens_cached+?, tokens_out=tokens_out+?, comment_id=GREATEST(comment_id, ?), state=?, queue_pos=IF(?, ?, queue_pos) WHERE id=?",
             [text(data.session, 64) || run.session_id, text(data.branch, 80) || run.branch, cost, usage.input, usage.cached, usage.output,

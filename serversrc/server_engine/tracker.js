@@ -135,6 +135,7 @@ function handle(user, socket, data, ack) {
             }
             if (data.action === 'run-start') return worker.start(data);
             if (data.action === 'run-stop') return worker.stop(data);
+            if (data.action === 'run-release') return worker.release(data);
             if (data.action === 'peak-pause') return worker.setPeakPause(data);
             if (data.action === 'queue-move') return worker.move(data);
             if (data.action === 'run-review') return worker.publish(data, 'review');
