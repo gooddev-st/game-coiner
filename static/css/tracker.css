@@ -100,6 +100,8 @@ small, .note { color: #a99c73; font-size: 13px; }
 .run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: start; padding: 10px 12px; border: 1px solid #6b5a22; border-radius: 8px; }
 form.publish { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; }
 .publish input.pin { -webkit-text-security: disc; text-security: disc; }
+.publish .unlock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #8fd17a; font-size: 13px; }
+.publish .unlock button { padding: 3px 8px; font-size: 13px; }
 .publish .files { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.45 ui-monospace, monospace; }
 .publish .warning { padding: 6px 10px; border-left: 3px solid #ff6b5a; background: #3a1712; overflow-wrap: anywhere; }
 .publish details { width: 100%; }

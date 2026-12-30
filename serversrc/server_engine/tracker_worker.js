@@ -14,7 +14,7 @@ const jpeg = require('./tracker_jpeg.js');
 // Владельцы трекера, им же уходят пуши об итогах
 const OWNERS = new Set(String(process.env.TRACKER_OWNER_IDS || '').split(',').map(Number).filter(Boolean));
 
-module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, publish, view, balanceView, isActive, author, recover, changed, wake, watchHold, setPeakPause,
+module.exports = {OWNERS, connect, watch, start, stop, move, message, answer, publish, lock, view, balanceView, isActive, author, recover, changed, wake, watchHold, setPeakPause,
     reportShots, getReportShot, cleanupShots};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
@@ -44,7 +44,7 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
 
 // Машина -> {socket, since}
 const online = new Map(),
-    // Очередь деплоев: id запуска -> {pin, confirm, action, task}; PIN живёт только в памяти
+    // Очередь деплоев: id запуска -> {permit, confirm, action, task}; разрешение запуска живёт только в памяти
     pendingDeploys = new Map(),
     // Что сейчас выкладывает машина: id запуска -> publish | rollback
     deployActions = new Map(),
@@ -540,7 +540,7 @@ async function startNextDeploy() {
     if (!next) return;
 
     const {run, entry, worker} = next,
-        answer = await ask(worker, {action: entry.action, run: run.id, turn: run.turn, pin: entry.pin, confirm: entry.confirm, task: entry.task});
+        answer = await ask(worker, {action: entry.action, run: run.id, turn: run.turn, permit: entry.permit, confirm: entry.confirm, task: entry.task});
 
     if (!answer || !answer.ok) {
         const busy = !!(answer && /занята/i.test(answer.error || '')),
@@ -606,6 +606,7 @@ async function publish(data, action) {
     const from = fromState(action),
         queuedState = deployState(action),
         pin = text(data.pin, 12),
+        unlock = text(data.unlock, 64),
         confirm = data.confirm === true,
         info = await serial(async () => {
             const run = await getRun(data.id);
@@ -628,24 +629,38 @@ async function publish(data, action) {
         });
 
     const taskPayload = {id: info.task.id, text: info.task.text, foreign: !info.task.is_owner};
-    if (info.queued) {
-        pendingDeploys.set(Number(info.run.id), {pin, confirm, action, task: taskPayload});
+    const auth = await ask(info.worker, {action: 'authorize', operation: action, run: info.run.id, turn: info.run.turn,
+        task: taskPayload, pin, unlock});
+    if (!auth || !auth.ok) {
+        await serial(() => db.query("UPDATE tracker_run SET state=? WHERE id=? AND turn=? AND state IN ('publishing', ?)",
+            [from, info.run.id, info.run.turn, queuedState]));
         changed();
-        retryDeploys(0);
-        return {queued: true};
+        throw fail(text(auth && auth.error, 500) || 'Машина отказала');
     }
 
-    const answer = await ask(info.worker, {action, run: info.run.id, turn: info.run.turn, pin, confirm, task: taskPayload});
+    const granted = {};
+    if (auth.unlock) granted.unlock = text(auth.unlock, 64);
+    if (Number(auth.unlockUntil)) granted.unlockUntil = Number(auth.unlockUntil);
+    const permit = text(auth.permit, 64);
+
+    if (info.queued) {
+        pendingDeploys.set(Number(info.run.id), {permit, confirm, action, task: taskPayload});
+        changed();
+        retryDeploys(0);
+        return Object.assign({queued: true}, granted);
+    }
+
+    const answer = await ask(info.worker, {action, run: info.run.id, turn: info.run.turn, permit, confirm, task: taskPayload});
     if (!answer || !answer.ok) {
         const busy = !!(answer && /занята/i.test(answer.error || ''));
         if (busy) {
             const saved = await serial(() => db.query("UPDATE tracker_run SET state=?, updated_at=NOW() WHERE id=? AND turn=? AND state='publishing'",
                 [queuedState, info.run.id, info.run.turn]));
             if (saved.affectedRows) {
-                pendingDeploys.set(Number(info.run.id), {pin, confirm, action, task: taskPayload});
+                pendingDeploys.set(Number(info.run.id), {permit, confirm, action, task: taskPayload});
                 changed();
                 retryDeploys(5000);
-                return {queued: true};
+                return Object.assign({queued: true}, granted);
             }
         }
         await serial(() => db.query("UPDATE tracker_run SET state=? WHERE id=? AND turn=? AND state='publishing'",
@@ -655,6 +670,19 @@ async function publish(data, action) {
     }
     deployActions.set(Number(info.run.id), action);
     changed();
+    return granted;
+}
+
+
+// Запереть разблокировку деплоя на машине: забыть токен и там, и на странице
+async function lock(data) {
+    const machine = typeof data.machine === 'string' ? data.machine : '',
+        unlock = text(data.unlock, 64);
+    if (!/^[AB]$/.test(machine) || !unlock) throw fail('Нечего запереть');
+    const worker = online.get(machine);
+    if (!worker) throw fail('Машина ' + machine + ' не на связи');
+    const answer = await ask(worker, {action: 'lock', unlock});
+    if (!answer || !answer.ok) throw fail(text(answer && answer.error, 500) || 'Машина отказала');
     return {};
 }
 

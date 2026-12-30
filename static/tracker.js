@@ -47,6 +47,8 @@
         })()};
 
     let socket = null,
+        // Разблокировки деплоя: машина -> {token, until}; только в памяти вкладки, при перезагрузке пропадают
+        unlocks = new Map(),
         machines = [],
         refresh = null,
         session = stored(KEY),
@@ -184,6 +186,7 @@
     }
 
     function logout() {
+        unlocks.clear();
         socket.emit('logout', {token: session.token}, () => location.reload());
         write(null);
     }
@@ -588,10 +591,24 @@
         return true;
     }
 
-    // «Деплой» и «Откатить»: сначала что изменится, потом PIN этой машины
+    const unlockFor = (machine) => {
+        const item = machine && unlocks.get(machine);
+        if (!item) return null;
+        if (!(item.until > Date.now())) {
+            unlocks.delete(machine);
+            return null;
+        }
+        return item;
+    };
+
+    const timeOf = (ms) => new Date(ms).toLocaleTimeString('ru', {hour: '2-digit', minute: '2-digit'});
+
+    // «Деплой» и «Откатить»: сначала что изменится, потом PIN этой машины.
+    // Деплой после верного PIN разблокируется до закрытия вкладки или 30 минут простоя; откат всегда спрашивает PIN
     function renderPublish(task) {
         const draft = drafts.get(task.id),
             back = task.run.state === 'published',
+            machine = task.run.machine,
             open = async () => {
                 if (await prepareDeploy(task)) {
                     document.activeElement?.blur();
@@ -604,6 +621,7 @@
             form = element('form', 'publish'),
             pin = element('input', 'pin'),
             send = element('button', 'primary', back ? 'Откатить' : review.warnings.length ? 'Проверил, деплой' : 'Деплой'),
+            unlocked = !back && unlockFor(machine),
             diff = element('details');
         pin.type = 'text';
         pin.name = 'deploy-code';
@@ -619,6 +637,15 @@
         pin.dataset.bwignore = 'true';
         pin.dataset.formType = 'other';
 
+        if (unlocked) add(form, add(element('div', 'unlock'),
+            element('span', '', '🔓 Деплой разблокирован до ' + timeOf(unlocked.until) + ', PIN не нужен'),
+            control('Запереть', async () => {
+                const token = unlocked.token,
+                    result = await request('tracker', {action: 'run-lock', machine, unlock: token});
+                if (unlocks.get(machine)?.token === token) unlocks.delete(machine);
+                if (!result.ok) toast(result.error);
+                renderModal();
+            })));
         if (back) add(form, element('div', '', 'Уберёт из игры правку №' + task.id + '. Оба сервера перезапустятся, миграции базы не откатятся.'));
         review.warnings.forEach((line) => add(form, element('div', 'warning', '⚠️ ' + line)));
         if (review.files.length) {
@@ -629,17 +656,33 @@
         }
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (!pin.value) return toast('Введите PIN');
+            const active = back ? null : unlockFor(machine);
+            if (!back && unlocked && !active) {
+                toast('Разблокировка истекла, введите PIN');
+                renderModal();
+                return;
+            }
+            if (!active && !pin.value) return toast('Введите PIN');
             send.disabled = true;
-            const result = await request('tracker', {action: back ? 'run-rollback' : 'run-publish', id: task.id, pin: pin.value, confirm: true});
+            const data = {action: back ? 'run-rollback' : 'run-publish', id: task.id, confirm: true};
+            if (active) data.unlock = active.token;
+            else data.pin = pin.value;
+            const result = await request('tracker', data);
             pin.value = '';
             pin.blur();
             send.disabled = false;
-            if (!result.ok) return toast(result.error);
+            if (!result.ok) {
+                if (!back && active && /Разблокировка|PIN/.test(result.error || '')) {
+                    if (unlocks.get(machine)?.token === active.token) unlocks.delete(machine);
+                    renderModal();
+                }
+                return toast(result.error);
+            }
+            if (!back && result.unlock && result.unlockUntil) unlocks.set(machine, {token: result.unlock, until: result.unlockUntil});
             delete draft.publish;
             await load();
         });
-        return add(form, pin, add(element('div', 'row'), send, control('Отмена', () => {
+        return add(form, unlocked ? null : pin, add(element('div', 'row'), send, control('Отмена', () => {
             delete draft.publish;
             pin.blur();
             renderModal();

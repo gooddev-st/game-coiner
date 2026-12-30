@@ -118,6 +118,7 @@
 | Автозапуск воркера на Linux (systemd --user) | `task/worker-autostart-linux` | A | в master | `worker.sh`; `readme.MD`, `TODO.md`, `COORDINATION.md` | нет |
 | №121: воркер не просит деплой, если изменились только собранные файлы | `task/worker-built` | B | в master | `tools/worker/{changes,publish,worker}.js` | миграций нет |
 | №121: выложенная задача остаётся «Задеплоено», проверка файлов и перезапуска на сервере | `task/worker-published` | B | в master | `tools/worker/{publish,targets,worker}.js`; `serversrc/server_engine/tracker_worker.js`; `readme.MD` | миграций нет |
+| Трекер: разблокировка деплоя на сессию | `task/deploy-pin-session` | A | в master | `serversrc/server_engine/{tracker,tracker_worker}.js`; `tools/worker/worker.js`; `static/tracker.{html,js}`, `static/css/tracker.css`; `readme.MD`, `TODO.md` | действия трекера `run-lock`; `run-publish` принимает `unlock`/отдаёт `unlock` и `unlockUntil`; новые действия worker'а `authorize`/`lock`; миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

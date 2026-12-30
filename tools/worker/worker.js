@@ -46,7 +46,11 @@ const SERVER = option('server', 'http://localhost:3000'),
     HARDEN = ['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges'],
     PROGRESS_LINES = 12,
     USAGE_INTERVAL = 5000,
-    BALANCE_INTERVAL = 60 * 1000;
+    BALANCE_INTERVAL = 60 * 1000,
+    // Разблокировка деплоя после PIN: живёт 30 минут без действий и только в памяти
+    UNLOCK_IDLE = 30 * 60 * 1000,
+    // Разрешение конкретного запуска из очереди деплоев
+    PERMIT_TTL = 24 * 60 * 60 * 1000;
 
 // Без свопа: разросшийся контейнер падает сам, а не тормозит остальные
 const memory = (megabytes) => ['--memory', megabytes + 'm', '--memory-swap', megabytes + 'm'];
@@ -60,6 +64,10 @@ let socket,
     asking = false,
     quitting = false,
     leaving = false;
+
+// Токены разблокировки деплоя (token -> срок бездействия) и разрешения запусков из очереди
+const unlocks = new Map(),
+    permits = new Map();
 
 const say = (message) => console.log(new Date().toLocaleTimeString('ru') + ' ' + message),
     prefix = (task) => 'coiner-' + SLUG + '-' + task,
@@ -521,9 +529,85 @@ async function checkGame(task, place, migrations, schema) {
 }
 
 
+function pruneAuth() {
+    const now = Date.now();
+    for (const [token, until] of unlocks) if (until <= now) unlocks.delete(token);
+    for (const [permit, info] of permits) if (info.expires <= now) permits.delete(permit);
+}
+
+
+function grantUnlock() {
+    const unlock = crypto.randomBytes(32).toString('hex'),
+        unlockUntil = Date.now() + UNLOCK_IDLE;
+    unlocks.set(unlock, unlockUntil);
+    return {unlock, unlockUntil};
+}
+
+
+function makePermit(data, operation) {
+    pruneAuth();
+    const permit = crypto.randomBytes(24).toString('hex');
+    permits.set(permit, {operation, run: Number(data.run), turn: Number(data.turn), task: Number(data.task.id),
+        expires: Date.now() + PERMIT_TTL});
+    return permit;
+}
+
+
+function takePermit(data) {
+    const info = typeof data.permit === 'string' ? permits.get(data.permit) : null;
+    if (!info || info.expires <= Date.now()) {
+        if (data.permit) permits.delete(data.permit);
+        throw new Error('Разрешение деплоя истекло, нажмите «Деплой» ещё раз');
+    }
+    if (info.operation !== data.action || info.run !== Number(data.run) || info.turn !== Number(data.turn) ||
+        info.task !== Number(data.task.id)) {
+        permits.delete(data.permit);
+        throw new Error('Разрешение деплоя не подходит, нажмите «Деплой» ещё раз');
+    }
+    permits.delete(data.permit);
+}
+
+
+// Проверка PIN или разблокировки до постановки в очередь; для отката PIN нужен всегда
+function authorize(data) {
+    const operation = data.operation === 'rollback' ? 'rollback' : data.operation === 'publish' ? 'publish' : '';
+    if (!operation || !data.task) throw new Error('Неизвестное действие деплоя');
+    pruneAuth();
+
+    if (operation === 'rollback') {
+        if (!released()[data.task.id]) throw new Error('Этот деплой делала не эта машина или его уже откатили');
+        if (!data.pin) throw new Error('Нужен PIN машины');
+        const refusal = pins.check(PIN_FILE, data.pin);
+        if (refusal) throw new Error(refusal);
+        return {permit: makePermit(data, operation)};
+    }
+
+    const token = typeof data.unlock === 'string' ? data.unlock : '',
+        until = token ? unlocks.get(token) : 0;
+    if (until && until > Date.now()) {
+        const next = Date.now() + UNLOCK_IDLE;
+        unlocks.set(token, next);
+        return {permit: makePermit(data, operation), unlock: token, unlockUntil: next};
+    }
+    if (token) unlocks.delete(token);
+    if (!data.pin) throw new Error(token ? 'Разблокировка истекла, введите PIN' : 'Нужен PIN машины');
+    const refusal = pins.check(PIN_FILE, data.pin);
+    if (refusal) throw new Error(refusal);
+    return Object.assign({permit: makePermit(data, operation)}, grantUnlock());
+}
+
+
 // Быстрый ответ на кнопку: можно ли начинать. Сама выкладка идёт дальше и кончается worker-done
 async function onPublish(data, ack) {
     try {
+        if (data.action === 'lock') {
+            if (typeof data.unlock === 'string') unlocks.delete(data.unlock);
+            return ack({ok: true});
+        }
+        if (data.action === 'authorize') {
+            if (quitting) throw new Error('Исполнитель останавливается, повторите через минуту');
+            return ack(Object.assign({ok: true}, authorize(data)));
+        }
         if (quitting || (data.action !== 'review' && (current || asking))) throw new Error('Машина занята' + (current ? ' задачей №' + current.task : '') + ', повторите позже');
 
         const branch = 'refs/heads/task/bot-' + Number(data.task.id);
@@ -535,8 +619,7 @@ async function onPublish(data, ack) {
         }
         else if (!released()[data.task.id]) throw new Error('Этот деплой делала не эта машина или его уже откатили');
 
-        const refusal = pins.check(PIN_FILE, data.pin);
-        if (refusal) throw new Error(refusal);
+        takePermit(data);
     }
     catch (e) {
         return ack({ok: false, error: e.message.slice(0, 500)});
