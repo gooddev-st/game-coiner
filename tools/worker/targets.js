@@ -75,9 +75,12 @@ function production(repo, source) {
                             '[ $(date +%s) -lt $end ] || { echo "игра не отвечает" >&2; exit 1; }; sleep 2; done; ' +
                             // Хук мог упасть до выкладки файлов или перезапуска, а прежний процесс ещё отвечает
                             'git --git-dir=/opt/game-coiner.git --work-tree=/opt/game-coiner diff --quiet master || { echo "файлы на сервере не совпадают с git" >&2; exit 1; }; ' +
+                            // Хук отмечает выкладку, дошедшую до конца; без перезапуска он обходится, если сервер не менялся
+                            'mark=/opt/game-coiner.git/coiner-deployed; if [ -f $mark ]; then ' +
+                            '[ "$(cat $mark)" = ' + sha + ' ] || { echo "выкладка не дошла до конца" >&2; exit 1; }; else ' +
                             'pushed=$(stat -c %Y /opt/game-coiner.git/refs/heads/master 2>/dev/null || echo 0); ' +
                             'started=$(date -d "$(systemctl show -p ActiveEnterTimestamp --value game-coiner)" +%s); ' +
-                            '[ "$started" -ge "$pushed" ] || { echo "игра не перезапустилась после выкладки" >&2; exit 1; }');
+                            '[ "$started" -ge "$pushed" ] || { echo "игра не перезапустилась после выкладки" >&2; exit 1; }; fi');
                     }
                 },
             };

@@ -151,15 +151,20 @@ async function saveSetting(name, value) {
 }
 
 
-// Код worker'а рядом с сервером; локально в контейнере его нет, тогда не сравниваем
-const workerVersion = (() => {
+// Код worker'а рядом с сервером: может смениться без перезапуска. Локально в контейнере его нет, тогда не сравниваем
+const workerCode = {version: '', until: 0};
+
+function workerVersion() {
+    if (workerCode.until > Date.now()) return workerCode.version;
+    workerCode.until = Date.now() + 60 * 1000;
     try {
-        return require('../../tools/worker/version.js')();
+        workerCode.version = require('../../tools/worker/version.js')();
     }
     catch (e) {
-        return '';
+        workerCode.version = '';
     }
-})();
+    return workerCode.version;
+}
 
 
 // Когда машина была на связи, хранится в базе и переживает перезапуск сервера
@@ -350,7 +355,7 @@ async function view() {
                     busy.state === 'stopping' ? 'stopping' : 'task';
             const link = online.get(machine);
             return {machine, online: !!link, lost: isLost(seen, machine), task: busy ? busy.task_id : null, doing, seen: seen.get(machine) || 0,
-                outdated: !!link && !!workerVersion && link.version !== workerVersion};
+                outdated: !!link && !!workerVersion() && link.version !== workerVersion()};
         }),
     };
 }

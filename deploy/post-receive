@@ -1,9 +1,15 @@
 #!/bin/sh
-# Деплой при push в master: выкладывает код в рабочую папку, ставит зависимости при изменении lock-файла и перезапускает сервер
+# Деплой при push в master: выкладывает код в рабочую папку, ставит зависимости при изменении lock-файла
+# и перезапускает сервер, если изменилось то, что он читает при запуске
 set -e
 
 APP=/opt/game-coiner
 ZERO=0000000000000000000000000000000000000000
+# Что сервер читает при запуске; миграции - потому что данные из базы он может держать в памяти
+SERVER="serversrc static/maps deploy/migrations tools/worker/version.js"
+# Коммит, с которым запущен процесс, и последний коммит, выложенный до конца
+RUNNING=coiner-running
+DEPLOYED=coiner-deployed
 
 while read old new ref; do
     if [ "$ref" != refs/heads/master ]; then
@@ -18,7 +24,16 @@ while read old new ref; do
         (cd "$APP/serversrc" && npm ci --omit=dev --no-audit --no-fund)
     fi
 
-    systemctl restart game-coiner
-    sleep 2
-    echo "game-coiner: $(systemctl is-active game-coiner), версия $(git rev-parse --short "$new")"
+    running=$(cat $RUNNING 2>/dev/null || true)
+    if [ -n "$running" ] && systemctl is-active -q game-coiner && git diff --quiet "$running" "$new" -- $SERVER 2>/dev/null; then
+        how="без перезапуска, сервер не менялся"
+    else
+        rm -f $RUNNING
+        systemctl restart game-coiner
+        echo "$new" > $RUNNING
+        sleep 2
+        how="перезапущен"
+    fi
+    echo "$new" > $DEPLOYED
+    echo "game-coiner: $(systemctl is-active game-coiner), версия $(git rev-parse --short "$new"), $how"
 done

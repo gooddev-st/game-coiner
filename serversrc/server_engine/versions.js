@@ -3,12 +3,16 @@
  * версии соседей (TRACKER_PEERS - адреса через запятую) опрашивает и сравнивает со своей по git
  */
 const {execFile} = require('child_process');
+const fs = require('fs');
+const path = require('path');
 const log = require('./log.js');
 
 module.exports = {attach, start, view};
 
 const PATH = '/socket.io/version',
     REPO = process.env.GAME_REPO || '/opt/game-coiner.git',
+    // Последний выложенный коммит, пишет deploy/post-receive: выкладка без изменений сервера его не перезапускает
+    DEPLOYED = path.join(REPO, 'coiner-deployed'),
     PEERS = String(process.env.TRACKER_PEERS || '').split(',').map((url) => url.trim().replace(/\/+$/, '')).filter((url) => /^https?:\/\/[^/]+$/.test(url)),
     POLL = 5 * 60 * 1000,
     TIMEOUT = 8000,
@@ -18,11 +22,21 @@ const PATH = '/socket.io/version',
 
 const peers = new Map(PEERS.map((url) => [url, {name: new URL(url).host, state: 'wait'}]));
 
-// Читаем один раз при запуске: это код, который работает, даже если в репозиторий уже пришёл новый
-const own = git('log', '-1', '--format=%H %ct', 'master').then((line) => {
+const describe = (ref) => git('log', '-1', '--format=%H %ct', ref, '--').then((line) => {
     const [sha, time] = line.split(' ');
     return {sha, time: Number(time) * 1000};
 }).catch(() => null);
+
+// Без отметки хука - коммит на момент запуска: в репозиторий мог уже прийти новый, ещё не выложенный
+const started = describe('master');
+let deployed = null;
+
+async function own() {
+    const sha = (await fs.promises.readFile(DEPLOYED, 'utf8').catch(() => '')).trim();
+    if (!SHA.test(sha)) return started;
+    if (!deployed || deployed.sha !== sha) deployed = {sha, version: describe(sha)};
+    return await deployed.version || started;
+}
 
 
 function git(...args) {
@@ -38,7 +52,7 @@ function attach(server) {
     server.on('request', async (req, res) => {
         if (req.url !== PATH) return handlers.forEach((handler) => handler.call(server, req, res));
 
-        const version = await own;
+        const version = await own();
         res.writeHead(version ? 200 : 404, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'});
         res.end(JSON.stringify(version || {}));
     });
@@ -76,7 +90,7 @@ async function check(url) {
     }
 
     const result = {state: 'ok', sha: version.sha, time: Number(version.time) || 0},
-        mine = await own;
+        mine = await own();
     if (!mine) return result;
     try {
         const count = (range) => git('rev-list', '--count', range, ...CODE).then(Number),
@@ -92,5 +106,5 @@ async function check(url) {
 
 
 async function view() {
-    return {own: await own, peers: [...peers.values()]};
+    return {own: await own(), peers: [...peers.values()]};
 }

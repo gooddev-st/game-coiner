@@ -263,7 +263,7 @@ git push prod master
 git push prod2 master
 ```
 
-Хук `deploy/post-receive` выкладывает код в `/opt/game-coiner`, запускает `npm ci` в `serversrc/`, если изменился `package-lock.json`, и перезапускает `game-coiner`. Результат выводится в консоль push. Push других веток код не выкладывает. Клиент собирается локально: перед деплоем собрать его в режиме production (`./build-client.sh`), закоммитить `static/js/` и поднять версию скрипта в `static/game.html` (и `static/chat.html`, если менялся чат).
+Хук `deploy/post-receive` выкладывает код в `/opt/game-coiner`, запускает `npm ci` в `serversrc/`, если изменился `package-lock.json`, и перезапускает `game-coiner`, если изменилось то, что сервер читает при запуске: `serversrc/`, `static/maps/`, миграции (список `SERVER` в хуке; новый каталог, который читает сервер, добавить туда). Иначе игроков не отключает: в консоли будет «без перезапуска». Перезапустить вручную: `systemctl restart game-coiner`. Результат выводится в консоль push. Push других веток код не выкладывает. Клиент собирается локально: перед деплоем собрать его в режиме production (`./build-client.sh`), закоммитить `static/js/` и поднять версию скрипта в `static/game.html` (и `static/chat.html`, если менялся чат).
 
 После правок самого хука в репозитории его нужно обновить на сервере:
 
