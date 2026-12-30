@@ -125,6 +125,7 @@
 | Трекер: разблокировка деплоя на сессию | `task/deploy-pin-session` | A | в master | `serversrc/server_engine/{tracker,tracker_worker}.js`; `tools/worker/worker.js`; `static/tracker.{html,js}`, `static/css/tracker.css`; `readme.MD`, `TODO.md` | действия трекера `run-lock`; `run-publish` принимает `unlock`/отдаёт `unlock` и `unlockUntil`; новые действия worker'а `authorize`/`lock`; миграций нет |
 | №126: трекер, приёмка | `task/tracker-review` | B | в master | `static/tracker.js`, `static/tracker.html`, `static/css/tracker.css`; `TODO.md` | нет |
 | №127-129: трекер, помехи, место, ввод | `task/tracker-ui` | B | в master | `static/tracker.js`, `static/tracker.html`, `static/css/tracker.css`; `TODO.md` | нет |
+| Неудачные входы в журнале сервера | `task/login-fail-log` | B | в master | `serversrc/server_engine/auth.js`; `readme.MD` | миграций нет |
 
 Поля для заполнения:
 - **Задача** — короткое название.

@@ -19,7 +19,8 @@ const LIMITS = {
     pair: [5, 5 * MINUTE],      // неверный пароль: адрес и логин
     ip: [30, 5 * MINUTE],       // неудачи с одного адреса
     login: [100, 60 * MINUTE],  // неудачи по одному логину со всех адресов
-    register: [10, 60 * MINUTE] // новые учетки с одного адреса
+    register: [10, 60 * MINUTE], // новые учетки с одного адреса
+    logged: [1, 5 * MINUTE]     // записи в журнал об отказах 'limit' и 'bad-token' с одного адреса
 };
 
 const hits = new Map();
@@ -128,6 +129,20 @@ function reserve(counters) {
 }
 
 
+// Логин приходит от клиента: экранируем и обрезаем, чтобы им нельзя было подделать или раздуть журнал
+function logFailure(err, login, ip) {
+    if (err.code === 'limit' || err.code === 'bad-token') {
+        const list = recent('logged:' + err.code + ' ' + ip, LIMITS.logged[1]);
+        if (list.length >= LIMITS.logged[0]) return;
+        list.push(Date.now());
+    }
+
+    const reason = err.code === 'no-account' ? 'Нет такой учётки' : err.message;
+
+    log('[auth] неудачный вход: ' + JSON.stringify(login.slice(0, 40)) + ' с ' + ip + ' - ' + reason);
+}
+
+
 setInterval(() => {
     for (const [key, list] of hits) {
         const window = LIMITS[key.split(':')[0]][1];
@@ -141,6 +156,17 @@ setInterval(() => {
  * @returns {Promise<{id, login, current_avatar, chat_allowed, token, created}>} token - только после входа по паролю
  */
 async function authenticate(account, ip, register) {
+    try {
+        return await checkAccount(account, ip, register);
+    }
+    catch (err) {
+        if (err.friendly) logFailure(err, account.login, ip);
+        throw err;
+    }
+}
+
+
+async function checkAccount(account, ip, register) {
     const {login, password, token} = account;
 
     if (typeof token === 'string' && token) {
