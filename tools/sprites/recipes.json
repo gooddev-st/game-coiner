@@ -354,5 +354,64 @@
                 "weapon": "Simple staff simple"
             }
         }
+    },
+    "skeleton_commander": {
+        "body": "Skeleton white",
+        "head": "Skeleton white",
+        "hat": "Horned helmet silver",
+        "weapon": "Saber saber"
+    },
+    "juk_commander": {
+        "body": "Body Color light",
+        "head": "Human Male light",
+        "expression": "Neutral light",
+        "hat": "Horned helmet gold",
+        "armour": "Plate gold",
+        "arms": "Armour gold",
+        "legs": "Armour gold",
+        "shoes": "Armour gold",
+        "weapon": "Dagger dagger"
+    },
+    "gunner_commander": {
+        "body": "Body Color light",
+        "head": "Human Male light",
+        "expression": "Neutral light",
+        "hair": "Messy1 blonde",
+        "bandana": "Pirate Bandana blue",
+        "clothes": "Longsleeve red",
+        "jacket": "Frock coat brown",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown",
+        "weapon": "Recurve medium",
+        "quiver": "Quiver quiver"
+    },
+    "pirat_commander": {
+        "body": "Body Color green",
+        "head": "Orc male green",
+        "expression": "Neutral green",
+        "bandana": "Pirate Bandana blue",
+        "clothes": "Longsleeve white",
+        "legs": "Pants brown",
+        "shoes": "Basic Boots brown",
+        "weapon": "Dagger dagger"
+    },
+    "ork_commander": {
+        "body": "Body Color green",
+        "head": "Orc male green",
+        "expression": "Neutral green",
+        "hat": "Close helm steel",
+        "armour": "Plate steel",
+        "arms": "Armour steel",
+        "legs": "Armour steel",
+        "shoes": "Armour steel",
+        "weapon": "Scimitar scimitar"
+    },
+    "kroko_commander": {
+        "sex": "female",
+        "body": "Body Color dark_green",
+        "head": "Lizard female dark_green",
+        "tail": "Lizard tail light",
+        "hat": "Horned helmet gold",
+        "weapon": "Scimitar scimitar"
     }
 }

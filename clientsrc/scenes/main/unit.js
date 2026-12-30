@@ -57,6 +57,25 @@ const VARIANTS = {
     frostbreath: {tint: 'rgba(90, 200, 255, 0.40)', icon: COMMANDERS.frostbreath.icon},
 };
 
+// Отдельные листы командиров: у этих мобов вместо подкраски свой персонаж со шлемом, повязкой или оружием
+const COMMANDER_SHEETS = {
+    skeleton: 'skeleton_commander',
+    juk: 'juk_commander',
+    gunner: 'gunner_commander',
+    pirat: 'pirat_commander',
+    ork: 'ork_commander',
+    kroko: 'kroko_commander',
+};
+
+function unitCharacter(data) {
+    const commander = data.variant && COMMANDER_SHEETS[data.character_id];
+    return charactersLpc.get(commander || data.character_id) ||
+        // затем в обычных
+        characters.get(data.character_id) ||
+        // если нет - дефолтный
+        charactersLpc.get(CHARACTER_DEFAULT);
+}
+
 
 // Элита: крупнее, золотистая
 const ELITE_SCALE = 1.3,
@@ -170,13 +189,8 @@ export default class Unit{
         this.width = data.width;
         this.height = data.height;
 
-        //Берем персонажа
-        //  сначала смотрим в LPC
-        this.character = charactersLpc.get(data.character_id) ||
-            // затем в обычных
-            characters.get(data.character_id) ||
-            // если нет - дефолтный
-            charactersLpc.get(CHARACTER_DEFAULT);
+        //Берем персонажа (командирам - отдельный лист)
+        this.character = unitCharacter(data);
 
         this.state = data.state || 'default';
         this.direction = data.direction || 'south';
@@ -296,13 +310,8 @@ export default class Unit{
         this.x = data.x;
         this.y = data.y;
 
-        //Берем персонажа
-        //  сначала смотрим в LPC
-        this.character = charactersLpc.get(data.character_id) ||
-            // затем в обычных
-            characters.get(data.character_id) ||
-            // если нет - дефолтный
-            charactersLpc.get(CHARACTER_DEFAULT);
+        //Берем персонажа (командирам - отдельный лист)
+        this.character = unitCharacter(data);
 
         this.name = data.name;
         this.title = data.title || '';
@@ -563,7 +572,8 @@ export default class Unit{
         }
 
         const variant = this.variant && VARIANTS[this.variant],
-            tint = this.boss ? BOSS_TINT : this.elite ? ELITE_TINT : variant && variant.tint,
+            ownSheet = this.variant && COMMANDER_SHEETS[this.data && this.data.character_id],
+            tint = this.boss ? BOSS_TINT : this.elite ? ELITE_TINT : (variant && !ownSheet ? variant.tint : null),
             character = tint && this.character.tinted ? this.character.tinted(tint) : newYear.dressed(this.data && this.data.character_id, this.character);
 
         character.draw(context, x, y, this.state, this.direction, this.currentSpriteNum, this.width, this.height);

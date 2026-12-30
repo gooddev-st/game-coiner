@@ -6,7 +6,7 @@ import Lpc from "./engine/lpc";
 const lpcs = {};
 
 // Менять при пересборке листов, чтобы браузер не брал старые из кэша
-const VERSION = 11;
+const VERSION = 12;
 
 const lpcs_src = {
     'blond': 'i/lpc/blond.png',
@@ -45,6 +45,13 @@ const lpcs_src = {
     'comp_shooter': 'i/lpc/comp_shooter.png',
     'comp_healer': 'i/lpc/comp_healer.png',
     'comp_wolf': 'i/lpc/comp_wolf.png',
+    // Командиры мобов (этап 17): отдельные листы со шлемом, повязкой или другим оружием
+    'skeleton_commander': 'i/lpc/skeleton_commander.png',
+    'juk_commander': 'i/lpc/juk_commander.png',
+    'gunner_commander': 'i/lpc/gunner_commander.png',
+    'pirat_commander': 'i/lpc/pirat_commander.png',
+    'ork_commander': 'i/lpc/ork_commander.png',
+    'kroko_commander': 'i/lpc/kroko_commander.png',
     'mag': 'i/lpc/mag.png',
     'doc': 'i/lpc/doc.png',
     'mentor': 'i/lpc/mentor.png',
