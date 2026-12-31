@@ -770,6 +770,7 @@ Player.prototype.selectClass = function (data) {
     this.character_id = classes.get(this.className).characters[gender];
 
     this.setupClass();
+    this.ensureStarterWeapon();
     this.recalcStats();
     this.health = Math.min(this.health, this.maxHealth);
     this.targetOfAttack = null;
@@ -782,6 +783,34 @@ Player.prototype.selectClass = function (data) {
 
     db.updateAvatar(this.info());
     this.changed = true;
+};
+
+
+/**
+ * Выдать надетое стартовое оружие, если у героя ещё нет никакого оружия
+ */
+Player.prototype.ensureStarterWeapon = function () {
+    if ((this.items || []).some((item) => item.slot === 'weapon')) return;
+
+    this.items = this.items || [];
+    const item = items.starter(this.className);
+    item.equipped = true;
+    item.cell = null;
+    this.items.push(item);
+    this.recalcStats();
+
+    db.createItem(this.db_id, item)
+        .then((id) => {
+            item.id = id;
+            this.sendInventory();
+        })
+        .catch((err) => {
+            log("Ошибка записи стартового оружия героя " + this.name);
+            log(err);
+            this.items = this.items.filter((it) => it !== item);
+            this.recalcStats();
+            this.sendInventory();
+        });
 };
 
 

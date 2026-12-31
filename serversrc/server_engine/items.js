@@ -105,6 +105,15 @@ function merge(list, heroClass) {
 }
 
 
+/**
+ * Стартовое оружие новичка: обычное оружие 1-го уровня класса героя
+ * @param heroClass
+ */
+function starter(heroClass) {
+    return Object.assign(build('weapon', 1, 0, heroClass), {bonuses: {damage: 3}});
+}
+
+
 function build(slot, level, rarity, heroClass) {
     // Бонусы - разные, не повторяются
     const bonuses = {},
@@ -234,4 +243,4 @@ function appearance(items, heroClass) {
 }
 
 
-module.exports = {SLOTS, INVENTORY_SIZE, SHARPEN_BONUS, rollDrop, generate, merge, stats, fits, companionFits, totals, info, appearance};
+module.exports = {SLOTS, INVENTORY_SIZE, SHARPEN_BONUS, rollDrop, generate, starter, merge, stats, fits, companionFits, totals, info, appearance};

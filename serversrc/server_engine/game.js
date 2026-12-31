@@ -631,6 +631,12 @@ function createCharacter(user, data, socket) {
             return db.createAvatar(avatarData);
         })
         .then((avatarId) => {
+            const starter = items.starter(classId);
+            starter.equipped = true;
+            starter.cell = null;
+            return db.createItem(avatarId, starter).then(() => avatarId);
+        })
+        .then((avatarId) => {
             leaveAvatar(user);
             return enterCharacter(user, avatarId, socket);
         })

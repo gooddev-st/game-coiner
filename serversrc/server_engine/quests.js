@@ -49,7 +49,7 @@ const STORY = {
             desc: 'Гоблины и другие твари Срединья не ждут. Победи пятерых врагов в любом пределе — так ты привыкнешь к бою.'},
         {key: 'coins', kind: 'coins', title: 'Угли для нового Древа', need: 40},
         {key: 'sharpen', kind: 'sharpen', title: 'Острый клинок', need: 1,
-            desc: 'Загляни в лавку к Яромиру и заточи оружие: каждый уровень заточки добавляет урона.'},
+            desc: 'Загляни в лавку к Яромиру и заточи своё оружие: каждый уровень заточки добавляет урона. Простое оружие твоего класса уже надето на героя; если его нет — новое падает с мобов.'},
         {key: 'secret', kind: 'dungeon', title: 'Первый костёр', need: 1},
     ],
     forest: [
@@ -407,6 +407,8 @@ function accept(player, kind) {
     else if (isTaken(player, offer.kind, room)) return;
     // На его месте через время встанет новое случайное
     delete slots[kind];
+
+    if (offer.params.story === 'sharpen' && player.ensureStarterWeapon) player.ensureStarterWeapon();
 
     const quest = finish(Object.assign({}, offer), rewardFor(player));
     player.quests.push(quest);
