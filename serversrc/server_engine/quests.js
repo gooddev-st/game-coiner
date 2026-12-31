@@ -42,7 +42,7 @@ const ROOM_TO = {
 // Сюжетная цепочка: в каждом уделе три именных задания - охота, тайна (пещера) и сбор монет
 const STORY = {
     start: [
-        {key: 'hunt', kind: 'kill', title: 'Пепел у порога', mob: 'gob', need: 5},
+        {key: 'hunt', kind: 'kill', title: 'Пепел у порога', mob: 'gob', need: 3},
         {key: 'secret', kind: 'dungeon', title: 'Первый костёр', need: 1},
         {key: 'coins', kind: 'coins', title: 'Угли для нового Древа', need: 40},
     ],
@@ -291,6 +291,8 @@ function offersFor(player) {
     const reward = rewardFor(player),
         // После 3 заданий подряд новое у этого квестодателя появляется не раньше чем через 5 минут
         blocked = Date.now() < offerNextAt(player, room.ID),
+        // Пока новичок не сдал ни одного задания, учим его по одному шагу: только первая охота
+        newbie = !(player.quests || []).some((quest) => quest.state === 'claimed'),
         list = [];
 
     if (merge) list.push(mergeCard(player, merge, reward));
@@ -301,7 +303,8 @@ function offersFor(player) {
     // Сюжетные задания удела: по одному каждого вида, не ждут паузу и не расходуют лимит
     (STORY[room.ID] || []).forEach((task) => {
         const key = 'story_' + task.key;
-        if (isStoryTaken(player, room, task)) {
+        if (isStoryTaken(player, room, task) || (newbie && room.ID === 'start' && task.key !== 'hunt') ||
+            (task.kind === 'dungeon' && player.level < DUNGEON_MIN_LEVEL)) {
             delete slots[key];
             return;
         }
