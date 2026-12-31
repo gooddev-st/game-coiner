@@ -138,6 +138,7 @@ function setTalk(value) {
     }
 
     talk = value || null;
+    quests.resetDetail();
     checkAwaited();
 
     const arrived = !!(talk && pending && pending.id === talk.npc && pending.until > Date.now());
@@ -207,6 +208,7 @@ function show() {
 
 
 function hide() {
+    quests.resetDetail();
     panel && (panel.style.display = 'none');
 }
 

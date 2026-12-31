@@ -14,6 +14,7 @@ const weekly = require('./weekly.js');
 const achievements = require('./achievements.js');
 const ranks = require('./ranks.js');
 const shop = require('./shop.js');
+const lore = require('./lore.js');
 
 const PEACEFUL = new Set(['prof', 'doc', 'heal', 'mentor']);
 
@@ -39,62 +40,67 @@ const ROOM_TO = {
     labirint: 'в Ниддавелье', maze: 'в Нифелье', desert: 'в Гиннунгу', tartar: 'в Хельград', hell: 'в Муспель', sea: 'в Асград', finish: 'в Гьялларброд',
 };
 
-// Сюжетная цепочка: в каждом уделе три именных задания - охота, тайна (пещера) и сбор монет
+// Сюжетная цепочка: задания открываются по одному, следующее видно, но заблокировано,
+// пока не сдано предыдущее и не набран нужный уровень. В начале Срединья - обучающие шаги
 const STORY = {
     start: [
         {key: 'hunt', kind: 'kill', title: 'Пепел у порога', mob: 'gob', need: 3},
-        {key: 'secret', kind: 'dungeon', title: 'Первый костёр', need: 1},
+        {key: 'steps', kind: 'killAny', title: 'Первые шаги', need: 5,
+            desc: 'Гоблины и другие твари Срединья не ждут. Победи пятерых врагов в любом пределе — так ты привыкнешь к бою.'},
         {key: 'coins', kind: 'coins', title: 'Угли для нового Древа', need: 40},
+        {key: 'sharpen', kind: 'sharpen', title: 'Острый клинок', need: 1,
+            desc: 'Загляни в лавку к Яромиру и заточи оружие: каждый уровень заточки добавляет урона.'},
+        {key: 'secret', kind: 'dungeon', title: 'Первый костёр', need: 1},
     ],
     forest: [
         {key: 'hunt', kind: 'kill', title: 'Курганы под лесом', mob: 'skeleton', need: 10},
-        {key: 'secret', kind: 'dungeon', title: 'Старый курган', need: 1},
         {key: 'coins', kind: 'coins', title: 'Лесная дань', need: 40},
+        {key: 'secret', kind: 'dungeon', title: 'Старый курган', need: 1},
     ],
     glade: [
         {key: 'hunt', kind: 'kill', title: 'Гоблинские копи', mob: 'gob', need: 10},
-        {key: 'secret', kind: 'dungeon', title: 'Грибные копи', need: 1},
         {key: 'coins', kind: 'coins', title: 'Кристальная пыль', need: 80},
+        {key: 'secret', kind: 'dungeon', title: 'Грибные копи', need: 1},
     ],
     paradise: [
         {key: 'hunt', kind: 'kill', title: 'Погасшие линзы', mob: 'juk', need: 10},
-        {key: 'secret', kind: 'dungeon', title: 'Светлые тропы', need: 1},
         {key: 'coins', kind: 'coins', title: 'Светлые дары', need: 120},
+        {key: 'secret', kind: 'dungeon', title: 'Светлые тропы', need: 1},
     ],
     pandora: [
         {key: 'hunt', kind: 'commander', title: 'Запретный ящик', mob: 'gunner', need: 1},
-        {key: 'secret', kind: 'dungeon', title: 'Великаний тайник', need: 1},
         {key: 'coins', kind: 'coins', title: 'Сокровища великанов', need: 160},
+        {key: 'secret', kind: 'dungeon', title: 'Великаний тайник', need: 1},
     ],
     labirint: [
         {key: 'hunt', kind: 'rank', title: 'Чужая мастерская', mob: 'gob_leader', need: 3},
-        {key: 'secret', kind: 'dungeon', title: 'Подгорные кузницы', need: 1},
         {key: 'coins', kind: 'coins', title: 'Оброк кузниц', need: 200},
+        {key: 'secret', kind: 'dungeon', title: 'Подгорные кузницы', need: 1},
     ],
     maze: [
         {key: 'hunt', kind: 'rank', title: 'Туман без карты', mob: 'skeleton_reaper', need: 4},
-        {key: 'secret', kind: 'dungeon', title: 'Туманный лабиринт', need: 1},
         {key: 'coins', kind: 'coins', title: 'Туманная подать', need: 240},
+        {key: 'secret', kind: 'dungeon', title: 'Туманный лабиринт', need: 1},
     ],
     desert: [
         {key: 'hunt', kind: 'rank', title: 'Высохшее дно', mob: 'kroko_devourer', need: 4},
-        {key: 'secret', kind: 'dungeon', title: 'Дно между уделами', need: 1},
         {key: 'coins', kind: 'coins', title: 'Пепел старого дна', need: 280},
+        {key: 'secret', kind: 'dungeon', title: 'Дно между уделами', need: 1},
     ],
     tartar: [
         {key: 'hunt', kind: 'rank', title: 'Костяная тюрьма', mob: 'mag_archmage', need: 3},
-        {key: 'secret', kind: 'dungeon', title: 'Тюрьма мёртвых', need: 1},
         {key: 'coins', kind: 'coins', title: 'Монеты мёртвых', need: 320},
+        {key: 'secret', kind: 'dungeon', title: 'Тюрьма мёртвых', need: 1},
     ],
     hell: [
         {key: 'hunt', kind: 'rank', title: 'Плавильня', mob: 'koil_flame', need: 4},
-        {key: 'secret', kind: 'dungeon', title: 'Плавильня Сурта', need: 1},
         {key: 'coins', kind: 'coins', title: 'Угли плавильни', need: 360},
+        {key: 'secret', kind: 'dungeon', title: 'Плавильня Сурта', need: 1},
     ],
     sea: [
         {key: 'hunt', kind: 'rank', title: 'Последний берег', mob: 'darka_witch', need: 4},
-        {key: 'secret', kind: 'dungeon', title: 'Пещера под Вигридом', need: 1},
         {key: 'coins', kind: 'coins', title: 'Последняя дань', need: 400},
+        {key: 'secret', kind: 'dungeon', title: 'Пещера под Вигридом', need: 1},
     ],
 };
 
@@ -196,9 +202,17 @@ function buildOffer(kind, room, player) {
 }
 
 
+// Текст задания для окна подробностей: у сюжетных - фрагмент предания, у обучающих - свой
+function storyDesc(task, room) {
+    const chapter = lore.CHAPTERS[room.ID];
+
+    return task.desc || (chapter && chapter[task.key]) || '';
+}
+
+
 // Сюжетное задание удела: охота, тайна (пещера) или сбор монет
 function storyOffer(task, room) {
-    const params = {room: room.ID, giver: room.ID, story: task.key, title: task.title};
+    const params = {room: room.ID, giver: room.ID, story: task.key, title: task.title, desc: storyDesc(task, room)};
 
     if (task.mob) params.mob = task.mob;
     if (task.kind === 'dungeon') params.depth = require('./dungeon.js').depthOf(room);
@@ -211,6 +225,34 @@ function storyOffer(task, room) {
 function isStoryTaken(player, room, task) {
     return (player.quests || []).some((quest) => quest.params && quest.params.story === task.key && quest.params.room === room.ID &&
         (quest.state === 'active' || quest.state === 'done' || quest.state === 'claimed'));
+}
+
+
+// Сюжетное задание сдано окончательно
+function isStoryClaimed(player, room, task) {
+    return (player.quests || []).some((quest) => quest.params && quest.params.story === task.key && quest.params.room === room.ID &&
+        quest.state === 'claimed');
+}
+
+
+function storyMinLevel(task) {
+    return task.minLevel || (task.kind === 'dungeon' ? DUNGEON_MIN_LEVEL : 1);
+}
+
+
+// Почему сюжетное задание пока нельзя взять: null - можно
+function storyLock(player, room, task) {
+    const tasks = STORY[room.ID] || [],
+        index = tasks.indexOf(task);
+
+    for (let i = index - 1; i >= 0; i--) {
+        if (!isStoryClaimed(player, room, tasks[i])) return 'Сначала сдай «' + tasks[i].title + '»';
+    }
+
+    const min = storyMinLevel(task);
+    if (player.level < min) return 'Нужен ' + min + '-й уровень';
+
+    return null;
 }
 
 
@@ -291,8 +333,6 @@ function offersFor(player) {
     const reward = rewardFor(player),
         // После 3 заданий подряд новое у этого квестодателя появляется не раньше чем через 5 минут
         blocked = Date.now() < offerNextAt(player, room.ID),
-        // Пока новичок не сдал ни одного задания, учим его по одному шагу: только первая охота
-        newbie = !(player.quests || []).some((quest) => quest.state === 'claimed'),
         list = [];
 
     if (merge) list.push(mergeCard(player, merge, reward));
@@ -300,20 +340,38 @@ function offersFor(player) {
     // Задания через врата больше не предлагаются: до финала у квестодателя только сюжетные задания
     delete slots.gate;
 
-    // Сюжетные задания удела: по одному каждого вида, не ждут паузу и не расходуют лимит
-    (STORY[room.ID] || []).forEach((task) => {
-        const key = 'story_' + task.key;
-        if (isStoryTaken(player, room, task) || (newbie && room.ID === 'start' && task.key !== 'hunt') ||
-            (task.kind === 'dungeon' && player.level < DUNGEON_MIN_LEVEL)) {
-            delete slots[key];
-            return;
-        }
-
-        slots[key] = slots[key] || storyOffer(task, room);
-        const offer = slots[key];
-        list.push(Object.assign(info({id: null, kind: offer.kind, params: offer.params, need: offer.need, progress: 0, state: 'offered',
-            reward: rewardOf(offer, reward)}, player), {key}));
+    // Сюжетная цепочка удела: показываем текущее задание и следующее за ним,
+    // следующее нельзя взять, пока не сдано предыдущее или не хватает уровня
+    Object.keys(slots).forEach((key) => {
+        if (key.startsWith('story_')) delete slots[key];
     });
+
+    const story = STORY[room.ID] || [],
+        first = story.findIndex((task) => !isStoryClaimed(player, room, task)),
+        addStory = (task) => {
+            const key = 'story_' + task.key,
+                locked = storyLock(player, room, task),
+                offer = storyOffer(task, room);
+
+            if (!locked) slots[key] = offer;
+            list.push(Object.assign(info({id: null, kind: offer.kind, params: offer.params, need: offer.need, progress: 0, state: 'offered',
+                reward: rewardOf(offer, reward)}, player), {key, locked}));
+        };
+
+    if (first >= 0) {
+        const nextFree = (from) => story.findIndex((task, i) => i > from &&
+            !isStoryClaimed(player, room, task) && !isStoryTaken(player, room, task));
+
+        if (isStoryTaken(player, room, story[first])) {
+            const next = nextFree(first);
+            if (next >= 0) addStory(story[next]);
+        }
+        else {
+            addStory(story[first]);
+            const next = nextFree(first);
+            if (next >= 0) addStory(story[next]);
+        }
+    }
 
     // Повторяемые задания открываются после победы над Хранителем Асграда
     if (storyComplete(player)) {
@@ -342,7 +400,11 @@ function accept(player, kind) {
         offer = slots && slots[kind];
 
     if (!offer) return;
-    if (offer.params.story ? isStoryTaken(player, room, {key: offer.params.story}) : isTaken(player, offer.kind, room)) return;
+    if (offer.params.story) {
+        const task = (STORY[room.ID] || []).find((it) => it.key === offer.params.story);
+        if (!task || isStoryTaken(player, room, task) || storyLock(player, room, task)) return;
+    }
+    else if (isTaken(player, offer.kind, room)) return;
     // На его месте через время встанет новое случайное
     delete slots[kind];
 
@@ -406,6 +468,8 @@ function textBody(quest, player) {
             return 'Собери ' + quest.need + ' монет (' + room + ')';
         case 'merge':
             return 'Объедини 3 вещи в лавке';
+        case 'sharpen':
+            return 'Заточи оружие ' + quest.need + ' раз в лавке';
         case 'reach':
             return 'Пробуди круг в ' + (ROOM_PREPOSITIONAL[quest.params.room] || room);
         case 'dungeon':
@@ -445,6 +509,8 @@ function info(quest, player) {
         id: quest.id,
         kind: quest.kind,
         text: text(quest, player),
+        desc: quest.params.desc || (quest.params.story && ROOM_NAMES[quest.params.room] &&
+            lore.CHAPTERS[quest.params.room] && lore.CHAPTERS[quest.params.room][quest.params.story]) || '',
         room: quest.params.room || null,
         // Комната квестодателя, у которого сдавать; null - у любого (дойти до комнаты, старые задания)
         giver: quest.params.giver || null,
@@ -609,6 +675,7 @@ function progress(player, event, data) {
         if (daily && event === 'coins' && quest.kind === 'coins' && quest.params.room === data.room) add = data.amount;
         if (event === 'dungeon' && quest.kind === 'dungeon' && quest.params.room === data.room) add = 1;
         if (event === 'merge' && quest.kind === 'merge') add = 1;
+        if (event === 'sharpen' && quest.kind === 'sharpen') add = 1;
         if (event === 'gate' && quest.kind === 'gate' && quest.params.room === data.room && quest.params.to === data.to) add = 1;
         if (!add) return;
 

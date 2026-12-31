@@ -11,7 +11,7 @@ import {questGiverName} from "../names";
  * Задания (этап 7б): вкладка панели героя показывает взятые и завершенные; новые берутся только в разговоре
  * с квестодателем (dialog.js). Сдать можно, пока он рядом. Трекер на экране - на ПК, пока панель закрыта
  */
-export default {start, stop, update, open: show, readyCount, offerCount, subscribe, list: () => list, fillGiver, bindActions, setSleepingCircle, week: weekInfo};
+export default {start, stop, update, open: show, readyCount, offerCount, subscribe, list: () => list, fillGiver, bindActions, resetDetail, setSleepingCircle, week: weekInfo};
 
 const panel = document.getElementById('side-tab-quests'),
     content = document.getElementById('quests-content'),
@@ -43,6 +43,9 @@ let started = false,
     // Когда задание менялось в последний раз (id -> мс): в трекере сверху те, где что-то произошло позже всех
     lastChange = {},
     canClaim = false,
+    // Открытая карточка задания в окне квестодателя: 'offer:<key>' или 'quest:<id>'
+    giverDetail = null,
+    giverElement = null,
     // Лимит сдач (этап 21): {claims, nextAt} - после 3 сдач следующая доступна по времени nextAt
     limit = {claims: 0, nextAt: 0},
     limitTimer = null,
@@ -135,6 +138,7 @@ function onAction(e) {
     const accept = e.target.closest('button[data-accept]');
     if (accept && !accept.disabled) {
         accept.disabled = true;
+        giverDetail = null;
         events.add('quest-accept', accept.dataset.accept);
         return;
     }
@@ -142,20 +146,60 @@ function onAction(e) {
     const button = e.target.closest('button[data-claim]');
     if (!button || button.disabled) return;
     button.disabled = true;
+    giverDetail = null;
     events.add('quest-claim', +button.dataset.claim);
 }
 
 
-/**
- * Кнопки «Взять» и «Сдать» внутри element (окно разговора)
- */
-function bindActions(element) {
-    element.addEventListener('click', onAction, false);
+function resetDetail() {
+    giverDetail = null;
 }
 
 
 /**
- * Задания для окна разговора с квестодателем: что сдать и что можно взять
+ * Клик по строке задания открывает его карточку с описанием и кнопкой; «Назад» возвращает к списку
+ */
+function bindActions(element) {
+    giverElement = element;
+    element.addEventListener('click', (e) => {
+        const back = e.target.closest('[data-quest-back]');
+        if (back) {
+            giverDetail = null;
+            fillGiver(element);
+            return;
+        }
+
+        const opener = e.target.closest('[data-quest-open]');
+        if (opener) {
+            giverDetail = opener.dataset.questOpen;
+            fillGiver(element);
+            return;
+        }
+
+        onAction(e);
+    }, false);
+}
+
+
+function detailCard(quest, action, locked) {
+    const icon = locked ? '🔒' : (ICONS[quest.kind] || '📜'),
+        progress = quest.state === 'offered' || quest.state === 'active' || quest.state === 'done' ?
+            '<span>' + quest.progress + ' / ' + quest.need + '</span>' : '',
+        reward = rewardText(quest.reward || {});
+
+    return '<div class="quest-detail">' +
+        '<button type="button" class="quest-detail-back" data-quest-back>‹ Назад</button>' +
+        '<div class="quest-detail-head"><span class="quest-detail-icon">' + icon + '</span><b>' + escape(quest.text) + '</b></div>' +
+        (quest.desc ? '<p class="quest-detail-desc">' + escape(quest.desc) + '</p>' : '') +
+        '<div class="quest-detail-info">' + progress + (reward ? '<span>' + reward + '</span>' : '') + '</div>' +
+        (locked ? '<div class="quest-detail-lock">🔒 ' + escape(locked) + '</div>' : '') +
+        (action || '') +
+    '</div>';
+}
+
+
+/**
+ * Задания для окна разговора с квестодателем: список и карточка выбранного задания
  */
 function fillGiver(element) {
     if (!loaded) {
@@ -163,18 +207,49 @@ function fillGiver(element) {
         return;
     }
 
+    if (giverDetail && giverDetail.startsWith('offer:')) {
+        const offer = offers.find((it) => it.key === giverDetail.slice(6));
+        if (offer) {
+            const action = offer.locked ? '<button type="button" class="quest-detail-action" disabled>Взять</button>' :
+                '<button type="button" class="quest-detail-action" data-accept="' + escape(offer.key) + '">Взять</button>';
+            element.innerHTML = detailCard(offer, action, offer.locked);
+            element.scrollTop = 0;
+            return;
+        }
+        giverDetail = null;
+    }
+
+    if (giverDetail && giverDetail.startsWith('quest:')) {
+        const id = +giverDetail.slice(6),
+            quest = list.find((it) => it.id === id && it.state === 'done' && claimableHere(it));
+        if (quest) {
+            const action = '<button type="button" class="quest-detail-action" data-claim="' + quest.id + '"' + (quest.id ? '' : ' disabled') + '>Сдать</button>';
+            element.innerHTML = detailCard(quest, action, null);
+            element.scrollTop = 0;
+            return;
+        }
+        giverDetail = null;
+    }
+
     // Только то, что можно сдать ему и взять у него; взятые и несделанные - в журнале
-    const ready = list.filter((quest) => quest.state === 'done' && claimableHere(quest)).sort((a, b) => a.id - b.id);
+    const ready = list.filter((quest) => quest.state === 'done' && claimableHere(quest)).sort((a, b) => a.id - b.id),
+        available = offers.filter((offer) => !offer.locked),
+        locked = offers.filter((offer) => offer.locked);
 
     let html = '';
     if (ready.length) {
         html += '<h4 class="quest-section-title">Сдать <span class="quest-section-count">' + ready.length + '</span></h4>' +
-            ready.map((quest) => row(quest, claimButton(quest, !!quest.id))).join('');
+            ready.map((quest) => row(quest, 'quest:' + quest.id)).join('');
     }
 
-    if (offers.length) {
-        html += '<h4 class="quest-section-title">Можно взять <span class="quest-section-count">' + offers.length + '</span></h4>' +
-            offers.map((offer) => row(offer, '<button type="button" data-accept="' + escape(offer.key) + '">Взять</button>')).join('');
+    if (available.length) {
+        html += '<h4 class="quest-section-title">Можно взять <span class="quest-section-count">' + available.length + '</span></h4>' +
+            available.map((offer) => row(offer, 'offer:' + offer.key)).join('');
+    }
+
+    if (locked.length) {
+        html += '<h4 class="quest-section-title">Дальше по цепочке</h4>' +
+            locked.map((offer) => row(offer, 'offer:' + offer.key)).join('');
     }
 
     if (offerCooldownText()) html += '<p class="inventory-hint">' + offerCooldownText() + '</p>';
@@ -411,20 +486,24 @@ function rewardText(reward) {
 }
 
 
-// Компактная строка задания для окна разговора: иконка, текст в две строки максимум, прогресс и награда, кнопка
-function row(quest, action) {
+// Компактная строка задания для окна разговора: иконка, текст, прогресс или причина блокировки; клик открывает карточку
+function row(quest, open) {
     const offered = quest.state === 'offered',
-        percent = Math.min(100, Math.round(100 * quest.progress / quest.need));
+        locked = !!quest.locked,
+        percent = Math.min(100, Math.round(100 * quest.progress / quest.need)),
+        info = locked ? '<span class="quest-row-lock">' + escape(quest.locked) + '</span>' :
+            (offered ? '' : '<span>' + quest.progress + '/' + quest.need + '</span>') +
+            '<span>' + rewardText(quest.reward || {}) + '</span>';
 
-    return '<div class="quest-row quest-' + quest.state + '">' +
-        '<span class="quest-row-icon">' + (ICONS[quest.kind] || '📜') + '</span>' +
+    return '<div class="quest-row quest-' + quest.state + (locked ? ' quest-locked' : '') + (open ? ' quest-row-open' : '') + '"' +
+        (open ? ' role="button" tabindex="0" data-quest-open="' + escape(open) + '"' : '') + '>' +
+        '<span class="quest-row-icon">' + (locked ? '🔒' : (ICONS[quest.kind] || '📜')) + '</span>' +
         '<div class="quest-row-body" title="' + escape(quest.text) + '">' +
             '<div class="quest-row-text">' + escape(quest.text) + '</div>' +
-            '<div class="quest-row-info">' + (offered ? '' : '<span>' + quest.progress + '/' + quest.need + '</span>') +
-                '<span>' + rewardText(quest.reward || {}) + '</span></div>' +
-            (offered ? '' : '<div class="quest-row-bar"><div style="width:' + percent + '%"></div></div>') +
+            '<div class="quest-row-info">' + info + '</div>' +
+            (offered || locked ? '' : '<div class="quest-row-bar"><div style="width:' + percent + '%"></div></div>') +
         '</div>' +
-        (action || '') +
+        (open ? '<span class="quest-row-arrow">›</span>' : '') +
     '</div>';
 }
 
