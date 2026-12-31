@@ -37,6 +37,7 @@ const panel = document.getElementById('side-tab-hero'),
     slotsElements = {left: document.getElementById('inventory-slots-left'), right: document.getElementById('inventory-slots-right')},
     gridElement = document.getElementById('inventory-grid'),
     cardElement = document.getElementById('inventory-card'),
+    heroHint = document.getElementById('inventory-hero-hint'),
     companionSlot = document.getElementById('companion-slot'),
     heroMenu = document.getElementById('hero-menu');
 
@@ -233,6 +234,13 @@ function fits(item) {
 function render() {
     if (!isOpen()) return;
 
+    if (heroHint) {
+        const touch = document.documentElement.classList.contains('touch');
+        heroHint.textContent = touch ?
+            'Нажми на вещь — увидишь её свойства и кнопки' :
+            'Нажми на вещь — свойства и кнопки. Двойной клик — надеть или снять';
+    }
+
     const equipped = {},
         cells = {};
 
@@ -354,11 +362,8 @@ function renderCard() {
     const item = inventory.items.find((it) => it.id === selectedId);
 
     if (!item) {
-        // На телефоне двойной тап ненадежен - подсказываем кнопку в карточке
-        const touch = document.documentElement.classList.contains('touch');
-        cardElement.innerHTML = '<p class="inventory-hint">' + (touch ?
-            'Нажми на вещь — появятся ее свойства и кнопка «Надеть». Вещи падают с мобов.' :
-            'Нажми на вещь, чтобы посмотреть. Двойной клик — надеть или снять. Вещи падают с мобов.') + '</p>';
+        cardElement.classList.remove('has-item');
+        cardElement.innerHTML = '';
         return;
     }
 
@@ -376,7 +381,9 @@ function renderCard() {
         if (canCompanion) mainAction += '<button type="button" data-action="companion-equip">Спутнику</button>';
     }
 
+    cardElement.classList.add('has-item');
     cardElement.innerHTML =
+        '<button type="button" class="inventory-card-close" data-action="close" title="Закрыть">✕</button>' +
         '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + iconHtml(item, 'item-icon-inline') + ' ' + itemName(item) + '</h3>' +
         '<p class="inventory-rarity">' + RARITY_NAMES[item.rarity] + '</p>' +
         itemDetails(item, inventory.items, inventory.heroClass) +
@@ -390,7 +397,12 @@ function renderCard() {
 
 
 function onCardAction(action, item) {
-    if (action === 'companion-equip') {
+    if (action === 'close') {
+        selectedId = null;
+        confirmDiscard = false;
+        render();
+    }
+    else if (action === 'companion-equip') {
         events.add('item-companion-equip', item.id);
     }
     else if (action === 'companion-unequip') {

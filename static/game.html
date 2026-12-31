@@ -114,7 +114,7 @@
             .new-year #loading.loader::before, .new-year #loading.loader::after { animation: none; }
         }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.79" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.80" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -595,6 +595,7 @@
                             <span class="companion-equip-label">Снаряжение спутника</span>
                             <div id="companion-slot" class="companion-slot"></div>
                         </div>
+                        <p id="inventory-hero-hint" class="inventory-hint hero-equip-hint"></p>
                         <div class="hero-tab-title">
                             <h3><span id="hero-tab-name"></span> <small id="hero-tab-class"></small></h3>
                             <p id="hero-tab-room" class="hero-tab-room"></p>
@@ -757,7 +758,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '3.32';
+    window.CLIENT_VERSION = '3.33';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;
