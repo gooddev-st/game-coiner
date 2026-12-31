@@ -930,6 +930,14 @@ html.touch,
     position: relative;
     margin: 0 0 0 auto;
 }
+/* Место под кнопку трекера слева от кнопок инструментов */
+.touch #hero-panel .row-tools::before{
+    content: "";
+    -webkit-flex: none;
+    flex: none;
+    width: 38px;
+    height: 1px;
+}
 .touch #hero-panel .row-menu{
     display: block;
     position: relative;
@@ -3780,6 +3788,10 @@ span.quest-claimed{
     .touch .side-panel .side-handle{
         top: calc(84px + env(safe-area-inset-top));
     }
+    /* место под кнопку трекера рядом с крестиком панели */
+    .touch .side-panel .side-tabs{
+        margin-right: 34px;
+    }
 }
 /* Низкий экран телефона в альбомной: ячейки меньше */
 @media (max-height: 420px){
@@ -6141,6 +6153,17 @@ body.hover-unit canvas{
     border-left: 2px solid #ff8a70;
     background: rgba(255,138,112,.1);
     overflow-wrap: anywhere;
+}
+/* На телефоне: место в верхней полосе слева от кнопок инструментов, поверх окон */
+html.touch .tracker-button{
+    top: calc(4px + env(safe-area-inset-top));
+    left: auto;
+    right: 46px;
+    width: 34px;
+    height: 30px;
+    padding: 0;
+    font-size: 16px;
+    border-radius: 8px;
 }
 /* на ПК слева умения - кнопка внизу по центру */
 html:not(.touch) .tracker-button{
