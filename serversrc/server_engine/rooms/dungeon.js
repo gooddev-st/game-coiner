@@ -34,11 +34,22 @@ const HALL_MOBS_PER_TILE = 1 / 14,
 const FINAL_MOBS = 4,
     FINAL_HEALTH_MULTIPLIER = 2;
 
+// Босс обычной пещеры: сила растёт с глубиной (1, 2, 3)
+const CAVE_BOSS_SCALE = {
+    healthX: [8, 10, 12],
+    damageX: [1.4, 1.45, 1.5],
+    speedX: [1.1, 1.125, 1.15],
+    expX: [6, 8, 10],
+};
+
 // Темы: чем населена пещера (по глубине берется один из наборов)
 const THEMES = [
-    {name: 'crypt', mobs: ['skeleton', 'dead'], boss: 'dead', bossRank: 'dead_knight'},
-    {name: 'lair', mobs: ['gob', 'ork'], boss: 'ork', bossRank: 'ork_warlord'},
-    {name: 'dark', mobs: ['darka', 'mag'], boss: 'darka', bossRank: 'darka_witch'},
+    {name: 'crypt', mobs: ['skeleton', 'dead'], boss: 'dead', bossRank: 'dead_knight',
+        caveBoss: {name: 'Хозяин склепа', kind: 'dead_knight', skill: 'sweep'}},
+    {name: 'lair', mobs: ['gob', 'ork'], boss: 'ork', bossRank: 'ork_warlord',
+        caveBoss: {name: 'Вождь логова', kind: 'ork_warlord', skill: 'warcry'}},
+    {name: 'dark', mobs: ['darka', 'mag'], boss: 'darka', bossRank: 'darka_witch',
+        caveBoss: {name: 'Владыка тьмы', kind: 'darka_witch', skill: 'frostbreath'}},
 ];
 
 // Особые подземелья Лабиринта и Путаницы: свой финал - один сильный босс вместо группы мобов.
@@ -59,6 +70,24 @@ const BOSS_DUNGEONS = {
 DungeonRoom.bossConfig = function (room_id) {
     return BOSS_DUNGEONS[room_id] || null;
 };
+
+// Босс обычной пещеры по теме и глубине; без конфига - null, тогда остаётся прежняя финальная группа
+function caveBossFor(theme, depth) {
+    if (!theme || !theme.caveBoss) return null;
+
+    const cfg = theme.caveBoss,
+        i = Math.max(0, Math.min(CAVE_BOSS_SCALE.healthX.length - 1, (depth || 1) - 1));
+
+    return {
+        name: cfg.name,
+        kind: cfg.kind,
+        skill: cfg.skill,
+        healthX: CAVE_BOSS_SCALE.healthX[i],
+        damageX: CAVE_BOSS_SCALE.damageX[i],
+        speedX: CAVE_BOSS_SCALE.speedX[i],
+        expX: CAVE_BOSS_SCALE.expX[i],
+    };
+}
 
 // Ранги семейств в пещерах (этап 18): глубина 1 - база и редкий первый ранг,
 // глубина 2 - ранг и база, глубина 3 - ранги; в финальной группе - ранг темы
@@ -123,6 +152,9 @@ function DungeonRoom(settings) {
     // Арена хранителя строится через этот же конструктор: ей босс-подземелье не нужен
     this.bossDungeon = settings.bossDungeon === false ? null : (BOSS_DUNGEONS[settings.origin] || null);
     this.theme = this.bossDungeon ? this.bossDungeon.theme : THEMES[Math.floor(Math.random() * THEMES.length)];
+    if (this.bossDungeon) this.finalBoss = Object.assign({name: this.bossDungeon.name}, this.bossDungeon.boss);
+    else if (settings.bossDungeon === false) this.finalBoss = null;
+    else this.finalBoss = caveBossFor(this.theme, this.depth);
     this.mobs = themeMobs(this.theme, this.depth);
     if (this.npcs) this.npcs.mobs = this.mobs;
     this.createdAt = Date.now();
@@ -207,9 +239,9 @@ DungeonRoom.prototype.addPopulation = function (spawn) {
 
     let count, monster;
     if (kind === 'final') {
-        if (this.bossDungeon) {
+        if (this.finalBoss) {
             count = 1;
-            monster = this.bossDungeon.boss.kind;
+            monster = this.finalBoss.kind;
         }
         else {
             count = FINAL_MOBS + this.depth - 1;
@@ -250,7 +282,7 @@ DungeonRoom.prototype.addPopulation = function (spawn) {
             npc = this.npcs.add(this.ID, index, pos.x, pos.y, type, {level});
 
         if (kind === 'final') {
-            if (this.bossDungeon) this.makeBoss(npc);
+            if (this.finalBoss) this.makeBoss(npc);
             else {
                 npc.maxHealth = Math.round(npc.maxHealth * FINAL_HEALTH_MULTIPLIER);
                 npc.health = npc.maxHealth;
@@ -263,10 +295,10 @@ DungeonRoom.prototype.addPopulation = function (spawn) {
 // Босс подземелья: крупный, с именем, усиленными статами и своим навыком;
 // учитывается в достижениях и трофеях как босс (npc.boss)
 DungeonRoom.prototype.makeBoss = function (npc) {
-    const cfg = this.bossDungeon.boss;
+    const cfg = this.finalBoss;
 
     npc.boss = true;
-    npc.bossName = this.bossDungeon.name;
+    npc.bossName = cfg.name;
     npc.dropTough();
     npc.maxHealth = Math.round(npc.maxHealth * cfg.healthX);
     npc.health = npc.maxHealth;
@@ -350,11 +382,13 @@ DungeonRoom.prototype.finish = function () {
 
     const chest = center(this.template.markers.chests.find((it) => it.properties.kind === 'final'));
 
+    const boss = this.finalBoss;
+
     this.dropItem(chest, this.depth >= 3 ? 2 : 1);
     if (this.depth >= 2) this.dropItem({x: chest.x + 30, y: chest.y + 10}, 0);
-    // С боссом подземелья - ещё одна редкая вещь и больше монет
-    if (this.bossDungeon) this.dropItem({x: chest.x - 30, y: chest.y + 16}, 1);
-    this.scatterCoins(chest, 8 + 4 * this.depth + (this.bossDungeon ? 4 : 0), 70);
+    // С боссом - ещё одна редкая вещь и больше монет
+    if (boss) this.dropItem({x: chest.x - 30, y: chest.y + 16}, 1);
+    this.scatterCoins(chest, 8 + 4 * this.depth + (boss ? 4 : 0), 70);
 
     sound_event.add('cave_win', this.ID, chest.x, chest.y);
 
@@ -366,9 +400,9 @@ DungeonRoom.prototype.finish = function () {
 
     const owner = this.owner();
     if (owner) {
-        if (this.bossDungeon) {
-            owner.notice('Босс «' + this.bossDungeon.name + '» повержен. Выход открыт');
-            journal.add(owner, 'boss-win', {room: this.origin, name: this.bossDungeon.name});
+        if (boss) {
+            owner.notice('Босс «' + boss.name + '» повержен. Выход открыт');
+            journal.add(owner, 'boss-win', {room: this.origin, name: boss.name});
         }
         else owner.notice('Пещера пройдена. Выход открыт');
 
