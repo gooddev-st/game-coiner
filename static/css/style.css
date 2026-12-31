@@ -1110,7 +1110,8 @@ html.touch,
     position: absolute;
     top: 100%;
     left: 0;
-    z-index: 6;
+    /* Выше окон (диалог, лавка, вещи и т.п. имеют z-index: 10), иначе меню открывается под ними */
+    z-index: 12;
     margin-top: 8px;
     padding: 6px;
     background: rgba(0,0,0,0.85);
