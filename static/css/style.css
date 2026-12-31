@@ -6165,6 +6165,13 @@ html.touch .tracker-button{
     font-size: 16px;
     border-radius: 8px;
 }
+/* Полный экран и поворот: в полосе две кнопки, трекер левее обеих */
+html.touch.can-rotate.can-fullscreen .tracker-button{
+    right: 84px;
+}
+html.touch.can-rotate.can-fullscreen #hero-panel .row-tools::before{
+    width: 76px;
+}
 /* на ПК слева умения - кнопка внизу по центру */
 html:not(.touch) .tracker-button{
     top: auto;
