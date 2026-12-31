@@ -61,7 +61,7 @@ function isUnlocked(roomId) {
  */
 function setRooms(list, roomId) {
     if (Array.isArray(list)) rooms = list;
-    current = roomId;
+    if (roomId !== undefined) current = roomId;
     checkNew(isSideOpen('world'));
     isSideOpen('world') && render();
 }

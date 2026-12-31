@@ -28,6 +28,7 @@ const items = require('./items.js');
 const users = require("./users"); //Пользователи
 const auth = require("./auth.js");
 const players = require("./players.js");//,// игроки
+const Player = require('./player.js');
 const effects = require("./effects.js");
 
 const db = require('./db.js');
@@ -167,6 +168,7 @@ function run(io) {
             user.avatar.init();
 
             players.add(user.avatar.ID, user.avatar);
+            Player.broadcastWorld();
         });
 
         socket.on('tracker', (data, ack) => tracker.handle(user || trackerUser, socket, data, ack));
@@ -379,6 +381,7 @@ function leaveAvatar(user) {
     if (room && room.instance) room.held = true;
 
     player.destroy();
+    Player.broadcastWorld();
 }
 
 

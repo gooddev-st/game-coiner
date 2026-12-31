@@ -4049,6 +4049,7 @@ span.quest-claimed{
     display: block;
     margin-top: 2px;
     color: #aaa;
+    overflow-wrap: anywhere;
 }
 .inventory-panel .circle-card.quest{
     border-color: rgba(79,195,247,.7);

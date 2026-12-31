@@ -139,8 +139,8 @@ function render() {
     // Только открытые круги: мир открывается постепенно
     const list = getRooms().filter((room) => room.ID !== 'finish' && (isOpened(room.ID) || room.ID === 'start')).sort((a, b) => a.min_level - b.min_level);
 
-    content.innerHTML = trialHtml() + (list.length > 1 ? list.map((room) => cardHtml(room, level, questRooms)).join('') :
-        '<p class="inventory-hint">Других кругов ты пока не открыл. Иди пешком через проходы — встань на круг в новом пределе, и он откроется.</p>');
+    content.innerHTML = trialHtml() + list.map((room) => cardHtml(room, level, questRooms)).join('') +
+        (list.length <= 1 ? '<p class="inventory-hint">Других кругов ты пока не открыл. Иди пешком через проходы — встань на круг в новом пределе, и он откроется.</p>' : '');
     bindOnce();
 }
 
@@ -221,12 +221,14 @@ function cardHtml(room, level, questRooms) {
         here = room.ID === getCurrentRoom(),
         selected = room.ID === expanded && !locked && !here,
         hasQuest = !!(questRooms[room.ID] || []).length,
+        heroes = room.heroes || [],
         note = here ? '📍 вы здесь' : (locked ? '🔒 с ' + room.min_level + ' уровня' : 'с ' + room.min_level + ' уровня');
 
     return '<div class="circle-card' + (hasQuest ? ' quest' : '') + (here ? ' here' : '') + (locked ? ' locked' : '') + (selected ? ' selected' : '') + '" data-room="' + escape(room.ID) + '">' +
         '<button type="button" class="circle-head" data-toggle' + (locked || here ? ' aria-disabled="true"' : '') + '>' +
         '<b>' + escape(roomName(room.ID)) + '</b>' +
         '<small>' + note + ' · ' + mobLevels(room) + '</small>' +
+        (heroes.length ? '<small>👥 ' + escape(heroes.join(', ')) + '</small>' : '') +
         (hasQuest ? '<small>📜 задание здесь</small>' : '') +
         // Выбранная карточка: второй клик по ней отправляет героя
         (selected ? '<span class="circle-go">Отправиться</span>' : '') +

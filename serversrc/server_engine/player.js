@@ -354,7 +354,7 @@ Player.prototype.init = function () {
         room: room.info(),
         players: players.listInRoom(room.ID, this.ID),
         mobs: mobLevels(room.ID),
-        world: worldInfo(),
+        world: worldInfo(this),
         rush: rush.state(),
         elites: elite.state(),
         boss: boss.state(),
@@ -1419,7 +1419,7 @@ Player.prototype.changeRoom = function (room_id) {
         room: room.info(),
         players: players.listInRoom(room.ID, this.ID),
         mobs: mobLevels(room.ID),
-        world: worldInfo(),
+        world: worldInfo(this),
         rush: rush.state(),
         elites: elite.state(),
         boss: boss.state(),
@@ -1428,6 +1428,7 @@ Player.prototype.changeRoom = function (room_id) {
 
     this.room_id = room_id;
     companions.spawn(this);
+    broadcastWorld();
 };
 
 
@@ -1458,12 +1459,35 @@ function mobLevels(room_id) {
 
 
 /**
- * Все комнаты для вкладки «Мир»: с какого уровня пускают и уровни мобов сейчас
+ * Все комнаты для вкладок «Мир» и каменного круга: с какого уровня пускают, уровни мобов и кто из других героев сейчас там
+ * @param self - герой, для которого строится список (себя в списке героев комнаты не показываем)
  */
-function worldInfo() {
+function worldInfo(self) {
+    const heroesByRoom = {};
+
+    players.each((id, player) => {
+        if (!player.room_id || (self && id === self.ID)) return;
+        (heroesByRoom[player.room_id] || (heroesByRoom[player.room_id] = [])).push(player.name);
+    });
+
     // map_file - чтобы клиент заранее загрузил карты комнат (preload.js)
-    return rooms.toArray().map((room) => ({ID: room.ID, min_level: room.min_level, mobs: mobLevels(room.ID), map_file: room.mapFile}));
+    return rooms.toArray().map((room) => ({
+        ID: room.ID,
+        min_level: room.min_level,
+        mobs: mobLevels(room.ID),
+        map_file: room.mapFile,
+        heroes: heroesByRoom[room.ID] || [],
+    }));
 }
+
+// Разослать всем героям, где сейчас другие герои (при входе, выходе и смене комнаты)
+function broadcastWorld() {
+    players.each((id, player) => {
+        events.one(player.socket, "hero", "world", {world: worldInfo(player)});
+    });
+}
+
+Player.broadcastWorld = broadcastWorld;
 
 
 // Событие для заданий: 'kill', 'coins', 'dungeon' (quests.progress)
@@ -1638,7 +1662,7 @@ Player.prototype.openCircle = function () {
     this.nearCircle = true;
     this.changed = true;
     const trial = require('./guardian.js').info(this, this.room_id),
-        data = Object.assign({room: this.room_id, trial}, discovered ? {discovered: true} : {});
+        data = Object.assign({room: this.room_id, trial, world: worldInfo(this)}, discovered ? {discovered: true} : {});
     // Первый раз: окно сначала поздравляет с открытием, потом показывает список
     events.one(this.socket, "hero", "circle-open", data);
 };

@@ -993,8 +993,18 @@ function onHero(event, type, data) {
 
     // Встали на каменный круг: окно выбора комнаты
     if(type=="circle-open") {
+        if (Array.isArray(data.world)) ui.world.setRooms(data.world, data.room);
         // Только что пробужденный круг показываем всегда
         if (uistate.allowCircle() || data.discovered) ui.circle.open(data);
+        return;
+    }
+
+    // Где сейчас другие герои (при входе, выходе и смене комнаты)
+    if(type=="world") {
+        if (Array.isArray(data.world)) {
+            ui.world.setRooms(data.world);
+            ui.circle.refresh();
+        }
         return;
     }
 
