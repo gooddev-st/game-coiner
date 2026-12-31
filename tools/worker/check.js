@@ -1,7 +1,8 @@
 /**
  * Проверка сервера с правкой, запускается в контейнере: новая учётка входит в игру и попадает в комнату
  */
-const socket = require('socket.io-client').io('http://game-server:3000', {transports: ['websocket']}),
+const target = process.argv[2] || process.env.GAME_CHECK_URL || 'http://game-server:3000',
+    socket = require('socket.io-client').io(target, {transports: ['websocket']}),
     name = 'check' + Date.now() % 1e9,
     got = new Set();
 

@@ -470,6 +470,15 @@ async function execute(run) {
         catch (e) {
             notes.push('⚠️ Ветка не попала в рабочий репозиторий (её меняли или она открыта), лежит в ' + REPO);
         }
+        try {
+            refreshRepo();
+            const conflicts = publisher.preflight(REPO, 'refs/heads/' + branch);
+            if (conflicts.length) notes.push('⚠️ Ветка конфликтует с master в файлах: ' + conflicts.join(', ') +
+                '. Деплой вернёт их агенту на совмещение.');
+        }
+        catch (e) {
+            notes.push('⚠️ Не удалось проверить конфликт с master: ' + oneLine(e.message || e, 200));
+        }
     }
     else if (!QUESTION_MARK.test(result.text)) notes.push('Новых изменений в файлах нет.');
     if (saved.risky.length) notes.push('⚠️ Посмотрите до того, как открывать или запускать ветку:\n' + saved.risky.slice(0, 30).join('\n'));

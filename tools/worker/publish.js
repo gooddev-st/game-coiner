@@ -17,7 +17,7 @@ const BUILT = ['static/js/client.js', 'static/js/chat.js', 'static/js/minimap-re
     VERSION = /((?:js|css)\/[\w./-]+\?v=|CLIENT_VERSION\s*=\s*['"])(\d+(?:\.\d+)?)/g,
     LOCK = /(## Идущий деплой\s*\n\s*\n)([^\n]*)/;
 
-module.exports = {review, publish, rollback, reapply, extract, BUILT};
+module.exports = {review, publish, rollback, reapply, extract, preflight, BUILT};
 
 const text = (repo, args, options) => git(repo, args, options).toString().trim();
 
@@ -501,6 +501,14 @@ async function confirm(env, {master, title, behind}) {
     }
     if (failure) throw new Error('правка в master, но довыложить её не удалось, проверьте игру: ' + failure.message);
     return {head: current, delivered: true};
+}
+
+
+// Конфликтует ли ветка с текущим master (без записи ветки и без замка деплоя)
+function preflight(repo, branch) {
+    const master = text(repo, ['rev-parse', 'refs/heads/master']),
+        base = text(repo, ['merge-base', 'refs/heads/master', branch]);
+    return merge(repo, base, branch, master).conflicts;
 }
 
 

@@ -503,24 +503,39 @@ function gameReady(port) {
     });
 }
 
-async function startBrowser(s, args) {
-    let device = 'iphone', landscape = false, urlPath = '/game.html',
-        login = 'mobiletest', password = 'mobiletest-local';
+function browserOptions(args, smoke) {
+    const options = {device: 'iphone', landscape: false, urlPath: '/game.html', login: 'mobiletest', password: 'mobiletest-local',
+        wait: 4, report: '', noLogin: false};
     for (const arg of args) {
-        if (arg === '--landscape') landscape = true;
-        else if (arg.startsWith('--device=')) device = arg.slice('--device='.length);
-        else if (arg.startsWith('--url=')) urlPath = arg.slice('--url='.length);
-        else if (arg.startsWith('--login=')) login = arg.slice('--login='.length);
-        else if (arg.startsWith('--password=')) password = arg.slice('--password='.length);
-        else throw new Error('Неизвестный параметр: ' + arg + '. Можно: --device=iphone|android|small|desktop, --landscape, --url=/game.html');
+        if (arg === '--landscape') options.landscape = true;
+        else if (arg === '--no-login' && smoke) options.noLogin = true;
+        else if (arg.startsWith('--device=')) options.device = arg.slice('--device='.length);
+        else if (arg.startsWith('--url=')) options.urlPath = arg.slice('--url='.length);
+        else if (arg.startsWith('--login=')) options.login = arg.slice('--login='.length);
+        else if (arg.startsWith('--password=')) options.password = arg.slice('--password='.length);
+        else if (smoke && arg.startsWith('--wait=')) options.wait = Math.max(0, Math.min(60, Number(arg.slice('--wait='.length)) || 4));
+        else if (smoke && arg.startsWith('--report=')) options.report = arg.slice('--report='.length).trim().slice(0, 120);
+        else throw new Error('Неизвестный параметр: ' + arg + '. Можно: --device=iphone|android|small|desktop, --landscape, --url=/game.html' +
+            (smoke ? ', --wait=4, --report="подпись", --no-login' : ''));
     }
-    if (!DEVICES.includes(device)) throw new Error('Устройства: ' + DEVICES.join(', '));
-    if (!urlPath.startsWith('/') || urlPath.startsWith('//')) throw new Error('--url: только путь на локальном стенде, например /game.html');
+    if (!DEVICES.includes(options.device)) throw new Error('Устройства: ' + DEVICES.join(', '));
+    if (!options.urlPath.startsWith('/') || options.urlPath.startsWith('//')) {
+        throw new Error('--url: только путь на локальном стенде, например /game.html');
+    }
+    return options;
+}
+
+async function startBrowser(s, args) {
+    return launchBrowser(s, browserOptions(args, false));
+}
+
+async function launchBrowser(s, options) {
+    const {device, landscape, urlPath, login, password} = options;
     if (!s.chrome) throw new Error('На машине-воркере не найден Chrome/chromium. Укажите COINER_CHROME=/путь/к/chrome или установите браузер');
     requireNode();
 
     if (!await gameReady(s.gamePort)) {
-        throw new Error('Игровой сервер в контейнере не отвечает на порту 3000. Сначала запусти его: cd serversrc && npm ci && node server.js');
+        throw new Error('Игровой сервер в контейнере не отвечает на порту 3000. Сначала запусти его: node tools/dev.js server');
     }
     await stopBrowser(s);
     const base = 'http://127.0.0.1:' + s.staticPort,
@@ -605,6 +620,66 @@ async function reportShot(s, caption) {
     return {ok: true, out: 'Снимок приложен к отчёту (' + s.reported.length + ' из ' + REPORT_SHOTS + ', при новых старые убираются)'};
 }
 
+async function serverCheck(s) {
+    if (!await gameReady(s.gamePort)) {
+        throw new Error('Игровой сервер в контейнере не отвечает на порту 3000. Сначала запусти его: node tools/dev.js server');
+    }
+    const result = await run(process.execPath, [path.join(__dirname, 'check.js'), 'http://127.0.0.1:' + s.gamePort],
+        {cwd: __dirname, env: hostEnv(), timeout: 120000});
+    if (result.code !== 0) throw new Error((result.out || 'проверка входа в игру не прошла').slice(-2000));
+    return {ok: true, out: result.out || 'вход в игру работает'};
+}
+
+// Стандартная браузерная проверка: открыть, войти (если есть форма входа), проверить ошибки консоли и снять снимок
+async function smokeBrowser(s, args) {
+    const options = browserOptions(args, true);
+    await launchBrowser(s, options);
+    try {
+        await runMobile(s, ['wait', String(options.wait)]);
+        const state = JSON.parse(await runMobile(s, ['eval',
+            '(() => { const input = document.getElementById("login-input"); return {ready: document.readyState, body: document.body ? document.body.innerText.trim().length : 0, login: !!(input && input.getClientRects().length)}; })()']));
+        if (state.ready !== 'complete' || !state.body) throw new Error('Страница не загрузилась: ' + options.urlPath);
+        const lines = ['страница открыта: ' + options.urlPath + ' (' + options.device + ')'];
+        if (state.login && !options.noLogin) {
+            await runMobile(s, ['login']);
+            await runMobile(s, ['wait', '4']);
+            const after = JSON.parse(await runMobile(s, ['eval',
+                '(() => { const input = document.getElementById("login-input"); return !!(input && input.getClientRects().length); })()']));
+            if (after) throw new Error('Вход в игру не выполнился: форма входа осталась на экране');
+            lines.push('вход в игру выполнен');
+        }
+        else lines.push(state.login ? 'вход пропущен' : 'формы входа на странице нет');
+        const errors = (await runMobile(s, ['errors'])).trim();
+        if (errors && errors !== 'ошибок нет') throw new Error('Ошибки в консоли:\n' + errors.slice(-2000));
+        const file = 'shot-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex') + '.png',
+            hostFile = path.join(s.dev, 'shots', file);
+        await runMobile(s, ['shot', hostFile]);
+        let st;
+        try {
+            st = fs.statSync(hostFile);
+        }
+        catch (e) {
+            throw new Error('Снимок не создан');
+        }
+        if (!st.isFile() || !st.size) throw new Error('Снимок пустой');
+        fs.chmodSync(hostFile, 0o644);
+        if (options.report) {
+            await reportShot(s, options.report);
+            lines.push('снимок приложен к отчёту: ' + options.report);
+        }
+        lines.push('ошибок консоли нет');
+        return {ok: true, out: lines.join('\n'), file};
+    }
+    finally {
+        try {
+            await runMobile(s, ['stop'], 30000);
+        }
+        catch (e) {
+        }
+        await stopBrowser(s);
+    }
+}
+
 async function browserCommand(s, args) {
     const [name, ...rest] = args;
     if (!name) throw new Error('Команды: start, stop, report, ' + [...BROWSER_COMMANDS].join(', '));
@@ -646,6 +721,8 @@ async function browserCommand(s, args) {
 async function handle(s, request) {
     const cmd = String(request.cmd || '');
     if (cmd === 'build') return buildClient(s);
+    if (cmd === 'check') return serverCheck(s);
+    if (cmd === 'smoke') return smokeBrowser(s, Array.isArray(request.args) ? request.args.map(String) : []);
     if (cmd === 'browser') return browserCommand(s, Array.isArray(request.args) ? request.args.map(String) : []);
     if (cmd === 'ping') return {ok: true, out: 'ok'};
     throw new Error('Неизвестная команда помощника: ' + cmd);
