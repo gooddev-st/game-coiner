@@ -20,7 +20,8 @@ const ROOT = path.resolve(__dirname, '..'),
     MIGRATIONS = path.join(ROOT, 'deploy/migrations'),
     SERVER_LOG = '/tmp/coiner-dev-server.log',
     SERVER_PID = '/tmp/coiner-dev-server.pid',
-    DEPS_STAMP = '/tmp/coiner-dev-deps.stamp',
+    MIGRATIONS_STAMP = '/tmp/coiner-dev-migrations.json',
+    DEPS_STAMP = path.join(SERVERSRC, 'node_modules/.coiner-deps.stamp'),
     GAME_URL = 'http://127.0.0.1:3000/socket.io/socket.io.js';
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -87,13 +88,31 @@ function db() {
     catch (e) {
         throw new Error('нет каталога deploy/migrations');
     }
+    let applied = {};
+    try {
+        applied = JSON.parse(fs.readFileSync(MIGRATIONS_STAMP, 'utf8'));
+    }
+    catch (e) {
+    }
+    const save = () => {
+        const tmp = MIGRATIONS_STAMP + '.' + process.pid + '.tmp';
+        fs.writeFileSync(tmp, JSON.stringify(applied));
+        fs.renameSync(tmp, MIGRATIONS_STAMP);
+    };
+    let count = 0;
     for (const name of files) {
-        const result = run('mariadb', ['-h', 'game-db', '-u', 'games', '-pgames', 'games'],
-            {input: fs.readFileSync(path.join(MIGRATIONS, name)), timeout: 120000});
+        const data = fs.readFileSync(path.join(MIGRATIONS, name)),
+            hash = crypto.createHash('sha256').update(data).digest('hex');
+        if (applied[name] === hash) continue;
+        const result = run('mariadb', ['-h', 'game-db', '-u', 'games', '-pgames', 'games'], {input: data, timeout: 120000});
         if (result.error) throw new Error('mariadb: ' + result.error.message);
         if (result.status !== 0) throw new Error('миграция ' + name + ': ' + tail(result.stderr || result.stdout, 15));
+        applied[name] = hash;
+        save();
+        count++;
     }
-    console.log('База обновлена: миграций ' + files.length);
+    console.log(count ? 'База обновлена: применено миграций ' + count + ' из ' + files.length :
+        'База уже обновлена: новых миграций нет (' + files.length + ')');
 }
 
 function ensureDeps() {

@@ -32,6 +32,7 @@
 
 | Задача | Ветка | Машина/модель | Статус | Владеет файлами/каталогами | Контракты и миграции |
 |---|---|---|---|---|---|
+| №153: меньше повторных проверок | `task/dev-cache` | A | в master | `tools/dev.js`; `tools/worker/hostdev.js`; `TODO.md` | нет |
 | №153: хелпер проверок и preflight-конфликт | `task/dev-helper` | A | в master | `tools/dev.js`; `tools/host.js`; `tools/worker/hostdev.js`, `worker.js`, `check.js`, `agent/rules.md`; `COORDINATION.md`, `TODO.md` | новых событий и миграций нет; агентские команды `tools/dev.js` |
 | Иконки вещей (PNG вместо эмодзи) | `task/item-icons` | A | в master | `clientsrc/scenes/main/ui/inventory.js`, `shop.js`, `merge.js`; `static/i/items/`; `static/css/style.css`; `static/game.html`; `static/js/client.js`; `TODO.md` | нет |
 | Трекер задач в игре, логин в «Персонажах» | `task/tracker` | B | в master | `serversrc/server_engine/tracker.js`, `game.js`, `db.js`; `clientsrc/scenes/main/ui/tracker.js`, `modal.js`, `events.js`, `game.js`, `scenes/characters.js`; `tools/tracker.js`; `static/css/style.css`, `game.html`, `chat.html`, `js/`; `local/init.sql`; `TODO.md`, `readme.MD` | событие `tracker`; миграции `040`, `041`; `TRACKER_OWNER_IDS`, `TRACKER` |

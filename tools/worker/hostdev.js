@@ -344,6 +344,36 @@ function nodeProblem() {
     return 'Воркер запущен на Node ' + process.version + ', нужен ' + wanted + '+: обновите Node на машине и перезапустите воркер';
 }
 
+function hashTree(hash, root, rel, onlyName) {
+    let entries;
+    try {
+        entries = fs.readdirSync(path.join(root, rel), {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name));
+    }
+    catch (e) {
+        return;
+    }
+    for (const entry of entries) {
+        if (entry.name === 'node_modules' || entry.name === '.git') continue;
+        const name = rel ? rel + '/' + entry.name : entry.name,
+            file = path.join(root, name);
+        if (entry.isSymbolicLink()) continue;
+        if (entry.isDirectory()) hashTree(hash, root, name, onlyName);
+        else if (entry.isFile()) {
+            hash.update(name + '\0');
+            if (!onlyName) hash.update(fs.readFileSync(file));
+        }
+    }
+}
+
+// Входы сборки: исходники клиента, общие серверные модули и список звуков
+function clientInputHash(cache, work) {
+    const hash = crypto.createHash('sha256');
+    hashTree(hash, path.join(cache, 'clientsrc'), '');
+    hashTree(hash, path.join(cache, 'serversrc', 'server_engine', 'lib'), '');
+    hashTree(hash, path.join(work, 'static', 'sound'), '', true);
+    return hash.digest('hex');
+}
+
 async function buildClient(s) {
     const problem = nodeProblem();
     if (problem) throw new Error(problem);
@@ -352,7 +382,25 @@ async function buildClient(s) {
     const clientsrc = path.join(cache, 'clientsrc'),
         lock = fs.readFileSync(path.join(clientsrc, 'package-lock.json')),
         stamp = crypto.createHash('sha256').update(lock).digest('hex'),
-        stampFile = path.join(cache, 'deps.stamp');
+        stampFile = path.join(cache, 'deps.stamp'),
+        inputHash = clientInputHash(cache, s.work),
+        buildStamp = path.join(cache, 'build.stamp'),
+        builtDir = path.join(cache, 'static', 'js'),
+        jsDir = makeRealDir(s.work, 'static/js'),
+        soundDir = makeRealDir(s.work, 'static/sound');
+    let cached = false;
+    try {
+        cached = fs.readFileSync(buildStamp, 'utf8').trim() === inputHash &&
+            BUILT.every((name) => fs.lstatSync(path.join(builtDir, name)).isFile());
+    }
+    catch (e) {
+    }
+    if (cached) {
+        for (const name of BUILT) atomicWrite(path.join(jsDir, name), fs.readFileSync(path.join(builtDir, name)));
+        atomicWrite(path.join(soundDir, 'files.json'), soundFiles(s.work));
+        s.log('Клиент не изменился, сборка пропущена');
+        return {ok: true, out: 'Клиент не изменился с прошлой сборки, /work/static/js уже актуален.'};
+    }
     requireNode();
     const npm = npmCommand(),
         env = hostEnv();
@@ -365,14 +413,11 @@ async function buildClient(s) {
         atomicWrite(stampFile, stamp);
         installed = true;
     }
-    fs.rmSync(path.join(cache, 'static', 'js'), {recursive: true, force: true});
+    fs.rmSync(builtDir, {recursive: true, force: true});
     const buildEnv = Object.assign({}, env, {WEBPACK_MODE: 'production'}),
         built = await run(npm, ['run', 'build'], {cwd: clientsrc, env: buildEnv, timeout: 600000});
     if (built.code !== 0) throw new Error('сборка клиента на хосте не прошла:\n' + built.out.slice(-4000));
 
-    const builtDir = path.join(cache, 'static', 'js'),
-        jsDir = makeRealDir(s.work, 'static/js'),
-        soundDir = makeRealDir(s.work, 'static/sound');
     for (const name of BUILT) {
         const file = path.join(builtDir, name);
         let st;
@@ -386,6 +431,7 @@ async function buildClient(s) {
         atomicWrite(path.join(jsDir, name), fs.readFileSync(file));
     }
     atomicWrite(path.join(soundDir, 'files.json'), soundFiles(s.work));
+    atomicWrite(buildStamp, inputHash);
     s.log('Клиент собран на хосте' + (installed ? ' (зависимости установлены)' : ''));
     return {ok: true, out: 'Клиент собран на хосте в /work/static/js (client.js, chat.js, minimap-render.js, sound-engine.js). ' +
         (built.out ? 'Вывод webpack:\n' + built.out.slice(-2000) : '')};
