@@ -5,7 +5,7 @@
  *  - скорость настоящих загрузок: слишком медленная картинка - канал плохой;
  *  - недавний обрыв связи с сервером (помним в localStorage, чтобы после перезагрузки страницы не повторить)
  */
-export default {good, setRtt, markBad, why};
+export default {good, setRtt, getRtt, markBad, why};
 
 const KEY = 'link-bad-at',
     // После обрыва или медленной загрузки не грузим впрок столько
@@ -19,6 +19,11 @@ let rtt = null,
 
 function setRtt(value) {
     rtt = value;
+}
+
+
+function getRtt() {
+    return rtt;
 }
 
 

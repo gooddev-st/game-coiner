@@ -4,6 +4,7 @@
  */
 
 import events from '../../events.js'
+import linkQuality from '../../linkquality.js'
 import findpath from '../../../serversrc/server_engine/lib/findpath.js'
 import collisions from '../../../serversrc/server_engine/lib/collisions.js'
 
@@ -13,12 +14,14 @@ export default {start, setRoom, setWalls, openGate, frame, enabled, setEnabled};
 const KEY = 'coiner_prediction',
     DIRECTIONS = ['left', 'up', 'right', 'down'],
     ATTACKS = ['slash', 'shoot', 'thrust'],
-    // Серверное положение - это наше недавнее: сколько храним пройденное, мс
-    HISTORY = 1000,
-    // Расхождение с пройденным, которое не правим, и при котором сразу ставим героя как на сервере, px
+    // Серверное положение - это наше недавнее: сколько храним пройденное, мс (с запасом на большой пинг)
+    HISTORY = 4000,
+    // Расхождение с пройденным, которое не правим, и сумма поправки, после которой сразу ставим героя как на сервере, px
     TOLERANCE = 12,
     SNAP = 120,
-    // Сервер столько не двигает героя, хотя мы идем: путь у него другой или его нет, мс
+    // За сколько поправка плавно гасится, с
+    CORRECTION_TIME = 0.4,
+    // Сервер столько не двигает героя, хотя мы идем: путь у него другой или его нет, мс (плюс запас на пинг)
     SERVER_STILL = 800,
     // Кадр дольше - вкладка была скрыта: начинаем с серверного положения, с
     FRAME_GAP = 0.25,
@@ -43,6 +46,9 @@ let started = false,
     server = null,
     serverMoved = 0,
     pathStarted = 0,
+    // Остаток поправки к предсказанному положению: гасим плавно, не тянем каждый кадр к старой точке
+    correctionX = 0,
+    correctionY = 0,
     area = null,
     last = 0;
 
@@ -139,6 +145,8 @@ function reset() {
     pos = null;
     path = [];
     history = [];
+    correctionX = 0;
+    correctionY = 0;
 }
 
 
@@ -195,10 +203,14 @@ function frame(unit) {
         return;
     }
 
+    let serverNew = false;
     if (data.x !== server.x || data.y !== server.y) {
         server = {x: data.x, y: data.y};
         serverMoved = now;
+        serverNew = true;
     }
+
+    applyCorrection(dt);
 
     const from = {x: pos.x, y: pos.y};
     step(data.speed * dt);
@@ -211,7 +223,7 @@ function frame(unit) {
         direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : (dy > 0 ? 'south' : 'north');
     }
 
-    reconcile(now, dt);
+    reconcile(now, dt, serverNew);
 
     unit.x = pos.x;
     unit.y = pos.y;
@@ -274,51 +286,85 @@ function step(distance) {
 }
 
 
-function reconcile(now, dt) {
-    const idle = !path.length && !Object.keys(pressed).length,
-        still = now - serverMoved;
+// Остаток поправки тратим равномерно за CORRECTION_TIME, затем столкновения поправят путь
+function applyCorrection(dt) {
+    if (!correctionX && !correctionY) return;
 
-    if (!idle && still > SERVER_STILL && now - pathStarted > SERVER_STILL) path = [];
-
-    history.push({t: now, x: pos.x, y: pos.y});
-    while (history[0].t < now - HISTORY) history.shift();
-
-    // Ближайшая к серверу точка пройденного
-    let near = history[0],
-        error = Infinity;
-    for (const point of history) {
-        const d = Math.hypot(server.x - point.x, server.y - point.y);
-        if (d < error) {
-            error = d;
-            near = point;
-        }
-    }
-
-    let shiftX = 0,
-        shiftY = 0;
-
-    if (error > SNAP) {
-        shiftX = server.x - pos.x;
-        shiftY = server.y - pos.y;
-        path = [];
-        history = [];
-    }
-    else if (error > TOLERANCE) {
-        const k = Math.min(1, dt * 8);
-        shiftX = (server.x - near.x) * k;
-        shiftY = (server.y - near.y) * k;
-    }
-    // Оба стоят: доводим до серверного положения
-    else if (idle && still > 200) {
-        const k = Math.min(1, dt * 10);
-        shiftX = (server.x - pos.x) * k;
-        shiftY = (server.y - pos.y) * k;
-    }
+    const k = Math.min(1, dt / CORRECTION_TIME),
+        shiftX = correctionX * k,
+        shiftY = correctionY * k;
 
     pos.x += shiftX;
     pos.y += shiftY;
+    correctionX -= shiftX;
+    correctionY -= shiftY;
+
+    // Пройденное смещается вместе с героем: сервер сравниваем с путем целиком, а не со старой точкой
     for (const point of history) {
         point.x += shiftX;
         point.y += shiftY;
     }
+
+    if (Math.abs(correctionX) < 0.05 && Math.abs(correctionY) < 0.05) {
+        correctionX = 0;
+        correctionY = 0;
+    }
+}
+
+
+function reconcile(now, dt, serverNew) {
+    const idle = !path.length && !Object.keys(pressed).length,
+        // На большом пинге сервер может не слать движение дольше: путь не сбрасываем, пока он не замолчит надолго
+        stillLimit = Math.max(SERVER_STILL, (linkQuality.getRtt() || 0) * 2 + 400),
+        still = now - serverMoved;
+
+    if (!idle && still > stillLimit && now - pathStarted > stillLimit) {
+        path = [];
+        correctionX = 0;
+        correctionY = 0;
+    }
+
+    // Ближайшая к серверу точка пройденного - это наше положение в момент серверного снимка
+    if (serverNew && history.length) {
+        let near = history[0],
+            error = Infinity;
+        for (const point of history) {
+            const d = Math.hypot(server.x - point.x, server.y - point.y);
+            if (d < error) {
+                error = d;
+                near = point;
+            }
+        }
+
+        if (error > SNAP) {
+            pos.x = server.x;
+            pos.y = server.y;
+            correctionX = 0;
+            correctionY = 0;
+            path = [];
+            history = [];
+        }
+        else if (error > TOLERANCE) {
+            // Запоминаем разницу целиком и гасим ее плавно: герой не идет назад каждый кадр
+            correctionX = server.x - near.x;
+            correctionY = server.y - near.y;
+        }
+        else {
+            // Сервер почти совпал - старую поправку не тратим, иначе она уведет героя мимо
+            correctionX = 0;
+            correctionY = 0;
+        }
+    }
+
+    // Оба стоят: доводим до серверного положения
+    if (idle && still > 200) {
+        const k = Math.min(1, dt * 10);
+        pos.x += (server.x - pos.x) * k;
+        pos.y += (server.y - pos.y) * k;
+        correctionX = 0;
+        correctionY = 0;
+    }
+
+    history.push({t: now, x: pos.x, y: pos.y});
+    while (history[0].t < now - HISTORY) history.shift();
 }
