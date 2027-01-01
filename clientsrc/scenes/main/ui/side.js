@@ -6,7 +6,7 @@ import {isTouchDevice} from "../touch";
  * ПК - ряд иконок вкладок у края; телефон - язычок, панель почти на весь экран.
  * Содержимое вкладок рисуют их модули (herotab.js, inventory.js, quests.js, journal.js, minimap.js, world.js) через onShow
  */
-export default {start, stop, update, open, isOpen, currentTab};
+export default {start, stop, update, open, isOpen, currentTab, onClose};
 
 const panel = document.getElementById('side-panel'),
     backdrop = document.getElementById('side-backdrop'),
@@ -21,7 +21,8 @@ const KEYS = {KeyC: 'hero', KeyI: 'hero', KeyK: 'quests', KeyJ: 'journal', KeyM:
     SWIPE = 60; // px вправо - закрыть
 
 const tabs = {},
-    badges = {};
+    badges = {},
+    closeHandlers = [];
 
 // Порядок кружков: сначала то, что надо сделать
 const KINDS = ['ready', 'active', 'new', 'unread', 'alert'];
@@ -51,8 +52,12 @@ handle && handle.addEventListener('click', (e) => {
 closeButton && closeButton.addEventListener('click', () => close(), false);
 backdrop && backdrop.addEventListener('click', () => close(), false);
 
-// Свайп вправо по панели закрывает ее
+// Свайп вправо по панели закрывает ее; портрет героя листается отдельно
 panel && panel.addEventListener('touchstart', (e) => {
+    if (e.target.closest && e.target.closest('#hero-tab-portrait')) {
+        swipe = null;
+        return;
+    }
     const touch = e.touches[0];
     swipe = touch ? {x: touch.clientX, y: touch.clientY} : null;
 }, {passive: true});
@@ -102,6 +107,15 @@ export function close(name) {
     backdrop && backdrop.classList.remove('open');
     document.documentElement.classList.remove('side-open');
     handle && (handle.firstChild.nodeValue = '‹');
+    closeHandlers.forEach((fn) => fn());
+}
+
+
+/**
+ * fn(): панель закрыли - закрыть зависимые окна
+ */
+export function onClose(fn) {
+    closeHandlers.push(fn);
 }
 
 

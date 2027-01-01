@@ -243,8 +243,8 @@ function render() {
     if (heroHint) {
         const touch = document.documentElement.classList.contains('touch');
         heroHint.textContent = touch ?
-            'Нажми на вещь — увидишь её свойства и кнопки' :
-            'Нажми на вещь — свойства и кнопки. Двойной клик — надеть или снять';
+            'Нажми на вещь — свойства и кнопки. Нажми другую ячейку — переставить' :
+            'Нажми на вещь — свойства и кнопки. Нажми другую ячейку — переставить. Двойной клик — надеть или снять';
     }
 
     const equipped = {},
@@ -276,22 +276,25 @@ function render() {
     }
 
     // Ячейки
+    const selectedItem = inventory.items.find((item) => item.id === selectedId);
+    gridElement.classList.toggle('move-mode', !!(selectedItem && !selectedItem.equipped && !selectedItem.companionEquipped));
     gridElement.innerHTML = '';
     for (let c = 0; c < inventory.size; c++) {
-        gridElement.appendChild(cellElement(cells[c]));
+        gridElement.appendChild(cellElement(cells[c], null, c));
     }
 
     renderCard();
 }
 
 
-function cellElement(item, emptyLabel) {
+function cellElement(item, emptyLabel, bagCell) {
     const element = document.createElement('div');
     element.className = 'inventory-cell';
 
     if (!item) {
         element.classList.add('empty');
         if (emptyLabel) element.innerHTML = '<span class="inventory-slot-label">' + emptyLabel + '</span>';
+        if (bagCell != null) element.addEventListener('click', () => onCellClick(bagCell, null), false);
         return element;
     }
 
@@ -305,10 +308,32 @@ function cellElement(item, emptyLabel) {
         (item.trophy ? ' inventory-quantity' : '') + '">' + badge + '</span>';
     element.title = itemName(item);
 
-    element.addEventListener('click', () => select(item.id), false);
+    if (bagCell != null) element.addEventListener('click', () => onCellClick(bagCell, item), false);
+    else element.addEventListener('click', () => select(item.id), false);
     element.addEventListener('dblclick', () => toggleEquip(item), false);
 
     return element;
+}
+
+
+function onCellClick(cell, item) {
+    const selected = inventory.items.find((it) => it.id === selectedId);
+
+    if (selected && !selected.equipped && !selected.companionEquipped) {
+        if (item && item.id === selected.id) {
+            select(item.id);
+            return;
+        }
+        if (selected.cell === cell) return;
+
+        selectedId = null;
+        confirmDiscard = false;
+        events.add('item-move', {id: selected.id, cell});
+        render();
+        return;
+    }
+
+    if (item) select(item.id);
 }
 
 

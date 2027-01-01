@@ -551,9 +551,13 @@ export default class Unit{
     }
 
 
-    drawCharacter(context, sx, sy){
+    drawCharacter(context, sx, sy, view){
         let x = sx + (this.width - this.character.width)/2,
             y = sy;
+
+        const state = view && view.state || this.state,
+            direction = view && view.direction || this.direction,
+            frame = view && view.frame != null ? view.frame : this.currentSpriteNum;
 
         // Герой в экипировке: базовый лист класса и отдельные слои видимых вещей
         if (this.appearance && gear.isHeroCharacter(this.data && this.data.character_id)) {
@@ -564,9 +568,9 @@ export default class Unit{
                 x, y,
                 width: this.character.width,
                 height: this.character.height,
-                state: this.state,
-                direction: this.direction,
-                frame: this.currentSpriteNum,
+                state,
+                direction,
+                frame,
             });
             return;
         }
@@ -576,7 +580,7 @@ export default class Unit{
             tint = this.boss ? BOSS_TINT : this.elite ? ELITE_TINT : (variant && !ownSheet ? variant.tint : null),
             character = tint && this.character.tinted ? this.character.tinted(tint) : newYear.dressed(this.data && this.data.character_id, this.character);
 
-        character.draw(context, x, y, this.state, this.direction, this.currentSpriteNum, this.width, this.height);
+        character.draw(context, x, y, state, direction, frame, this.width, this.height);
     }
 
 

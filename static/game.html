@@ -114,7 +114,7 @@
             .new-year #loading.loader::before, .new-year #loading.loader::after { animation: none; }
         }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.82" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.83" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -195,6 +195,20 @@
         </div>
         <p id="achievements-summary" class="achievements-summary"></p>
         <div id="achievements-rows"></div>
+    </div>
+    <div id="hero-details-backdrop" class="today-backdrop" style="display: none"></div>
+    <div id="hero-details-panel" class="today-panel hero-details-panel" style="display: none" role="dialog" aria-label="Подробнее о герое">
+        <div class="today-head">
+            <h2>Подробнее о герое</h2>
+            <button id="hero-details-close" type="button" title="Закрыть (Esc)">✕</button>
+        </div>
+        <div class="hero-details-body">
+            <div id="hero-details-stats" class="hero-tab-stats hero-details-stats"></div>
+            <div class="hero-details-actions">
+                <button type="button" id="hero-achievements" class="hero-achievements" style="display: none"></button>
+                <button type="button" id="hero-skills" class="hero-skills">✨ Умения <small>описание и кнопки ›</small></button>
+            </div>
+        </div>
     </div>
     <div id="class-panel" class="class-panel" style="display: none">
         <h2>Выбери класс</h2>
@@ -592,30 +606,36 @@
         <div class="side-content">
             <div id="side-tab-hero" class="side-tab">
                 <div class="hero-tab">
-                    <div class="hero-tab-col">
-                        <div class="hero-doll">
-                            <div id="inventory-slots-left" class="hero-doll-slots"></div>
-                            <canvas id="hero-tab-portrait" class="hero-tab-portrait" width="80" height="100"></canvas>
-                            <div id="inventory-slots-right" class="hero-doll-slots"></div>
-                        </div>
-                        <div class="companion-equip">
-                            <span class="companion-equip-label">Снаряжение спутника</span>
-                            <div id="companion-slot" class="companion-slot"></div>
-                        </div>
-                        <p id="inventory-hero-hint" class="inventory-hint hero-equip-hint"></p>
+                    <div class="hero-tab-head">
                         <div class="hero-tab-title">
                             <h3><span id="hero-tab-name"></span> <small id="hero-tab-class"></small></h3>
                             <p id="hero-tab-room" class="hero-tab-room"></p>
-                            <button type="button" id="hero-achievements" class="hero-achievements" style="display: none"></button>
-                            <button type="button" id="hero-skills" class="hero-skills">✨ Умения <small>описание и кнопки ›</small></button>
                             <div class="hero-tab-level"><span id="hero-tab-level"></span><div class="quest-bar"><div id="hero-tab-exp-bar"></div></div><span id="hero-tab-exp"></span></div>
                         </div>
-                        <div id="hero-tab-stats" class="hero-tab-stats"></div>
                     </div>
-                    <div class="hero-tab-col">
-                        <div class="hero-bag-title">Сумка</div>
-                        <div id="inventory-grid" class="inventory-grid"></div>
-                        <div id="inventory-card" class="inventory-card"></div>
+                    <div class="hero-tab-main">
+                        <div class="hero-tab-col hero-tab-doll-col">
+                            <div class="hero-doll">
+                                <div id="inventory-slots-left" class="hero-doll-slots"></div>
+                                <canvas id="hero-tab-portrait" class="hero-tab-portrait" width="80" height="100"></canvas>
+                                <div id="inventory-slots-right" class="hero-doll-slots"></div>
+                            </div>
+                            <div class="companion-equip">
+                                <span class="companion-equip-label">Снаряжение спутника</span>
+                                <div id="companion-slot" class="companion-slot"></div>
+                            </div>
+                            <p class="hero-portrait-hint">Потяни портрет влево-вправо — поворот</p>
+                        </div>
+                        <div class="hero-tab-col hero-tab-bag-col">
+                            <div class="hero-bag-title">Сумка</div>
+                            <div id="inventory-grid" class="inventory-grid"></div>
+                            <div id="inventory-card" class="inventory-card"></div>
+                        </div>
+                    </div>
+                    <div class="hero-tab-foot">
+                        <div id="hero-tab-stats" class="hero-tab-stats"></div>
+                        <button type="button" id="hero-details-open" class="hero-details-open">Подробнее о герое ›</button>
+                        <p id="inventory-hero-hint" class="inventory-hint hero-equip-hint"></p>
                     </div>
                 </div>
             </div>
@@ -765,7 +785,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '3.38';
+    window.CLIENT_VERSION = '3.39';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

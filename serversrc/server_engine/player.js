@@ -502,6 +502,7 @@ Player.prototype.init = function () {
 
     this.on('item-equip', (id) => this.equipItem(id));
     this.on('item-unequip', (id) => this.unequipItem(id));
+    this.on('item-move', (data) => this.moveItem(data));
     this.on('item-companion-equip', (id) => this.companionEquipItem(id));
     this.on('item-companion-unequip', (id) => this.unequipCompanionItem(id));
     this.on('item-discard', (id) => this.discardItem(id));
@@ -1107,6 +1108,34 @@ Player.prototype.unequipItem = function (id) {
     db.updateItemPlace(item);
 
     this.recalcStats();
+    this.sendInventory();
+};
+
+
+/**
+ * Переставить вещь сумки в ячейку: пустая - просто перенести, занятая - поменять местами
+ * @param data - {id, cell}
+ */
+Player.prototype.moveItem = function (data) {
+    if (!data) return;
+
+    const item = this.findItem(data.id),
+        cell = Number(data.cell);
+
+    if (!item || item.equipped || item.companionEquipped) return;
+    if (!Number.isInteger(cell) || cell < 0 || cell >= items.INVENTORY_SIZE) return;
+    if (item.cell === cell) return;
+
+    const other = this.items.find((it) => !it.equipped && !it.companionEquipped && it.id && it.cell === cell),
+        oldCell = item.cell;
+
+    if (other && other !== item) {
+        other.cell = oldCell;
+        db.updateItemPlace(other);
+    }
+
+    item.cell = cell;
+    db.updateItemPlace(item);
     this.sendInventory();
 };
 

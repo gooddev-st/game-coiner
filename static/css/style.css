@@ -1353,6 +1353,12 @@ html.touch,
 .inventory-cell.selected{
     background: rgba(255,184,0,.25);
 }
+.inventory-grid.move-mode .inventory-cell:not(.selected){
+    cursor: pointer;
+}
+.inventory-grid.move-mode .inventory-cell.empty{
+    border-color: rgba(255,184,0,.4);
+}
 .shop-panel.merge-panel{
     box-sizing: border-box;
     text-align: center;
@@ -3571,18 +3577,33 @@ span.quest-claimed{
     color: #9a8d68;
 }
 
-/* Вкладка «Герой»: слева герой с надетым и характеристики, справа сумка и карточка вещи; узко - одной колонкой */
+/* Вкладка «Герой»: шапка, ниже слева герой со слотами, справа вплотную сумка; узко - одной колонкой */
 .hero-tab{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    gap: 8px;
+}
+.hero-tab-main{
     display: -webkit-flex;
     display: flex;
     -webkit-flex-wrap: wrap;
     flex-wrap: wrap;
-    gap: 14px 18px;
+    -webkit-align-items: flex-start;
+    align-items: flex-start;
+    gap: 10px 12px;
 }
 .hero-tab-col{
-    -webkit-flex: 1 1 250px;
-    flex: 1 1 250px;
     min-width: 0;
+}
+.hero-tab-doll-col{
+    -webkit-flex: 0 0 auto;
+    flex: 0 0 auto;
+}
+.hero-tab-bag-col{
+    -webkit-flex: 1 1 242px;
+    flex: 1 1 242px;
 }
 .hero-doll{
     display: -webkit-flex;
@@ -3592,7 +3613,7 @@ span.quest-claimed{
     -webkit-align-items: center;
     align-items: center;
     gap: 10px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
 .hero-doll-slots{
     display: grid;
@@ -3603,7 +3624,7 @@ span.quest-claimed{
     align-items: center;
     justify-content: center;
     gap: 8px;
-    margin: -2px 0 8px;
+    margin: -2px 0 4px;
 }
 .companion-equip-label{
     font-size: 11px;
@@ -3629,9 +3650,18 @@ span.quest-claimed{
     background: rgba(255,184,0,.08);
     border: 1px solid rgba(255,184,0,.4);
     border-radius: 8px;
+    cursor: ew-resize;
+    touch-action: none;
+    -ms-touch-action: none;
+}
+.hero-portrait-hint{
+    margin: 0 0 4px;
+    color: rgba(243,234,210,.55);
+    font-size: 10px;
+    text-align: center;
 }
 .hero-tab-title{
-    margin-bottom: 6px;
+    margin-bottom: 2px;
 }
 .hero-tab-title h3{
     margin: 0 0 2px;
@@ -3650,10 +3680,83 @@ span.quest-claimed{
 .hero-tab-level .quest-bar div{
     background: #7fd4ff;
 }
+.hero-tab-foot{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    gap: 6px;
+}
 .hero-tab-stats{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    gap: 4px;
+}
+.hero-tab-stat-row{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+}
+.hero-tab-chip{
+    display: -webkit-inline-flex;
+    display: inline-flex;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    background: rgba(255,184,0,.06);
+    border: 1px solid rgba(255,184,0,.2);
+    border-radius: 5px;
+    color: #c9bd9a;
+    font-size: 11px;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+.hero-tab-chip b{
+    color: #ffb800;
+}
+.hero-tab-chip .item-icon-inline{
+    width: 14px;
+    height: 14px;
+}
+button.hero-details-open{
+    min-height: 34px;
+    width: 100%;
+    padding: 5px 9px;
+    background: rgba(255,184,0,.1);
+    border: 1px solid rgba(255,184,0,.5);
+    border-radius: 6px;
+    color: #ffe9a8;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+.hero-details-panel{
+    width: min(460px, calc(100vw - 24px));
+}
+.hero-details-body{
+    -webkit-flex: 1 1 auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.hero-details-stats{
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0 14px;
+    margin-bottom: 8px;
+}
+.hero-details-actions{
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
 }
 .hero-tab-stat{
     display: -webkit-flex;
@@ -6552,7 +6655,9 @@ html:not(.touch) .tracker-button{
     min-height: 40px;
 }
 .side-panel button.hero-achievements,
-.side-panel button.hero-skills{
+.side-panel button.hero-skills,
+.hero-details-panel button.hero-achievements,
+.hero-details-panel button.hero-skills{
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -6572,7 +6677,9 @@ html:not(.touch) .tracker-button{
     cursor: pointer;
 }
 .side-panel .hero-achievements small,
-.side-panel .hero-skills small{
+.side-panel .hero-skills small,
+.hero-details-panel .hero-achievements small,
+.hero-details-panel .hero-skills small{
     color: #c9b98a;
 }
 
