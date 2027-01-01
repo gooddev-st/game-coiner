@@ -215,6 +215,9 @@ export function iconKey(item) {
  * @param extraClass - дополнительный css-класс (например item-icon-inline для строки с именем)
  */
 export function iconHtml(item, extraClass) {
+    if (item && item.trophy) {
+        return '<img class="item-icon' + (extraClass ? ' ' + extraClass : '') + '" src="i/items/' + (item.icon || 'trophy-gob') + '.png" alt="">';
+    }
     const base = ICON_BASES[iconKey(item)] || 'armor',
         rarity = RARITY_NAMES[item.rarity] ? item.rarity : 'common';
     return '<img class="item-icon' + (extraClass ? ' ' + extraClass : '') + '" src="i/items/' + base + '-' + rarity + '.png" alt="">';
@@ -222,12 +225,15 @@ export function iconHtml(item, extraClass) {
 
 
 export function itemName(item) {
+    if (item && item.trophy) {
+        return (item.name || 'Трофей') + ((Number(item.quantity) || 1) > 1 ? ' ×' + item.quantity : '');
+    }
     return NAMES[iconKey(item)] + ' ' + item.level + ' ур.' + (item.sharpen ? ' +' + item.sharpen : '');
 }
 
 
 function fits(item) {
-    return item.slot !== 'weapon' || item.class === inventory.heroClass;
+    return !item.trophy && (item.slot !== 'weapon' || item.class === inventory.heroClass);
 }
 
 
@@ -290,11 +296,13 @@ function cellElement(item, emptyLabel) {
     }
 
     element.classList.add('rarity-' + item.rarity);
-    if (!fits(item)) element.classList.add('unfit');
+    if (!item.trophy && !fits(item)) element.classList.add('unfit');
     if (item.id === selectedId) element.classList.add('selected');
     if (isNew(item)) element.classList.add('new');
 
-    element.innerHTML = '<span class="inventory-icon">' + iconHtml(item) + '</span><span class="inventory-level">' + item.level + '</span>';
+    const badge = item.trophy ? '×' + (Number(item.quantity) || 1) : item.level;
+    element.innerHTML = '<span class="inventory-icon">' + iconHtml(item) + '</span><span class="inventory-level' +
+        (item.trophy ? ' inventory-quantity' : '') + '">' + badge + '</span>';
     element.title = itemName(item);
 
     element.addEventListener('click', () => select(item.id), false);
@@ -313,6 +321,7 @@ function select(id) {
 
 
 function toggleEquip(item) {
+    if (item.trophy) return;
     if (item.companionEquipped) events.add('item-companion-unequip', item.id);
     else if (item.equipped) events.add('item-unequip', item.id);
     else if (fits(item)) events.add('item-equip', item.id);
@@ -333,6 +342,11 @@ function statText(stat, value, signed) {
  * @returns {string} html
  */
 export function itemDetails(item, items, heroClass) {
+    if (item.trophy) {
+        return '<p class="inventory-compare">Трофей для заданий · в стопке до ' + (item.stack || 1) + '</p>' +
+            (item.desc ? '<p class="inventory-desc">' + item.desc + '</p>' : '');
+    }
+
     const fitsHero = (it) => it.slot !== 'weapon' || it.class === heroClass,
         worn = items.find((it) => it.equipped && !it.companionEquipped && it.slot === item.slot),
         current = !item.equipped && !item.companionEquipped && worn && fitsHero(worn) ? worn : null;
@@ -367,11 +381,14 @@ function renderCard() {
         return;
     }
 
-    const canCompanion = !item.companionEquipped && (item.slot === 'helmet' || item.slot === 'amulet') &&
+    const canCompanion = !item.trophy && !item.companionEquipped && (item.slot === 'helmet' || item.slot === 'amulet') &&
         inventory.companion && inventory.companion.current;
 
-    let mainAction;
-    if (item.companionEquipped) {
+    let mainAction = '';
+    if (item.trophy) {
+        mainAction = '';
+    }
+    else if (item.companionEquipped) {
         mainAction = '<button type="button" data-action="companion-unequip">Снять</button>';
     }
     else {
@@ -385,7 +402,7 @@ function renderCard() {
     cardElement.innerHTML =
         '<button type="button" class="inventory-card-close" data-action="close" title="Закрыть">✕</button>' +
         '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + iconHtml(item, 'item-icon-inline') + ' ' + itemName(item) + '</h3>' +
-        '<p class="inventory-rarity">' + RARITY_NAMES[item.rarity] + '</p>' +
+        '<p class="inventory-rarity">' + (item.trophy ? 'Трофей' : RARITY_NAMES[item.rarity]) + '</p>' +
         itemDetails(item, inventory.items, inventory.heroClass) +
         '<div class="inventory-actions">' + mainAction +
         '<button type="button" data-action="discard" class="discard">' + (confirmDiscard ? 'Точно выбросить?' : 'Выбросить') + '</button></div>';

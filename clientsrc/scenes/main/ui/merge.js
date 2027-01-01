@@ -167,7 +167,7 @@ function stop() {
 
 
 function bag() {
-    return (data.items || []).filter((item) => !item.equipped && !item.companionEquipped);
+    return (data.items || []).filter((item) => !item.trophy && !item.equipped && !item.companionEquipped);
 }
 
 

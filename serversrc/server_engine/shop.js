@@ -67,7 +67,7 @@ function talker(room_id, character_id) {
  * @param item
  */
 function sharpenPrice(item) {
-    if (!item || item.slot !== 'weapon' || (item.sharpen || 0) >= SHARPEN_MAX) return null;
+    if (!item || item.trophy || item.slot !== 'weapon' || (item.sharpen || 0) >= SHARPEN_MAX) return null;
     const next = (item.sharpen || 0) + 1;
     return SHARPEN_BASE_PRICE * next * next;
 }
@@ -78,6 +78,7 @@ function sharpenPrice(item) {
  * @param item
  */
 function sellPrice(item) {
+    if (!item || item.trophy) return 0;
     return Math.max(1, Math.round(item.level * SELL_PER_LEVEL * (SELL_RARITY[item.rarity] || 1)));
 }
 

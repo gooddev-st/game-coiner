@@ -4,6 +4,8 @@
  * так же хранится в БД (items) и уходит клиенту
  */
 
+const quest_items = require('./quest_items.js');
+
 const SLOTS = ['weapon', 'armor', 'helmet', 'amulet'];
 
 const INVENTORY_SIZE = 12;
@@ -164,7 +166,7 @@ function stats(item) {
  * Действует ли вещь на героя: оружие - только своего класса
  */
 function fits(item, heroClass) {
-    return item.slot !== 'weapon' || item.class === heroClass;
+    return !item.trophy && (item.slot !== 'weapon' || item.class === heroClass);
 }
 
 
@@ -172,7 +174,7 @@ function fits(item, heroClass) {
  * Можно ли отдать вещь спутнику: только амулет или шлем
  */
 function companionFits(item) {
-    return !!item && (item.slot === 'amulet' || item.slot === 'helmet');
+    return !!item && !item.trophy && (item.slot === 'amulet' || item.slot === 'helmet');
 }
 
 
@@ -185,7 +187,7 @@ function totals(items, heroClass) {
     const result = {damage: 0, health: 0, armor: 0, speed: 0, recharge: 0, exp: 0};
 
     items.forEach((item) => {
-        if (!item.equipped || item.companionEquipped || !fits(item, heroClass)) return;
+        if (item.trophy || !item.equipped || item.companionEquipped || !fits(item, heroClass)) return;
 
         const s = stats(item);
         for (const k in s) result[k] = (result[k] || 0) + s[k];
@@ -202,6 +204,28 @@ function totals(items, heroClass) {
  * Для клиента: вещь со свойствами и типом оружия (для иконки)
  */
 function info(item) {
+    if (item.trophy) {
+        const def = quest_items.get(item.trophy) || {};
+
+        return {
+            id: item.id,
+            slot: 'trophy',
+            trophy: item.trophy,
+            name: def.name || item.trophy,
+            icon: def.icon || 'trophy-gob',
+            desc: def.desc || '',
+            quantity: Number(item.quantity) || 1,
+            stack: def.stack || 20,
+            rarity: 'common',
+            level: 0,
+            stats: {},
+            sharpen: 0,
+            equipped: false,
+            companionEquipped: false,
+            cell: item.cell,
+        };
+    }
+
     return {
         id: item.id,
         slot: item.slot,
@@ -227,7 +251,7 @@ function appearance(items, heroClass) {
     const result = {};
 
     (items || []).forEach((item) => {
-        if (!item.equipped || item.companionEquipped || !fits(item, heroClass)) return;
+        if (item.trophy || !item.equipped || item.companionEquipped || !fits(item, heroClass)) return;
 
         const rarity = RARITIES[Number(item.rarity)] || RARITIES[0],
             entry = {

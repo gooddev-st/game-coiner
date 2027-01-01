@@ -27,6 +27,7 @@ const camps = require("../camps.js");
 const skills = require("./skills.js");
 const profiles = require("./profiles.js");
 const items = require("../items.js");
+const quest_items = require('../quest_items.js');
 const rush = require('../rush.js');
 const shop = require("../shop.js");
 
@@ -1230,6 +1231,13 @@ Npc.prototype.onDie = function() {
             item = items.generate(this.level, killer.className, rare ? 1 : undefined);
         room.addItem(this.x + 20, this.y + 6, item);
         balance.addItemDrop(item.rarity);
+    }
+
+    // Трофеи вида: падают на землю и подбираются в сумку
+    if (room && this.level != null) {
+        quest_items.rollDrops(this).forEach((trophy, index) => {
+            room.addTrophy(this.x - 6 + index * 24, this.y + 6, trophy);
+        });
     }
 
     let content = this.content;

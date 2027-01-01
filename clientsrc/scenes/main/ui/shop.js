@@ -173,7 +173,7 @@ function resetSelection() {
 
 function pruneSelection() {
     const items = data.items || [],
-        sellable = new Set(items.filter((item) => !item.equipped && !item.companionEquipped).map((item) => item.id));
+        sellable = new Set(items.filter((item) => !item.trophy && !item.equipped && !item.companionEquipped).map((item) => item.id));
 
     if (activeId != null && !items.some((item) => item.id === activeId)) activeId = null;
 
@@ -518,7 +518,7 @@ function setState(state) {
     activeId = findItem(state.activeId) ? state.activeId : null;
 
     const item = findItem(state.confirmId);
-    confirm = item && !item.equipped && !item.companionEquipped ? {ids: [item.id], total: item.sellPrice, item} : null;
+    confirm = item && !item.trophy && !item.equipped && !item.companionEquipped ? {ids: [item.id], total: item.sellPrice, item} : null;
 
     clampPotionCount();
     render();
@@ -526,7 +526,7 @@ function setState(state) {
 
 
 function visibleItems() {
-    const list = (data.items || []).filter((item) => !item.equipped && !item.companionEquipped);
+    const list = (data.items || []).filter((item) => !item.trophy && !item.equipped && !item.companionEquipped);
 
     return list.sort((a, b) => {
         if (sortMode === 'price') return (b.sellPrice || 0) - (a.sellPrice || 0);
@@ -564,7 +564,7 @@ function selectItem(id) {
 
 // Продажа одной вещи: заточенная и эпическая - через подтверждение
 function sellItem(item) {
-    if (!item || item.equipped || item.companionEquipped || !canShop || pending || Date.now() < sellAfter) return;
+    if (!item || item.trophy || item.equipped || item.companionEquipped || !canShop || pending || Date.now() < sellAfter) return;
 
     if (item.sharpen || item.rarity === 'epic') {
         confirm = {ids: [item.id], total: item.sellPrice, item};
@@ -600,10 +600,18 @@ function renderSellCard() {
         return;
     }
 
-    let actions = item.equipped || item.companionEquipped ?
-        '<button type="button" data-action="toggle">Снять</button>' :
-        '<button type="button" data-action="toggle"' + (fits(item) ? '' : ' disabled') + '>Надеть</button>' +
+    let actions;
+    if (item.trophy) {
+        actions = '<button type="button" class="shop-sell-button" data-action="sell-one" disabled>Трофей не продаётся</button>';
+    }
+    else if (item.companionEquipped) {
+        actions = '<button type="button" data-action="toggle">Снять</button>';
+    }
+    else {
+        actions = '<button type="button" data-action="toggle"' + (item.equipped ? '' : fits(item) ? '' : ' disabled') + '>' +
+            (item.equipped ? 'Снять' : 'Надеть') + '</button>' +
             '<button type="button" class="shop-sell-button" data-action="sell-one"' + (!canShop || pending ? ' disabled' : '') + '>Продать за ' + item.sellPrice + ' 🪙</button>';
+    }
 
     sellCard.innerHTML = '<h3 style="color:' + RARITY_COLORS[item.rarity] + '">' + iconHtml(item, 'item-icon-inline') + ' ' + itemName(item) + '</h3>' +
         '<p class="inventory-rarity">' + RARITY_NAMES[item.rarity] + (item.sharpen ? ', при продаже заточка пропадёт' : '') + '</p>' +
@@ -611,7 +619,8 @@ function renderSellCard() {
         itemDetails(item, data.items, data.heroClass) +
         (item.equipped || item.companionEquipped ? '<p class="inventory-hint">Чтобы продать, сначала сними.</p>' : '');
 
-    sellCard.querySelector('button[data-action="toggle"]').addEventListener('click', () => toggleEquip(item), false);
+    const toggleButton = sellCard.querySelector('button[data-action="toggle"]');
+    toggleButton && toggleButton.addEventListener('click', () => toggleEquip(item), false);
     const sellButton = sellCard.querySelector('button[data-action="sell-one"]');
     sellButton && sellButton.addEventListener('click', () => sellItem(item), false);
 }

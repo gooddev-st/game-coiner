@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS `item` (
     `level` INT NOT NULL,
     `rarity` TINYINT NOT NULL DEFAULT 0,
     `bonuses` TEXT NOT NULL,
+    `trophy` VARCHAR(48) NULL,
+    `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
     `sharpen` INT NOT NULL DEFAULT 0,
     `equipped` TINYINT NOT NULL DEFAULT 0,
     `cell` TINYINT NULL,

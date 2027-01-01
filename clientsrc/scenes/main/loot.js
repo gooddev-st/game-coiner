@@ -2,7 +2,19 @@ import characters from "../../characters";
 import {RARITY_COLORS} from "./ui/inventory";
 
 // Вещь на земле (character_id 'item_<редкость>'): мешок со свечением цвета редкости
-const ITEM_PREFIX = 'item_';
+// Трофей на земле (character_id 'trophy-<вид>'): картинка из static/i/items
+const ITEM_PREFIX = 'item_',
+    TROPHY_PREFIX = 'trophy-';
+
+function isTrophy(character_id) {
+    return String(character_id).startsWith(TROPHY_PREFIX);
+}
+
+function trophyImage(character_id) {
+    const image = new Image();
+    image.src = 'i/items/' + character_id + '.png';
+    return image;
+}
 
 function lootCharacter(character_id) {
     if (String(character_id).startsWith(ITEM_PREFIX)) return characters.get('sack');
@@ -28,6 +40,7 @@ export default class {
 
         this.character_id = character_id;
         this.character = lootCharacter(character_id);
+        this.image = isTrophy(character_id) ? trophyImage(character_id) : null;
         this.glow = lootGlow(character_id);
 
         this.state = 'default';
@@ -46,6 +59,7 @@ export default class {
         this.y = y;
         this.character_id = character_id;
         this.character = lootCharacter(character_id);
+        this.image = isTrophy(character_id) ? trophyImage(character_id) : null;
         this.glow = lootGlow(character_id);
     }
 
@@ -87,6 +101,13 @@ export default class {
 
 
     drawCharacter(camera, x, y){
+        if (this.image) {
+            if (this.image.complete && this.image.naturalWidth) {
+                const size = Math.max(this.width, this.height);
+                camera.context.drawImage(this.image, x + (this.width - size) / 2, y - size, size, size);
+            }
+            return;
+        }
         x = x - (this.character.width-this.width)/2;
         y = y - this.character.height;
         this.character.draw(camera.context, x, y, this.state, null, this.currentSpriteNum, this.width, this.height);

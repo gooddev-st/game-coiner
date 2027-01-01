@@ -17,7 +17,7 @@ const panel = document.getElementById('side-tab-quests'),
     content = document.getElementById('quests-content'),
     tracker = document.getElementById('quest-tracker');
 
-const ICONS = {kill: '⚔️', killAny: '⚔️', coins: '🪙', reach: '🧭', dungeon: '🕳️', commander: '👑', rank: '⭐', gate: '🚪', merge: '✨', elite: '★', claims: '📜', caves: '🕳️', sharpen: '🗡️'};
+const ICONS = {kill: '⚔️', killAny: '⚔️', collect: '🦴', coins: '🪙', reach: '🧭', dungeon: '🕳️', commander: '👑', rank: '⭐', gate: '🚪', merge: '✨', elite: '★', claims: '📜', caves: '🕳️', sharpen: '🗡️'};
 
 // Задания без предела (старые, объединение вещей) собираются в отдельную группу
 const GROUP_OTHER = '__other',

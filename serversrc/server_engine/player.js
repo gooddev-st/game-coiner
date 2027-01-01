@@ -33,6 +33,7 @@ const cemetery = require('./cemetery.js');
 const classes = require('./classes.js');
 const heroSkills = require('./hero_skills.js');
 const items = require('./items.js');
+const quest_items = require('./quest_items.js');
 const companions = require('./companions.js');
 const shop = require('./shop.js');
 const balance = require('./balance.js');
@@ -248,7 +249,7 @@ function Player(id, name, socket, data) {
 
     this.setupClass();
 
-    this.neededLoot = {'coin':1, 'sack':1, 'item':1};
+    this.neededLoot = {'coin':1, 'sack':1, 'item':1, 'trophy':1};
 
     this.alredyInit = false;
 
@@ -662,6 +663,7 @@ Player.prototype.reset = function (socket) {
 Player.prototype.eating = function (loot) {
 
     if (loot.type === 'item') return this.pickItem(loot.item);
+    if (loot.type === 'trophy') return this.pickTrophy(loot.trophy, loot.quantity || 1);
 
     let
         x = loot.x + loot.width/2,
@@ -855,7 +857,18 @@ function loadItems(rows) {
         const item = Object.assign({}, row, {
             equipped: !!row.equipped,
             companionEquipped: !!row.companion_equipped,
+            quantity: Math.max(1, Number(row.quantity) || 1),
         });
+
+        if (item.trophy) {
+            item.equipped = false;
+            item.companionEquipped = false;
+            item.slot = 'trophy';
+            if (item.cell == null || item.cell < 0 || item.cell >= items.INVENTORY_SIZE || cells[item.cell]) item.cell = null;
+            else cells[item.cell] = true;
+            list.push(item);
+            return;
+        }
 
         if (item.companionEquipped && !companionTaken && !item.equipped && items.companionFits(item)) {
             companionTaken = true;
@@ -922,6 +935,7 @@ Player.prototype.pickItem = function (item) {
 
     sound_event.add('eat_coin1', this.room_id, this.x, this.y);
     events.one(this.socket, "inventory", "pick", {item: items.info(item)});
+    quests.onItems(this);
 
     db.createItem(this.db_id, item)
         .then((id) => {
@@ -934,6 +948,119 @@ Player.prototype.pickItem = function (item) {
             this.items = this.items.filter((it) => it !== item);
             this.sendInventory();
         });
+};
+
+
+/**
+ * Место для трофея в сумке: есть ли стопка с запасом или свободная ячейка
+ */
+Player.prototype.trophyRoom = function (trophy) {
+    const def = quest_items.get(trophy);
+    if (!def) return false;
+
+    const stack = (this.items || []).some((item) => item.trophy === trophy && (Number(item.quantity) || 1) < def.stack);
+    return stack || this.freeCell() !== null;
+};
+
+
+/**
+ * Подобрать трофей: досыпаем в существующую стопку или заводим новую ячейку
+ */
+Player.prototype.pickTrophy = function (trophy, quantity) {
+    const def = quest_items.get(trophy);
+    if (!def) return;
+
+    quantity = Math.max(1, Number(quantity) || 1);
+
+    // Сначала дозаполняем неполные стопки
+    for (const stack of this.items || []) {
+        if (quantity <= 0) break;
+        if (stack.trophy !== trophy) continue;
+
+        const have = Number(stack.quantity) || 1,
+            add = Math.min(quantity, def.stack - have);
+        if (add <= 0) continue;
+
+        stack.quantity = have + add;
+        quantity -= add;
+        db.updateItemQuantity(stack);
+    }
+
+    if (quantity <= 0) {
+        this.trophyPicked(trophy);
+        this.sendInventory();
+        return;
+    }
+
+    const cell = this.freeCell();
+    if (cell === null) return;
+
+    const item = quest_items.newItem(trophy, quantity);
+    item.cell = cell;
+    this.items.push(item);
+    journal.add(this, 'item', {item: items.info(item)});
+
+    sound_event.add('eat_coin1', this.room_id, this.x, this.y);
+    events.one(this.socket, "inventory", "pick", {item: items.info(item)});
+    quests.onItems(this);
+
+    db.createItem(this.db_id, item)
+        .then((id) => {
+            item.id = id;
+            this.sendInventory();
+        })
+        .catch((err) => {
+            log("Ошибка записи трофея героя " + this.name);
+            log(err);
+            this.items = this.items.filter((it) => it !== item);
+            this.sendInventory();
+        });
+};
+
+
+Player.prototype.trophyPicked = function (trophy) {
+    const def = quest_items.get(trophy);
+    if (!def) return;
+
+    journal.add(this, 'item', {item: items.info({trophy, quantity: 1})});
+    sound_event.add('eat_coin1', this.room_id, this.x, this.y);
+    quests.onItems(this);
+};
+
+
+/**
+ * Списать трофеи из сумки (при сдаче задания «собери»)
+ * @returns {number} - сколько списано
+ */
+Player.prototype.removeTrophies = function (trophy, quantity) {
+    let left = Math.max(0, Number(quantity) || 0),
+        removed = 0;
+
+    for (const item of [...(this.items || [])]) {
+        if (left <= 0) break;
+        if (item.trophy !== trophy) continue;
+
+        const have = Number(item.quantity) || 1,
+            take = Math.min(have, left);
+
+        left -= take;
+        removed += take;
+
+        if (take >= have) {
+            this.items = this.items.filter((it) => it !== item);
+            if (item.id) db.deleteItem(item.id);
+        }
+        else {
+            item.quantity = have - take;
+            if (item.id) db.updateItemQuantity(item);
+        }
+    }
+
+    if (removed) {
+        this.changed = true;
+        this.sendInventory();
+    }
+    return removed;
 };
 
 
@@ -1067,6 +1194,7 @@ Player.prototype.discardItem = function (id) {
     db.deleteItem(item.id);
 
     if (item.equipped || item.companionEquipped) this.recalcStats();
+    if (item.trophy) quests.onItems(this);
     this.sendInventory();
 };
 
@@ -1316,7 +1444,7 @@ Player.prototype.shopMerge = function (ids) {
     const fail = (reason) => this.shopResult(false, {action: 'merge', reason}),
         list = Array.isArray(ids) ? [...new Set(ids)].map((id) => this.findItem(id)) : [];
 
-    if (list.length !== shop.MERGE.count || list.some((item) => !item || item.equipped || item.companionEquipped ||
+    if (list.length !== shop.MERGE.count || list.some((item) => !item || item.trophy || item.equipped || item.companionEquipped ||
         item.rarity !== list[0].rarity || item.rarity > shop.MERGE.maxRarity)) {
         return fail('items');
     }
@@ -1364,7 +1492,7 @@ Player.prototype.shopSell = function (id) {
     }
 
     const item = this.findItem(id);
-    if (!item || item.equipped || item.companionEquipped) {
+    if (!item || item.trophy || item.equipped || item.companionEquipped) {
         this.shopResult(false, {action: 'sell', reason: 'items'});
         return;
     }
@@ -2628,8 +2756,9 @@ Player.prototype.setDirection = function() {
  * @returns {boolean}
  */
 Player.prototype.needed = function (loot) {
-    // За вещью идем, только если есть место
-    if (loot.type === 'item' && this.freeCell() === null) {
+    // За вещью или трофеем идем, только если есть место
+    if ((loot.type === 'item' && this.freeCell() === null) ||
+        (loot.type === 'trophy' && !this.trophyRoom(loot.trophy))) {
         const now = Date.now();
         if (!this.fullNoticeAt || now - this.fullNoticeAt > INVENTORY_FULL_EVERY) {
             this.fullNoticeAt = now;

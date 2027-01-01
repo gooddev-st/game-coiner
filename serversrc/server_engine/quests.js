@@ -5,6 +5,7 @@
 const db = require('./db.js');
 const rooms = require('./rooms.js');
 const items = require('./items.js');
+const quest_items = require('./quest_items.js');
 const balance = require('./balance.js');
 const events = require('./events.js');
 const sound_event = require('./sound_event.js');
@@ -51,11 +52,15 @@ const STORY = {
         {key: 'sharpen', kind: 'sharpen', title: 'Острый клинок', need: 1,
             desc: 'Загляни в лавку к Яромиру и заточи своё оружие: каждый уровень заточки добавляет урона. Простое оружие твоего класса уже надето на героя; если его нет — новое падает с мобов.'},
         {key: 'secret', kind: 'dungeon', title: 'Первый костёр', need: 1},
+        {key: 'ears', kind: 'collect', item: 'gob_ear', title: 'Гоблинские уши', need: 5,
+            desc: 'Гоблины из полых холмов всё ещё шастают к лагерю. Принеси пять ушей — по ним видно, сколько тварей вышло из нор.'},
     ],
     forest: [
         {key: 'hunt', kind: 'kill', title: 'Курганы под лесом', mob: 'skeleton', need: 10},
         {key: 'coins', kind: 'coins', title: 'Лесная дань', need: 40},
         {key: 'secret', kind: 'dungeon', title: 'Старый курган', need: 1},
+        {key: 'skull', kind: 'collect', item: 'skeleton_commander_skull', title: 'Череп вожака', need: 1,
+            desc: 'Скелеты поднялись не сами по себе: командир в рогатом шлеме знает больше остальных. Добудь его череп — он укажет, кто потревожил могилы.'},
     ],
     glade: [
         {key: 'hunt', kind: 'kill', title: 'Гоблинские копи', mob: 'gob', need: 10},
@@ -161,9 +166,9 @@ function tier(room) {
 
 // Виды заданий, которые предлагает квестодатель: по одному каждого вида.
 // Сначала особые задания (пещера, командир, ранг), ниже — повторяемые на мобов и монеты
-const OFFER_KINDS = ['dungeon', 'commander', 'rank', 'kill', 'coins'];
+const OFFER_KINDS = ['dungeon', 'commander', 'rank', 'kill', 'collect', 'coins'];
 // Повторяемые задания: только они расходуют лимит появления у квестодателя
-const REPEATABLE_KINDS = new Set(['kill', 'commander', 'rank', 'coins', 'dungeon']);
+const REPEATABLE_KINDS = new Set(['kill', 'commander', 'rank', 'coins', 'dungeon', 'collect']);
 
 
 // Предложение вида kind от квестодателя комнаты room; null - в этой комнате такого задания нет
@@ -174,6 +179,14 @@ function buildOffer(kind, room, player) {
         case 'kill': {
             const mobs = mobTypes(room);
             return mobs.length ? {kind, params: {room: room.ID, mob: pick(mobs), giver: room.ID}, need: random(KILL_MIN, KILL_MAX)} : null;
+        }
+        case 'collect': {
+            const list = [];
+            mobTypes(room).forEach((family) => {
+                const def = quest_items.commonForFamily(family);
+                if (def && !list.includes(def.id)) list.push(def.id);
+            });
+            return list.length ? {kind, params: {room: room.ID, item: pick(list), giver: room.ID}, need: random(KILL_MIN, KILL_MAX)} : null;
         }
         case 'commander': {
             // Командиры комнаты: типы, у которых в mobs есть variant
@@ -215,6 +228,7 @@ function storyOffer(task, room) {
     const params = {room: room.ID, giver: room.ID, story: task.key, title: task.title, desc: storyDesc(task, room)};
 
     if (task.mob) params.mob = task.mob;
+    if (task.item) params.item = task.item;
     if (task.kind === 'dungeon') params.depth = require('./dungeon.js').depthOf(room);
 
     return {kind: task.kind, params, need: task.need};
@@ -279,7 +293,7 @@ function mergeOffer(player) {
     if (player.merged || player.quests.some((quest) => quest.kind === 'merge')) return null;
 
     const counts = {};
-    const ready = player.items.some((item) => !item.equipped && !item.companionEquipped && item.rarity <= shop.MERGE.maxRarity &&
+    const ready = player.items.some((item) => !item.trophy && !item.equipped && !item.companionEquipped && item.rarity <= shop.MERGE.maxRarity &&
         (counts[item.rarity] = (counts[item.rarity] || 0) + 1) >= shop.MERGE.count);
 
     return ready ? {kind: 'merge', params: {}, need: 1} : null;
@@ -312,7 +326,7 @@ function rewardOf(quest, reward) {
     if (quest.kind === 'merge') return {exp: 0, coins: reward.coins};
     if (quest.kind === 'dungeon') return {exp: reward.exp * (1 + quest.params.depth), coins: reward.coins * (1 + quest.params.depth)};
     if (quest.kind === 'commander' || quest.kind === 'rank') return {exp: reward.exp * 2, coins: reward.coins * 2, item: true};
-    return Object.assign({}, reward, quest.kind === 'kill' ? {item: true} : {});
+    return Object.assign({}, reward, quest.kind === 'kill' || quest.kind === 'collect' ? {item: true} : {});
 }
 
 
@@ -413,6 +427,7 @@ function accept(player, kind) {
     const quest = finish(Object.assign({}, offer), rewardFor(player));
     player.quests.push(quest);
     player.notice('Задание взято');
+    if (quest.kind === 'collect') refreshCollect(player);
     send(player);
 
     create(player, quest);
@@ -463,6 +478,13 @@ function textBody(quest, player) {
         case 'rank': {
             const rank = ranks.get(quest.params.mob);
             return 'Убей ' + quest.need + ' ' + ((rank && rank.genitive) || quest.params.mob) + ' (' + room + ')';
+        }
+        case 'collect': {
+            const def = quest_items.get(quest.params.item) || {name: quest.params.item, collect: quest.params.item};
+            if (quest.params.story) {
+                return 'Добудь ' + (def.object || def.name.toLowerCase()) + (quest.need > 1 ? ' ×' + quest.need : '') + ' (' + room + ')';
+            }
+            return 'Собери ' + quest.need + ' ' + (def.collect || def.name.toLowerCase()) + ' (' + room + ')';
         }
         case 'killAny':
             return 'Победи ' + quest.need + ' мобов';
@@ -809,10 +831,22 @@ function giveReward(player, quest) {
  */
 function claim(player, id) {
     const quest = (player.quests || []).find((it) => it.id === id);
-    if (!quest || quest.state !== 'done') return;
+    if (!quest) return;
+    if (quest.kind === 'collect') refreshCollect(player);
+    if (quest.state !== 'done') return;
     if (!player.findTalker('quests')) return;
     // Убить, собрать, пройти пещеру сдаются только тому, кто дал
     if (quest.params.giver && quest.params.giver !== player.room_id) return;
+
+    // Трофеи списываются из сумки до награды
+    if (quest.kind === 'collect') {
+        if (quest_items.count(player, quest.params.item) < quest.need) {
+            refreshCollect(player);
+            send(player);
+            return;
+        }
+        player.removeTrophies(quest.params.item, quest.need);
+    }
 
     // Лимит появления новых заданий расходуют только повторяемые задания
     if (!quest.params.week && !quest.params.story && REPEATABLE_KINDS.has(quest.kind)) {
@@ -839,8 +873,49 @@ function claim(player, id) {
     journal.add(player, 'quest-claim', Object.assign({text: text(quest)}, quest.reward));
     sound_event.add('eat_coin_gold', player.room_id, player.x, player.y);
     prune(player);
+    refreshCollect(player);
     send(player);
 }
 
 
-module.exports = {load, ensureDay, progress, update, flush, claim, accept, send, info, today, offersFor, forTarget};
+// Сверка заданий «собери» с сумкой: выполнено, пока трофеев не меньше нужного
+function refreshCollect(player) {
+    if (!player.quests) return false;
+
+    let changed = false;
+
+    player.quests.forEach((quest) => {
+        if (quest.kind !== 'collect' || quest.params.week) return;
+        if (quest.state !== 'active' && quest.state !== 'done') return;
+
+        const owned = quest_items.count(player, quest.params.item),
+            progress = Math.min(quest.need, owned),
+            state = progress >= quest.need ? 'done' : 'active';
+
+        if (quest.progress === progress && quest.state === state) return;
+
+        const wasDone = quest.state === 'done';
+        quest.progress = progress;
+        quest.state = state;
+        changed = true;
+
+        if (state === 'done' && !wasDone) {
+            player.notice('Задание выполнено');
+            journal.add(player, 'quest-done', {text: text(quest)});
+            sound_event.add('level_up', player.room_id, player.x, player.y);
+        }
+
+        save(quest);
+    });
+
+    return changed;
+}
+
+
+// Сумка изменилась (подбор или выброс трофеев): обновить задания «собери»
+function onItems(player) {
+    if (refreshCollect(player)) send(player);
+}
+
+
+module.exports = {load, ensureDay, progress, update, flush, claim, accept, send, info, today, offersFor, forTarget, onItems};

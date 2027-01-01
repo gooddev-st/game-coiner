@@ -8,6 +8,7 @@ const Coin = require("./loot/coin");
 const Sack = require("./loot/sack");
 const Kaktoos = require("./loot/kaktoos");
 const ItemLoot = require("./loot/item");
+const TrophyLoot = require("./loot/trophy");
 const findNearest = require('./lib/nearest.js');
 
 
@@ -47,6 +48,10 @@ LootList.prototype.add = function (loot_id, room_id, x, y, content) {
         case "item":
             // content - вещь
             this.items[ID] = new ItemLoot(ID, room_id, x, y, content);
+            break;
+        case "trophy":
+            // content - id трофея (quest_items)
+            this.items[ID] = new TrophyLoot(ID, room_id, x, y, content);
             break;
         default:
             //TODO: убрать. Создавать только по типу

@@ -298,6 +298,15 @@ module.exports.updateItemPlace = function (item) {
 };
 
 
+module.exports.updateItemQuantity = function (item) {
+    return query("UPDATE item SET quantity=? WHERE id=?", [Number(item.quantity) || 1, item.id])
+        .catch((err) => {
+            log("Ошибка записи количества вещи " + item.id);
+            log(err);
+        });
+};
+
+
 module.exports.updateItemSharpen = function (item) {
     return query("UPDATE item SET sharpen=? WHERE id=?", [item.sharpen || 0, item.id])
         .catch((err) => {
@@ -323,6 +332,8 @@ function itemRow(item) {
         level: item.level,
         rarity: item.rarity,
         bonuses: JSON.stringify(item.bonuses || {}),
+        trophy: item.trophy || null,
+        quantity: Number(item.quantity) || 1,
         sharpen: item.sharpen || 0,
         equipped: item.equipped ? 1 : 0,
         companion_equipped: item.companionEquipped ? 1 : 0,

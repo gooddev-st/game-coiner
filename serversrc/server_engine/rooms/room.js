@@ -272,6 +272,18 @@ Room.prototype.addItem = function (x, y, item){
 };
 
 
+/**
+ * Трофей на земле
+ * @param trophy - id трофея (quest_items)
+ */
+Room.prototype.addTrophy = function (x, y, trophy){
+
+    let loot = this.loot.add('trophy', this.ID, x, y, trophy);
+
+    events.room(this.ID, "room", "loot-create", {info: loot.info()});
+};
+
+
 Room.prototype.addCartoon = function (x, y, spriteset_id, sprite_id, lifeTime){
 
     if(!spriteset_id) {

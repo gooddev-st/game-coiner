@@ -5,6 +5,7 @@
 const db = require('./db.js');
 const events = require('./events.js');
 const items = require('./items.js');
+const quests = require('./quests.js');
 const camps = require('./camps.js');
 const rooms = require('./rooms.js');
 
@@ -108,6 +109,7 @@ function deposit(player, id) {
     item.storage = 1;
     player.chestItems.push(item);
     db.updateItemPlace(item);
+    if (item.trophy) quests.onItems(player);
     player.sendInventory();
     send(player);
 }
@@ -129,6 +131,7 @@ function withdraw(player, id) {
     item.storage = 0;
     player.items.push(item);
     db.updateItemPlace(item);
+    if (item.trophy) quests.onItems(player);
     player.sendInventory();
     send(player);
 }
