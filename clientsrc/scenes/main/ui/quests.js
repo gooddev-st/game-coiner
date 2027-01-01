@@ -221,9 +221,11 @@ function fillGiver(element) {
 
     if (giverDetail && giverDetail.startsWith('quest:')) {
         const id = +giverDetail.slice(6),
-            quest = list.find((it) => it.id === id && it.state === 'done' && claimableHere(it));
+            quest = list.find((it) => it.id === id && ((it.state === 'done' && claimableHere(it)) ||
+                (it.state === 'active' && it.giver === getCurrentRoom())));
         if (quest) {
-            const action = '<button type="button" class="quest-detail-action" data-claim="' + quest.id + '"' + (quest.id ? '' : ' disabled') + '>Сдать</button>';
+            const action = quest.state === 'done' ?
+                '<button type="button" class="quest-detail-action" data-claim="' + quest.id + '"' + (quest.id ? '' : ' disabled') + '>Сдать</button>' : '';
             element.innerHTML = detailCard(quest, action, null);
             element.scrollTop = 0;
             return;
@@ -231,12 +233,18 @@ function fillGiver(element) {
         giverDetail = null;
     }
 
-    // Только то, что можно сдать ему и взять у него; взятые и несделанные - в журнале
-    const ready = list.filter((quest) => quest.state === 'done' && claimableHere(quest)).sort((a, b) => a.id - b.id),
+    // Взятые у него, то, что можно сдать ему и взять у него
+    const taken = list.filter((quest) => quest.state === 'active' && quest.giver === getCurrentRoom()).sort((a, b) => a.id - b.id),
+        ready = list.filter((quest) => quest.state === 'done' && claimableHere(quest)).sort((a, b) => a.id - b.id),
         available = offers.filter((offer) => !offer.locked),
         locked = offers.filter((offer) => offer.locked);
 
     let html = '';
+    if (taken.length) {
+        html += '<h4 class="quest-section-title">Взято <span class="quest-section-count">' + taken.length + '</span></h4>' +
+            taken.map((quest) => row(quest, 'quest:' + quest.id)).join('');
+    }
+
     if (ready.length) {
         html += '<h4 class="quest-section-title">Сдать <span class="quest-section-count">' + ready.length + '</span></h4>' +
             ready.map((quest) => row(quest, 'quest:' + quest.id)).join('');
