@@ -114,7 +114,7 @@
             .new-year #loading.loader::before, .new-year #loading.loader::after { animation: none; }
         }
     </style>
-    <link rel="stylesheet" href="css/style.css?v=1.80" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
+    <link rel="stylesheet" href="css/style.css?v=1.81" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="css/skills.css?v=0.21" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
     <link rel="stylesheet" href="fonts/noto-emoji/noto-emoji.css?v=1" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/chat.css?v=0.28" media="print" onload="this.media='all'" onerror="this.media='all'" data-boot>
@@ -466,6 +466,13 @@
                 <label><input type="radio" name="effects" value="off"> Выключены</label>
                 <div id="settings-effects-note" class="settings-note" style="display: none"></div>
             </div>
+            <div class="settings-group">
+                <div class="settings-title">Звук</div>
+                <label class="settings-sound">Эффекты <input type="range" id="settings-sound-sfx" min="0" max="100" step="5"> <span id="settings-sound-sfx-val" class="small">100%</span></label>
+                <label class="settings-sound">Окружение <input type="range" id="settings-sound-ambience" min="0" max="100" step="5"> <span id="settings-sound-ambience-val" class="small">70%</span></label>
+                <label class="settings-sound">Музыка <input type="range" id="settings-sound-music" min="0" max="100" step="5"> <span id="settings-sound-music-val" class="small">50%</span></label>
+                <label><input type="checkbox" id="settings-sound-mute"> Выключить всё</label>
+            </div>
             <div class="settings-group" style="display: none">
                 <div class="settings-title">Праздник</div>
                 <label><input type="checkbox" id="settings-newyear"> Новогоднее оформление <span class="small">снег, ёлки и гирлянды</span></label>
@@ -758,7 +765,7 @@
 <script>
 // Загрузка страницы: качаем скрипт игры с прогрессом, ждём стили и запускаем
 (function () {
-    window.CLIENT_VERSION = '3.34';
+    window.CLIENT_VERSION = '3.35';
     var CLIENT = 'js/client.js?v=' + window.CLIENT_VERSION,
         SIZE_KEY = 'boot-client-size',
         RETRIES = 3;

@@ -216,3 +216,158 @@ export function saveTheme(themeId) {
 
 // Совместимость: звуки по умолчанию
 export const SOUND_DEFS = CLASSIC;
+
+
+// --- Звуки окружения комнат (этап 10г) ---
+// Файлы - static/sound/env (процедурный синтез, tools/sounds/gen-env.js).
+const E = "sound/env/";
+export const ENV_DEFS = [
+    { id: "env-wind", src: E + "wind.wav", volume: 0.55, loop: true },
+    { id: "env-stream", src: E + "stream.wav", volume: 0.5, loop: true },
+    { id: "env-waves", src: E + "waves.wav", volume: 0.6, loop: true },
+    { id: "env-fireplace", src: E + "fireplace.wav", volume: 0.55, loop: true },
+    { id: "env-cave", src: E + "cave.wav", volume: 0.55, loop: true },
+    { id: "env-fountain", src: E + "fountain.wav", volume: 0.5, loop: true },
+
+    { id: "env-bird1", src: E + "bird1.wav", volume: 0.4 },
+    { id: "env-bird2", src: E + "bird2.wav", volume: 0.4 },
+    { id: "env-bird3", src: E + "bird3.wav", volume: 0.4 },
+    { id: "env-bird4", src: E + "bird4.wav", volume: 0.4 },
+    { id: "env-horse", src: E + "horse.wav", volume: 0.3 },
+    { id: "env-raven", src: E + "raven.wav", volume: 0.35 },
+    { id: "env-seagull1", src: E + "seagull1.wav", volume: 0.35 },
+    { id: "env-seagull2", src: E + "seagull2.wav", volume: 0.35 },
+    { id: "env-cricket1", src: E + "cricket1.wav", volume: 0.28 },
+    { id: "env-cricket2", src: E + "cricket2.wav", volume: 0.28 },
+    { id: "env-bubbles", src: E + "bubbles.wav", volume: 0.4 },
+    { id: "env-crackle", src: E + "crackle.wav", volume: 0.45 },
+    { id: "env-drip", src: E + "drip.wav", volume: 0.4 },
+    { id: "env-growl", src: E + "growl.wav", volume: 0.35 },
+    { id: "env-smith1", src: E + "smith1.wav", volume: 0.55 },
+    { id: "env-smith2", src: E + "smith2.wav", volume: 0.55 },
+];
+
+export const ENV_BY_ID = Object.fromEntries(ENV_DEFS.map((d) => [d.id, d]));
+
+// План звуков комнаты:
+// background - тихая петля; random - случайный звук раз в 4-15 с (громкость и высота случайны);
+// objects - звуки от мест: loop (костер, громкость по расстоянию) или oneshot (кузница, стук раз в интервал)
+const CAMPFIRE = { type: "campfire", id: "env-fireplace", kind: "loop", volume: 0.8, refDistance: 180, maxDistance: 700 };
+const SMITH = { type: "smith", ids: ["env-smith1", "env-smith2"], kind: "oneshot", every: [1.4, 3.2], volume: 0.75, refDistance: 260, maxDistance: 850 };
+
+export const ROOM_AMBIENCE = {
+    start: {
+        background: { id: "env-wind", volume: 0.6 },
+        random: [{ id: "env-bird1" }, { id: "env-bird2" }, { id: "env-bird3" }, { id: "env-bird4" }, { id: "env-horse" }],
+        objects: [CAMPFIRE, SMITH],
+    },
+    forest: {
+        background: { id: "env-stream", volume: 0.65 },
+        random: [{ id: "env-bird1" }, { id: "env-bird2" }, { id: "env-bird3" }, { id: "env-bird4" }, { id: "env-raven" }],
+        objects: [CAMPFIRE],
+    },
+    glade: {
+        background: { id: "env-wind", volume: 0.5 },
+        random: [{ id: "env-cricket1" }, { id: "env-cricket2" }, { id: "env-bird1" }, { id: "env-bird2" }, { id: "env-bird3" }, { id: "env-bird4" }],
+        objects: [],
+    },
+    sea: {
+        background: { id: "env-waves", volume: 0.75 },
+        random: [{ id: "env-seagull1" }, { id: "env-seagull2" }],
+        objects: [],
+    },
+    hell: {
+        background: { id: "env-fireplace", volume: 0.7, rate: 0.72 },
+        random: [{ id: "env-crackle" }, { id: "env-bubbles" }],
+        objects: [],
+    },
+    tartar: {
+        background: { id: "env-cave", volume: 0.7 },
+        random: [{ id: "env-drip" }, { id: "env-growl" }],
+        objects: [],
+    },
+    labirint: {
+        background: { id: "env-cave", volume: 0.65 },
+        random: [{ id: "env-drip" }, { id: "env-growl" }],
+        objects: [],
+    },
+    maze: {
+        background: { id: "env-cave", volume: 0.65 },
+        random: [{ id: "env-drip" }, { id: "env-growl" }],
+        objects: [],
+    },
+    dungeon: {
+        background: { id: "env-cave", volume: 0.65 },
+        random: [{ id: "env-drip" }, { id: "env-growl" }],
+        objects: [],
+    },
+    paradise: {
+        background: { id: "env-fountain", volume: 0.65 },
+        random: [{ id: "env-bird1" }, { id: "env-bird2" }, { id: "env-bird3" }, { id: "env-bird4" }],
+        objects: [],
+    },
+    desert: {
+        background: { id: "env-wind", volume: 0.6 },
+        random: [{ id: "env-raven" }],
+        objects: [],
+    },
+    pandora: {
+        background: { id: "env-wind", volume: 0.5 },
+        random: [{ id: "env-raven" }, { id: "env-drip" }],
+        objects: [],
+    },
+    finish: {
+        background: { id: "env-wind", volume: 0.4 },
+        random: [{ id: "env-bird1" }, { id: "env-bird2" }],
+        objects: [],
+    },
+};
+
+// Правки окружения из редактора на sound-test.html: { комната: { background: {id, volume}, random: [{id, volume}] } }
+export const AMBIENCE_KEY = "sound-ambience";
+
+function cleanAmbienceEntry(entry) {
+    if (!entry || typeof entry !== "object" || !ENV_BY_ID[entry.id]) return null;
+    const out = { id: entry.id };
+    if (entry.volume != null) out.volume = Math.min(2, Math.max(0, Number(entry.volume) || 0));
+    return out;
+}
+
+export function loadAmbienceChanges() {
+    try {
+        const data = JSON.parse(localStorage.getItem(AMBIENCE_KEY) || "{}");
+        if (!data || typeof data !== "object") return {};
+        const out = {};
+        for (const room of Object.keys(ROOM_AMBIENCE)) {
+            const ch = data[room];
+            if (!ch || typeof ch !== "object") continue;
+            const clean = {};
+            if (ch.background) {
+                const bg = cleanAmbienceEntry(ch.background);
+                if (bg) clean.background = bg;
+            }
+            if (Array.isArray(ch.random)) {
+                clean.random = ch.random.map(cleanAmbienceEntry).filter(Boolean);
+            }
+            if (Object.keys(clean).length) out[room] = clean;
+        }
+        return out;
+    } catch (e) {
+        return {};
+    }
+}
+
+export function saveAmbienceChanges(changes) {
+    try { localStorage.setItem(AMBIENCE_KEY, JSON.stringify(changes || {})); } catch (e) {}
+}
+
+export function roomAmbience(roomId) {
+    const base = ROOM_AMBIENCE[roomId] || ROOM_AMBIENCE.start,
+        ch = loadAmbienceChanges()[roomId];
+    if (!ch) return base;
+    return {
+        background: ch.background || base.background,
+        random: ch.random || base.random,
+        objects: base.objects,
+    };
+}

@@ -26,8 +26,9 @@ import campZones from "./camps";
 import lairZones from "./lairs";
 import newYear from "./newyear";
 import cemetery from "./cemetery";
-import { themeDefs, savedTheme, THEME_KEY, CUSTOM_THEME, CUSTOM_KEY } from "../../sounds";
+import { themeDefs, savedTheme, THEME_KEY, CUSTOM_THEME, CUSTOM_KEY, roomAmbience, AMBIENCE_KEY } from "../../sounds";
 import SoundEngine from "../../engine/sound";
+import AmbienceEngine from "../../engine/ambience";
 import entities from "./entities";
 import floaters from "./floaters";
 import projectiles from "./projectiles";
@@ -90,9 +91,14 @@ let timedEvents = [];
 let soundCtx = null,
     soundMaster = null,
     soundSfx = null,
-    soundEngine = null;
+    soundAmbience = null,
+    soundMusic = null,
+    soundEngine = null,
+    ambienceEngine = null;
 
 let currentUnit = null;
+// Настройки текущей комнаты: пересобираем окружение при правке в sound-test.html
+let ambienceRoomSettings = null;
 
 // Сбои создания героя подряд: первый раз переподключаемся, второй - просим обновить страницу
 let heroCreateFailures = 0;
@@ -273,8 +279,9 @@ function start(callback) {
 function frame(now) {
     frameRequest = requestAnimationFrame(frame);
 
+    const frameGap = lastFrameTime === null ? 0 : Math.min(now - lastFrameTime, MAX_FRAME_GAP);
     if (lastFrameTime !== null) {
-        stepTime += Math.min(now - lastFrameTime, MAX_FRAME_GAP);
+        stepTime += frameGap;
     }
     lastFrameTime = now;
 
@@ -286,6 +293,8 @@ function frame(now) {
     }
 
     move();
+    const own = hero.unit;
+    ambienceEngine && ambienceEngine.update(frameGap / 1000, own ? own.x : null, own ? own.y : null);
     draw(camera);
 }
 
@@ -317,9 +326,15 @@ function initSound() {
     soundCtx = new (window.AudioContext || window.webkitAudioContext)();
     soundMaster = soundCtx.createGain();
     soundSfx = soundCtx.createGain();
+    soundAmbience = soundCtx.createGain();
+    soundMusic = soundCtx.createGain();
     soundMaster.gain.value = 0.7;
     soundSfx.gain.value = 1.0;
+    soundAmbience.gain.value = 0.7;
+    soundMusic.gain.value = 0.5;
     soundSfx.connect(soundMaster);
+    soundAmbience.connect(soundMaster);
+    soundMusic.connect(soundMaster);
     soundMaster.connect(soundCtx.destination);
 
     const onLoaded = (id, ok, err) => {
@@ -327,11 +342,18 @@ function initSound() {
     };
     soundEngine = new SoundEngine(soundCtx, soundSfx);
     soundEngine.load(themeDefs(savedTheme()), onLoaded);
+    ambienceEngine = new AmbienceEngine(soundCtx, soundAmbience);
+    ambienceEngine.onError = (id, err) => log(`звук окружения не загружен: ${id} — ${err && err.message}`);
+    ui.settings.setSoundHandler(applySoundSettings);
 
     // Звуковую тему выбирают и правят на странице sound-test.html: открытая игра переключается сразу
     window.addEventListener("storage", (e) => {
         if (e.key === THEME_KEY || (e.key === CUSTOM_KEY && savedTheme() === CUSTOM_THEME)) {
             soundEngine.replace(themeDefs(savedTheme()), onLoaded);
+        }
+        if (e.key === AMBIENCE_KEY && ambienceRoomSettings) {
+            ambienceEngine && ambienceEngine.stop();
+            setRoomAmbience(ambienceRoomSettings);
         }
     });
 
@@ -341,6 +363,16 @@ function initSound() {
     };
     window.addEventListener("pointerdown", unlockAudio);
     window.addEventListener("keydown", unlockAudio);
+}
+
+
+function applySoundSettings(s) {
+    if (!soundCtx || !soundMaster) return;
+    const t = soundCtx.currentTime;
+    soundMaster.gain.setTargetAtTime(s.mute ? 0 : 0.7, t, 0.02);
+    soundSfx.gain.setTargetAtTime(s.sfx, t, 0.02);
+    soundAmbience.gain.setTargetAtTime(s.ambience, t, 0.02);
+    soundMusic.gain.setTargetAtTime(s.music, t, 0.02);
 }
 
 
@@ -419,6 +451,7 @@ function stop() {
 
     // Звук не закрываем: после переподключения новый контекст снова ждал бы жеста игрока и грузил звуки заново
     soundEngine && soundEngine.stopAll();
+    ambienceEngine && ambienceEngine.stop();
     finalCallback();
 }
 
@@ -1517,6 +1550,33 @@ function roomInit(settings, players, heroUnit, walls){
             units.add(item.ID, new Unit(item));
         }
     }
+
+    setRoomAmbience(settings);
+}
+
+
+/** Окружение комнаты: фон, случайные звуки и звуки объектов (костер лагеря, кузница Профессора) */
+function setRoomAmbience(settings) {
+    ambienceRoomSettings = settings;
+    if (!ambienceEngine) return;
+    const key = settings.dungeon ? 'dungeon' : settings.ID,
+        plan = roomAmbience(key),
+        objects = [];
+    for (const obj of plan.objects || []) {
+        if (obj.type === 'campfire') {
+            for (const camp of camps) objects.push({ ...obj, x: camp.x, y: camp.y });
+        }
+        else if (obj.type === 'smith') {
+            let prof = null;
+            const npcs = settings.npcs || {};
+            for (const id in npcs) {
+                if (npcs[id] && npcs[id].character_id === 'prof') { prof = npcs[id]; break; }
+            }
+            if (prof) objects.push({ ...obj, x: prof.x, y: prof.y });
+            else if (camps.length) objects.push({ ...obj, x: camps[0].x + 40, y: camps[0].y + 20 });
+        }
+    }
+    ambienceEngine.setRoom(key, { background: plan.background, random: plan.random, objects });
 }
 
 /**

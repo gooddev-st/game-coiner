@@ -121,6 +121,15 @@
   <span>Контекст: <b id="stat-ctx">—</b></span>
 </div>
 
+<details class="editor" id="amb-editor">
+  <summary>🏞️ Окружение комнат: фон и случайные звуки</summary>
+  <div class="editor-head">
+    <button type="button" id="amb-reset">Сбросить все комнаты</button>
+    <span class="hint">Сохраняется на этом устройстве; уже открытая игра переключает окружение сразу. Звуки от объектов (костер, кузница) заданы комнатой</span>
+  </div>
+  <div id="amb-rows"></div>
+</details>
+
 <details class="editor" id="editor">
   <summary>✏️ Редактор темы: какой звук на какое событие</summary>
   <div class="editor-head">
@@ -165,7 +174,8 @@
 
 <script type="module">
   import { SoundEngine, SOUND_THEMES, themeDefs, savedTheme, saveTheme,
-    CUSTOM_THEME, loadCustomTheme, saveCustomTheme } from "/js/sound-engine.js?v=10";
+    CUSTOM_THEME, loadCustomTheme, saveCustomTheme,
+    ENV_DEFS, ROOM_AMBIENCE, loadAmbienceChanges, saveAmbienceChanges } from "/js/sound-engine.js?v=11";
 
   // Кандидаты на замену: только для прослушивания, в игре не звучат. Файлы - static/sound/candidates
   const C = "sound/candidates/";
@@ -253,6 +263,58 @@
     document.querySelectorAll(".cand").forEach(c => { c.classList.remove("rejected"); c.querySelector("input").checked = false; });
   });
 
+  const AMB_ONE_SHOTS = [...new Set(Object.values(ROOM_AMBIENCE).flatMap(p => (p.random || []).map(r => r.id)))];
+  const AMB_LOOPS = ENV_DEFS.filter(d => d.loop);
+  function ambName(id) { const d = ENV_DEFS.find(x => x.id === id); return id + (d ? " — " + d.src.split("/").pop() : ""); }
+  function renderAmbEditor() {
+    const box = document.getElementById("amb-rows"), changes = loadAmbienceChanges();
+    box.innerHTML = "";
+    for (const room of Object.keys(ROOM_AMBIENCE)) {
+      const base = ROOM_AMBIENCE[room], ch = changes[room] || {};
+      const bg = (ch.background && ch.background.id) || (base.background && base.background.id) || "";
+      const bgVol = ch.background && ch.background.volume != null ? ch.background.volume : (base.background && base.background.volume != null ? base.background.volume : 1);
+      const random = (ch.random || base.random || []).map(r => r.id);
+      const row = document.createElement("div");
+      row.className = "ed-row";
+      row.style.gridTemplateColumns = "130px minmax(180px, 1fr) 90px minmax(180px, 1fr) 34px";
+      row.innerHTML = '<b class="ed-id"></b><select class="amb-bg"></select><input type="range" class="amb-bg-vol" min="0" max="2" step="0.05" title="Громкость фона"><select class="amb-random" multiple size="4" title="Случайные звуки (Ctrl/⌘ - выбрать несколько)"></select><button class="amb-play" title="Послушать фон">▶</button>';
+      row.querySelector(".ed-id").textContent = room;
+      const bgSel = row.querySelector(".amb-bg");
+      for (const d of AMB_LOOPS) bgSel.add(new Option(ambName(d.id), d.id));
+      if (bg && !AMB_LOOPS.some(d => d.id === bg)) bgSel.add(new Option(ambName(bg), bg));
+      bgSel.value = bg;
+      const bgVolEl = row.querySelector(".amb-bg-vol");
+      bgVolEl.value = bgVol;
+      const randSel = row.querySelector(".amb-random");
+      for (const id of AMB_ONE_SHOTS) randSel.add(new Option(ambName(id), id));
+      for (const id of random) if (!AMB_ONE_SHOTS.includes(id)) randSel.add(new Option(ambName(id), id));
+      for (const opt of randSel.options) opt.selected = random.includes(opt.value);
+      const save = () => {
+        const all = loadAmbienceChanges();
+        const randomIds = [...randSel.selectedOptions].map(o => o.value);
+        all[room] = {
+          background: { id: bgSel.value, volume: Number(bgVolEl.value) },
+          random: randomIds.map(id => ({ id })),
+        };
+        saveAmbienceChanges(all);
+      };
+      bgSel.addEventListener("change", save);
+      bgVolEl.addEventListener("input", save);
+      randSel.addEventListener("change", save);
+      row.querySelector(".amb-play").addEventListener("click", () => {
+        unlockAudio();
+        if (!engine.play(bgSel.value)) log("не загружен или рано повторять: " + bgSel.value, "warn");
+      });
+      box.appendChild(row);
+    }
+  }
+  document.getElementById("amb-reset").addEventListener("click", () => {
+    saveAmbienceChanges({});
+    renderAmbEditor();
+    log("Окружение сброшено к исходным настройкам", "ok");
+  });
+  renderAmbEditor();
+
   const groupsEl = document.getElementById("groups");
   const btnById = new Map();
   let currentDefs = [];
@@ -321,7 +383,7 @@
   statCtx.textContent = ctx.state;
 
   function applyTheme(themeId) {
-    currentDefs = themeDefs(themeId).concat(CANDIDATES);
+    currentDefs = themeDefs(themeId).concat(CANDIDATES).concat(ENV_DEFS.map(d => ({ ...d, group: "Окружение (10г)" })));
     renderGroups(currentDefs);
     const withSound = currentDefs.filter(d => d.src);
     statTotal.textContent = withSound.length;

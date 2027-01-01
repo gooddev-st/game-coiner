@@ -10,13 +10,16 @@ import guide from "../guide";
 import predict from "../predict";
 import newYear from "../newyear";
 
-export default {start, show, hide, isActive, effects, reducedMotion, isLowered, brighter};
+export default {start, show, hide, isActive, effects, reducedMotion, isLowered, brighter, setSoundHandler, soundSettings};
 
 const EFFECTS_KEY = 'coiner_effects',
     LIGHT_KEY = 'coiner_light',
     TRACKER_KEY = 'coiner_quest_tracker',
     LEVELS = ['full', 'simple', 'off'],
     LIGHTS = ['normal', 'light'],
+    SOUND_KEYS = {sfx: 'coiner_sound_sfx', ambience: 'coiner_sound_ambience', music: 'coiner_sound_music'},
+    SOUND_DEFAULTS = {sfx: 100, ambience: 70, music: 50},
+    MUTE_KEY = 'coiner_sound_mute',
     // Автоснижение: окно замера и порог
     FPS_WINDOW = 5,
     FPS_MIN = 40,
@@ -31,7 +34,8 @@ const panel = document.getElementById('settings-panel'),
     note = document.getElementById('settings-effects-note'),
     motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
-let started = false,
+let soundHandler = null,
+    started = false,
     active = false,
     lowered = false,
     measureTime = 0,
@@ -87,6 +91,22 @@ function start() {
     const joystick = document.getElementById('settings-joystick');
     joystick && joystick.addEventListener('change', () => setJoystickEnabled(joystick.checked), false);
 
+    for (const kind of Object.keys(SOUND_KEYS)) {
+        const slider = document.getElementById('settings-sound-' + kind);
+        if (!slider) continue;
+        slider.addEventListener('input', () => {
+            setSoundValue(kind, Number(slider.value));
+            renderSound();
+            notifySound();
+        }, false);
+    }
+    const mute = document.getElementById('settings-sound-mute');
+    mute && mute.addEventListener('change', () => {
+        try { localStorage.setItem(MUTE_KEY, mute.checked ? 'on' : 'off'); } catch (e) {}
+        renderSound();
+        notifySound();
+    }, false);
+
     const prediction = document.getElementById('settings-prediction');
     prediction && prediction.addEventListener('change', () => predict.setEnabled(prediction.checked), false);
 
@@ -120,6 +140,59 @@ function hide() {
 
 function isActive() {
     return active;
+}
+
+
+function soundValue(kind) {
+    let value = null;
+    try { value = localStorage.getItem(SOUND_KEYS[kind]); } catch (e) {}
+    const n = Number(value);
+    return value != null && value !== '' && Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : SOUND_DEFAULTS[kind];
+}
+
+
+function setSoundValue(kind, value) {
+    try { localStorage.setItem(SOUND_KEYS[kind], String(Math.min(100, Math.max(0, Math.round(value))))); } catch (e) {}
+}
+
+
+function soundMuted() {
+    try { return localStorage.getItem(MUTE_KEY) === 'on'; } catch (e) { return false; }
+}
+
+
+/** Громкости звука (0..1) и «Выключить всё» */
+function soundSettings() {
+    return {
+        sfx: soundValue('sfx') / 100,
+        ambience: soundValue('ambience') / 100,
+        music: soundValue('music') / 100,
+        mute: soundMuted(),
+    };
+}
+
+
+function setSoundHandler(fn) {
+    soundHandler = fn;
+    fn && fn(soundSettings());
+}
+
+
+function notifySound() {
+    soundHandler && soundHandler(soundSettings());
+}
+
+
+function renderSound() {
+    for (const kind of Object.keys(SOUND_KEYS)) {
+        const slider = document.getElementById('settings-sound-' + kind),
+            label = document.getElementById('settings-sound-' + kind + '-val');
+        if (!slider) continue;
+        slider.value = soundValue(kind);
+        label && (label.textContent = slider.value + '%');
+    }
+    const mute = document.getElementById('settings-sound-mute');
+    if (mute) mute.checked = soundMuted();
 }
 
 
@@ -227,6 +300,8 @@ function render() {
         holiday.checked = newYear.enabled();
         holiday.closest('.settings-group').style.display = newYear.inSeason() ? '' : 'none';
     }
+
+    renderSound();
 
     const level = chosen();
     for (const input of panel.querySelectorAll('input[name="effects"]')) {

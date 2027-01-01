@@ -5029,6 +5029,22 @@ html:not(.touch) .quest-tracker{
     margin: 0 6px 0 0;
     vertical-align: -2px;
 }
+#settings-panel .settings-sound{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+#settings-panel .settings-sound input[type="range"]{
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    accent-color: #ffb800;
+}
+#settings-panel .settings-sound .small{
+    width: 38px;
+    text-align: right;
+}
 #settings-panel .settings-note{
     margin-top: 6px;
     font: normal 12px sans-serif;
