@@ -585,9 +585,24 @@ function send(player) {
 /**
  * Задания героя из БД при входе: все, включая сданные и проваленные (история)
  */
+function isStory(quest) {
+    return !!(quest.params && quest.params.story);
+}
+
+
 function load(player, rows, limits) {
     // Незавершенные «Пробуди круг в ...» больше не нужны: спящий круг показывает клиент
     player.quests = (rows || []).filter((quest) => !(quest.kind === 'reach' && quest.state === 'active'));
+    // Сюжетные задания не сгорают: ранее проваленные возвращаем в работу, если эта задача цепочки ещё не сдана
+    player.quests.filter((quest) => isStory(quest) && quest.state === 'failed' && (STORY[quest.params.room] || []).some((task) => task.key === quest.params.story))
+        .forEach((quest) => {
+            const busy = player.quests.some((other) => other !== quest && isStory(other) && other.params.room === quest.params.room &&
+                other.params.story === quest.params.story && (other.state === 'active' || other.state === 'done' || other.state === 'claimed'));
+            if (busy) return;
+            quest.state = quest.progress >= quest.need ? 'done' : 'active';
+            quest.closedAt = null;
+            save(quest);
+        });
     player.offers = {};
     player.questLimits = Object.assign({}, limits || {});
     player.questTimer = 0;
@@ -620,9 +635,9 @@ function prune(player) {
  */
 function ensureDay(player) {
     const day = today(),
-        // Сюжетные задания и старая цепочка через врата не сгорают до конца суток
-        old = player.quests.filter((quest) => !quest.params.week && quest.day !== day && (quest.state === 'active' || quest.state === 'done') &&
-            !(quest.params.story || ((quest.kind === 'gate' || quest.kind === 'merge') && quest.state === 'active')));
+        // Сюжетные задания не сгорают вовсе; старая цепочка через врата не сгорает, пока не выполнена
+        old = player.quests.filter((quest) => !isStory(quest) && !quest.params.week && quest.day !== day && (quest.state === 'active' || quest.state === 'done') &&
+            !((quest.kind === 'gate' || quest.kind === 'merge') && quest.state === 'active'));
 
     // Неделя раньше суток: иначе очистка истории могла бы убрать сданные недельные до награды за все три
     ensureWeek(player);
@@ -650,6 +665,10 @@ function ensureWeek(player) {
 
 
 function closeOld(player, old, week) {
+    // Сюжетные задания не закрываются и не сгорают ни при каком вызове
+    old = old.filter((quest) => !isStory(quest));
+    if (!old.length) return;
+
     const unclaimed = old.filter((quest) => quest.state === 'done');
     unclaimed.forEach((quest) => giveReward(player, quest));
     if (unclaimed.length) {
