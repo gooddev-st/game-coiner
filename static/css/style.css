@@ -6342,6 +6342,13 @@ body.hover-unit canvas{
     -webkit-line-clamp: 2;
     color: #a89770;
 }
+.tracker-task > .tracker-about{
+    display: block;
+    margin-top: 6px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: #a89770;
+}
 .tracker-question-text{
     margin: 6px 0 8px;
     overflow-wrap: anywhere;

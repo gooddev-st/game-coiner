@@ -494,7 +494,10 @@ function renderTarget() {
         const row = element('div', 'tracker-row'),
             title = element('div', 'tracker-chosen');
         title.appendChild(task ? taskHead(task, true) : element('b', 'tracker-number', '№' + target.id));
-        if (task) title.appendChild(element('span', '', task.text));
+        if (task) {
+            title.appendChild(element('span', '', task.title || task.text));
+            if (task.title) title.appendChild(element('span', 'tracker-about', task.text));
+        }
         row.appendChild(title);
         row.appendChild(control('Другая', () => setTarget({id: null})));
         box.appendChild(row);
@@ -509,7 +512,7 @@ function renderTarget() {
             found.forEach((item) => {
                 const node = control('', () => setTarget({id: item.id}), 'tracker-title');
                 node.appendChild(taskHead(item, true));
-                node.appendChild(element('span', '', item.text));
+                node.appendChild(element('span', '', item.title || item.text));
                 list.appendChild(node);
             });
             if (!found.length) list.appendChild(element('div', 'tracker-note', tasks.length ? 'Ничего не найдено' : 'Загружаю…'));
@@ -530,7 +533,7 @@ function renderTarget() {
 function candidates() {
     const words = search.trim().toLowerCase(),
         order = {check: 0, work: 1},
-        fits = (task) => words ? ('№' + task.id + ' ' + task.text).toLowerCase().includes(words) : !closed(task);
+        fits = (task) => words ? ('№' + task.id + ' ' + (task.title || '') + ' ' + task.text).toLowerCase().includes(words) : !closed(task);
 
     return tasks.filter(fits)
         .sort((a, b) => (words === String(b.id)) - (words === String(a.id)) || (order[a.status] ?? 2) - (order[b.status] ?? 2) || b.updatedTs - a.updatedTs)
@@ -831,9 +834,10 @@ function checkNode(task) {
             content.scrollTop = scroll;
         }, 'tracker-title');
     title.appendChild(taskHead(task));
-    title.appendChild(element('span', opened ? 'full' : '', task.text));
+    title.appendChild(element('span', opened ? 'full' : '', task.title || task.text));
     node.appendChild(title);
     if (!opened) return node;
+    if (task.title) node.appendChild(element('span', 'tracker-about', task.text));
 
     if (task.shots.length) node.appendChild(savedShots(task.shots));
     const report = lastReport(task),
@@ -961,7 +965,7 @@ function section(title, list, link) {
         const row = element('div', 'tracker-line'),
             text = element('div', 'tracker-chosen');
         text.appendChild(taskHead(task));
-        text.appendChild(element('span', '', task.text));
+        text.appendChild(element('span', '', task.title || task.text));
         row.appendChild(text);
         row.appendChild(link(task));
         content.appendChild(row);
@@ -975,7 +979,8 @@ function questionNode(task) {
         box = element('div', 'tracker-question'),
         about = element('div', 'tracker-chosen');
     about.appendChild(taskHead(task));
-    about.appendChild(element('span', 'tracker-about', task.text));
+    about.appendChild(element('span', 'tracker-about', task.title || task.text));
+    if (task.title) about.appendChild(element('span', 'tracker-about', task.text));
     box.appendChild(about);
     box.appendChild(element('div', 'tracker-question-text', '❓ ' + (open.length ? open[0].text : 'Исполнитель ждёт ответа')));
     if (open.length > 1) box.appendChild(element('div', 'tracker-note', 'и ещё вопросов: ' + (open.length - 1)));

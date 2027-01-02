@@ -25,6 +25,7 @@ const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
     TASK_STATUS = {check: 'check', waiting: 'work', failed: 'new', stopped: 'new', published: 'check'},
     PROGRESS_MAX = 2000,
     RESULT_MAX = 14000,
+    TITLE_MAX = 80,
     // Ниже этого остатка DeepSeek (в юанях) предупреждаем владельцев
     BALANCE_LOW = 10,
     // Часы двойного тарифа DeepSeek, UTC, пн-пт; повторены в static/tracker.js и tools/worker/proxy/proxy.js
@@ -265,6 +266,31 @@ async function costs() {
 
 
 const NEWS = {check: 'закончил 🏁', waiting: 'вопрос ❓', failed: 'ошибка ⚠️', published: 'закончил 🏁'};
+
+// Название задачи в ответе исполнителя: строка «НАЗВАНИЕ: ...»
+const TITLE_MARK = /^[^\p{L}\n]*НАЗВАНИЕ(?:\s+задачи)?[\s*_]*:/iu;
+
+function parseTitle(value) {
+    for (const raw of String(value || '').split(/\r?\n/)) {
+        const line = raw.trim();
+        if (!TITLE_MARK.test(line)) continue;
+        const title = line.replace(TITLE_MARK, '').replace(/^[\s*_"]+|[\s*_"]+$/g, '').replace(/\s+/g, ' ').trim();
+        if (title) return title.slice(0, TITLE_MAX);
+    }
+    return '';
+}
+
+function stripTitle(value) {
+    return String(value || '').split(/\r?\n/).filter((line) => !TITLE_MARK.test(line.trim())).join('\n');
+}
+
+async function setAutoTitle(taskId, title) {
+    if (!title) return;
+    const result = await db.query("UPDATE tracker_task SET title=? WHERE id=? AND title_manual=0 AND title<>?",
+        [title, Number(taskId) || 0, title]);
+    if (result.affectedRows) changed();
+}
+
 
 // Вопросы исполнителя: строки «ВОПРОС: текст», под каждой 2-5 вариантов списком. Без вариантов - ответ своими словами
 function parseQuestions(value) {
@@ -982,6 +1008,7 @@ function connect(socket) {
 
             const [run] = await db.query("SELECT * FROM tracker_run WHERE id=?", [Number(data.run) || 0]);
             if (data.usage && typeof data.usage === 'object') live.set(Number(run.id), Object.assign(usageOf(data.usage.cost, data.usage.tokens), {turn: run.turn}));
+            await setAutoTitle(run.task_id, parseTitle(progress));
             pages.forEach((page) => page.emit('tracker-progress', {task: run.task_id, progress, spent: spending(run)}));
         }).catch((err) => err.friendly || log('[worker] ' + err));
     });
@@ -1002,7 +1029,9 @@ function connect(socket) {
 
         const wasPublishing = run.state === 'publishing',
             again = (run.again || data.requeue === true) && ['check', 'waiting'].includes(data.state),
-            comment = text(data.text, RESULT_MAX).trim(),
+            raw = text(data.text, RESULT_MAX).trim(),
+            autoTitle = parseTitle(raw),
+            comment = stripTitle(raw).trim(),
             questions = !again && data.state === 'waiting' ? parseQuestions(comment) : [],
             pos = again ? await nextQueuePos() : 0,
             usage = usageOf(data.cost, data.tokens),
@@ -1015,6 +1044,7 @@ function connect(socket) {
             [text(data.session, 64) || run.session_id, text(data.branch, 80) || run.branch, cost, usage.input, usage.cached, usage.output,
                 Number(data.commentId) || 0, again ? 'queued' : data.state, again ? 1 : 0, pos, run.id]);
         if (cost > 0) await db.query("INSERT INTO tracker_cost (task_id, machine, cost, created_at) VALUES (?, ?, ?, NOW())", [run.task_id, machine, cost]);
+        await setAutoTitle(run.task_id, autoTitle);
         if (again) await db.query("UPDATE tracker_task SET status='queued' WHERE id=?", [run.task_id]);
         if (comment) {
             const added = await db.query("INSERT INTO tracker_comment (task_id, author, text, created_at) VALUES (?, ?, ?, NOW())",
@@ -1048,7 +1078,7 @@ function connect(socket) {
 
 
 async function payload(run) {
-    const [task] = await db.query("SELECT id, kind, text, context, is_owner FROM tracker_task WHERE id=?", [run.task_id]),
+    const [task] = await db.query("SELECT id, kind, title, text, context, is_owner FROM tracker_task WHERE id=?", [run.task_id]),
         comments = await db.query("SELECT id, author, text FROM tracker_comment WHERE task_id=? AND id>? ORDER BY id", [run.task_id, run.comment_id]),
         // Прежние снимки агент помнит, пока жива его переписка
         shots = (await db.query("SELECT comment_id, data FROM tracker_shot WHERE task_id=? ORDER BY id", [run.task_id]))
@@ -1060,7 +1090,7 @@ async function payload(run) {
 
     return {
         id: run.id, turn: run.turn, session: run.session_id, branch: run.branch,
-        task: {id: task.id, kind: task.kind, text: task.text, context: task.context, foreign: !task.is_owner},
+        task: {id: task.id, kind: task.kind, title: task.title || '', text: task.text, context: task.context, foreign: !task.is_owner},
         // Свои прошлые ответы агент помнит сам
         comments: comments.filter((item) => item.author !== author(run.machine || '')).map((item) => ({author: item.author, text: withShots(item)})),
         commentId: comments.length ? comments[comments.length - 1].id : run.comment_id,

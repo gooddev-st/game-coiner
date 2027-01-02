@@ -163,6 +163,8 @@ CREATE TABLE IF NOT EXISTS `tracker_task` (
     `kind` VARCHAR(8) NOT NULL,
     `status` VARCHAR(12) NOT NULL DEFAULT 'new',
     `text` TEXT NOT NULL,
+    `title` VARCHAR(80) NOT NULL DEFAULT '',
+    `title_manual` TINYINT(1) NOT NULL DEFAULT 0,
     `context` TEXT NULL,
     `comment` TEXT NULL,
     `created_at` DATETIME NOT NULL,

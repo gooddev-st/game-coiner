@@ -18,6 +18,7 @@ const ENABLED = process.env.TRACKER !== 'off',
     KINDS = ['bug', 'idea'],
     STATUSES = ['new', 'queued', 'work', 'check', 'done', 'declined'],
     TEXT_MAX = 2000,
+    TITLE_MAX = 80,
     SHOT_MAX = 500 * 1024,
     SHOT_SIDE_MAX = 2000,
     // Снимков у самой задачи, у комментария и вместе
@@ -332,8 +333,9 @@ function list(data) {
     const since = Number.isInteger(data.since) && data.since >= 0 ? data.since : null;
 
     return Promise.all([
-        db.query("SELECT t.id, t.kind, t.status, t.text, t.context, t.is_owner, u.login, t.priority, " +
+        db.query("SELECT t.id, t.kind, t.status, t.text, t.title, t.context, t.is_owner, u.login, t.priority, " +
             "t.group_name, t.duplicate_of, t.machine, DATE_FORMAT(t.created_at, '%d.%m %H:%i') AS created, " +
+            "(SELECT COUNT(*) FROM tracker_run r WHERE r.task_id=t.id AND r.turn>0) AS had_turn, " +
             "DATE_FORMAT(t.updated_at, '%d.%m %H:%i') AS updated, UNIX_TIMESTAMP(t.updated_at) AS updated_ts, " +
             "DATE_FORMAT(t.not_before, '%Y-%m-%d') AS not_before, COALESCE(t.not_before > CURDATE(), 0) AS later, " +
             "(SELECT GROUP_CONCAT(s.id ORDER BY s.id) FROM tracker_shot s WHERE s.task_id=t.id AND s.comment_id IS NULL) AS shots " +
@@ -382,6 +384,8 @@ function list(data) {
                 kind: row.kind,
                 status: row.status,
                 text: row.text,
+                title: row.title || '',
+                textLocked: row.status !== 'new' || Number(row.had_turn) > 0,
                 context: parse(row.context),
                 comments: thread,
                 questions: asked,
@@ -542,9 +546,16 @@ async function edit(data) {
     const id = Number(data.id) || 0,
         fields = {};
 
+    if (data.title !== undefined) {
+        fields.title = trimmed(data.title, TITLE_MAX);
+        fields.title_manual = 1;
+    }
     if (data.text !== undefined) {
+        const [row] = await db.query("SELECT status, (SELECT COUNT(*) FROM tracker_run r WHERE r.task_id=t.id AND r.turn>0) AS turns FROM tracker_task t WHERE t.id=?", [id]);
+        if (!row) throw fail('Задача не найдена');
+        if (row.status !== 'new' || Number(row.turns) > 0) throw fail('Просьбу нельзя менять: задача уже была в работе');
         fields.text = typeof data.text === 'string' ? data.text.trim() : '';
-        if (!fields.text) throw fail('Описание не может быть пустым');
+        if (!fields.text) throw fail('Просьба не может быть пустой');
         if (fields.text.length > TEXT_MAX) throw fail('Не длиннее ' + TEXT_MAX + ' символов');
     }
     if (data.kind !== undefined) {

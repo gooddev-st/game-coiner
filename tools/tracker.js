@@ -74,7 +74,7 @@ function machine() {
 }
 
 function tasks(where) {
-    return sql("SELECT JSON_OBJECT('id', t.id, 'kind', t.kind, 'status', t.status, 'text', t.text, 'context', t.context, " +
+    return sql("SELECT JSON_OBJECT('id', t.id, 'kind', t.kind, 'status', t.status, 'text', t.text, 'title', t.title, 'context', t.context, " +
         "'priority', t.priority, 'group', t.group_name, 'duplicate', t.duplicate_of, 'machine', t.machine, " +
         "'after', t.not_before, 'later', COALESCE(t.not_before > CURDATE(), 0), " +
         "'comments', (SELECT JSON_ARRAYAGG(CONCAT(c.author, ': ', c.text) ORDER BY c.id) FROM tracker_comment c WHERE c.task_id=t.id), " +
@@ -92,7 +92,11 @@ function print(task, full) {
             task.duplicate && 'дубль №' + task.duplicate].filter(Boolean).map((mark) => ' · ' + mark).join('');
 
     console.log('№' + task.id + ' · ' + kind + ' · ' + task.status + ' · ' + task.created + ' · картинок ' + task.shots + marks + foreign);
-    console.log(full ? task.text : '    ' + task.text.replace(/\s+/g, ' ').slice(0, 160));
+    if (full) {
+        if (task.title) console.log('Название: ' + task.title);
+        console.log(task.text);
+    }
+    else console.log('    ' + (task.title || task.text).replace(/\s+/g, ' ').slice(0, 160));
     if (!full) return;
     console.log('Контекст: ' + task.context);
     [].concat(task.comments || []).forEach((comment) => console.log('Комментарий ' + comment));

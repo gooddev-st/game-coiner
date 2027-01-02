@@ -38,6 +38,7 @@
         USD_TO_CNY = 7.2,
         HOUR = 3600 * 1000,
         TEXT_MAX = 2000,
+        TITLE_MAX = 80,
         // Ключ черновика новой задачи
         NEW_TASK = 'new',
         QUESTION_MARK = /^[^\p{L}\n]*ВОПРОС(?:\s*№?\s*\d+)?[\s*_]*:/mu,
@@ -569,7 +570,7 @@
 
     function passes(task, status = view.filter.status) {
         const filter = view.filter,
-            haystack = ['№' + task.id, task.text, task.group].concat(task.comments.map((item) => item.text)).join(' ').toLowerCase();
+            haystack = ['№' + task.id, task.title, task.text, task.group].concat(task.comments.map((item) => item.text)).join(' ').toLowerCase();
 
         return hasStatus(task, status) &&
             (!filter.priority || task.priority === Number(filter.priority)) &&
@@ -934,7 +935,7 @@
                 add(box, add(element('div', 'queue-line' + (task.priority === 1 ? ' urgent' : '')),
                     element('small', '', (index + 1) + '.'),
                     control('№' + task.id, () => open(task, rows), 'title'),
-                    element('span', 'queue-text', task.text),
+                    element('span', 'queue-text', task.title || task.text),
                     element('small', '', [task.run.machine ? MACHINES[task.run.machine] : 'любая машина', holdText(task)].filter(Boolean).join(' · ')),
                     up, down,
                     control('✕', () => action({action: 'run-stop', id: task.id}))));
@@ -947,7 +948,7 @@
             deploys.forEach((task, index) => add(box, add(element('div', 'queue-line deploy'),
                 element('small', '', (index + 1) + '.'),
                 control('№' + task.id, () => open(task, deploys), 'title'),
-                element('span', 'queue-text', task.text),
+                element('span', 'queue-text', task.title || task.text),
                 element('small', '', (task.run.state === 'undeploy' ? 'откат' : 'деплой') + ' · ' + (task.run.machine ? MACHINES[task.run.machine] : '')),
                 control('✕', () => action({action: 'run-stop', id: task.id})))));
         }
@@ -1293,7 +1294,7 @@
                 else picked.delete(task.id);
                 renderTools(visible().length);
             });
-            add(title, add(element('span', 'text'), badge(task), document.createTextNode((task.kind === 'bug' ? '🐞 ' : '💡 ') + task.text)),
+            add(title, add(element('span', 'text'), badge(task), document.createTextNode((task.kind === 'bug' ? '🐞 ' : '💡 ') + (task.title || task.text))),
                 (marks.length > 0 || task.run) && add(element('small', 'marks'), marks.length > 0 && element('span', '', marks.join(' · ')),
                     task.run && add(element('span', 'cost'), spentNode(task))));
 
@@ -1662,6 +1663,13 @@
             task.run && spentNode(task),
             element('span', 'gap'), arrow('‹', previous), arrow('›', next), control('✕', () => openTask(null)));
 
+        const name = element('input');
+        name.placeholder = 'Короткое название';
+        name.maxLength = TITLE_MAX;
+        name.value = task.title || '';
+        name.addEventListener('change', () => edit({title: name.value}));
+        const nameBlock = add(element('div', 'fields single'), add(element('label'), element('span', '', 'Название'), name));
+
         const group = element('input');
         group.placeholder = 'Без пакета';
         group.maxLength = 40;
@@ -1677,21 +1685,25 @@
         date.value = task.notBefore;
         date.addEventListener('change', () => edit({notBefore: date.value}));
 
-        const text = element('textarea');
-        text.rows = 5;
-        text.maxLength = TEXT_MAX;
-        text.value = draft.text !== undefined ? draft.text : task.text;
-        const save = control('Сохранить описание', async () => {
-            const value = text.value;
-            delete draft.text;
-            if (!await edit({text: value})) draft.text = value;
-        }, 'primary');
-        save.hidden = draft.text === undefined;
-        text.addEventListener('input', () => {
-            draft.text = text.value;
-            saveDrafts();
-            save.hidden = false;
-        });
+        const locked = !!task.textLocked,
+            text = element('textarea'),
+            save = control('Сохранить просьбу', async () => {
+                const value = text.value;
+                delete draft.text;
+                if (!await edit({text: value})) draft.text = value;
+            }, 'primary');
+
+        if (!locked) {
+            text.rows = 5;
+            text.maxLength = TEXT_MAX;
+            text.value = draft.text !== undefined ? draft.text : task.text;
+            save.hidden = draft.text === undefined;
+            text.addEventListener('input', () => {
+                draft.text = text.value;
+                saveDrafts();
+                save.hidden = false;
+            });
+        }
 
         const duplicate = element('input');
         duplicate.placeholder = '№';
@@ -1714,7 +1726,7 @@
                     field('Пакет', group), known,
                     field('Машина', select([['', 'Любая']].concat(Object.entries(MACHINES)), task.machine, (value) => edit({machine: value}))),
                     field('Не раньше', date)),
-                field('Описание', text), save,
+                !locked && field('Просьба', text), !locked && save,
                 field('Дубль задачи', duplicate)],
             about = element('small', '', [
                 task.created + ' · ' + (task.foreign ? 'чужая: ' : '') + task.author,
@@ -1730,10 +1742,11 @@
             comments = block('Комментарии', ...task.comments.map((item, index) => commentBlock(draft, item, index)),
                 !task.comments.length && element('small', '', 'Комментариев пока нет')),
             // На проверке сначала то, что нужно для решения, правка полей - в конце под «Изменить»
-            body = add(element('div', 'body'), question, ...(review ? [
+            body = add(element('div', 'body'), nameBlock, question, ...(review ? [
                 block('Просьба', element('div', 'request', task.text), task.shots.length && viewShots(task.shots), about),
                 reportBlock(draft, task), run, decisions, comments, editBlock(draft, ...fields, renderShots(task)),
-            ] : [block('Задача', ...fields, about), decisions, run, block('Картинки', renderShots(task)), comments]));
+            ] : [locked && block('Просьба', element('div', 'request', task.text)),
+                block('Задача', ...fields, about), decisions, run, block('Картинки', renderShots(task)), comments]));
 
         const comment = element('textarea');
         comment.rows = 1;
