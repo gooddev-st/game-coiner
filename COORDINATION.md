@@ -32,7 +32,7 @@
 
 | Задача | Ветка | Машина/модель | Статус | Владеет файлами/каталогами | Контракты и миграции |
 |---|---|---|---|---|---|
-| Обновление кода воркера при запуске | `task/worker-start-pull` | A | в работе | `worker.sh`; `readme.MD`, `TODO.md`, `COORDINATION.md` | нет |
+| Обновление кода воркера при запуске | `task/worker-start-pull` | A | в master | `worker.sh`, `tools/worker/publish.js`; `readme.MD`, `TODO.md`, `COORDINATION.md` | нет |
 | №153: меньше повторных проверок | `task/dev-cache` | A | в master | `tools/dev.js`; `tools/worker/hostdev.js`; `TODO.md` | нет |
 | №153: хелпер проверок и preflight-конфликт | `task/dev-helper` | A | в master | `tools/dev.js`; `tools/host.js`; `tools/worker/hostdev.js`, `worker.js`, `check.js`, `agent/rules.md`; `COORDINATION.md`, `TODO.md` | новых событий и миграций нет; агентские команды `tools/dev.js` |
 | Иконки вещей (PNG вместо эмодзи) | `task/item-icons` | A | в master | `clientsrc/scenes/main/ui/inventory.js`, `shop.js`, `merge.js`; `static/i/items/`; `static/css/style.css`; `static/game.html`; `static/js/client.js`; `TODO.md` | нет |
