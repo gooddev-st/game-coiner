@@ -262,8 +262,8 @@ function render() {
     if (heroHint) {
         const touch = document.documentElement.classList.contains('touch');
         heroHint.textContent = touch ?
-            'Нажми на вещь — свойства и кнопки. Подержи палец на вещи, затем нажми ячейку — переставить' :
-            'Нажми на вещь — свойства и кнопки. Подержи на вещи, затем нажми ячейку — переставить. Двойной клик — надеть или снять';
+            'Нажми на вещь — свойства и кнопки. Подержи палец на вещи, затем нажми ячейку или слот — переставить, надеть или снять' :
+            'Нажми на вещь — свойства и кнопки. Подержи на вещи, затем нажми ячейку или слот — переставить, надеть или снять. Двойной клик — надеть или снять';
     }
 
     const equipped = {},
@@ -278,7 +278,7 @@ function render() {
     for (const side in SLOT_SIDES) {
         slotsElements[side].innerHTML = '';
         SLOT_SIDES[side].forEach((slot) => {
-            const element = cellElement(equipped[slot], SLOT_NAMES[slot]);
+            const element = cellElement(equipped[slot], SLOT_NAMES[slot], null, slot);
             element.classList.add('inventory-slot');
             slotsElements[side].appendChild(element);
         });
@@ -288,7 +288,7 @@ function render() {
     if (companionSlot) {
         const companionItem = inventory.items.find((item) => item.companionEquipped);
         companionSlot.innerHTML = '';
-        const element = cellElement(companionItem, 'Спутник');
+        const element = cellElement(companionItem, 'Спутник', null, 'companion');
         element.classList.add('inventory-slot');
         if (!companionItem && !(inventory.companion && inventory.companion.current)) element.title = 'Сначала найми спутника';
         companionSlot.appendChild(element);
@@ -296,7 +296,7 @@ function render() {
 
     // Ячейки
     const movingItem = inventory.items.find((item) => item.id === moveId);
-    gridElement.classList.toggle('move-mode', !!(movingItem && !movingItem.equipped && !movingItem.companionEquipped));
+    gridElement.classList.toggle('move-mode', !!movingItem);
     gridElement.innerHTML = '';
     for (let c = 0; c < inventory.size; c++) {
         gridElement.appendChild(cellElement(cells[c], null, c));
@@ -306,7 +306,7 @@ function render() {
 }
 
 
-function cellElement(item, emptyLabel, bagCell) {
+function cellElement(item, emptyLabel, bagCell, equipSlot) {
     const element = document.createElement('div');
     element.className = 'inventory-cell';
 
@@ -316,6 +316,10 @@ function cellElement(item, emptyLabel, bagCell) {
         if (bagCell != null) element.addEventListener('click', () => {
             cellClickGuard = true;
             onCellClick(bagCell, null);
+        }, false);
+        else if (equipSlot) element.addEventListener('click', () => {
+            cellClickGuard = true;
+            onSlotClick(equipSlot, null);
         }, false);
         return element;
     }
@@ -342,8 +346,9 @@ function cellElement(item, emptyLabel, bagCell) {
         element.addEventListener('click', () => {
             if (Date.now() < suppressClickUntil) return;
             cellClickGuard = true;
-            select(item.id);
+            onSlotClick(equipSlot, item);
         }, false);
+        element.addEventListener('pointerdown', (e) => startPress(e, item), false);
     }
     element.addEventListener('dblclick', () => toggleEquip(item), false);
 
@@ -394,7 +399,7 @@ function cancelContextMenu(e) {
 
 function startMove(id) {
     const item = inventory.items.find((it) => it.id === id);
-    if (!item || item.equipped || item.companionEquipped) return;
+    if (!item) return;
     selectedId = null;
     moveId = id;
     confirmDiscard = false;
@@ -421,7 +426,15 @@ function onDocumentClick(e) {
 function onCellClick(cell, item) {
     const moving = inventory.items.find((it) => it.id === moveId);
 
-    if (moving && !moving.equipped && !moving.companionEquipped) {
+    if (moving && (moving.equipped || moving.companionEquipped)) {
+        moveId = null;
+        confirmDiscard = false;
+        events.add(moving.equipped ? 'item-unequip' : 'item-companion-unequip', {id: moving.id, cell});
+        render();
+        return;
+    }
+
+    if (moving) {
         if (item && item.id === moving.id) {
             moveId = null;
             render();
@@ -436,6 +449,39 @@ function onCellClick(cell, item) {
         moveId = null;
         confirmDiscard = false;
         events.add('item-move', {id: moving.id, cell});
+        render();
+        return;
+    }
+
+    if (item) select(item.id);
+    else if (selectedId) {
+        selectedId = null;
+        confirmDiscard = false;
+        render();
+    }
+}
+
+
+function onSlotClick(slot, item) {
+    const moving = inventory.items.find((it) => it.id === moveId);
+
+    if (moving) {
+        if (item && item.id === moving.id) {
+            moveId = null;
+            render();
+            return;
+        }
+
+        moveId = null;
+        confirmDiscard = false;
+        const canCompanion = !moving.trophy && (moving.slot === 'helmet' || moving.slot === 'amulet');
+
+        if (slot === 'companion') {
+            if (canCompanion && !moving.companionEquipped) events.add('item-companion-equip', moving.id);
+        }
+        else if (!moving.trophy && moving.slot === slot && !moving.companionEquipped && fits(moving)) {
+            events.add('item-equip', moving.id);
+        }
         render();
         return;
     }

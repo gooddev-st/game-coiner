@@ -1094,13 +1094,28 @@ Player.prototype.equipItem = function (id) {
 
 
 /**
- * Снять вещь в свободную ячейку
+ * Ячейка для снятой вещи: выбранная клиентом, если она свободна, иначе первая свободная
  */
-Player.prototype.unequipItem = function (id) {
-    const item = this.findItem(id);
+Player.prototype.unequipCell = function (data, item) {
+    const wanted = data && typeof data === 'object' ? Number(data.cell) : NaN;
+    if (Number.isInteger(wanted) && wanted >= 0 && wanted < items.INVENTORY_SIZE &&
+        !this.items.some((it) => it !== item && !it.equipped && !it.companionEquipped && it.cell === wanted)) {
+        return wanted;
+    }
+    return this.freeCell();
+};
+
+
+/**
+ * Снять вещь в свободную ячейку
+ * @param data - id вещи или {id, cell} - куда положить
+ */
+Player.prototype.unequipItem = function (data) {
+    const id = data && typeof data === 'object' ? data.id : data,
+        item = this.findItem(id);
     if (!item || !item.equipped) return;
 
-    const cell = this.freeCell();
+    const cell = this.unequipCell(data, item);
     if (cell === null) return;
 
     item.equipped = false;
@@ -1191,12 +1206,14 @@ Player.prototype.companionEquipItem = function (id) {
 
 /**
  * Снять снаряжение спутника в свободную ячейку сумки
+ * @param data - id вещи или {id, cell} - куда положить
  */
-Player.prototype.unequipCompanionItem = function (id) {
-    const item = this.findItem(id);
+Player.prototype.unequipCompanionItem = function (data) {
+    const id = data && typeof data === 'object' ? data.id : data,
+        item = this.findItem(id);
     if (!item || !item.companionEquipped) return;
 
-    const cell = this.freeCell();
+    const cell = this.unequipCell(data, item);
     if (cell === null) {
         this.notice('Сумка полна');
         return;

@@ -3842,6 +3842,29 @@ button.hero-details-open{
     font-size: 16px;
     line-height: 32px;
 }
+/* Телефон в альбомной: карточка вещи - пятым столбцом справа, чтобы не закрывать сумку */
+@media (orientation: landscape){
+    .touch .hero-tab .inventory-card.has-item{
+        left: auto;
+        right: 8px;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+        width: min(300px, 38vw);
+        max-height: calc(100vh - 16px);
+        max-height: calc(100dvh - 16px);
+        padding: 10px 12px;
+    }
+    .touch .hero-tab .inventory-card.has-item h3{
+        font-size: 15px;
+    }
+    .touch .hero-tab .inventory-card.has-item .inventory-card-close{
+        top: 6px;
+        right: 6px;
+        width: 30px;
+        height: 30px;
+        font-size: 14px;
+        line-height: 28px;
+    }
+}
 
 /* Телефон: язычок вместо иконок, панель почти на весь экран, поверх полосы героя и скиллов */
 .touch .side-icons{
