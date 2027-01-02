@@ -466,39 +466,42 @@ function text(quest, player) {
 
 
 function textBody(quest, player) {
-    const room = ROOM_NAMES[quest.params.room] || quest.params.room;
+    const room = ROOM_NAMES[quest.params.room] || quest.params.room,
+        // Выполненное и сданное задание пишем в прошедшем времени: «Отлично, ты ...»
+        done = quest.state === 'done' || quest.state === 'claimed';
 
-    if (quest.params.week) return weekly.text(quest, MOB_NAMES[quest.params.mob] || quest.params.mob, room);
+    if (quest.params.week) return weekly.text(quest, MOB_NAMES[quest.params.mob] || quest.params.mob, room, done);
 
     switch (quest.kind) {
         case 'kill':
-            return 'Убей ' + quest.need + ' ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
+            return (done ? 'Отлично, ты убил ' : 'Убей ') + quest.need + ' ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
         case 'commander':
-            return 'Убей командира ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
+            return (done ? 'Отлично, ты убил командира ' : 'Убей командира ') + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
         case 'rank': {
             const rank = ranks.get(quest.params.mob);
-            return 'Убей ' + quest.need + ' ' + ((rank && rank.genitive) || quest.params.mob) + ' (' + room + ')';
+            return (done ? 'Отлично, ты убил ' : 'Убей ') + quest.need + ' ' + ((rank && rank.genitive) || quest.params.mob) + ' (' + room + ')';
         }
         case 'collect': {
             const def = quest_items.get(quest.params.item) || {name: quest.params.item, collect: quest.params.item};
             if (quest.params.story) {
-                return 'Добудь ' + (def.object || def.name.toLowerCase()) + (quest.need > 1 ? ' ×' + quest.need : '') + ' (' + room + ')';
+                return (done ? 'Отлично, ты добыл ' : 'Добудь ') + (def.object || def.name.toLowerCase()) + (quest.need > 1 ? ' ×' + quest.need : '') + ' (' + room + ')';
             }
-            return 'Собери ' + quest.need + ' ' + (def.collect || def.name.toLowerCase()) + ' (' + room + ')';
+            return (done ? 'Отлично, ты собрал ' : 'Собери ') + quest.need + ' ' + (def.collect || def.name.toLowerCase()) + ' (' + room + ')';
         }
         case 'killAny':
-            return 'Победи ' + quest.need + ' мобов';
+            return (done ? 'Отлично, ты победил ' : 'Победи ') + quest.need + ' мобов';
         case 'coins':
-            return 'Собери ' + quest.need + ' монет (' + room + ')';
+            return (done ? 'Отлично, ты собрал ' : 'Собери ') + quest.need + ' монет (' + room + ')';
         case 'merge':
-            return 'Объедини 3 вещи в лавке';
+            return done ? 'Отлично, ты объединил 3 вещи в лавке' : 'Объедини 3 вещи в лавке';
         case 'sharpen':
-            return 'Заточи оружие ' + quest.need + ' раз в лавке';
+            return (done ? 'Отлично, ты заточил оружие ' : 'Заточи оружие ') + quest.need + ' раз в лавке';
         case 'reach':
-            return 'Пробуди круг в ' + (ROOM_PREPOSITIONAL[quest.params.room] || room);
+            return (done ? 'Отлично, ты пробудил круг в ' : 'Пробуди круг в ') + (ROOM_PREPOSITIONAL[quest.params.room] || room);
         case 'dungeon':
-            return 'Пройди пещеру (' + room + ')';
+            return (done ? 'Отлично, ты прошёл пещеру (' : 'Пройди пещеру (') + room + ')';
         case 'gate': {
+            if (done) return 'Отлично, ты прошёл через врата ' + (ROOM_TO[quest.params.to] || quest.params.to);
             if (!player || quest.state !== 'active' || (seals.mask(player, quest.params.room) & seals.GUARDIAN)) return gateTitle(quest);
 
             const count = sealCount(player, quest.params.room);
@@ -510,9 +513,34 @@ function textBody(quest, player) {
 }
 
 
+// Вещь-награда: заранее создаем одну и ту же вещь, чтобы ее можно было показать до сдачи
+function rewardItem(quest, player) {
+    const reward = quest.reward;
+    if (!reward || !reward.item) return null;
+    if (typeof reward.item === 'object') return reward.item;
+
+    const item = items.generate(player.level, player.className, reward.rarity);
+    reward.item = item;
+    if (quest.id) save(quest);
+    return item;
+}
+
+
+// Награда для клиента: вещь показываем в том же виде, что и в сумке
+function clientReward(reward) {
+    if (!reward) return reward;
+    const result = Object.assign({}, reward);
+    if (result.item && typeof result.item === 'object') result.item = items.info(result.item);
+    return result;
+}
+
+
 function info(quest, player) {
     let need = quest.need,
         progress = quest.progress;
+
+    // Взятое задание уже со своей вещью-наградой (и старая запись без нее - создаем сейчас)
+    if (player && (quest.state === 'active' || quest.state === 'done')) rewardItem(quest, player);
 
     // У задания через врата прогресс на лету: число печатей, затем ожидание перехода
     if (quest.kind === 'gate' && quest.state === 'active' && player) {
@@ -543,7 +571,7 @@ function info(quest, player) {
         need: need,
         progress: progress,
         state: quest.state,
-        reward: quest.reward,
+        reward: clientReward(quest.reward),
         closedAt: quest.closedAt || null,
         // Недельное: 1 - охота, 2 - сбор, 3 - испытание
         week: quest.params.week ? quest.slot : undefined,
@@ -801,9 +829,9 @@ function sumRewards(list) {
 }
 
 
-// rarity - не ниже этой редкости
-function giveItem(player, rarity) {
-    const item = items.generate(player.level, player.className, rarity);
+// item - готовая вещь; число - создать вещь редкости не ниже этой
+function giveItem(player, item) {
+    if (typeof item === 'number') item = items.generate(player.level, player.className, item);
 
     if (player.freeCell() !== null) {
         player.pickItem(item);
@@ -824,7 +852,8 @@ function giveReward(player, quest) {
     }
 
     if (reward.item) {
-        giveItem(player, reward.rarity);
+        // Та же вещь, что показывалась в награде; старая запись без вещи - создаем
+        giveItem(player, rewardItem(quest, player) || items.generate(player.level, player.className, reward.rarity));
     }
 
     // addExp пишет героя в БД и отмечает изменения

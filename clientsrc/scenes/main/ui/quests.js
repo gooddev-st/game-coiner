@@ -6,6 +6,7 @@ import {getCurrentRoom} from "./world";
 import {roomName, ROOM_NAMES} from "./roomname";
 import gatePlan from "../gate_plan";
 import {questGiverName} from "../names";
+import {itemName, RARITY_NAMES} from "./inventory";
 
 /**
  * Задания (этап 7б): вкладка панели героя показывает взятые и завершенные; новые берутся только в разговоре
@@ -489,7 +490,13 @@ function rewardText(reward) {
     const parts = [];
     if (reward.exp) parts.push('✨ ' + reward.exp + ' опыта');
     if (reward.coins) parts.push('🪙 ' + reward.coins);
-    if (reward.item) parts.push(reward.rarity ? '🎁 редкая вещь' : '🎁 вещь');
+    if (reward.item) {
+        if (typeof reward.item === 'object') {
+            const rarity = RARITY_NAMES[reward.item.rarity];
+            parts.push('🎁 ' + itemName(reward.item) + (rarity && reward.item.rarity !== 'common' ? ' (' + rarity + ')' : ''));
+        }
+        else parts.push(reward.rarity ? '🎁 редкая вещь' : '🎁 вещь');
+    }
     return parts.join(' · ');
 }
 

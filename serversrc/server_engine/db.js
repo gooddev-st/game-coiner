@@ -376,7 +376,7 @@ module.exports.createQuest = function (avatarId, quest) {
 
 
 module.exports.updateQuest = function (quest) {
-    return query("UPDATE quest SET progress=?, state=?, closed_at=? WHERE id=?", [quest.progress, quest.state, quest.closedAt || null, quest.id])
+    return query("UPDATE quest SET progress=?, state=?, closed_at=?, reward=? WHERE id=?", [quest.progress, quest.state, quest.closedAt || null, JSON.stringify(quest.reward), quest.id])
         .catch((err) => {
             log("Ошибка записи задания " + quest.id);
             log(err);
