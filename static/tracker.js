@@ -1685,7 +1685,7 @@
         date.value = task.notBefore;
         date.addEventListener('change', () => edit({notBefore: date.value}));
 
-        const locked = !!task.textLocked,
+        const locked = !!task.textLocked || task.status !== 'new',
             text = element('textarea'),
             save = control('Сохранить просьбу', async () => {
                 const value = text.value;
