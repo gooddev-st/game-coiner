@@ -11,6 +11,31 @@ cd "$(dirname "$0")"
 
 fail() { echo "$1" >&2; exit 1; }
 
+# Свежий master перед запуском: после деплоя правок воркера простой перезапуск не должен оставлять старый код.
+# Не трогаем чужую ветку или незакоммиченные правки; недоступная сеть запуск не останавливает.
+update_code() {
+    branch=$(git branch --show-current 2>/dev/null || true)
+    if [ "$branch" != "master" ]; then
+        echo "⚠️ Код воркера не обновлён: открыта ветка ${branch:-без ветки}, а не master" >&2
+        return 0
+    fi
+    if [ -n "$(git status --porcelain)" ]; then
+        echo "⚠️ Код воркера не обновлён: в рабочей копии есть незакоммиченные изменения" >&2
+        return 0
+    fi
+    before=$(git rev-parse --short HEAD 2>/dev/null || true)
+    if ! GIT_TERMINAL_PROMPT=0 git fetch -q origin master 2>/dev/null; then
+        echo "⚠️ Код воркера не обновлён: не удалось получить origin/master" >&2
+        return 0
+    fi
+    if GIT_TERMINAL_PROMPT=0 git merge --ff-only -q FETCH_HEAD 2>/dev/null; then
+        after=$(git rev-parse --short HEAD 2>/dev/null || true)
+        [ "$before" = "$after" ] || echo "Код воркера обновлён: $before -> $after"
+    else
+        echo "⚠️ Код воркера не обновлён: master не удалось перенести вперёд (есть свои коммиты?)" >&2
+    fi
+}
+
 SERVER=https://game.good-dev.tech
 CONFIG="$HOME/.config/coiner-worker"
 COMPOSE="docker compose -f docker-compose.local.yml"
@@ -44,6 +69,8 @@ if [ "$1" = "pin" ]; then
     echo "PIN сохранён"
     exit 0
 fi
+
+update_code
 
 docker info >/dev/null 2>&1 || fail "Запустите Docker"
 [ -s "$CONFIG/deepseek.key" ] || fail "Впишите ключ DeepSeek в $CONFIG/deepseek.key"
