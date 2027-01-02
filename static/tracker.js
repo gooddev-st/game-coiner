@@ -1548,7 +1548,7 @@
     }
 
     function editBlock(draft, ...children) {
-        const box = unfold(draft, 'edit', draft.text !== undefined, 'edit');
+        const box = unfold(draft, 'edit', false, 'edit');
         return add(box, element('summary', '', 'Изменить'), add(element('div', 'block'), ...children));
     }
 
@@ -1616,16 +1616,27 @@
 
     function reportBlock(draft, task) {
         const report = task.status === 'check' && lastReport(task),
-            nothing = noChanges(task);
+            nothing = noChanges(task),
+            deploy = readyDeploy(task);
         if (nothing === 'empty') {
             return block('Что проверить', element('div', 'nochange', NO_CHANGES.empty + ': исполнитель ничего не сделал и не ответил. Верните задачу'));
         }
         if (!report || !report.done && !report.check) return null;
 
-        const box = element('div', 'report'),
-            done = unfold(draft, 'done' + report.created, !report.check);
-        add(box, element('small', '', report.author + ' · ' + report.created),
-            report.check && element('b', '', 'Как проверить'),
+        const box = element('div', 'report');
+        add(box, element('small', '', report.author + ' · ' + report.created));
+        // На деплое сначала что сделано, а как проверить - под спойлером
+        if (deploy) {
+            if (report.done) add(box, add(unfold(draft, 'done' + report.created, true),
+                element('summary', '', 'Что сделано'), element('div', 'comment-body', report.done)));
+            if (report.check) add(box, add(unfold(draft, 'check' + report.created, false),
+                element('summary', '', 'Как проверить'), element('div', 'comment-body', report.check)));
+            add(box, reportShots(report.shots));
+            return block('Отчёт исполнителя', box);
+        }
+
+        const done = unfold(draft, 'done' + report.created, !report.check);
+        add(box, report.check && element('b', '', 'Как проверить'),
             report.check && element('div', 'comment-body', report.check),
             reportShots(report.shots));
         if (report.done) add(box, add(done, element('summary', '', nothing ? 'Ответ' : 'Что сделано'), element('div', 'comment-body', report.done)));
@@ -1668,7 +1679,6 @@
         name.maxLength = TITLE_MAX;
         name.value = task.title || '';
         name.addEventListener('change', () => edit({title: name.value}));
-        const nameBlock = add(element('div', 'fields single'), add(element('label'), element('span', '', 'Название'), name));
 
         const group = element('input');
         group.placeholder = 'Без пакета';
@@ -1718,6 +1728,7 @@
             review = task.status === 'check',
             runBox = renderRun(task),
             fields = [
+                add(element('div', 'fields single'), field('Название', name)),
                 add(element('div', 'fields'),
                     field('Статус', select(statuses, currentStatus,
                         (value) => value !== DEPLOY && action({action: 'status', id: task.id, status: value}))),
@@ -1726,8 +1737,8 @@
                     field('Пакет', group), known,
                     field('Машина', select([['', 'Любая']].concat(Object.entries(MACHINES)), task.machine, (value) => edit({machine: value}))),
                     field('Не раньше', date)),
-                !locked && field('Просьба', text), !locked && save,
-                field('Дубль задачи', duplicate)],
+                field('Дубль задачи', duplicate),
+                element('small', '', 'Номер другой задачи: эта будет отклонена и помечена дублем')],
             about = element('small', '', [
                 task.created + ' · ' + (task.foreign ? 'чужая: ' : '') + task.author,
                 task.updated && 'обновлена ' + task.updated,
@@ -1736,17 +1747,31 @@
                 context.version && 'клиент ' + context.version,
                 context.device, context.screen, context.browser,
             ].filter(Boolean).join(' · ')),
+            meta = add(element('section', 'block summary-block'),
+                task.title && element('div', 'task-title', task.title),
+                element('div', 'meta-line', [
+                    statusLabel(task),
+                    PRIORITIES[task.priority] + ' приоритет',
+                    KINDS[task.kind],
+                    'пакет: ' + (task.group || 'нет'),
+                    'машина: ' + (task.machine ? MACHINES[task.machine] : 'любая'),
+                    task.notBefore && (task.later ? 'не раньше ' : 'срок наступил ') + dayText(task.notBefore),
+                    task.duplicateOf && 'дубль №' + task.duplicateOf,
+                ].filter(Boolean).join(' · ')),
+                about),
+            request = locked ?
+                block('Просьба', element('div', 'request', task.text), review && task.shots.length && viewShots(task.shots)) :
+                block('Просьба', text, save),
             run = runBox && block('Исполнитель и деплой', runBox),
             question = questionBlock(draft, task),
             decisions = decisionsBlock(draft, task),
             comments = block('Комментарии', ...task.comments.map((item, index) => commentBlock(draft, item, index)),
                 !task.comments.length && element('small', '', 'Комментариев пока нет')),
-            // На проверке сначала то, что нужно для решения, правка полей - в конце под «Изменить»
-            body = add(element('div', 'body'), nameBlock, question, ...(review ? [
-                block('Просьба', element('div', 'request', task.text), task.shots.length && viewShots(task.shots), about),
-                reportBlock(draft, task), run, decisions, comments, editBlock(draft, ...fields, renderShots(task)),
-            ] : [locked && block('Просьба', element('div', 'request', task.text)),
-                block('Задача', ...fields, about), decisions, run, block('Картинки', renderShots(task)), comments]));
+            // Сначала сводка и то, что нужно для решения, правка полей - в конце под «Изменить»
+            body = add(element('div', 'body'), meta, question, request,
+                review && reportBlock(draft, task), run, decisions,
+                !review && block('Картинки', renderShots(task)), comments,
+                editBlock(draft, ...fields, review && renderShots(task)));
 
         const comment = element('textarea');
         comment.rows = 1;

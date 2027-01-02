@@ -123,6 +123,9 @@ small, .note { color: #a99c73; font-size: 13px; }
 .age button { padding: 3px 8px; font-size: 13px; }
 .block { display: grid; gap: 8px; }
 .block h3 { margin: 0; color: #ffb800; font-size: 14px; }
+.summary-block { gap: 4px; }
+.summary-block .task-title { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.summary-block .meta-line { overflow-wrap: anywhere; }
 .machines { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; }
 .machines button { padding: 3px 8px; }
 .servers { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 10px; border-bottom: 1px solid #3a3320; font-size: 13px; color: #a89770; overflow-wrap: anywhere; }
