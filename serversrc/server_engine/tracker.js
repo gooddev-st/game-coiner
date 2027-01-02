@@ -41,7 +41,7 @@ const ENABLED = process.env.TRACKER !== 'off',
     // Срочно, обычно, потом
     PRIORITIES = [1, 2, 3],
     // Пусто - любая
-    MACHINES = ['', 'A', 'B'],
+    MACHINES = ['', 'A', 'B', 'C'],
     HOUR = 60 * 60 * 1000,
     // Соседние номера могут записаться не по порядку, поэтому последние повторяем
     COMMENT_OVERLAP = 20,

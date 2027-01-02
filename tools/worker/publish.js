@@ -188,7 +188,7 @@ const lockText = (env, title) => '- ' + env.machine + ': ' + title + ' (worker),
 
 // Свой замок от прерванного деплоя: та же машина и та же задача
 function ownLock(line, machine, task) {
-    const found = /^-\s*([AB]):\s*(?:откат\s+)?№(\d+)\b/.exec(line);
+    const found = /^-\s*([ABC]):\s*(?:откат\s+)?№(\d+)\b/.exec(line);
     return !!found && found[1] === machine && Number(found[2]) === Number(task);
 }
 

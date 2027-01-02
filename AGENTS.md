@@ -2,13 +2,13 @@
 
 Browser multiplayer 2D game. Node.js (socket.io) server owns all game logic; webpack client renders/inputs; MariaDB stores players. `readme.MD` (Russian) is the detailed source for setup, deploy, migrations, tools, and asset packs — read it before touching infra. `TODO.md` is the living plan/changelog (Russian): check it for current stage conventions and record done work there.
 
-**Before any task read `COORDINATION.md`** (Russian): two machines work on this repo — task branches, migration number ranges, deploy rules. The only exception is the DeepSeek agent inside the worker container (it has `/etc/opencode/rules.md`): the worker process handles coordination for it.
+**Before any task read `COORDINATION.md`** (Russian): three machines (A, B, C) work on this repo — task branches, migration number ranges, deploy rules. The only exception is the DeepSeek agent inside the worker container (it has `/etc/opencode/rules.md`): the worker process handles coordination for it.
 
 ## What to do next
 
 The task queue is the in-game tracker (`/tracker.html`); `TODO.md` holds the design notes a task may refer to. When asked what to do next:
 
-- `node tools/tracker.js next` lists open tasks for this machine and unassigned ones, urgent first. The machine letter comes from `COINER_MACHINE`, the local `.coiner-machine` file ("машина A" / "машина B"), or legacy `CLAUDE.local.md`; if none is set, ask.
+- `node tools/tracker.js next` lists open tasks for this machine and unassigned ones, urgent first. The machine letter comes from `COINER_MACHINE`, the local `.coiner-machine` file ("машина A" / "машина B" / "машина C"), or legacy `CLAUDE.local.md`; if none is set, ask.
 - Every time you answer "what next", name new tasks and tasks from other accounts (section «Чужие») by number with a one-line summary and a suggestion, even if you recommend something else. Offer them before «потом» tasks. Start one only after the owner agrees to that task.
 - Say plainly when the task you recommend is marked «потом».
 - If `next` ends with a note about the local restore copy, offer the owner to save it (`node tools/backup.js`, see `deploy/RESTORE.md`) and run it only after a yes.

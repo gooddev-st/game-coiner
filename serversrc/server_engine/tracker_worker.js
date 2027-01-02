@@ -18,7 +18,7 @@ module.exports = {OWNERS, connect, watch, start, stop, release, move, message, a
     reportShots, getReportShot, cleanupShots};
 
 const WORKERS = new Map(String(process.env.TRACKER_WORKERS || '').split(',')
-        .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[AB]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),
+        .map((pair) => pair.trim().split(':')).filter(([machine, hash]) => /^[ABC]$/.test(machine) && /^[0-9a-f]{64}$/.test(hash || ''))),
     ACTIVE = ['queued', 'running', 'stopping', 'publishing', 'deploy', 'undeploy'],
     RESULTS = ['check', 'waiting', 'failed', 'stopped', 'published'],
     // Статус задачи после захода
@@ -879,7 +879,7 @@ async function publish(data, action) {
 async function lock(data) {
     const machine = typeof data.machine === 'string' ? data.machine : '',
         unlock = text(data.unlock, 64);
-    if (!/^[AB]$/.test(machine) || !unlock) throw fail('Нечего запереть');
+    if (!/^[ABC]$/.test(machine) || !unlock) throw fail('Нечего запереть');
     const worker = online.get(machine);
     if (!worker) throw fail('Машина ' + machine + ' не на связи');
     const answer = await ask(worker, {action: 'lock', unlock});

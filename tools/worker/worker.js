@@ -81,13 +81,13 @@ function machine() {
 
     for (const file of ['.coiner-machine', 'CLAUDE.local.md']) {
         try {
-            const letter = (fs.readFileSync(path.join(SOURCE, file), 'utf8').match(/машина ([AB])/i) || [])[1];
+            const letter = (fs.readFileSync(path.join(SOURCE, file), 'utf8').match(/машина ([ABC])/i) || [])[1];
             if (letter) return letter;
         }
         catch (e) {
         }
     }
-    throw new Error('Не знаю, какая это машина: запишите «машина A» или «машина B» в .coiner-machine');
+    throw new Error('Не знаю, какая это машина: запишите «машина A», «машина B» или «машина C» в .coiner-machine');
 }
 
 

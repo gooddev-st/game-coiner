@@ -61,14 +61,14 @@ function machine() {
     if (!letter) {
         for (const file of ['.coiner-machine', 'CLAUDE.local.md']) {
             try {
-                letter = (fs.readFileSync(path.join(__dirname, '..', file), 'utf8').match(/машина ([AB])/i) || [])[1];
+                letter = (fs.readFileSync(path.join(__dirname, '..', file), 'utf8').match(/машина ([ABC])/i) || [])[1];
                 if (letter) break;
             }
             catch (e) {
             }
         }
     }
-    if (!['A', 'B'].includes(letter)) throw new Error('Не знаю, какая это машина: запишите «машина A» или «машина B» в .coiner-machine');
+    if (!['A', 'B', 'C'].includes(letter)) throw new Error('Не знаю, какая это машина: запишите «машина A», «машина B» или «машина C» в .coiner-machine');
 
     return letter;
 }

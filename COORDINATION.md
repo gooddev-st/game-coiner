@@ -9,6 +9,9 @@
   решений по архитектуре и конфликтам приоритет у неё.
 - **B — второй компьютер.** Работает по тем же правилам; перед началом и перед
   вливанием синхронизируется с `origin/master`.
+- **C — третий компьютер.** Работает по тем же правилам; перед началом и перед
+  вливанием синхронизируется с `origin/master`. Порядок подключения воркера -
+  в `TODO.md`, «Машина C».
 
 ## Главные правила
 
@@ -138,6 +141,7 @@
 | №126: трекер, приёмка | `task/tracker-review` | B | в master | `static/tracker.js`, `static/tracker.html`, `static/css/tracker.css`; `TODO.md` | нет |
 | №127-129: трекер, помехи, место, ввод | `task/tracker-ui` | B | в master | `static/tracker.js`, `static/tracker.html`, `static/css/tracker.css`; `TODO.md` | нет |
 | Неудачные входы в журнале сервера | `task/login-fail-log` | B | в master | `serversrc/server_engine/auth.js`; `readme.MD` | миграций нет |
+| Машина C в трекере и воркере | `task/machine-c` | A | в master | `serversrc/server_engine/{tracker,tracker_worker}.js`; `clientsrc/scenes/main/ui/tracker.js`; `static/tracker.js`, `tracker.html`, `game.html`, `js/client.js`; `tools/tracker.js`, `tools/worker/{worker,publish}.js`; `AGENTS.md`, `COORDINATION.md`, `TODO.md` | миграций нет; буква машины `C`, диапазон миграций C `080–089`, строка `TRACKER_WORKERS` вида `C:...` |
 
 Поля для заполнения:
 - **Задача** — короткое название.
@@ -152,6 +156,7 @@
 
 - Машина A (основной ноутбук): `030–039`, затем `050–059` (последняя применённая в master — `035-tracker-queue.sql`)
 - Машина B (второй компьютер): `060–069`, затем `070–079` (`040–049` закончились)
+- Машина C (третий компьютер): `080–089`
 
 Worker берёт диапазоны своей машины из этих строк и сообщает агенту свободные номера: формат `NNN–NNN` в обратных кавычках не менять.
 

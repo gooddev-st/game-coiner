@@ -15,7 +15,7 @@
         VIEW_KEY = 'coiner_tracker_view',
         DRAFTS_KEY = 'coiner_tracker_drafts',
         UNLOCKS_KEY = 'coiner_tracker_unlocks',
-        MACHINES = {A: 'Машина A', B: 'Машина B'},
+        MACHINES = {A: 'Машина A', B: 'Машина B', C: 'Машина C'},
         RUN_STATES = {queued: '⏳ В очереди', running: '⚙️ Работает', stopping: '⏹ Останавливается', waiting: '❓ Ждёт ответа',
             publishing: '🚀 Деплоит', deploy: '⏳ Ждёт деплоя', undeploy: '⏳ Ждёт отката', published: '✅ Задеплоено',
             check: '🏁 Закончил', failed: '⚠️ Ошибка', stopped: '⏹ Остановлен'},
