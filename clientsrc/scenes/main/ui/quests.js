@@ -186,12 +186,14 @@ function detailCard(quest, action, locked) {
     const icon = locked ? '🔒' : (ICONS[quest.kind] || '📜'),
         progress = quest.state === 'offered' || quest.state === 'active' || quest.state === 'done' ?
             '<span>' + quest.progress + ' / ' + quest.need + '</span>' : '',
-        reward = rewardText(quest.reward || {});
+        reward = rewardText(quest.reward || {}),
+        // У квестодателя выполненное задание показывает текст после выполнения; название то же
+        desc = quest.state === 'done' && quest.doneDesc ? quest.doneDesc : quest.desc;
 
     return '<div class="quest-detail">' +
         '<button type="button" class="quest-detail-back" data-quest-back>‹ Назад</button>' +
         '<div class="quest-detail-head"><span class="quest-detail-icon">' + icon + '</span><b>' + escape(quest.text) + '</b></div>' +
-        (quest.desc ? '<p class="quest-detail-desc">' + escape(quest.desc) + '</p>' : '') +
+        (desc ? '<p class="quest-detail-desc">' + escape(desc) + '</p>' : '') +
         '<div class="quest-detail-info">' + progress + (reward ? '<span>' + reward + '</span>' : '') + '</div>' +
         (locked ? '<div class="quest-detail-lock">🔒 ' + escape(locked) + '</div>' : '') +
         (action || '') +

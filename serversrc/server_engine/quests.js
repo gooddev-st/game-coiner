@@ -47,20 +47,24 @@ const STORY = {
     start: [
         {key: 'hunt', kind: 'kill', title: 'Пепел у порога', mob: 'gob', need: 3},
         {key: 'steps', kind: 'killAny', title: 'Первые шаги', need: 5,
-            desc: 'Гоблины и другие твари Срединья не ждут. Победи пятерых врагов в любом пределе — так ты привыкнешь к бою.'},
+            desc: 'Гоблины и другие твари Срединья не ждут. Победи пятерых врагов в любом пределе — так ты привыкнешь к бою.',
+            doneDesc: 'Отлично, ты победил пятерых врагов! Теперь ты готов к настоящим схваткам.'},
         {key: 'coins', kind: 'coins', title: 'Угли для нового Древа', need: 40},
         {key: 'sharpen', kind: 'sharpen', title: 'Острый клинок', need: 1,
-            desc: 'Загляни в лавку к Яромиру и заточи своё оружие: каждый уровень заточки добавляет урона. Простое оружие твоего класса уже надето на героя; если его нет — новое падает с мобов.'},
+            desc: 'Загляни в лавку к Яромиру и заточи своё оружие: каждый уровень заточки добавляет урона. Простое оружие твоего класса уже надето на героя; если его нет — новое падает с мобов.',
+            doneDesc: 'Отлично, ты заточил оружие! Теперь каждый удар будет сильнее.'},
         {key: 'secret', kind: 'dungeon', title: 'Первый костёр', need: 1},
         {key: 'ears', kind: 'collect', item: 'gob_ear', title: 'Гоблинские уши', need: 5,
-            desc: 'Гоблины из полых холмов всё ещё шастают к лагерю. Принеси пять ушей — по ним видно, сколько тварей вышло из нор.'},
+            desc: 'Гоблины из полых холмов всё ещё шастают к лагерю. Принеси пять ушей — по ним видно, сколько тварей вышло из нор.',
+            doneDesc: 'Отлично, ты принёс гоблинские уши! Теперь видно, сколько тварей вышло из нор.'},
     ],
     forest: [
         {key: 'hunt', kind: 'kill', title: 'Курганы под лесом', mob: 'skeleton', need: 10},
         {key: 'coins', kind: 'coins', title: 'Лесная дань', need: 40},
         {key: 'secret', kind: 'dungeon', title: 'Старый курган', need: 1},
         {key: 'skull', kind: 'collect', item: 'skeleton_commander_skull', title: 'Череп вожака', need: 1,
-            desc: 'Скелеты поднялись не сами по себе: командир в рогатом шлеме знает больше остальных. Добудь его череп — он укажет, кто потревожил могилы.'},
+            desc: 'Скелеты поднялись не сами по себе: командир в рогатом шлеме знает больше остальных. Добудь его череп — он укажет, кто потревожил могилы.',
+            doneDesc: 'Отлично, ты добыл череп вожака! Теперь он укажет, кто потревожил могилы.'},
     ],
     glade: [
         {key: 'hunt', kind: 'kill', title: 'Гоблинские копи', mob: 'gob', need: 10},
@@ -223,12 +227,25 @@ function storyDesc(task, room) {
 }
 
 
+// Текст квестодателя после выполнения задания
+function storyDoneDesc(quest) {
+    if (quest.params.doneDesc) return quest.params.doneDesc;
+
+    const chapter = lore.CHAPTERS[quest.params.room],
+        task = (STORY[quest.params.room] || []).find((it) => it.key === quest.params.story);
+
+    return task && task.doneDesc || (chapter && chapter[quest.params.story + 'Done']) || '';
+}
+
+
 // Сюжетное задание удела: охота, тайна (пещера) или сбор монет
 function storyOffer(task, room) {
     const params = {room: room.ID, giver: room.ID, story: task.key, title: task.title, desc: storyDesc(task, room)};
 
     if (task.mob) params.mob = task.mob;
     if (task.item) params.item = task.item;
+    const doneDesc = storyDoneDesc({params: {room: room.ID, story: task.key}});
+    if (doneDesc) params.doneDesc = doneDesc;
     if (task.kind === 'dungeon') params.depth = require('./dungeon.js').depthOf(room);
 
     return {kind: task.kind, params, need: task.need};
@@ -466,42 +483,39 @@ function text(quest, player) {
 
 
 function textBody(quest, player) {
-    const room = ROOM_NAMES[quest.params.room] || quest.params.room,
-        // Выполненное и сданное задание пишем в прошедшем времени: «Отлично, ты ...»
-        done = quest.state === 'done' || quest.state === 'claimed';
+    const room = ROOM_NAMES[quest.params.room] || quest.params.room;
 
-    if (quest.params.week) return weekly.text(quest, MOB_NAMES[quest.params.mob] || quest.params.mob, room, done);
+    if (quest.params.week) return weekly.text(quest, MOB_NAMES[quest.params.mob] || quest.params.mob, room);
 
     switch (quest.kind) {
         case 'kill':
-            return (done ? 'Отлично, ты убил ' : 'Убей ') + quest.need + ' ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
+            return 'Убей ' + quest.need + ' ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
         case 'commander':
-            return (done ? 'Отлично, ты убил командира ' : 'Убей командира ') + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
+            return 'Убей командира ' + (MOB_NAMES[quest.params.mob] || quest.params.mob) + ' (' + room + ')';
         case 'rank': {
             const rank = ranks.get(quest.params.mob);
-            return (done ? 'Отлично, ты убил ' : 'Убей ') + quest.need + ' ' + ((rank && rank.genitive) || quest.params.mob) + ' (' + room + ')';
+            return 'Убей ' + quest.need + ' ' + ((rank && rank.genitive) || quest.params.mob) + ' (' + room + ')';
         }
         case 'collect': {
             const def = quest_items.get(quest.params.item) || {name: quest.params.item, collect: quest.params.item};
             if (quest.params.story) {
-                return (done ? 'Отлично, ты добыл ' : 'Добудь ') + (def.object || def.name.toLowerCase()) + (quest.need > 1 ? ' ×' + quest.need : '') + ' (' + room + ')';
+                return 'Добудь ' + (def.object || def.name.toLowerCase()) + (quest.need > 1 ? ' ×' + quest.need : '') + ' (' + room + ')';
             }
-            return (done ? 'Отлично, ты собрал ' : 'Собери ') + quest.need + ' ' + (def.collect || def.name.toLowerCase()) + ' (' + room + ')';
+            return 'Собери ' + quest.need + ' ' + (def.collect || def.name.toLowerCase()) + ' (' + room + ')';
         }
         case 'killAny':
-            return (done ? 'Отлично, ты победил ' : 'Победи ') + quest.need + ' мобов';
+            return 'Победи ' + quest.need + ' мобов';
         case 'coins':
-            return (done ? 'Отлично, ты собрал ' : 'Собери ') + quest.need + ' монет (' + room + ')';
+            return 'Собери ' + quest.need + ' монет (' + room + ')';
         case 'merge':
-            return done ? 'Отлично, ты объединил 3 вещи в лавке' : 'Объедини 3 вещи в лавке';
+            return 'Объедини 3 вещи в лавке';
         case 'sharpen':
-            return (done ? 'Отлично, ты заточил оружие ' : 'Заточи оружие ') + quest.need + ' раз в лавке';
+            return 'Заточи оружие ' + quest.need + ' раз в лавке';
         case 'reach':
-            return (done ? 'Отлично, ты пробудил круг в ' : 'Пробуди круг в ') + (ROOM_PREPOSITIONAL[quest.params.room] || room);
+            return 'Пробуди круг в ' + (ROOM_PREPOSITIONAL[quest.params.room] || room);
         case 'dungeon':
-            return (done ? 'Отлично, ты прошёл пещеру (' : 'Пройди пещеру (') + room + ')';
+            return 'Пройди пещеру (' + room + ')';
         case 'gate': {
-            if (done) return 'Отлично, ты прошёл через врата ' + (ROOM_TO[quest.params.to] || quest.params.to);
             if (!player || quest.state !== 'active' || (seals.mask(player, quest.params.room) & seals.GUARDIAN)) return gateTitle(quest);
 
             const count = sealCount(player, quest.params.room);
@@ -563,6 +577,8 @@ function info(quest, player) {
         text: text(quest, player),
         desc: quest.params.desc || (quest.params.story && ROOM_NAMES[quest.params.room] &&
             lore.CHAPTERS[quest.params.room] && lore.CHAPTERS[quest.params.room][quest.params.story]) || '',
+        // Текст квестодателя, когда задание выполнено и ждет сдачи (название задания не меняется)
+        doneDesc: quest.state === 'done' ? storyDoneDesc(quest) : '',
         room: quest.params.room || null,
         // Комната квестодателя, у которого сдавать; null - у любого (дойти до комнаты, старые задания)
         giver: quest.params.giver || null,

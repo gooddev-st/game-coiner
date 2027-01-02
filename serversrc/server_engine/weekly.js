@@ -82,16 +82,14 @@ function build(slot, player, mobTypes, tier) {
 }
 
 
-function text(quest, mobName, roomName, done) {
-    const pre = done ? 'Отлично, ты ' : '';
+function text(quest, mobName, roomName) {
     switch (quest.kind) {
-        case 'kill': return pre + (done ? 'убил ' : 'Убей ') + quest.need + ' ' + mobName + ' (' + roomName + ')';
-        case 'coins': return pre + (done ? 'собрал ' : 'Собери ') + quest.need + ' монет в любых пределах';
-        case 'elite': return pre + (done ? 'победил ' : 'Победи ') + quest.need + ' элитных моба или босса';
-        case 'claims': return pre + (done ? 'сдал ' : 'Сдай ') + quest.need + ' обычных заданий';
-        case 'caves': return done ? (quest.params.depth ? 'Отлично, ты прошёл пещеру глубины ' + quest.params.depth : 'Отлично, ты прошёл пещеры: ' + quest.need) :
-            (quest.params.depth ? 'Пройди пещеру глубины ' + quest.params.depth : 'Пройди ' + quest.need + ' пещеры');
-        case 'sharpen': return pre + (done ? 'заточил оружие ' : 'Заточи оружие ') + quest.need + ' раза';
+        case 'kill': return 'Убей ' + quest.need + ' ' + mobName + ' (' + roomName + ')';
+        case 'coins': return 'Собери ' + quest.need + ' монет в любых пределах';
+        case 'elite': return 'Победи ' + quest.need + ' элитных моба или босса';
+        case 'claims': return 'Сдай ' + quest.need + ' обычных заданий';
+        case 'caves': return quest.params.depth ? 'Пройди пещеру глубины ' + quest.params.depth : 'Пройди ' + quest.need + ' пещеры';
+        case 'sharpen': return 'Заточи оружие ' + quest.need + ' раза';
     }
     return '';
 }
