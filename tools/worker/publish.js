@@ -12,6 +12,8 @@ const BUILT = ['static/js/client.js', 'static/js/chat.js', 'static/js/minimap-re
     BUILT_FROM = /^(clientsrc\/|static\/sound\/|serversrc\/server_engine\/lib\/|build-client\.sh$)/,
     // На сервере не исполняются: их отставание на игру не влияет
     NOT_GAME = /^(clientsrc|tools|local|\.claude)\/|\.md$/i,
+    // Код, который запущен на машинах-воркерах; после деплоя его нужно перезапустить
+    WORKER = /^(tools\/worker\/|worker\.sh$)/,
     MIGRATION = /^deploy\/migrations\/[\w.-]+\.sql$/,
     // Номер js/client.js лежит в CLIENT_VERSION
     VERSION = /((?:js|css)\/[\w./-]+\?v=|CLIENT_VERSION\s*=\s*['"])(\d+(?:\.\d+)?)/g,
@@ -134,6 +136,15 @@ function bump(repo, master, tree) {
 const migrations = (repo, from, to) => changed(repo, from, to).filter(({name}) => MIGRATION.test(name));
 
 
+// Предупреждение о перезапуске воркеров, если правка меняет их код
+function workerNotice(files) {
+    const names = files.filter(({name}) => WORKER.test(name)).map(({name}) => name);
+    if (!names.length) return '';
+    return 'Изменён код воркера (' + names.slice(0, 5).join(', ') + (names.length > 5 ? ' и ещё ' + (names.length - 5) : '') +
+        '): после деплоя перезапустите ./worker.sh на машинах';
+}
+
+
 /**
  * Что в правке требует отдельного подтверждения и сам diff
  */
@@ -142,10 +153,12 @@ function review(repo, branch, foreign) {
         files = changed(repo, base, branch),
         warnings = [],
         risky = files.filter(({name}) => RISKY.test(name) && !MIGRATION.test(name)).map(({name}) => name),
-        sql = files.filter(({name}) => MIGRATION.test(name)).map(({name}) => name);
+        sql = files.filter(({name}) => MIGRATION.test(name)).map(({name}) => name),
+        worker = workerNotice(files);
 
     if (foreign) warnings.push('Задачу написал посторонний: проверьте, что в изменениях нет лишнего');
     if (sql.length) warnings.push('Миграция базы, откат кода её не отменит: ' + sql.join(', '));
+    if (worker) warnings.push(worker);
     if (risky.length) warnings.push('Скрипты, настройки или зависимости: ' + risky.join(', '));
 
     return {
@@ -297,6 +310,8 @@ async function resume(env, {master, message, title, behind}) {
     }
 
     unlock();
+    const worker = workerNotice(changed(repo, before, change));
+    if (worker) env.warnings.push('⚠️ ' + worker);
     return {before, change, head: current};
 }
 
@@ -327,7 +342,9 @@ function built(repo, tree, folder) {
  */
 async function release(env, {master, tree, message, title, migrate, ready, serverMigrations}) {
     const {repo, targets, step} = env,
-        needBuild = !ready && changed(repo, master, tree).some(({name}) => BUILT_FROM.test(name)),
+        files = changed(repo, master, tree),
+        needBuild = !ready && files.some(({name}) => BUILT_FROM.test(name)),
+        worker = workerNotice(files),
         perServer = serverMigrations || env.servers.map(() => migrate.map(({name}) => name)),
         hasMigrations = perServer.some((list) => list.length);
 
@@ -396,6 +413,7 @@ async function release(env, {master, tree, message, title, migrate, ready, serve
     }
 
     release();
+    if (worker) env.warnings.push('⚠️ ' + worker);
     return {before: master, change, head: current};
 }
 
