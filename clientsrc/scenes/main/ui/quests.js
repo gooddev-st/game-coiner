@@ -304,6 +304,8 @@ function stop() {
     setQuestsReady(false);
     setCaveQuests([]);
     setBadges('quests', []);
+    clearTimeout(trackerIdleTimer);
+    clearTimeout(trackerHideTimer);
     renderTracker();
 }
 
@@ -781,9 +783,12 @@ function render() {
 const TRACKER_LINES_TOUCH = 1,
     TRACKER_LINES_DESKTOP = 4,
     // Сколько секунд без изменений плашка остается яркой, потом бледнеет
-    TRACKER_IDLE_MS = 6000;
+    TRACKER_IDLE_MS = 6000,
+    // На телефоне после этого плашка прячется совсем, пока прогресс снова не изменится
+    TRACKER_HIDE_MS = 10000;
 
-let trackerIdleTimer = null;
+let trackerIdleTimer = null,
+    trackerHideTimer = null;
 
 
 function gateTracker(quest, bumped) {
@@ -819,7 +824,11 @@ function renderTracker(changes) {
     // Изменилось - снова яркая, через TRACKER_IDLE_MS без перемен бледнеет, чтобы не мешать
     tracker.classList.remove('idle');
     clearTimeout(trackerIdleTimer);
+    clearTimeout(trackerHideTimer);
     trackerIdleTimer = setTimeout(() => tracker.classList.add('idle'), TRACKER_IDLE_MS);
+    if (touch && (active.length || sleepingCircle)) {
+        trackerHideTimer = setTimeout(() => tracker.style.display = 'none', TRACKER_HIDE_MS);
+    }
 
     // Строка спящего круга идет первой и занимает одно из мест
     const circleLine = sleepingCircle ? '<div class="quest-line"><div class="quest-line-head">' +

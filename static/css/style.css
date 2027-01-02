@@ -6996,3 +6996,11 @@ html:has(#news-panel[style*="display: block"], #today-panel[style*="display: blo
         order: -1;
     }
 }
+
+.touch.has-target-unit .guide:not(.urgent),
+.touch.has-target-unit .quest-tracker,
+.touch.has-target-unit .rush-banner,
+.touch:has(.room-banner.shown) .quest-tracker,
+.touch:has(.room-banner.shown) .rush-banner{
+    display: none !important;
+}

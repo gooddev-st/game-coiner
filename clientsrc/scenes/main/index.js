@@ -497,7 +497,7 @@ function onRoom(event, type, data) {
             ) throw "Ошибка получения с сервера";
 
             roomInit(room, data.players, data.hero, data.walls);
-            rushUi.set(data.rush || null);
+            rushUi.set(data.rush || null, room_id);
             eliteUi.set(data.elites);
             bossUi.set(data.boss || null);
             ui.roomName.show(room.ID, data.mobs);
@@ -933,7 +933,7 @@ function onHero(event, type, data) {
     if (data && data.t !== undefined) netclock.sample(data.t);
 
     if(type=="rush") {
-        rushUi.set(data.rush);
+        rushUi.set(data.rush, room_id);
         return;
     }
 
