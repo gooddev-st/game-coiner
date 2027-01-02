@@ -20,7 +20,10 @@ a { color: #ffb800; }
 .quick .shots { flex: 1 1 100%; }
 .quick .shot img { width: 80px; height: 80px; }
 .quick .group { flex: 0 1 150px; }
-.topbar { display: none; gap: 10px; align-items: center; padding: 10px; border-bottom: 1px solid #3d3620; }
+.mobilehead { display: none; }
+.sheet-wrap { display: contents; }
+.sheet-head { display: none; }
+.sheet-shade { display: none; position: fixed; inset: 0; z-index: 2; background: rgba(0, 0, 0, .65); }
 .tools { display: grid; gap: 8px; padding: 10px; border-bottom: 1px solid #3d3620; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .row > input, .search { flex: 1 1 140px; width: auto; }
@@ -168,14 +171,38 @@ form.publish { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; w
 .toast { display: flex; align-items: center; gap: 12px; max-width: 700px; padding: 8px 14px; background: #3d3620; border: 1px solid #ffb800; border-radius: 6px; overflow-wrap: anywhere; pointer-events: auto; cursor: pointer; }
 .toast button { flex: none; padding: 4px 10px; border-color: #ffb800; color: #ffb800; }
 @media (max-width: 760px) {
-    .topbar { display: flex; }
-    .quick, .tools { display: none; }
-    .menu-open .quick { display: flex; flex-wrap: wrap; }
-    .menu-open .tools { display: grid; }
+    .mobilehead { display: grid; gap: 6px; position: sticky; top: 0; z-index: 2; padding: 8px 10px; background: #17160f; border-bottom: 1px solid #3d3620; }
+    .mstatus { width: 100%; padding: 5px 8px; text-align: left; font-size: 13px; color: #cfc296; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mstatus.warn { border-color: #ffb800; color: #ffd45c; }
+    .mhead-actions { display: flex; gap: 6px; }
+    .mhead-actions .primary { flex: 1; }
+    .page.sheet-summary, .page.sheet-new, .page.sheet-filters { overflow: hidden; }
+    .sheet-shade { display: block; }
+    .sheet-wrap { display: none; }
+    .page.sheet-summary .summary-wrap,
+    .page.sheet-new .quick-wrap,
+    .page.sheet-filters .tools-wrap {
+        display: block;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 3;
+        max-height: 85vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        background: #1d1c14;
+        border-top: 1px solid #ffb800;
+        border-radius: 12px 12px 0 0;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    .sheet-head { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 1; padding: 10px 12px; background: #1d1c14; border-bottom: 1px solid #3d3620; }
+    .sheet-head b { flex: 1; }
+    .sheet-close { padding: 4px 10px; }
     .quick textarea { flex: 1 1 calc(100% - 70px); }
     .toggle { display: none; }
     .panel.closed { display: grid; }
-    .picks { position: sticky; top: 0; z-index: 1; }
+    .picks { position: sticky; top: var(--mhead, 0px); z-index: 1; }
     .quick select { flex: 1; min-width: 0; }
     .page { overflow-y: auto; }
     .page > * { flex: none; }

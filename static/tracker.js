@@ -79,6 +79,7 @@
         queue = [],
         shown = null,
         picked = new Set(),
+        sheet = null,
         focusComment = false;
 
     function stored(key) {
@@ -322,17 +323,15 @@
             kind = select(Object.entries(KINDS), 'bug', () => {}),
             priority = select(Object.entries(PRIORITIES), '2', () => {}),
             group = element('input'),
-            menu = control('☰', () => {
-                nodes.page.classList.toggle('menu-open');
-                grow(text);
-                render();
-            }, 'menu'),
             count = element('small'),
             search = element('input'),
-            add_ = element('button', 'primary', 'Добавить');
+            add_ = element('button', 'primary', 'Добавить'),
+            mstatus = control('', () => setSheet('summary'), 'mstatus'),
+            mnew = control('+ Задача', () => setSheet('new'), 'primary'),
+            mfilters = control('Фильтры', () => setSheet('filters'));
 
         nodes = {page: element('div', 'page'), machines: element('div', 'machines'), summary: element('div', 'summary'), queue: element('div', 'queue'),
-            menu, count, search, chips: element('div', 'row chips'), filters: element('div', 'row'),
+            text, count, search, mstatus, mnew, mfilters, chips: element('div', 'row chips'), filters: element('div', 'row'),
             order: element('div', 'row'), storage: element('div', 'storage'), list: element('div', 'list'),
             peak: element('div', 'peak'), offline: element('div', 'offline'), servers: element('div', 'servers'), deepseek: element('div', 'deepseek'), money: element('div', 'money'), costs: element('div', 'deepseek costs'),
             toggle: element('div', 'toggle'), found: element('div', 'row found'), panel: element('div', 'panel'), picks: element('div', 'row picks'), shade: element('div', 'shade')};
@@ -435,12 +434,23 @@
         nodes.shade.addEventListener('click', (e) => pressed && e.target === nodes.shade && openTask(null));
 
         add(quick, text, picker('📎', true, (files) => nodes.attach(files)), kind, priority, group, add_, shots);
-        add(app, add(nodes.page, nodes.peak, nodes.offline, add(nodes.deepseek, nodes.money, nodes.machines), nodes.servers, nodes.costs,
-            add(element('div', 'topbar'), menu, element('b', '', 'Задачи'), count),
-            nodes.summary, nodes.queue, quick,
-            add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), add(element('div', 'search'), search, nodes.clear), nodes.toggle, nodes.found),
-                add(nodes.panel, nodes.filters, nodes.order)),
-            nodes.picks, nodes.storage, nodes.list), nodes.shade);
+        nodes.sheetShade = element('div', 'sheet-shade');
+        nodes.sheetShade.hidden = true;
+        nodes.sheetShade.addEventListener('click', () => setSheet(null));
+
+        const head = add(element('div', 'mobilehead'), mstatus, add(element('div', 'mhead-actions'), mnew, mfilters)),
+            sheetHead = (title, extra) => add(element('div', 'sheet-head'), element('b', '', title), extra, control('✕', () => setSheet(null), 'sheet-close')),
+            summaryWrap = add(element('div', 'sheet-wrap summary-wrap'), sheetHead('Сводка')),
+            quickWrap = add(element('div', 'sheet-wrap quick-wrap'), sheetHead('Новая задача'), quick),
+            toolsWrap = add(element('div', 'sheet-wrap tools-wrap'), sheetHead('Задачи', count),
+                add(element('div', 'tools'), nodes.chips, add(element('div', 'row'), add(element('div', 'search'), search, nodes.clear), nodes.toggle, nodes.found),
+                    add(nodes.panel, nodes.filters, nodes.order)));
+        add(summaryWrap, nodes.peak, nodes.offline, add(nodes.deepseek, nodes.money, nodes.machines), nodes.servers, nodes.costs);
+        add(app, add(nodes.page, head, summaryWrap, nodes.summary, nodes.queue, quickWrap, toolsWrap,
+            nodes.picks, nodes.storage, nodes.list), nodes.sheetShade, nodes.shade);
+        if (window.ResizeObserver) new ResizeObserver(() => {
+            if (nodes && nodes.page) nodes.page.style.setProperty('--mhead', head.offsetHeight + 'px');
+        }).observe(head);
         grow(text);
     }
 
@@ -614,6 +624,43 @@
 
     const typing = () => nodes.shade.contains(document.activeElement) && /TEXTAREA|INPUT/.test(document.activeElement.tagName);
 
+    function renderMobileHead() {
+        if (!nodes || !nodes.mstatus) return;
+        const expensive = isPeak(Date.now()),
+            amount = balance && Number(balance.amount),
+            low = !!balance && balance.currency === 'CNY' && amount < 10,
+            symbol = balance && ({CNY: '¥', USD: '$'}[balance.currency] || balance.currency),
+            machinesText = machines.map(({machine, online, task, outdated}) =>
+                machine + (online ? (task ? '🟡' : '🟢') : '⚫') + (outdated ? '⚠️' : '')).join(' ');
+        nodes.mstatus.textContent = [
+            'Баланс ' + (balance ? (low ? '⚠️ ' : '') + amount.toFixed(2).replace('.', ',') + ' ' + symbol : 'нет данных'),
+            'Тариф ' + (expensive ? 'пик ×2' : 'обычный'),
+            machinesText,
+        ].filter(Boolean).join(' · ') + ' ▾';
+        nodes.mstatus.classList.toggle('warn', low || expensive || stuck > 0);
+        nodes.mstatus.title = 'Сводка: баланс, тариф, машины, серверы, расходы';
+    }
+
+    function syncHeadButtons() {
+        if (!nodes || !nodes.mfilters) return;
+        const active = changed();
+        nodes.mfilters.textContent = active ? 'Фильтры · ' + active : 'Фильтры';
+        nodes.mfilters.classList.toggle('active', active > 0 || sheet === 'filters');
+        nodes.mfilters.setAttribute('aria-pressed', sheet === 'filters');
+        nodes.mnew.setAttribute('aria-pressed', sheet === 'new');
+    }
+
+    function setSheet(name) {
+        if (!nodes) return;
+        sheet = sheet === name ? null : name;
+        nodes.page.classList.toggle('sheet-summary', sheet === 'summary');
+        nodes.page.classList.toggle('sheet-new', sheet === 'new');
+        nodes.page.classList.toggle('sheet-filters', sheet === 'filters');
+        nodes.sheetShade.hidden = !sheet;
+        syncHeadButtons();
+        if (sheet === 'new') grow(nodes.text);
+    }
+
     function render() {
         if (!nodes) return;
         const rows = visible();
@@ -633,21 +680,26 @@
             {sort, desc} = sorting(),
             active = changed();
 
-        nodes.menu.textContent = active ? '☰ ' + active : '☰';
         nodes.search.classList.toggle('on', !!filter.search.trim());
         nodes.clear.hidden = !filter.search;
-        nodes.menu.classList.toggle('active', active > 0 || nodes.page.classList.contains('menu-open'));
         nodes.count.textContent = count + ' из ' + tasks.length;
+        syncHeadButtons();
 
         nodes.chips.textContent = '';
         [['todo', 'Очередь'], ['work', 'В работе'], [DEPLOY, 'К деплою'], ['check', 'Проверить'], ['archive', 'Архив'], ['all', 'Все']].forEach(([key, title]) => {
             add(nodes.chips, control(title + ' ' + tasks.filter((task) => hasStatus(task, key)).length,
-                () => change({status: key}), filter.status === key ? 'active' : ''));
+                () => {
+                    change({status: key});
+                    setSheet(null);
+                }, filter.status === key ? 'active' : ''));
         });
         const extra = {waiting: 'Ждут ответа', failed: 'Ошибки', due: 'Срок наступил'}[filter.status];
         if (extra) {
             add(nodes.chips, control(extra + ' ' + tasks.filter((task) => hasStatus(task, filter.status)).length,
-                () => change({status: NO_FILTER.status}), 'active'));
+                () => {
+                    change({status: NO_FILTER.status});
+                    setSheet(null);
+                }, 'active'));
         }
 
         // Сохраненного пакета может уже не быть - держим его в списке, чтобы фильтр было видно
@@ -671,7 +723,10 @@
 
         nodes.found.textContent = '';
         add(nodes.found, element('small', '', 'Показано ' + count + ' из ' + tasks.length),
-            (hidden > 0 || filter.search) && control('✕ Сбросить', () => showAll(filter.status)));
+            (hidden > 0 || filter.search) && control('✕ Сбросить', () => {
+                showAll(filter.status);
+                setSheet(null);
+            }));
 
         nodes.order.textContent = '';
         add(nodes.order,
@@ -683,6 +738,7 @@
         add(nodes.found, free.length > 0 && control('Выделить показанные', () => {
             free.forEach((task) => picked.add(task.id));
             render();
+            setSheet(null);
         }));
 
         nodes.picks.textContent = '';
@@ -1338,6 +1394,7 @@
     // Баланс и тариф DeepSeek над всем остальным; в пик - ещё и баннер
     function renderDeepseek() {
         if (!nodes) return;
+        renderMobileHead();
         const {peak, deepseek} = nodes,
             now = Date.now(),
             expensive = isPeak(now),
@@ -1379,10 +1436,12 @@
             costs && costs.total > 0 && control('Самые дорогие', () => {
                 view.sorts.all = {sort: 'cost', desc: false};
                 showAll('all');
+                setSheet(null);
             }));
     }
 
     function openTask(id) {
+        if (sheet) setSheet(null);
         document.activeElement?.blur();
         selected = id;
         history.replaceState(null, '', id ? '#' + id : location.pathname);
@@ -1965,6 +2024,10 @@
         const layer = document.querySelector('.preview');
         if (layer) {
             if (e.key === 'Escape') layer.remove();
+            return;
+        }
+        if (sheet && e.key === 'Escape') {
+            setSheet(null);
             return;
         }
         if (!ready || !selected) return;
