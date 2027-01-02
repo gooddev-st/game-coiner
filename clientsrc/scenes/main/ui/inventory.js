@@ -41,11 +41,17 @@ const panel = document.getElementById('side-tab-hero'),
     companionSlot = document.getElementById('companion-slot'),
     heroMenu = document.getElementById('hero-menu');
 
+const LONG_PRESS = 500, PRESS_SHIFT = 12;
+
 let inventory = {size: 12, items: [], totals: {}, heroClass: null, companion: null},
     selectedId = null,
+    moveId = null,
     confirmDiscard = false,
     started = false,
-    onPickCallback = null;
+    onPickCallback = null,
+    press = null,
+    suppressClickUntil = 0,
+    cellClickGuard = false;
 
 // Кто еще слушает данные инвентаря (лавка, кнопка зелья)
 const listeners = [];
@@ -134,6 +140,11 @@ function start(onPick) {
     onPickCallback = onPick;
 
     events.on('inventory', onInventory);
+    document.addEventListener('pointermove', onPressMove, false);
+    document.addEventListener('pointerup', onPressEnd, false);
+    document.addEventListener('pointercancel', onPressEnd, false);
+    document.addEventListener('click', onDocumentClick, false);
+    gridElement && gridElement.addEventListener('contextmenu', cancelContextMenu, false);
 }
 
 
@@ -142,8 +153,15 @@ function stop() {
     started = false;
 
     events.off('inventory');
+    document.removeEventListener('pointermove', onPressMove, false);
+    document.removeEventListener('pointerup', onPressEnd, false);
+    document.removeEventListener('pointercancel', onPressEnd, false);
+    document.removeEventListener('click', onDocumentClick, false);
+    gridElement && gridElement.removeEventListener('contextmenu', cancelContextMenu, false);
+    cancelPress();
     inventory = {size: 12, items: [], totals: {}, heroClass: null, companion: null};
     selectedId = null;
+    moveId = null;
     setBadges('hero', []);
     hide();
 }
@@ -170,6 +188,7 @@ function onInventory(eventName, type, data) {
 
     inventory = data;
     if (selectedId && !inventory.items.some((item) => item.id === selectedId)) selectedId = null;
+    if (moveId && !inventory.items.some((item) => item.id === moveId)) moveId = null;
     syncSeen();
     render();
 }
@@ -243,8 +262,8 @@ function render() {
     if (heroHint) {
         const touch = document.documentElement.classList.contains('touch');
         heroHint.textContent = touch ?
-            'Нажми на вещь — свойства и кнопки. Нажми другую ячейку — переставить' :
-            'Нажми на вещь — свойства и кнопки. Нажми другую ячейку — переставить. Двойной клик — надеть или снять';
+            'Нажми на вещь — свойства и кнопки. Подержи палец на вещи, затем нажми ячейку — переставить' :
+            'Нажми на вещь — свойства и кнопки. Подержи на вещи, затем нажми ячейку — переставить. Двойной клик — надеть или снять';
     }
 
     const equipped = {},
@@ -276,8 +295,8 @@ function render() {
     }
 
     // Ячейки
-    const selectedItem = inventory.items.find((item) => item.id === selectedId);
-    gridElement.classList.toggle('move-mode', !!(selectedItem && !selectedItem.equipped && !selectedItem.companionEquipped));
+    const movingItem = inventory.items.find((item) => item.id === moveId);
+    gridElement.classList.toggle('move-mode', !!(movingItem && !movingItem.equipped && !movingItem.companionEquipped));
     gridElement.innerHTML = '';
     for (let c = 0; c < inventory.size; c++) {
         gridElement.appendChild(cellElement(cells[c], null, c));
@@ -294,13 +313,16 @@ function cellElement(item, emptyLabel, bagCell) {
     if (!item) {
         element.classList.add('empty');
         if (emptyLabel) element.innerHTML = '<span class="inventory-slot-label">' + emptyLabel + '</span>';
-        if (bagCell != null) element.addEventListener('click', () => onCellClick(bagCell, null), false);
+        if (bagCell != null) element.addEventListener('click', () => {
+            cellClickGuard = true;
+            onCellClick(bagCell, null);
+        }, false);
         return element;
     }
 
     element.classList.add('rarity-' + item.rarity);
     if (!item.trophy && !fits(item)) element.classList.add('unfit');
-    if (item.id === selectedId) element.classList.add('selected');
+    if (item.id === selectedId || item.id === moveId) element.classList.add('selected');
     if (isNew(item)) element.classList.add('new');
 
     const badge = item.trophy ? '×' + (Number(item.quantity) || 1) : item.level;
@@ -308,38 +330,129 @@ function cellElement(item, emptyLabel, bagCell) {
         (item.trophy ? ' inventory-quantity' : '') + '">' + badge + '</span>';
     element.title = itemName(item);
 
-    if (bagCell != null) element.addEventListener('click', () => onCellClick(bagCell, item), false);
-    else element.addEventListener('click', () => select(item.id), false);
+    if (bagCell != null) {
+        element.addEventListener('click', () => {
+            if (Date.now() < suppressClickUntil) return;
+            cellClickGuard = true;
+            onCellClick(bagCell, item);
+        }, false);
+        element.addEventListener('pointerdown', (e) => startPress(e, item), false);
+    }
+    else {
+        element.addEventListener('click', () => {
+            if (Date.now() < suppressClickUntil) return;
+            cellClickGuard = true;
+            select(item.id);
+        }, false);
+    }
     element.addEventListener('dblclick', () => toggleEquip(item), false);
 
     return element;
 }
 
 
-function onCellClick(cell, item) {
-    const selected = inventory.items.find((it) => it.id === selectedId);
+function startPress(e, item) {
+    if (e.button != null && e.button !== 0) return;
+    cancelPress();
+    const started = {item, x: e.clientX, y: e.clientY, timer: null, fired: false};
+    started.timer = setTimeout(() => {
+        if (press !== started) return;
+        started.fired = true;
+        suppressClickUntil = Date.now() + 1000;
+        try { navigator.vibrate && navigator.vibrate(25); } catch (err) {}
+        startMove(item.id);
+    }, LONG_PRESS);
+    press = started;
+}
 
-    if (selected && !selected.equipped && !selected.companionEquipped) {
-        if (item && item.id === selected.id) {
-            select(item.id);
+
+function onPressMove(e) {
+    if (!press || press.fired) return;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > PRESS_SHIFT) cancelPress();
+}
+
+
+function onPressEnd() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    if (press.fired) suppressClickUntil = Date.now() + 400;
+    press = null;
+}
+
+
+function cancelPress() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    press = null;
+}
+
+
+function cancelContextMenu(e) {
+    e.preventDefault();
+}
+
+
+function startMove(id) {
+    const item = inventory.items.find((it) => it.id === id);
+    if (!item || item.equipped || item.companionEquipped) return;
+    selectedId = null;
+    moveId = id;
+    confirmDiscard = false;
+    render();
+}
+
+
+function onDocumentClick(e) {
+    if (cellClickGuard) {
+        cellClickGuard = false;
+        return;
+    }
+    if (Date.now() < suppressClickUntil) return;
+    if (selectedId && cardElement && cardElement.contains(e.target)) return;
+    if (selectedId || moveId) {
+        selectedId = null;
+        moveId = null;
+        confirmDiscard = false;
+        render();
+    }
+}
+
+
+function onCellClick(cell, item) {
+    const moving = inventory.items.find((it) => it.id === moveId);
+
+    if (moving && !moving.equipped && !moving.companionEquipped) {
+        if (item && item.id === moving.id) {
+            moveId = null;
+            render();
             return;
         }
-        if (selected.cell === cell) return;
+        if (moving.cell === cell) {
+            moveId = null;
+            render();
+            return;
+        }
 
-        selectedId = null;
+        moveId = null;
         confirmDiscard = false;
-        events.add('item-move', {id: selected.id, cell});
+        events.add('item-move', {id: moving.id, cell});
         render();
         return;
     }
 
     if (item) select(item.id);
+    else if (selectedId) {
+        selectedId = null;
+        confirmDiscard = false;
+        render();
+    }
 }
 
 
 function select(id) {
     markSeen(id);
     selectedId = selectedId === id ? null : id;
+    moveId = null;
     confirmDiscard = false;
     render();
 }
@@ -433,7 +546,10 @@ function renderCard() {
         '<button type="button" data-action="discard" class="discard">' + (confirmDiscard ? 'Точно выбросить?' : 'Выбросить') + '</button></div>';
 
     cardElement.querySelectorAll('button').forEach((button) => {
-        button.addEventListener('click', () => onCardAction(button.dataset.action, item), false);
+        button.addEventListener('click', () => {
+            cellClickGuard = true;
+            onCardAction(button.dataset.action, item);
+        }, false);
     });
 }
 
