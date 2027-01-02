@@ -6997,10 +6997,10 @@ html:has(#news-panel[style*="display: block"], #today-panel[style*="display: blo
     }
 }
 
-.touch.has-target-unit .guide:not(.urgent),
+.has-target-unit .guide:not(.urgent),
+.has-target-unit .rush-banner,
+:has(.room-banner.shown) .rush-banner,
 .touch.has-target-unit .quest-tracker,
-.touch.has-target-unit .rush-banner,
-.touch:has(.room-banner.shown) .quest-tracker,
-.touch:has(.room-banner.shown) .rush-banner{
+.touch:has(.room-banner.shown) .quest-tracker{
     display: none !important;
 }

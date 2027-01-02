@@ -20,6 +20,7 @@ export default {draw, stop, enabled, setEnabled, setFocus, clearFocus};
 const KEY = 'coiner_guide',
     NOTED_KEY = 'coiner_guide_noted',
     SHOW_TIME = 6000,
+    IDLE_HIDE_TIME = 10000,
     NOTE_TIME = 6000,
     NEWBIE_BELOW = 3,
     PAID_RETURN_FROM = 6,
@@ -38,6 +39,8 @@ let items = [],
     heroClass = null,
     stepKey = '',
     collapsed = false,
+    idleHidden = false,
+    idleTimer = null,
     expandedAt = 0,
     noteTimer = null,
     // Цель, выбранная в карточке «Сегодня»: ведет стрелку раньше автоподсказок
@@ -75,6 +78,8 @@ function setEnabled(value) {
 function hide() {
     if (element) element.style.display = 'none';
     expandedAt = 0;
+    clearTimeout(idleTimer);
+    idleTimer = null;
 }
 
 
@@ -82,6 +87,7 @@ function stop() {
     hide();
     stepKey = '';
     focus = null;
+    idleHidden = false;
     clearTimeout(noteTimer);
     if (noteElement) noteElement.textContent = '';
 }
@@ -108,6 +114,15 @@ function clearFocus() {
 function setCollapsed(value) {
     collapsed = value;
     expandedAt = 0;
+    clearTimeout(idleTimer);
+    idleTimer = null;
+    idleHidden = false;
+    if (value && element) {
+        idleTimer = setTimeout(() => {
+            idleHidden = true;
+            element.style.display = 'none';
+        }, IDLE_HIDE_TIME);
+    }
 
     if (value && !read(NOTED_KEY)) {
         write(NOTED_KEY, '1');
@@ -123,13 +138,21 @@ function setCollapsed(value) {
 function show(current, level, roomId) {
     if (!element) return;
 
-    if (!current.urgent) {
+    if (current.urgent) {
+        idleHidden = false;
+        clearTimeout(idleTimer);
+        idleTimer = null;
+    }
+    else {
         // Счётчик внутри текста («2/5») - тот же шаг
         const key = roomId + '|' + current.text.replace(/\d+\s*\/\s*\d+/g, '');
         if (key !== stepKey) {
             stepKey = key;
             collapsed = false;
+            idleHidden = false;
             expandedAt = 0;
+            clearTimeout(idleTimer);
+            idleTimer = null;
         }
 
         if (!collapsed) {
@@ -140,7 +163,7 @@ function show(current, level, roomId) {
         }
     }
 
-    element.style.display = '';
+    element.style.display = collapsed && idleHidden && !current.urgent ? 'none' : '';
     element.classList.toggle('urgent', !!current.urgent);
     element.classList.toggle('collapsed', collapsed && !current.urgent);
     if (textElement.textContent !== current.text) textElement.textContent = current.text;

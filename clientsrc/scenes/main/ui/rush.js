@@ -2,13 +2,11 @@
  * Лихорадка: плашка с таймером, вид и комната, где она идёт
  */
 
-import {isTouchDevice} from "../touch";
-
 export default {set, room, get, title, text, icon, effect};
 
 const banner = document.getElementById('rush-banner');
 
-// На телефоне лихорадка в чужой комнате показывается плашкой недолго, потом не мешает
+// Лихорадка в чужой комнате показывается плашкой недолго, потом не мешает
 const NOTICE_TIME = 8000;
 
 const KINDS = {
@@ -41,7 +39,7 @@ function set(state, roomId) {
     const key = keyOf(state);
     if (key !== stateKey) {
         stateKey = key;
-        noticeUntil = state && isTouchDevice ? Date.now() + NOTICE_TIME : 0;
+        noticeUntil = state ? Date.now() + NOTICE_TIME : 0;
     }
 
     current = state ? {
@@ -94,7 +92,7 @@ function render() {
 
     const now = Date.now(),
         left = current ? Math.ceil((current.until - now) / 1000) : 0,
-        visible = left > 0 && (!isTouchDevice || now < noticeUntil || current.room === heroRoom);
+        visible = left > 0 && (now < noticeUntil || current.room === heroRoom);
     banner.classList.toggle('show', visible);
     if (visible) {
         banner.textContent = kindInfo(current.kind).short + ' ' + current.where + ' · ' +
